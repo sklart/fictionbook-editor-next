@@ -14,10 +14,21 @@ on:
       - 'tools/quality/toolchain.json'
       - 'tools/quality/check-security.ps1'
       - 'tools/quality/SecurityReport.ps1'
+      - 'tools/quality/ProductSecurityAssessment.ps1'
+      - 'tools/quality/write-product-security-assessment.ps1'
+      - 'tools/quality/test-product-security-assessment.ps1'
+      - 'docs/evidence/dependency-security-hardening-1.0/product-applicability.json'
+      - 'FBE.sln'
+      - 'src/**'
+      - 'runtime/**'
+      - 'localization/**'
+      - 'packaging/**'
+      - 'tools/build/**'
+      - 'tools/msbuild/**'
+      - '.github/workflows/build.yml'
       - 'docs/engineering-quality-2.0-vex.json'
       - 'tools/quality/test-security-report.ps1'
       - 'tools/quality/prepare-tool.ps1'
-      - 'tools/build/ThirdPartySources.ps1'
       - '.github/workflows/check-third-party-security.yml'
   pull_request:
     paths: *dependency-paths
@@ -39,14 +50,21 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           ./tools/quality/test-security-report.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tools/quality/test-product-security-assessment.ps1
           exit $LASTEXITCODE
       - name: Scan recorded dependencies and verify the advisory canary
+        id: strict
         # The default -Command wrapper collapses a nonzero script exit to 1.
         shell: pwsh -NoLogo -NoProfile -File {0}
         run: |
           $ErrorActionPreference = 'Stop'
           ./tools/quality/check-security.ps1 -VerifyCanary
           exit $LASTEXITCODE
+      - name: Assess product applicability
+        if: ${{ !cancelled() && steps.strict.outcome != 'skipped' }}
+        shell: pwsh
+        run: ./tools/quality/write-product-security-assessment.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

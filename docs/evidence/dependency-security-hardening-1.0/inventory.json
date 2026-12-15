@@ -1,0 +1,1985 @@
+{
+  "schemaVersion": 1,
+  "revision": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+  "updateSnapshotUtc": "2026-12-15T07:52:14.1795966+00:00",
+  "productPackageBaseline": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+  "coverageScope": "Managed source and runtime dependencies, packaged helpers, CI engines and the complete npm lockfile",
+  "software": [
+    {
+      "name": "scintilla",
+      "component": "Scintilla",
+      "kind": "runtime-dll",
+      "version": "5.7.0",
+      "source": "https://www.scintilla.org/",
+      "path": "third_party/scintilla",
+      "pin": {
+        "productTree": "8275e05d5137e347b683f4e99314251102223639",
+        "archiveSha256": "3c295e5d84694b35e5cb7094b78fad617fcc0287390935e381ec2b66d09bb32e"
+      },
+      "role": "Win32 Source editor control",
+      "integration": "ReplaceTree",
+      "shipsInPackage": true,
+      "linkedIntoProduct": false,
+      "localPatches": "No consumer patch in compared production sources",
+      "licenseEvidence": "third_party/scintilla/License.txt",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "unrecognized",
+      "advisoryMatches": [],
+      "stableUpstream": "5.7.0",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "lexilla",
+      "component": "Lexilla",
+      "kind": "runtime-dll",
+      "version": "5.6.0",
+      "source": "https://github.com/ScintillaOrg/lexilla.git",
+      "path": "third_party/lexilla",
+      "pin": {
+        "commit": "2f60db03e7b309121c45a2534aa60b49f925b304"
+      },
+      "role": "Scintilla XML and text lexers",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": false,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/lexilla/License.txt",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "checked",
+      "advisoryMatches": [],
+      "stableUpstream": "5.6.0",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "pcre2",
+      "component": "PCRE2",
+      "kind": "static-library",
+      "version": "10.49",
+      "source": "https://github.com/PCRE2Project/pcre2.git",
+      "path": "third_party/pcre2",
+      "pin": {
+        "commit": "6f9d7c1373262c541324a16a358785b33ef116cf"
+      },
+      "role": "Unicode regex, 16-bit build",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/pcre2/LICENCE.md",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "vulnerable",
+      "advisoryMatches": [
+        "OSV-2026-343"
+      ],
+      "stableUpstream": "10.49",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "hunspell",
+      "component": "Hunspell",
+      "kind": "static-library",
+      "version": "1.7.6",
+      "source": "https://github.com/hunspell/hunspell.git",
+      "path": "third_party/hunspell",
+      "pin": {
+        "commit": "15faca15532b34db3106d50f162e5edc2503d6d6"
+      },
+      "role": "Spelling and suggestions",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/hunspell/license.hunspell",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "vulnerable",
+      "advisoryMatches": [
+        "OSV-2022-882"
+      ],
+      "stableUpstream": "1.7.6",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "wtl",
+      "component": "WTL",
+      "kind": "headers",
+      "version": "10.0.1",
+      "source": "https://sourceforge.net/projects/wtl/",
+      "path": "third_party/wtl",
+      "pin": {
+        "productTree": "691e3dd1dd5bde33829cb1ccefd6336a7dcb2a12",
+        "upstreamCommit": "011be908a1122e7bc9fd1106ecc48f22f5f86f00"
+      },
+      "role": "WTL/ATL UI templates",
+      "integration": "ReplaceTree",
+      "shipsInPackage": false,
+      "linkedIntoProduct": true,
+      "localPatches": "Local RECT initialization in atlctrlx.h",
+      "licenseEvidence": "third_party/wtl/Include/atlapp.h",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "unrecognized",
+      "advisoryMatches": [],
+      "stableUpstream": "10.0.1",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "upx",
+      "component": "UPX",
+      "kind": "packaging-tool",
+      "version": "5.3.1",
+      "source": "upx/upx",
+      "path": "tools/upx",
+      "pin": {
+        "productTree": "fbb5cb9d834e4520fad4bbeed62a3af6ccf4c032",
+        "fileSha256": "3e47c1f34ebe98cfdd3a3c0c1c94cf28fa299b41957b147a5289a0289d6ee7bf"
+      },
+      "role": "Pack first-party Win32 executables in the release build",
+      "integration": "VendoredTree",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": "Exact upstream Win32 executable receipt",
+      "licenseEvidence": "tools/upx/LICENSE",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "unrecognized",
+      "advisoryMatches": [],
+      "stableUpstream": "5.3.1",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "libheif",
+      "component": "libheif",
+      "kind": "static-library",
+      "version": "1.23.7",
+      "source": "https://github.com/strukturag/libheif.git",
+      "path": "third_party/libheif",
+      "pin": {
+        "commit": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e"
+      },
+      "role": "HEIF and AVIF import",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/libheif/COPYING",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "vulnerable",
+      "advisoryMatches": [
+        "OSV-2020-2308",
+        "OSV-2023-1129"
+      ],
+      "stableUpstream": "1.23.7",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "libde265",
+      "component": "libde265",
+      "kind": "static-library",
+      "version": "1.1.3",
+      "source": "https://github.com/strukturag/libde265.git",
+      "path": "third_party/libde265",
+      "pin": {
+        "commit": "ba62bf4cfb3242f3bf0a45617ff09e35236e4d82"
+      },
+      "role": "HEVC decode for libheif",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/libde265/COPYING",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "checked",
+      "advisoryMatches": [],
+      "stableUpstream": "1.1.3",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "aom",
+      "component": "libaom (AOM)",
+      "kind": "static-library",
+      "version": "3.15.3",
+      "source": "https://aomedia.googlesource.com/aom",
+      "path": "third_party/aom",
+      "pin": {
+        "commit": "b141d9c45db236335351c8a4b2a14b3ade27c937"
+      },
+      "role": "AV1 decode for libheif",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/aom/LICENSE",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "checked",
+      "advisoryMatches": [],
+      "stableUpstream": "3.15.3",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "libwebp",
+      "component": "libwebp",
+      "kind": "static-library",
+      "version": "1.6.0",
+      "source": "https://chromium.googlesource.com/webm/libwebp",
+      "path": "third_party/libwebp",
+      "pin": {
+        "commit": "4fa21912338357f89e4fd51cf2368325b59e9bd9"
+      },
+      "role": "WebP import",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/libwebp/COPYING",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "checked",
+      "advisoryMatches": [],
+      "stableUpstream": "1.6.0",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "openjpeg",
+      "component": "OpenJPEG",
+      "kind": "static-library",
+      "version": "d33cbecc148d",
+      "source": "https://github.com/uclouvain/openjpeg.git",
+      "path": "third_party/openjpeg",
+      "pin": {
+        "commit": "d33cbecc148d3affcdf403211fddc2cc5d442379"
+      },
+      "role": "JPEG 2000 import",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "Pinned seven upstream commits beyond v2.5.4; includes 91d08b11a727",
+      "licenseEvidence": "third_party/openjpeg/LICENSE",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "checked",
+      "advisoryMatches": [],
+      "stableUpstream": "2.5.4",
+      "updateStatus": "NeedsReview"
+    },
+    {
+      "name": "zlib",
+      "component": "zlib",
+      "kind": "static-library",
+      "version": "1.3.2",
+      "source": "https://github.com/madler/zlib.git",
+      "path": "third_party/zlib",
+      "pin": {
+        "commit": "da607da739fa6047df13e66a2af6b8bec7c2a498"
+      },
+      "role": "Compression and decompression consumers",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/zlib/LICENSE",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "vulnerable",
+      "advisoryMatches": [
+        "CVE-2026-85091"
+      ],
+      "stableUpstream": "1.3.2",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "libarchive",
+      "component": "libarchive",
+      "kind": "static-library",
+      "version": "3.8.11",
+      "source": "https://github.com/libarchive/libarchive.git",
+      "path": "third_party/libarchive",
+      "pin": {
+        "commit": "03036ffa409a2aa1c5bbad35be2202641a040fda"
+      },
+      "role": "Archive reading",
+      "integration": "GitSubmodule",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/libarchive/COPYING",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "checked",
+      "advisoryMatches": [],
+      "stableUpstream": "3.8.11",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "fluent-pin",
+      "component": "Fluent Pin SVGs",
+      "kind": "runtime-data",
+      "version": "a347af95478f",
+      "source": "https://github.com/microsoft/fluentui-system-icons",
+      "path": "src/fbe/res/icons/fluent-pin",
+      "pin": {
+        "commit": "a347af95478f989038cccbf085978865264c048a",
+        "productTree": "ea1c91e1550f11e4561f091045145c0e8a783b96"
+      },
+      "role": "Toolbar artwork embedded as a resource",
+      "integration": "AssetSet",
+      "shipsInPackage": true,
+      "linkedIntoProduct": false,
+      "localPatches": "Locally selected artwork and integration",
+      "licenseEvidence": "Microsoft Fluent UI System Icons MIT notice",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "unrecognized",
+      "advisoryMatches": [],
+      "stableUpstream": "main",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "lunasvg",
+      "component": "LunaSVG",
+      "kind": "static-library",
+      "version": "3.5.0",
+      "source": "sammycage/lunasvg",
+      "path": "third_party/lunasvg",
+      "pin": {
+        "productTree": "56b16fe0004b85616b6bf87061f500193d11f748",
+        "upstreamCommit": "83c58df8103dc7dca423dfd824992af94d49bed6"
+      },
+      "role": "Rasterization of SVG input",
+      "integration": "VendoredTree",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No differences in source/include comparison",
+      "licenseEvidence": "third_party/lunasvg/LICENSE",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "unrecognized",
+      "advisoryMatches": [],
+      "stableUpstream": "3.5.0",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "plutovg",
+      "component": "PlutoVG (vendored by LunaSVG)",
+      "kind": "static-library",
+      "version": "1.3.3",
+      "source": "sammycage/plutovg",
+      "path": "third_party/lunasvg/plutovg",
+      "pin": {
+        "productTree": "43be619bdd8a671c0f94396e5e9d2fae6ab89f2a",
+        "upstreamCommit": "bbd91f0d06a71491691b36330f29dffa4af87ccf"
+      },
+      "role": "Rasterization backend inside LunaSVG",
+      "integration": "VendoredTree",
+      "shipsInPackage": true,
+      "linkedIntoProduct": true,
+      "localPatches": "No differences in source/include comparison",
+      "licenseEvidence": "third_party/lunasvg/plutovg/LICENSE",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "unrecognized",
+      "advisoryMatches": [],
+      "stableUpstream": "1.3.3",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "dict-en_US",
+      "component": "Dictionary en_US",
+      "kind": "runtime-data",
+      "version": "2026.02.25",
+      "source": "https://github.com/en-wl/wordlist",
+      "path": "runtime/Dict",
+      "pin": {
+        "commit": "7e99edab8e32f9f9ea2b15f249ca8d4d67237410",
+        "productTree": "5282addd5c342943f166a53a488fe0e2aba8762b",
+        "affSha256": "526E1DC32D1C0E8806DD72809C017B5546F2104B08B9424A4C47311ACA526CCA",
+        "dicSha256": "AB012AE86CE4B46B60DB5B150869288DE9C4A87BC747911764E582125B1B961E"
+      },
+      "role": "en_US Hunspell dictionary",
+      "integration": "Dictionary",
+      "shipsInPackage": true,
+      "linkedIntoProduct": false,
+      "localPatches": "none",
+      "licenseEvidence": "Dictionary notice in package NOTICE.html and independent upstream license",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "2026.02.25",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "dict-ru_RU",
+      "component": "Dictionary ru_RU",
+      "kind": "runtime-data",
+      "version": "1.0.9",
+      "source": "https://github.com/Goudron/ru-spelling-dictionary",
+      "path": "runtime/Dict",
+      "pin": {
+        "commit": "69a18ae079084f11569f5190ac2080289055ef5e",
+        "productTree": "5282addd5c342943f166a53a488fe0e2aba8762b",
+        "affSha256": "AEBB6F2D4F80C38F3ED559B74AA6F178564CD98704F61970168F5436375F8448",
+        "dicSha256": "A76C323B7342DE1A2C26F11713603604E4C9A7B7EF45631FAB2960F10450FB2D"
+      },
+      "role": "ru_RU Hunspell dictionary",
+      "integration": "Dictionary",
+      "shipsInPackage": true,
+      "linkedIntoProduct": false,
+      "localPatches": "none; FBE preserves the dictionary's e-only Russian lookup policy in Speller.cpp",
+      "licenseEvidence": "Dictionary notice in package NOTICE.html and independent upstream license",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "1.0.9",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "dict-uk_UA",
+      "component": "Dictionary uk_UA",
+      "kind": "runtime-data",
+      "version": "6.8.6",
+      "source": "https://github.com/brown-uk/dict_uk",
+      "path": "runtime/Dict",
+      "pin": {
+        "commit": "fbf4caee38bc5995bb599731942ebeac8d2cd78f",
+        "productTree": "5282addd5c342943f166a53a488fe0e2aba8762b",
+        "affSha256": "C608FA229B68403AC182F2AF546FA45425DCF678C2F2E9D292DF15E9B72A5AA8",
+        "dicSha256": "E7F2ED8543F14A8D69F63120470E602500E06F8C5BE8C3AC86B586C29966E2FC"
+      },
+      "role": "uk_UA Hunspell dictionary",
+      "integration": "Dictionary",
+      "shipsInPackage": true,
+      "linkedIntoProduct": false,
+      "localPatches": "none",
+      "licenseEvidence": "Dictionary notice in package NOTICE.html and independent upstream license",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "6.8.6",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "dict-de_DE",
+      "component": "Dictionary de_DE",
+      "kind": "runtime-data",
+      "version": "20161207+frami20170109",
+      "source": "https://github.com/LibreOffice/dictionaries",
+      "path": "runtime/Dict",
+      "pin": {
+        "commit": "32b006a2c22a4ac7e8ed3f03346f7b3d85a970a4",
+        "productTree": "5282addd5c342943f166a53a488fe0e2aba8762b",
+        "affSha256": "646BF3333AC69C23E9D794533EE5241D6F755C359E8FE10A648F87613743D594",
+        "dicSha256": "4CA3C958B0E5545910999BC246F668840BF8EDE3DF8E5E6790D05EDD5A586C38"
+      },
+      "role": "de_DE Hunspell dictionary",
+      "integration": "Dictionary",
+      "shipsInPackage": true,
+      "linkedIntoProduct": false,
+      "localPatches": "none",
+      "licenseEvidence": "Dictionary notice in package NOTICE.html and independent upstream license",
+      "windows7": "Exact 2.1 package baseline; individual component feature coverage varies",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "20161207+frami20170109",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "llvm-static",
+      "component": "LLVM (Clang-Tidy)",
+      "kind": "development-tool",
+      "version": "23.1.7",
+      "source": "https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7",
+      "path": null,
+      "pin": {
+        "archiveSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322"
+      },
+      "role": "LLVM (Clang-Tidy)",
+      "integration": "DevelopmentTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "Apache-2.0 WITH LLVM-exception",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "23.1.7",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "llvm-runtime",
+      "component": "LLVM (UBSan and Coverage)",
+      "kind": "development-tool",
+      "version": "23.1.7",
+      "source": "https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7",
+      "path": null,
+      "pin": {
+        "archiveSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322"
+      },
+      "role": "LLVM (UBSan and Coverage)",
+      "integration": "DevelopmentTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "Apache-2.0 WITH LLVM-exception",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "23.1.7",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "cppcheck",
+      "component": "Cppcheck",
+      "kind": "development-tool",
+      "version": "2.23.0",
+      "source": "https://github.com/cppcheck-opensource/cppcheck/releases/tag/2.23.0",
+      "path": null,
+      "pin": {
+        "archiveSha256": "538b608bf1db0cea30b08a8b56bdff45ac6e3a434c95418968e5a28fea5ad943"
+      },
+      "role": "Cppcheck",
+      "integration": "DevelopmentTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "GPL-3.0-or-later",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "2.23.0",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "osv-scanner",
+      "component": "OSV-Scanner",
+      "kind": "development-tool",
+      "version": "2.7.1",
+      "source": "https://github.com/google/osv-scanner/releases/tag/v2.7.1",
+      "path": null,
+      "pin": {
+        "archiveSha256": "7121dcf420aefbbf89a7f0050c4d3094e079ff93afd334dfc96f16b02ec85800"
+      },
+      "role": "OSV-Scanner",
+      "integration": "DevelopmentTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "Apache-2.0",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "2.7.1",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "tracy",
+      "component": "Tracy Profiler",
+      "kind": "development-tool",
+      "version": "0.15.0",
+      "source": "https://github.com/wolfpld/tracy/releases/tag/v0.15.0",
+      "path": null,
+      "pin": {
+        "archiveSha256": "3549555e0ce253932b9e37dc2c2b72af9fe46f65c64391cbf1762a4a510f67c7"
+      },
+      "role": "Tracy Profiler",
+      "integration": "DevelopmentTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "BSD-3-Clause",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "0.15.0",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "pvs-studio",
+      "component": "PVS-Studio",
+      "kind": "development-tool",
+      "version": "8.02",
+      "source": "https://pvs-studio.com/en/whatsnew/",
+      "path": null,
+      "pin": {
+        "archiveSha256": "8fbab2044a12f3e19e33eee7a26a86d6c18ec4c69c3da504c6e25f0e519981f9"
+      },
+      "role": "PVS-Studio",
+      "integration": "DevelopmentTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "Proprietary license",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "8.02",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "pillow",
+      "component": "Pillow",
+      "kind": "development-tool",
+      "version": "13.0.0",
+      "source": "https://pypi.org/project/Pillow/13.0.0/",
+      "path": null,
+      "pin": {},
+      "role": "Pillow",
+      "integration": "ResourceTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "Historical Permission Notice and Disclaimer (HPND)",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "13.0.0",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "resvg-py",
+      "component": "resvg-py",
+      "kind": "development-tool",
+      "version": "0.5.0",
+      "source": "https://pypi.org/project/resvg-py/0.5.0/",
+      "path": null,
+      "pin": {},
+      "role": "resvg-py",
+      "integration": "ResourceTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "See pinned upstream package license: https://pypi.org/project/resvg-py/0.5.0/",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "0.5.0",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "oxipng",
+      "component": "OxiPNG",
+      "kind": "development-tool",
+      "version": "10.2.1",
+      "source": "https://github.com/oxipng/oxipng/releases/tag/v10.2.1",
+      "path": null,
+      "pin": {},
+      "role": "OxiPNG",
+      "integration": "ResourceTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "MIT",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "10.2.1",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "eslint",
+      "component": "ESLint",
+      "kind": "development-tool",
+      "version": "10.17.0",
+      "source": "https://www.npmjs.com/package/eslint/v/10.17.0",
+      "path": null,
+      "pin": {},
+      "role": "ESLint",
+      "integration": "DevelopmentTool",
+      "shipsInPackage": false,
+      "linkedIntoProduct": false,
+      "localPatches": null,
+      "licenseEvidence": "MIT",
+      "windows7": "Tool runs on the build/diagnostic host",
+      "autoSecurityCoverage": "no matching required OSV component",
+      "advisoryMatches": [],
+      "stableUpstream": "10.17.0",
+      "updateStatus": "UpToDate"
+    },
+    {
+      "name": "uac",
+      "component": "NSIS UAC fork",
+      "kind": "installer-component",
+      "version": "0.2.4c + FBE fork",
+      "source": "https://nsis.sourceforge.io/UAC_plug-in",
+      "path": "third_party/uac",
+      "pin": {
+        "tree": "fe836704836080b970d3301f2d9220b900a23680",
+        "upstreamArchiveSha256": "20e3192af5598568887c16d88de59a52c2ce4a26e42c5fb8bee8105dcbbd1760",
+        "initialForkCommit": "1501738b948c3ccd6c058044b4260c2efa1416ac"
+      },
+      "role": "Win32 Unicode installer elevation and handshake",
+      "integration": "FBE fork compiled into the NSIS installer as a plugin",
+      "shipsInPackage": true,
+      "localPatches": "third_party/uac/FBE-REVISION.md",
+      "licenseEvidence": "third_party/uac/License.txt",
+      "windows7": "Installer workflow and real Win7 SP1 package evidence; dedicated broker trace separate",
+      "autoSecurityCoverage": "unrecognized",
+      "advisoryMatches": [],
+      "updateStatus": "Deprecated upstream snapshot"
+    },
+    {
+      "name": "nsis",
+      "component": "NSIS",
+      "kind": "packaging-tool",
+      "version": "3.13",
+      "source": "https://nsis.sourceforge.io/Download",
+      "pin": {
+        "recipe": ".github/workflows/build.yml",
+        "chocolateyVersion": "3.13.0"
+      },
+      "role": "Builds Setup.exe and uninstaller",
+      "integration": "Chocolatey CI pin; v143 product output is packaged",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "licenseEvidence": "NSIS upstream zlib/libpng license and bundled notices",
+      "windows7": "Setups built with this compiler verified in the Windows 7 package smoke",
+      "autoSecurityCoverage": "outside raw OSV inventory",
+      "advisoryMatches": []
+    },
+    {
+      "name": "node",
+      "component": "Node.js",
+      "kind": "development-tool",
+      "version": "22.24.0",
+      "source": "https://nodejs.org/",
+      "pin": {
+        "recipe": ".github/workflows/check-scripts.yml"
+      },
+      "role": "Runs lint and source compatibility tests",
+      "integration": "setup-node",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "licenseEvidence": "MIT and Node.js bundled notices",
+      "windows7": "Host-only",
+      "autoSecurityCoverage": "tool runtime outside the npm lockfile scan",
+      "advisoryMatches": []
+    },
+    {
+      "name": "sljit",
+      "component": "SLJIT",
+      "kind": "static-library",
+      "version": "PCRE2 nested gitlink",
+      "source": "https://github.com/zherczeg/sljit",
+      "path": "third_party/pcre2/deps/sljit",
+      "pin": {
+        "commit": "de0259c7aaf36aa40cba8014f3fad3edde9307f9"
+      },
+      "role": "PCRE2 JIT backend",
+      "integration": "PCRE2 nested submodule",
+      "shipsInPackage": true,
+      "localPatches": "No local submodule changes",
+      "licenseEvidence": "third_party/pcre2/deps/sljit/LICENSE",
+      "windows7": "Regex engine verified in exact Win7 package; separate JIT assurance not inferred",
+      "autoSecurityCoverage": "checked",
+      "advisoryMatches": []
+    }
+  ],
+  "npm": [
+    {
+      "path": "node_modules/@cacheable/memory",
+      "name": "@cacheable/memory",
+      "version": "2.2.0",
+      "source": "https://registry.npmjs.org/@cacheable/memory/-/memory-2.2.0.tgz",
+      "integrity": "sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@cacheable/utils",
+      "name": "@cacheable/utils",
+      "version": "2.5.0",
+      "source": "https://registry.npmjs.org/@cacheable/utils/-/utils-2.5.0.tgz",
+      "integrity": "sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@eslint-community/eslint-utils",
+      "name": "@eslint-community/eslint-utils",
+      "version": "4.10.1",
+      "source": "https://registry.npmjs.org/@eslint-community/eslint-utils/-/eslint-utils-4.10.1.tgz",
+      "integrity": "sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@eslint-community/eslint-utils/node_modules/eslint-visitor-keys",
+      "name": "eslint-visitor-keys",
+      "version": "3.4.3",
+      "source": "https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-3.4.3.tgz",
+      "integrity": "sha512-wpc+LXeiyiisxPlEkUzU6svyS1frIO3Mgxj1fdy7Pm8Ygzguax2N3Fa/D/ag1WqbOprdI+uY6wMUl8/a2G+iag==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@eslint-community/regexpp",
+      "name": "@eslint-community/regexpp",
+      "version": "4.12.2",
+      "source": "https://registry.npmjs.org/@eslint-community/regexpp/-/regexpp-4.12.2.tgz",
+      "integrity": "sha512-EriSTlt5OC9/7SXkRSCAhfSxxoSUgBm33OH+IkwbdpgoqsSsUg7y3uh+IICI/Qg4BBWr3U2i39RpmycbxMq4ew==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@eslint/config-array",
+      "name": "@eslint/config-array",
+      "version": "0.23.7",
+      "source": "https://registry.npmjs.org/@eslint/config-array/-/config-array-0.23.7.tgz",
+      "integrity": "sha512-Ix1tmZjA7/OmE7ROAfORe83hVnqlDzLpZVHFjHQt5mvLm1U03qMexpaxKqFIL362QV32SoPaZqmKQr3tdqFY2w==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@eslint/config-helpers",
+      "name": "@eslint/config-helpers",
+      "version": "0.7.0",
+      "source": "https://registry.npmjs.org/@eslint/config-helpers/-/config-helpers-0.7.0.tgz",
+      "integrity": "sha512-DObd/KKUsU+FaFv4PLxSRenpXfQWmPXXP3pPZ6/K1PCrMu2vQpMDMuQe/BqYeoLcz8ro0bVDF1RxOJgfVEdhUw==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@eslint/core",
+      "name": "@eslint/core",
+      "version": "1.2.1",
+      "source": "https://registry.npmjs.org/@eslint/core/-/core-1.2.1.tgz",
+      "integrity": "sha512-MwcE1P+AZ4C6DWlpin/OmOA54mmIZ/+xZuJiQd4SyB29oAJjN30UW9wkKNptW2ctp4cEsvhlLY/CsQ1uoHDloQ==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@eslint/object-schema",
+      "name": "@eslint/object-schema",
+      "version": "3.0.5",
+      "source": "https://registry.npmjs.org/@eslint/object-schema/-/object-schema-3.0.5.tgz",
+      "integrity": "sha512-vqTaUEgxzm+YDSdElad6PiRoX4t8VGDjCtt05zn4nU810UIx/uNEV7/lZJ6KwFThKZOzOxzXy48da+No7HZaMw==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@eslint/plugin-kit",
+      "name": "@eslint/plugin-kit",
+      "version": "0.7.3",
+      "source": "https://registry.npmjs.org/@eslint/plugin-kit/-/plugin-kit-0.7.3.tgz",
+      "integrity": "sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@humanfs/core",
+      "name": "@humanfs/core",
+      "version": "0.19.2",
+      "source": "https://registry.npmjs.org/@humanfs/core/-/core-0.19.2.tgz",
+      "integrity": "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@humanfs/node",
+      "name": "@humanfs/node",
+      "version": "0.16.8",
+      "source": "https://registry.npmjs.org/@humanfs/node/-/node-0.16.8.tgz",
+      "integrity": "sha512-gE1eQNZ3R++kTzFUpdGlpmy8kDZD/MLyHqDwqjkVQI0JMdI1D51sy1H958PNXYkM2rAac7e5/CnIKZrHtPh3BQ==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@humanfs/types",
+      "name": "@humanfs/types",
+      "version": "0.15.0",
+      "source": "https://registry.npmjs.org/@humanfs/types/-/types-0.15.0.tgz",
+      "integrity": "sha512-ZZ1w0aoQkwuUuC7Yf+7sdeaNfqQiiLcSRbfI08oAxqLtpXQr9AIVX7Ay7HLDuiLYAaFPu8oBYNq/QIi9URHJ3Q==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@humanwhocodes/module-importer",
+      "name": "@humanwhocodes/module-importer",
+      "version": "1.0.1",
+      "source": "https://registry.npmjs.org/@humanwhocodes/module-importer/-/module-importer-1.0.1.tgz",
+      "integrity": "sha512-bxveV4V8v5Yb4ncFTT3rPSgZBOpCkjfK0y4oVVVJwIuDVBRMDXrPyXRL988i5ap9m9bnyEEjWfm5WkBmtffLfA==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@humanwhocodes/retry",
+      "name": "@humanwhocodes/retry",
+      "version": "0.4.3",
+      "source": "https://registry.npmjs.org/@humanwhocodes/retry/-/retry-0.4.3.tgz",
+      "integrity": "sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@isaacs/nonrecursive-glob-match",
+      "name": "@isaacs/nonrecursive-glob-match",
+      "version": "1.1.0",
+      "source": "https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz",
+      "integrity": "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==",
+      "license": "BlueOak-1.0.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@keyv/bigmap",
+      "name": "@keyv/bigmap",
+      "version": "1.3.1",
+      "source": "https://registry.npmjs.org/@keyv/bigmap/-/bigmap-1.3.1.tgz",
+      "integrity": "sha512-WbzE9sdmQtKy8vrNPa9BRnwZh5UF4s1KTmSK0KUVLo3eff5BlQNNWDnFOouNpKfPKDnms9xynJjsMYjMaT/aFQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@keyv/serialize",
+      "name": "@keyv/serialize",
+      "version": "1.1.1",
+      "source": "https://registry.npmjs.org/@keyv/serialize/-/serialize-1.1.1.tgz",
+      "integrity": "sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@types/estree",
+      "name": "@types/estree",
+      "version": "1.0.9",
+      "source": "https://registry.npmjs.org/@types/estree/-/estree-1.0.9.tgz",
+      "integrity": "sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/@types/json-schema",
+      "name": "@types/json-schema",
+      "version": "7.0.15",
+      "source": "https://registry.npmjs.org/@types/json-schema/-/json-schema-7.0.15.tgz",
+      "integrity": "sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/acorn",
+      "name": "acorn",
+      "version": "8.19.2",
+      "source": "https://registry.npmjs.org/acorn/-/acorn-8.19.2.tgz",
+      "integrity": "sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/acorn-jsx",
+      "name": "acorn-jsx",
+      "version": "5.3.2",
+      "source": "https://registry.npmjs.org/acorn-jsx/-/acorn-jsx-5.3.2.tgz",
+      "integrity": "sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/ajv",
+      "name": "ajv",
+      "version": "6.15.0",
+      "source": "https://registry.npmjs.org/ajv/-/ajv-6.15.0.tgz",
+      "integrity": "sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/balanced-match",
+      "name": "balanced-match",
+      "version": "4.0.4",
+      "source": "https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz",
+      "integrity": "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/brace-expansion",
+      "name": "brace-expansion",
+      "version": "5.1.4",
+      "source": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.1.4.tgz",
+      "integrity": "sha512-67xbBmHsLUybwUsV3GakzDq/IcaE7bdwqj3BVasf47RkxthHS8jWUTDVydoODGiIUJbsgqDlII9SAIA83YlfHQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/cacheable",
+      "name": "cacheable",
+      "version": "2.5.0",
+      "source": "https://registry.npmjs.org/cacheable/-/cacheable-2.5.0.tgz",
+      "integrity": "sha512-60cyAOytib/OzBw1JNSoSV/boK1AtHryDIjvVBk7XbN4ugfkM3+Sry7fEjNgPMGgOjuaZPAp8ruZ0Cxafwyq9g==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/cross-spawn",
+      "name": "cross-spawn",
+      "version": "7.1.2",
+      "source": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz",
+      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/debug",
+      "name": "debug",
+      "version": "4.4.3",
+      "source": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz",
+      "integrity": "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/deep-is",
+      "name": "deep-is",
+      "version": "0.1.4",
+      "source": "https://registry.npmjs.org/deep-is/-/deep-is-0.1.4.tgz",
+      "integrity": "sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/escape-string-regexp",
+      "name": "escape-string-regexp",
+      "version": "4.0.0",
+      "source": "https://registry.npmjs.org/escape-string-regexp/-/escape-string-regexp-4.0.0.tgz",
+      "integrity": "sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/eslint",
+      "name": "eslint",
+      "version": "10.17.0",
+      "source": "https://registry.npmjs.org/eslint/-/eslint-10.17.0.tgz",
+      "integrity": "sha512-R1P81bAAOJ6qFbOHejCVcrTNSYJkXGLeCbl5Uv6nCUmJwZ5VhCMp/69aFerVxFLe2hfD14vudMFsI9JeLmoMgQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/eslint-scope",
+      "name": "eslint-scope",
+      "version": "9.1.3",
+      "source": "https://registry.npmjs.org/eslint-scope/-/eslint-scope-9.1.3.tgz",
+      "integrity": "sha512-2xcpwhZm063GTeitwFjQM9AXfCFCNVJVMbvCmNbFs1H+Q8RTx/VkH3HvfvDmDAvg3xiThSTqZ7XcTMsLsHfitQ==",
+      "license": "BSD-2-Clause",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/eslint-visitor-keys",
+      "name": "eslint-visitor-keys",
+      "version": "5.0.1",
+      "source": "https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-5.0.1.tgz",
+      "integrity": "sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA==",
+      "license": "Apache-2.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/espree",
+      "name": "espree",
+      "version": "11.2.0",
+      "source": "https://registry.npmjs.org/espree/-/espree-11.2.0.tgz",
+      "integrity": "sha512-7p3DrVEIopW1B1avAGLuCSh1jubc01H2JHc8B4qqGblmg5gI9yumBgACjWo4JlIc04ufug4xJ3SQI8HkS/Rgzw==",
+      "license": "BSD-2-Clause",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/esquery",
+      "name": "esquery",
+      "version": "1.7.0",
+      "source": "https://registry.npmjs.org/esquery/-/esquery-1.7.0.tgz",
+      "integrity": "sha512-Ap6G0WQwcU/LHsvLwON1fAQX9Zp0A2Y6Y/cJBl9r/JbW90Zyg4/zbG6zzKa2OTALELarYHmKu0GhpM5EO+7T0g==",
+      "license": "BSD-3-Clause",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/estraverse",
+      "name": "estraverse",
+      "version": "5.3.0",
+      "source": "https://registry.npmjs.org/estraverse/-/estraverse-5.3.0.tgz",
+      "integrity": "sha512-MMdARuVEQziNTeJD8DgMqmhwR11BRQ/cBP+pLtYdSTnf3MIO8fFeiINEbX36ZdNlfU/7A9f3gUw49B3oQsvwBA==",
+      "license": "BSD-2-Clause",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/esutils",
+      "name": "esutils",
+      "version": "2.0.3",
+      "source": "https://registry.npmjs.org/esutils/-/esutils-2.0.3.tgz",
+      "integrity": "sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g==",
+      "license": "BSD-2-Clause",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/fast-deep-equal",
+      "name": "fast-deep-equal",
+      "version": "3.1.3",
+      "source": "https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.3.tgz",
+      "integrity": "sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/fast-json-stable-stringify",
+      "name": "fast-json-stable-stringify",
+      "version": "2.1.0",
+      "source": "https://registry.npmjs.org/fast-json-stable-stringify/-/fast-json-stable-stringify-2.1.0.tgz",
+      "integrity": "sha512-lhd/wF+Lk98HZoTCtlVraHtfh5XYijIjalXck7saUtuanSDyLMxnHhSXEDJqHxD7msR8D0uCmqlkwjCV8xvwHw==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/fast-levenshtein",
+      "name": "fast-levenshtein",
+      "version": "2.0.6",
+      "source": "https://registry.npmjs.org/fast-levenshtein/-/fast-levenshtein-2.0.6.tgz",
+      "integrity": "sha512-DCXu6Ifhqcks7TZKY3Hxp3y6qphY5SJZmrWMDrKcERSOXWQdMhU9Ig/PYrzyw/ul9jOIyh0N4M0tbC5hodg8dw==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/file-entry-cache",
+      "name": "file-entry-cache",
+      "version": "11.1.5",
+      "source": "https://registry.npmjs.org/file-entry-cache/-/file-entry-cache-11.1.5.tgz",
+      "integrity": "sha512-+PFTHITI08JIGhnNpGNI8T8inUpgZfk3GNEqfT9R2zZV2iFXg3CvqzSl/uEhs7TSGujYRELEANyDvS8Fj7+S7Q==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/find-up",
+      "name": "find-up",
+      "version": "5.0.0",
+      "source": "https://registry.npmjs.org/find-up/-/find-up-5.0.0.tgz",
+      "integrity": "sha512-78/PXT1wlLLDgTzDs7sjq9hzz0vXD+zn+7wypEe4fXQxCmdmqfGsEPQxmiCSQI3ajFV91bVSsvNtrJRiW6nGng==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/flat-cache",
+      "name": "flat-cache",
+      "version": "6.1.23",
+      "source": "https://registry.npmjs.org/flat-cache/-/flat-cache-6.1.23.tgz",
+      "integrity": "sha512-f++BY9pTk+983xK1FLzlLpmM0i0z+jHmx3QESGkURMXujQZz1k5wzwX6hjnQ8goaD0B+sYnDK1yZ6MTyZfUaqA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/flatted",
+      "name": "flatted",
+      "version": "3.6.1",
+      "source": "https://registry.npmjs.org/flatted/-/flatted-3.6.1.tgz",
+      "integrity": "sha512-y+dSAAo8rcx1/R6Z3XbZkNN2bou7nx+EhemVqSpklBZdLCxJbtCG4WnuGXrDanpFht8umbN0+4BLlf8wtDoLhg==",
+      "license": "ISC",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/glob-parent",
+      "name": "glob-parent",
+      "version": "6.0.2",
+      "source": "https://registry.npmjs.org/glob-parent/-/glob-parent-6.0.2.tgz",
+      "integrity": "sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==",
+      "license": "ISC",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/hashery",
+      "name": "hashery",
+      "version": "1.5.1",
+      "source": "https://registry.npmjs.org/hashery/-/hashery-1.5.1.tgz",
+      "integrity": "sha512-iZyKG96/JwPz1N55vj2Ie2vXbhu440zfUfJvSwEqEbeLluk7NnapfGqa7LH0mOsnDxTF85Mx8/dyR6HfqcbmbQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/hookified",
+      "name": "hookified",
+      "version": "1.15.1",
+      "source": "https://registry.npmjs.org/hookified/-/hookified-1.15.1.tgz",
+      "integrity": "sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/ignore",
+      "name": "ignore",
+      "version": "5.3.2",
+      "source": "https://registry.npmjs.org/ignore/-/ignore-5.3.2.tgz",
+      "integrity": "sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/imurmurhash",
+      "name": "imurmurhash",
+      "version": "0.1.4",
+      "source": "https://registry.npmjs.org/imurmurhash/-/imurmurhash-0.1.4.tgz",
+      "integrity": "sha512-JmXMZ6wuvDmLiHEml9ykzqO6lwFbof0GG4IkcGaENdCRDDmMVnny7s5HsIgHCbaq0w2MyPhDqkhTUgS2LU2PHA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/is-extglob",
+      "name": "is-extglob",
+      "version": "2.1.1",
+      "source": "https://registry.npmjs.org/is-extglob/-/is-extglob-2.1.1.tgz",
+      "integrity": "sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/is-glob",
+      "name": "is-glob",
+      "version": "4.0.3",
+      "source": "https://registry.npmjs.org/is-glob/-/is-glob-4.0.3.tgz",
+      "integrity": "sha512-xelSayHH36ZgE7ZWhli7pW34hNbNl8Ojv5KVmkJD4hBdD3th8Tfk9vYasLM+mXWOZhFkgZfxhLSnrwRr4elSSg==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/isexe",
+      "name": "isexe",
+      "version": "2.0.0",
+      "source": "https://registry.npmjs.org/isexe/-/isexe-2.0.0.tgz",
+      "integrity": "sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==",
+      "license": "ISC",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/json-schema-traverse",
+      "name": "json-schema-traverse",
+      "version": "0.4.1",
+      "source": "https://registry.npmjs.org/json-schema-traverse/-/json-schema-traverse-0.4.1.tgz",
+      "integrity": "sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/json-stable-stringify-without-jsonify",
+      "name": "json-stable-stringify-without-jsonify",
+      "version": "1.0.1",
+      "source": "https://registry.npmjs.org/json-stable-stringify-without-jsonify/-/json-stable-stringify-without-jsonify-1.0.1.tgz",
+      "integrity": "sha512-Bdboy+l7tA3OGW6FjyFHWkP5LuByj1Tk33Ljyq0axyzdk9//JSi2u3fP1QSmd1KNwq6VOKYGlAu87CisVir6Pw==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/keyv",
+      "name": "keyv",
+      "version": "5.6.0",
+      "source": "https://registry.npmjs.org/keyv/-/keyv-5.6.0.tgz",
+      "integrity": "sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/levn",
+      "name": "levn",
+      "version": "0.4.1",
+      "source": "https://registry.npmjs.org/levn/-/levn-0.4.1.tgz",
+      "integrity": "sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/locate-path",
+      "name": "locate-path",
+      "version": "6.0.0",
+      "source": "https://registry.npmjs.org/locate-path/-/locate-path-6.0.0.tgz",
+      "integrity": "sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/minimatch",
+      "name": "minimatch",
+      "version": "11.0.13",
+      "source": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.13.tgz",
+      "integrity": "sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==",
+      "license": "BlueOak-1.0.0",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/ms",
+      "name": "ms",
+      "version": "2.1.3",
+      "source": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+      "integrity": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/natural-compare",
+      "name": "natural-compare",
+      "version": "1.4.0",
+      "source": "https://registry.npmjs.org/natural-compare/-/natural-compare-1.4.0.tgz",
+      "integrity": "sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/optionator",
+      "name": "optionator",
+      "version": "0.9.4",
+      "source": "https://registry.npmjs.org/optionator/-/optionator-0.9.4.tgz",
+      "integrity": "sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/p-limit",
+      "name": "p-limit",
+      "version": "3.1.0",
+      "source": "https://registry.npmjs.org/p-limit/-/p-limit-3.1.0.tgz",
+      "integrity": "sha512-TYOanM3wGwNGsZN2cVTYPArw454xnXj5qmWF1bEoAc4+cU/ol7GVh7odevjp1FNHduHc3KZMcFduxU5Xc6uJRQ==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/p-locate",
+      "name": "p-locate",
+      "version": "5.0.0",
+      "source": "https://registry.npmjs.org/p-locate/-/p-locate-5.0.0.tgz",
+      "integrity": "sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/path-exists",
+      "name": "path-exists",
+      "version": "4.0.0",
+      "source": "https://registry.npmjs.org/path-exists/-/path-exists-4.0.0.tgz",
+      "integrity": "sha512-ak9Qy5Q7jYb2Wwcey5Fpvg2KoAc/ZIhLSLOSBmRmygPsGwkVVt0fZa0qrtMz+m6tJTAHfZQ8FnmB4MG4LWy7/w==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/path-key",
+      "name": "path-key",
+      "version": "3.1.1",
+      "source": "https://registry.npmjs.org/path-key/-/path-key-3.1.1.tgz",
+      "integrity": "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/prelude-ls",
+      "name": "prelude-ls",
+      "version": "1.2.1",
+      "source": "https://registry.npmjs.org/prelude-ls/-/prelude-ls-1.2.1.tgz",
+      "integrity": "sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/punycode",
+      "name": "punycode",
+      "version": "2.3.1",
+      "source": "https://registry.npmjs.org/punycode/-/punycode-2.3.1.tgz",
+      "integrity": "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/qified",
+      "name": "qified",
+      "version": "0.10.1",
+      "source": "https://registry.npmjs.org/qified/-/qified-0.10.1.tgz",
+      "integrity": "sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/qified/node_modules/hookified",
+      "name": "hookified",
+      "version": "2.2.0",
+      "source": "https://registry.npmjs.org/hookified/-/hookified-2.2.0.tgz",
+      "integrity": "sha512-p/LgFzRN5FeoD3DLS6bkUapeye6E4SI6yJs6KetENd18S+FBthqYq2amJUWpt5z0EQwwHemidjY5OqJGEKm5uA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/shebang-command",
+      "name": "shebang-command",
+      "version": "2.0.0",
+      "source": "https://registry.npmjs.org/shebang-command/-/shebang-command-2.0.0.tgz",
+      "integrity": "sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/shebang-regex",
+      "name": "shebang-regex",
+      "version": "3.0.0",
+      "source": "https://registry.npmjs.org/shebang-regex/-/shebang-regex-3.0.0.tgz",
+      "integrity": "sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/type-check",
+      "name": "type-check",
+      "version": "0.4.0",
+      "source": "https://registry.npmjs.org/type-check/-/type-check-0.4.0.tgz",
+      "integrity": "sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/uri-js",
+      "name": "uri-js",
+      "version": "4.4.1",
+      "source": "https://registry.npmjs.org/uri-js/-/uri-js-4.4.1.tgz",
+      "integrity": "sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==",
+      "license": "BSD-2-Clause",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/which",
+      "name": "which",
+      "version": "2.0.2",
+      "source": "https://registry.npmjs.org/which/-/which-2.0.2.tgz",
+      "integrity": "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==",
+      "license": "ISC",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/word-wrap",
+      "name": "word-wrap",
+      "version": "1.2.5",
+      "source": "https://registry.npmjs.org/word-wrap/-/word-wrap-1.2.5.tgz",
+      "integrity": "sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    },
+    {
+      "path": "node_modules/yocto-queue",
+      "name": "yocto-queue",
+      "version": "0.1.0",
+      "source": "https://registry.npmjs.org/yocto-queue/-/yocto-queue-0.1.0.tgz",
+      "integrity": "sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==",
+      "license": "MIT",
+      "role": "JavaScript development dependency",
+      "shipsInPackage": false,
+      "localPatches": null,
+      "windows7": "Host-only",
+      "autoSecurityCoverage": [
+        "checked"
+      ],
+      "advisoryMatches": []
+    }
+  ],
+  "rawUpdateReportSha256": "be675813a4aa0ffa414c7fc57ad7a932fddb63831a9bc061b133157a449d94c7"
+}
