@@ -1020,5 +1020,33 @@
       }
     }
   },
-  "candidateBuildWorkflowStatus": "PASS"
+  "candidateBuildWorkflowStatus": "PASS",
+  "ownerReview": {
+    "status": "READY_FOR_OWNER_REVIEW",
+    "pr": 78,
+    "productRevision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "packageArtifact": 16900127478,
+    "processedChecklistItems": 49,
+    "completedChecklistItems": 48,
+    "technicalException": "Full PVS-Studio baseline BLOCKED, covered by the documented fallback in the acceptance criteria.",
+    "validatedPrHead": "0401f32b56bdff60f7de1104cc1731c3e69bd7b5",
+    "validatedPrRun": 49572674093,
+    "validatedJobs": {
+      "scope / scope": "success",
+      "diagnostic-ubsan-image": "skipped",
+      "diagnostic-runtime": "skipped",
+      "validate": "success",
+      "release-asan": "skipped",
+      "release-docs": "skipped",
+      "release-scripts": "skipped",
+      "release-ubsan": "skipped",
+      "build": "success",
+      "description-paste": "success",
+      "package": "skipped",
+      "community-runtime": "skipped",
+      "manual-full-gate": "skipped",
+      "publish": "skipped"
+    },
+    "publicationState": "Owner approval pending"
+  }
 }
