@@ -77,6 +77,12 @@ foreach ($name in @(
 )) {
     Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction SilentlyContinue
 }
+# VsDevCmd prepends its headers to EXTERNAL_INCLUDE and records pre-init
+# values. Reusing these across target changes can exceed cmd.exe's expansion
+# limit even when PATH itself is short.
+Get-ChildItem Env: |
+    Where-Object { $_.Name -ieq 'EXTERNAL_INCLUDE' -or $_.Name -like '__VSCMD_PREINIT_*' } |
+    ForEach-Object { Remove-Item -LiteralPath ("Env:" + $_.Name) -ErrorAction SilentlyContinue }
 # GitHub-hosted runners can accumulate a PATH longer than cmd.exe can expand
 # while VsDevCmd appends its own tool directories.  Start the batch file from
 # a minimal system PATH; the resulting VS environment is then imported below.
