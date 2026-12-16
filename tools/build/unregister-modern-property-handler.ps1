@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory=$true)]
     [string]$DllPath,
     [string]$InstallationDirectory = "",
     [string]$ExpectedDllSha256 = "",
@@ -28,13 +28,13 @@ function Test-Blank { param([string]$Value) return (-not $Value -or $Value.Trim(
 
 function Write-Status {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Result,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Step,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Code,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Message
     )
 
@@ -59,11 +59,11 @@ function Write-Status {
 
 function Write-EmergencyStatus {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Step,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Code,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Message
     )
 
@@ -154,7 +154,7 @@ function Open-MachineRegistry {
 
 function Get-ComClassRegistryPath {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Clsid
     )
 
@@ -163,7 +163,7 @@ function Get-ComClassRegistryPath {
 
 function Remove-ComClassRegistration {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Clsid
     )
 
@@ -179,7 +179,7 @@ function Remove-ComClassRegistration {
 
 function Test-ComClassRegistrationExists {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Clsid
     )
 
@@ -201,8 +201,8 @@ function Test-ComClassRegistrationExists {
 
 function Test-RegistryDefaultValue {
     param(
-        [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$ExpectedValue
+        [Parameter(Mandatory=$true)][string]$Path,
+        [Parameter(Mandatory=$true)][string]$ExpectedValue
     )
 
     $baseKey = Open-MachineRegistry
@@ -220,8 +220,8 @@ function Test-RegistryDefaultValue {
 
 function Test-ComClassRegistrationOwned {
     param(
-        [Parameter(Mandatory)][string]$Clsid,
-        [Parameter(Mandatory)][string]$ExpectedDllPath
+        [Parameter(Mandatory=$true)][string]$Clsid,
+        [Parameter(Mandatory=$true)][string]$ExpectedDllPath
     )
 
     $baseKey = Open-MachineRegistry
@@ -239,9 +239,9 @@ function Test-ComClassRegistrationOwned {
 
 function Test-ModernRegistrationOwned {
     param(
-        [Parameter(Mandatory)][string]$PropertyHandlerClsid,
-        [Parameter(Mandatory)][string]$ThumbnailProviderClsid,
-        [Parameter(Mandatory)][string]$ExpectedDllPath
+        [Parameter(Mandatory=$true)][string]$PropertyHandlerClsid,
+        [Parameter(Mandatory=$true)][string]$ThumbnailProviderClsid,
+        [Parameter(Mandatory=$true)][string]$ExpectedDllPath
     )
 
     return (Test-RegistryDefaultValue -Path 'SOFTWARE\Microsoft\Windows\CurrentVersion\PropertySystem\PropertyHandlers\.fb2' -ExpectedValue $PropertyHandlerClsid) -and

@@ -2,6 +2,21 @@
 [CmdletBinding()]param()
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+# Windows 7 SP1 includes PowerShell 2.0. Its -File mode can return 0 after a parser error.
+$manifest = Get-Content -Raw -LiteralPath (Join-Path $repo 'packaging/package-manifest.json') | ConvertFrom-Json
+foreach ($relative in $manifest.integration.required | Where-Object { $_ -like 'InstallerTools\*.ps1' }) {
+    $leaf = Split-Path -Leaf $relative
+    $path = Join-Path $repo "tools/build/$leaf"
+    $tokens = $null
+    $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+    if ($errors) { throw "Invalid packaged shell script syntax: $path" }
+    $omittedValue = $ast.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.NamedAttributeArgumentAst] -and $node.ExpressionOmitted
+    }, $true)
+    if ($omittedValue) { throw "PowerShell 2.0 requires an explicit value on $leaf line $($omittedValue.Extent.StartLineNumber)." }
+}
 # The lifecycle deliberately rejects reparse paths, including a linked build tree.
 $work=Join-Path ([IO.Path]::GetTempPath()) ('fbe-shell-lifecycle-'+[Guid]::NewGuid().ToString('N'))
 $null=[IO.Directory]::CreateDirectory($work)
