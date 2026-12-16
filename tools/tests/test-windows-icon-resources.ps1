@@ -144,6 +144,16 @@ if ($BinaryDirectory) {
     }
 }
 if ($Installer) {
+    # NSIS replaces the setup frames in the uninstaller by resource slot.
+    $iconLayouts = foreach ($name in 'Setup-x86.ico', 'Setup-x64.ico', 'Uninstall.ico') {
+        $bytes = [IO.File]::ReadAllBytes((Join-Path $root "packaging/nsis/Installer/icons/$name"))
+        $count = [BitConverter]::ToUInt16($bytes, 4)
+        $entries = for ($index = 0; $index -lt $count; ++$index) {
+            [BitConverter]::ToString($bytes, 6 + 16 * $index, 12)
+        }
+        $entries -join ','
+    }
+    if (@($iconLayouts | Select-Object -Unique).Count -ne 1) { throw 'NSIS icons must share one frame layout.' }
     $setupIcon = if ($Platform -eq 'x64') { 'Setup-x64.ico' } else { 'Setup-x86.ico' }
     Assert-Icon $Installer "packaging/nsis/Installer/icons/$setupIcon" -FirstGroup
 }
