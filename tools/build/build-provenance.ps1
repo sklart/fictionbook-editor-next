@@ -11,12 +11,13 @@ param(
     [string]$ProvenanceDirectory,
     [ValidateSet('None','Address','Undefined')][string]$Sanitizer = 'None',
     [string]$Compiler='MSVC',
-    [string]$CompilerVersion=$env:VCToolsVersion
+    [string]$CompilerVersion=$env:VCToolsVersion,
+    [ValidateSet('Win32','x64')][string]$Platform='Win32'
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$provenanceRoot = if ($ProvenanceDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProvenanceDirectory) } else { Join-Path $repoRoot 'out\build-provenance' }
+$provenanceRoot = if ($ProvenanceDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProvenanceDirectory) } elseif ($Platform -eq 'x64') { Join-Path $repoRoot 'out\x64\build-provenance' } else { Join-Path $repoRoot 'out\build-provenance' }
 $manifestPath = Join-Path $provenanceRoot ("{0}-{1}.json" -f $Kind, $Configuration)
 
 function Get-FileDigest([string]$Path, [string]$Name) {
@@ -52,7 +53,8 @@ if ($Action -eq 'Write') {
     }
     New-Item -ItemType Directory -Force -Path $provenanceRoot | Out-Null
     $commit = (& git -C $repoRoot rev-parse HEAD).Trim()
-    [ordered]@{ schemaVersion=1; kind=$Kind; configuration=$Configuration; platform='Win32'; platformToolset=$PlatformToolset; sanitizer=$Sanitizer; compiler=$Compiler; compilerVersion=$CompilerVersion; gitCommit=$commit; artifacts=$artifacts } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+    if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[a-f0-9]{40}$') { throw 'Cannot determine source revision.' }
+    [ordered]@{ schemaVersion=1; kind=$Kind; configuration=$Configuration; platform=$Platform; platformToolset=$PlatformToolset; sanitizer=$Sanitizer; compiler=$Compiler; compilerVersion=$CompilerVersion; gitCommit=$commit; artifacts=$artifacts } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
     Write-Host "Build provenance written: $manifestPath"
     # This script is invoked from the public verification gate.  Do not end
     # its caller's PowerShell host after writing provenance.
@@ -61,6 +63,14 @@ if ($Action -eq 'Write') {
 
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw "Build provenance is missing: $manifestPath. Run the authoritative full build pipeline." }
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+if ($manifest.platform -ne $Platform) { throw "Provenance platform mismatch: expected $Platform, got $($manifest.platform)." }
+$commit = (& git -C $repoRoot rev-parse HEAD)
+if ($LASTEXITCODE -ne 0 -or $manifest.gitCommit -ne $commit) {
+    throw "Provenance source mismatch: expected $commit, got $($manifest.gitCommit)."
+}
+if ($manifest.configuration -ne $Configuration -or $manifest.kind -ne $Kind) {
+    throw "Provenance kind or configuration does not match $Kind / $Configuration."
+}
 $sanitizerProperty = $manifest.PSObject.Properties['sanitizer']
 $actualSanitizer = if ($null -ne $sanitizerProperty) { [string]$sanitizerProperty.Value } else { 'None' }
 if ($actualSanitizer -ne $Sanitizer) { throw "Provenance sanitizer mismatch: expected $Sanitizer, got $actualSanitizer." }

@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "EditorEngine.h"
 #include "xmlMatchedTagsHighlighter.h"
+#include <limits>
 
 namespace {
 bool IsStructuralDiagnostic(XmlTagMatchState state) {
@@ -52,18 +53,19 @@ void XmlSourceTagHighlighter::FillRange(int indicator, const XmlByteRange& range
 bool XmlSourceTagHighlighter::UpdateHighlight(const XmlTagHighlightOptions& options)
 {
 	if (!_state) return false;
+	const bool matcherDirty = _state->matcherRevision != _state->documentRevision;
+	const auto* matcher = Matcher();
+	if (!matcher) return false;
 	const int caret = static_cast<int>(_pEditView->execute(SCI_GETCURRENTPOS));
 	const bool settingsChanged = _state->cachedHighlightEnabled != options.enabled || _state->cachedHighlightMode != static_cast<int>(options.mode) || _state->cachedHighlightAttributes != options.highlightAttributes;
 	const bool diagnosticsChanged = _state->cachedShowErrors != options.showErrors;
-	const bool matcherDirty = !_state->cachedMatcher || _state->matcherRevision != _state->documentRevision;
 	if (!matcherDirty && !diagnosticsChanged && !settingsChanged && _state->cachedCaret == caret) return _state->cachedMatch;
-	XmlTagMatcher& matcher = Matcher();
-	if (matcherDirty || diagnosticsChanged) RefreshDiagnostics(options, matcher);
+	if (matcherDirty || diagnosticsChanged) RefreshDiagnostics(options, *matcher);
 	ClearCurrentRanges();
 	#ifdef FBE_XML_TAG_HIGHLIGHTER_TEST
 	++_state->testCounters.resultLookupCount;
 	#endif
-	const XmlTagMatchResult result = matcher.ResultAt(static_cast<XmlBytePosition>(caret));
+	const XmlTagMatchResult result = matcher->ResultAt(static_cast<XmlBytePosition>(caret));
 	if (!options.enabled || result.state != XmlTagMatchState::Matched) { _state->cachedCaret = caret; _state->cachedHighlightEnabled = options.enabled; _state->cachedHighlightMode = static_cast<int>(options.mode); _state->cachedHighlightAttributes = options.highlightAttributes; _state->cachedShowErrors = options.showErrors; _state->cachedMatch = false; return false; }
 	const XmlByteRange currentRange = options.mode == XmlTagHighlightMode::FullTag ? result.currentTagRange : result.currentNameRange;
 	const XmlByteRange matchingRange = options.mode == XmlTagHighlightMode::FullTag ? result.matchingTagRange : result.matchingNameRange;
@@ -75,24 +77,37 @@ bool XmlSourceTagHighlighter::UpdateHighlight(const XmlTagHighlightOptions& opti
 	_state->cachedCaret = caret; _state->cachedHighlightEnabled = options.enabled; _state->cachedHighlightMode = static_cast<int>(options.mode); _state->cachedHighlightAttributes = options.highlightAttributes; _state->cachedShowErrors = options.showErrors; _state->cachedMatch = true; return true;
 }
 
-XmlTagMatcher& XmlSourceTagHighlighter::Matcher()
+XmlTagMatcher* XmlSourceTagHighlighter::Matcher()
 {
-	if (!_state->cachedMatcher || _state->matcherRevision != _state->documentRevision) {
-		// SCI_GETTEXT is intentionally behind the modification revision check.
-		// Ordinary caret, scroll and repaint updates use the cached matcher.
-		const std::string documentText = _pEditView->getText();
-		#ifdef FBE_XML_TAG_HIGHLIGHTER_TEST
-		++_state->testCounters.documentReadCount;
-		++_state->testCounters.matcherBuildCount;
-		#endif
+	if (!_state) return nullptr;
+	if (_state->matcherRevision == _state->documentRevision) return _state->cachedMatcher;
+
+	// Indicator ranges and the caret cache use signed 32-bit offsets.
+	const auto length = _pEditView->getCurrentDocLen();
+	if (length < 0 || length >= (std::numeric_limits<int>::max)()) {
+		ClearCurrentRanges();
+		ClearDiagnosticRanges();
 		delete _state->cachedMatcher;
-		_state->cachedMatcher = new XmlTagMatcher(documentText);
+		_state->cachedMatcher = nullptr;
+		_state->cachedMatch = false;
 		_state->matcherRevision = _state->documentRevision;
+		return nullptr;
 	}
-	return *_state->cachedMatcher;
+
+	// Ordinary caret, scroll and repaint updates use the cached matcher.
+	const std::string documentText = _pEditView->getText(length);
+	#ifdef FBE_XML_TAG_HIGHLIGHTER_TEST
+	++_state->testCounters.documentReadCount;
+	++_state->testCounters.matcherBuildCount;
+	#endif
+	auto* matcher = new XmlTagMatcher(documentText);
+	delete _state->cachedMatcher;
+	_state->cachedMatcher = matcher;
+	_state->matcherRevision = _state->documentRevision;
+	return matcher;
 }
 
-void XmlSourceTagHighlighter::RefreshDiagnostics(const XmlTagHighlightOptions& options, XmlTagMatcher& matcher)
+void XmlSourceTagHighlighter::RefreshDiagnostics(const XmlTagHighlightOptions& options, const XmlTagMatcher& matcher)
 {
 	#ifdef FBE_XML_TAG_HIGHLIGHTER_TEST
 	++_state->testCounters.diagnosticRefreshCount;
@@ -109,9 +124,11 @@ void XmlSourceTagHighlighter::RefreshDiagnostics(const XmlTagHighlightOptions& o
 
 bool XmlSourceTagHighlighter::GotoMatchingTag()
 {
-	if (!HasMatchingTag()) return false;
-	const XmlTagMatchResult result = Matcher().ResultAt(static_cast<XmlBytePosition>(_pEditView->execute(SCI_GETCURRENTPOS)));
+	const auto* matcher = Matcher();
+	if (!matcher) return false;
 	const XmlBytePosition caret = static_cast<XmlBytePosition>(_pEditView->execute(SCI_GETCURRENTPOS));
+	const XmlTagMatchResult result = matcher->ResultAt(caret);
+	if (result.state != XmlTagMatchState::Matched) return false;
 	const XmlBytePosition offset = caret > result.currentNameRange.start ? (std::min)(caret - result.currentNameRange.start, result.matchingNameRange.end - result.matchingNameRange.start) : 0;
 	_pEditView->execute(SCI_GOTOPOS, static_cast<WPARAM>(result.matchingNameRange.start + offset));
 	return true;
@@ -119,12 +136,16 @@ bool XmlSourceTagHighlighter::GotoMatchingTag()
 
 bool XmlSourceTagHighlighter::HasMatchingTag()
 {
-	return Matcher().ResultAt(static_cast<XmlBytePosition>(_pEditView->execute(SCI_GETCURRENTPOS))).state == XmlTagMatchState::Matched;
+	const auto* matcher = Matcher();
+	return matcher && matcher->ResultAt(static_cast<XmlBytePosition>(_pEditView->execute(SCI_GETCURRENTPOS))).state == XmlTagMatchState::Matched;
 }
 
 void XmlSourceTagHighlighter::GotoWrongTag()
 {
-	const vector<XmlTagMatchResult>& diagnostics = Matcher().Diagnostics(); if (diagnostics.empty()) return;
+	const auto* matcher = Matcher();
+	if (!matcher) return;
+	const auto& diagnostics = matcher->Diagnostics();
+	if (diagnostics.empty()) return;
 	const XmlBytePosition caret = static_cast<XmlBytePosition>(_pEditView->execute(SCI_GETCURRENTPOS)); XmlBytePosition target = diagnostics[0].currentTagRange.start;
 	for (const XmlTagMatchResult& diagnostic : diagnostics) if (diagnostic.currentTagRange.start > caret) { target = diagnostic.currentTagRange.start; break; }
 	_pEditView->execute(SCI_GOTOPOS, static_cast<WPARAM>(target));

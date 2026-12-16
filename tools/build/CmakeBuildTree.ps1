@@ -12,7 +12,7 @@ param(
     [Parameter(Mandatory)][string]$InstallDirectory,
     [Parameter(Mandatory)][object]$Vs,
     [Parameter(Mandatory)][string]$PlatformToolset,
-    [string]$Platform = 'Win32'
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = 'Stop'

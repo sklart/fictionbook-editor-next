@@ -1,15 +1,16 @@
 <# Fixed quality and relative-performance guard for shipped Hunspell dictionaries. #>
 [CmdletBinding()]
-param([string]$Configuration = 'Release')
+param([string]$Configuration = 'Release', [ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = $OutputEncoding
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$platformPath = if ($Platform -eq 'x64') { 'x64\' } else { '' }
 $corpus = Join-Path $PSScriptRoot 'spellcheck-corpus'
 $baseline = Get-Content -Raw -LiteralPath (Join-Path $corpus 'fixtures\fb2\baseline.json') | ConvertFrom-Json
-& (Join-Path $corpus 'build-hunspell-probe.ps1') -Configuration $Configuration
+& (Join-Path $corpus 'build-hunspell-probe.ps1') -Configuration $Configuration -Platform $Platform
 if ($LASTEXITCODE) { throw 'Cannot build native Hunspell regression probe.' }
-$probe = Join-Path $root 'out\tools\hunspell-probe.exe'
+$probe = Join-Path $root "out\$($platformPath)tools\hunspell-probe.exe"
 function Get-Result([string]$Dictionary, [string[]]$Words) {
     $input = [IO.Path]::GetTempFileName()
     try { [IO.File]::WriteAllLines($input, $Words, [Text.UTF8Encoding]::new($false)); return (& $probe -d $Dictionary --benchmark $input | ConvertFrom-StringData) }
@@ -37,7 +38,7 @@ function Get-Rejected([string]$Dictionary, [string[]]$Words) {
 foreach($property in $baseline.languages.psobject.Properties) {
     $case = $property.Value; [xml]$fb2 = Get-Content -Raw -LiteralPath (Join-Path $corpus "fixtures\fb2\$($case.file)")
     $words = @([regex]::Matches($fb2.FictionBook.body.InnerText, "[\p{L}\p{N}]+(?:['’ʼ-][\p{L}\p{N}]+)*") | ForEach-Object Value)
-    $dictionary = Join-Path $root "out\$Configuration\Dict\$($case.dictionary)"
+    $dictionary = Join-Path $root "out\$platformPath$Configuration\Dict\$($case.dictionary)"
     $result = Get-Result $dictionary $words
     $rejectedWords = Get-Rejected $dictionary $words
     $expectedRejected = @($case.falsePositives) + @($case.knownTypos.psobject.Properties.Name)

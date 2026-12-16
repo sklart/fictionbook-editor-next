@@ -231,9 +231,9 @@ SourceEditorColorRole SourceEditorControl::LexicalColorRole(int style)
 	return SourceEditorColorCount;
 }
 
-void SourceEditorControl::ExpandFold(int& line, bool expand, bool force, int visibleLevels, int level)
+void SourceEditorControl::ExpandFold(Sci_Position& line, bool expand, bool force, int visibleLevels, int level)
 {
-	const int lastChild = static_cast<int>(Send(SCI_GETLASTCHILD, line, level & SC_FOLDLEVELNUMBERMASK));
+	const auto lastChild = Send(SCI_GETLASTCHILD, line, level & SC_FOLDLEVELNUMBERMASK);
 	++line;
 	while(line <= lastChild)
 	{
@@ -252,26 +252,26 @@ void SourceEditorControl::ExpandFold(int& line, bool expand, bool force, int vis
 void SourceEditorControl::FoldAll()
 {
 	Send(SCI_COLOURISE, 0, -1);
-	const int lines = static_cast<int>(Send(SCI_GETLINECOUNT)); bool expanding = true;
-	for(int line = 0; line < lines; ++line) if(Send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG) { expanding = !Send(SCI_GETFOLDEXPANDED, line); break; }
-	for(int line = 0; line < lines; ++line)
+	const auto lines = Send(SCI_GETLINECOUNT); bool expanding = true;
+	for(Sci_Position line = 0; line < lines; ++line) if(Send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG) { expanding = !Send(SCI_GETFOLDEXPANDED, line); break; }
+	for(Sci_Position line = 0; line < lines; ++line)
 	{
 		const int level = static_cast<int>(Send(SCI_GETFOLDLEVEL, line));
 		if((level & SC_FOLDLEVELHEADERFLAG) && SC_FOLDLEVELBASE == (level & SC_FOLDLEVELNUMBERMASK))
 		{
 			if(expanding) { Send(SCI_SETFOLDEXPANDED, line, 1); ExpandFold(line, true, false, 0, level); --line; }
-			else { const int last = static_cast<int>(Send(SCI_GETLASTCHILD, line, -1)); Send(SCI_SETFOLDEXPANDED, line, 0); if(last > line) Send(SCI_HIDELINES, line + 1, last); }
+			else { const auto last = Send(SCI_GETLASTCHILD, line, -1); Send(SCI_SETFOLDEXPANDED, line, 0); if(last > line) Send(SCI_HIDELINES, line + 1, last); }
 		}
 	}
 }
 
 void SourceEditorControl::HandleMarginClick(const SCNotification& notification)
 {
-	const int line = static_cast<int>(Send(SCI_LINEFROMPOSITION, notification.position));
+	const auto line = Send(SCI_LINEFROMPOSITION, notification.position);
 	if((notification.modifiers & SCMOD_SHIFT) && (notification.modifiers & SCMOD_CTRL)) { FoldAll(); return; }
 	const int level = static_cast<int>(Send(SCI_GETFOLDLEVEL, line)); if(!(level & SC_FOLDLEVELHEADERFLAG)) return;
-	if(notification.modifiers & SCMOD_SHIFT) { Send(SCI_SETFOLDEXPANDED, line, 1); int target = line; ExpandFold(target, true, true, 100, level); }
-	else if(notification.modifiers & SCMOD_CTRL) { const bool expanded = Send(SCI_GETFOLDEXPANDED, line) != 0; Send(SCI_SETFOLDEXPANDED, line, !expanded); int target = line; ExpandFold(target, !expanded, true, expanded ? 0 : 100, level); }
+	if(notification.modifiers & SCMOD_SHIFT) { Send(SCI_SETFOLDEXPANDED, line, 1); Sci_Position target = line; ExpandFold(target, true, true, 100, level); }
+	else if(notification.modifiers & SCMOD_CTRL) { const bool expanded = Send(SCI_GETFOLDEXPANDED, line) != 0; Send(SCI_SETFOLDEXPANDED, line, !expanded); Sci_Position target = line; ExpandFold(target, !expanded, true, expanded ? 0 : 100, level); }
 	else Send(SCI_TOGGLEFOLD, line);
 }
 
@@ -285,7 +285,7 @@ void SourceEditorControl::HandleModified(const SCNotification& notification)
 	}
 	else if((notification.foldLevelPrev & SC_FOLDLEVELHEADERFLAG) && !Send(SCI_GETFOLDEXPANDED, notification.line))
 	{
-		int line = notification.line;
+		Sci_Position line = notification.line;
 		ExpandFold(line, true, false, 0, notification.foldLevelPrev);
 	}
 }

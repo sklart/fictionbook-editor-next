@@ -72,6 +72,7 @@ if ($VerifyNormalizationRollback -and !$CompareNormalizationModes) {
     throw 'VerifyNormalizationRollback requires CompareNormalizationModes'
 }
 . (Join-Path $PSScriptRoot '../tests/RuntimeTestIsolation.ps1')
+. (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
 if ($TracyCliDirectory) {
     if ($CandidateExe) { throw 'Capture one diagnostic executable at a time.' }
     $TracyCliDirectory = (Resolve-Path -LiteralPath $TracyCliDirectory).Path
@@ -98,6 +99,16 @@ $variables = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TRACE',
     'FBE_PHASE_D_RECOVERY_ONLY','FBE_PHASE_D_REUSE_PASTE_CARET')
 $original = @{}
 foreach ($name in $variables) { $original[$name] = [Environment]::GetEnvironmentVariable($name) }
+
+$addressSpaceImageTypes = @{}
+function Get-AddressSpaceSample($Process) {
+    $path = $Process.MainModule.FileName
+    if (!$path) { return }
+    if (!$addressSpaceImageTypes.ContainsKey($path)) {
+        $addressSpaceImageTypes[$path] = (Get-FbePeMetrics -Path $path).machine -eq '0x014c'
+    }
+    [FbeLargeTextWindow]::ScanAddressSpace($Process.Handle, $addressSpaceImageTypes[$path])
+}
 
 if (-not ('FbeLargeTextWindow' -as [type])) {
     Add-Type -TypeDefinition @'
@@ -126,10 +137,26 @@ public static class FbeLargeTextWindow {
     [DllImport("kernel32.dll")] static extern UIntPtr VirtualQueryEx(IntPtr process, IntPtr address,
         out MemoryRegion region, UIntPtr size);
 
-    public static long[] ScanWin32AddressSpace(IntPtr process) {
+    [StructLayout(LayoutKind.Sequential)] struct SystemInfo {
+        public ushort ProcessorArchitecture, Reserved;
+        public uint PageSize;
+        public IntPtr MinimumApplicationAddress, MaximumApplicationAddress;
+        public UIntPtr ActiveProcessorMask;
+        public uint NumberOfProcessors, ProcessorType, AllocationGranularity;
+        public ushort ProcessorLevel, ProcessorRevision;
+    }
+    [DllImport("kernel32.dll")] static extern void GetNativeSystemInfo(out SystemInfo info);
+
+    public static long[] ScanAddressSpace(IntPtr process, bool x86Image) {
         if (IntPtr.Size != 8) return null;
+        // The PE header is authoritative for x86 on emulated hosts. The caller
+        // selects the executable before starting the process.
         var size = new UIntPtr((uint)Marshal.SizeOf(typeof(MemoryRegion)));
-        const long limit = 0x100000000;
+        SystemInfo system;
+        GetNativeSystemInfo(out system);
+        long limit = x86Image
+            ? 0x100000000L
+            : system.MaximumApplicationAddress.ToInt64() + 1;
         long cursor = 0, free = 0, largestFree = 0;
         while (cursor < limit) {
             MemoryRegion region;
@@ -230,7 +257,7 @@ function Assert-LargeTextLoadMemory($Process, $Trace, [string]$Report) {
                     peakWorkingSet = $Process.PeakWorkingSet64
                     virtualBytes = $Process.VirtualMemorySize64
                 }
-                $space = [FbeLargeTextWindow]::ScanWin32AddressSpace($Process.Handle)
+                $space = Get-AddressSpaceSample $Process
                 if ($space) {
                     $memory.freeAddressBytes = $space[0]
                     $memory.largestFreeRegionBytes = $space[1]
@@ -317,7 +344,7 @@ function Measure-LargeTextOpen {
                     $Process.Refresh()
                     $result.open_stable_private_bytes = $Process.PrivateMemorySize64
                     $result.open_stable_working_set_bytes = $Process.WorkingSet64
-                    $space = [FbeLargeTextWindow]::ScanWin32AddressSpace($Process.Handle)
+                    $space = Get-AddressSpaceSample $Process
                     if ($space) {
                         $result.open_stable_free_address_bytes = $space[0]
                         $result.open_stable_largest_free_region_bytes = $space[1]

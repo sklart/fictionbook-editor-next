@@ -109,8 +109,8 @@ inline std::string SourceSelectionBytes(HWND window)
     const auto end = ::SendMessageW(window, SCI_GETSELECTIONEND, 0, 0);
     if (start < 0 || end < start || end - start > 64 * 1024 * 1024) CheckError(E_OUTOFMEMORY);
     std::string bytes(static_cast<size_t>(end - start) + 1, '\0');
-    Sci_TextRange range = { { static_cast<Sci_PositionCR>(start), static_cast<Sci_PositionCR>(end) }, &bytes[0] };
-    ::SendMessageW(window, SCI_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&range));
+    Sci_TextRangeFull range = { { static_cast<Sci_Position>(start), static_cast<Sci_Position>(end) }, bytes.data() };
+    ::SendMessageW(window, SCI_GETTEXTRANGEFULL, 0, reinterpret_cast<LPARAM>(&range));
     bytes.resize(static_cast<size_t>(end - start));
     return bytes;
 }

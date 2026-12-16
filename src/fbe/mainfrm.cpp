@@ -1418,8 +1418,8 @@ static const struct Fb2FileCommandImage {
 
 static HANDLE CommandToolbarPalette()
 {
-	if(ThemeManager::IsHighContrast()) return reinterpret_cast<HANDLE>(3);
-	return reinterpret_cast<HANDLE>(ThemeManager::IsDark() ? 2 : 1);
+	if(ThemeManager::IsHighContrast()) return LongToHandle(3);
+	return LongToHandle(ThemeManager::IsDark() ? 2 : 1);
 }
 
 static HBITMAP CreateFb2FileCommandBitmap(HICON icon, int size, bool menu, UINT toolbarResource = 0)
@@ -2592,9 +2592,9 @@ BOOL CMainFrame::OnIdle()
 		bool fCanCC = m_source.SendMessage(SCI_GETSELECTIONSTART) != m_source.SendMessage(SCI_GETSELECTIONEND);
 		UIEnable(ID_EDIT_COPY, fCanCC);
 		UIEnable(ID_EDIT_CUT, fCanCC);
-		UIEnable(ID_EDIT_PASTE, m_source.SendMessage(SCI_CANPASTE));
-		UIEnable(ID_EDIT_PASTE_TEXT, m_source.SendMessage(SCI_CANPASTE));
-		UIEnable(ID_EDIT_PASTE2, m_source.SendMessage(SCI_CANPASTE));
+		UIEnable(ID_EDIT_PASTE, m_source.SendMessage(SCI_CANPASTE) != 0);
+		UIEnable(ID_EDIT_PASTE_TEXT, m_source.SendMessage(SCI_CANPASTE) != 0);
+		UIEnable(ID_EDIT_PASTE2, m_source.SendMessage(SCI_CANPASTE) != 0);
 
 		UIEnable(ID_GOTO_WRONGTAG, true);
 
@@ -6079,9 +6079,9 @@ private:
 
 // Scintilla positions are UTF-8 byte offsets.  Advance only through Scintilla
 // so a zero-length regexp match can never split a multi-byte code point.
-static int ScintillaPositionAfter(CWindow source, int position)
+static LRESULT ScintillaPositionAfter(CWindow source, LRESULT position)
 {
-  return static_cast<int>(source.SendMessage(SCI_POSITIONAFTER, position));
+  return source.SendMessage(SCI_POSITIONAFTER, position);
 }
 
 static int ScintillaPositionBefore(CWindow source, int position)
@@ -6100,15 +6100,15 @@ static bool PrepareScintillaRegexReplaceTarget(CWindow source, const CString& se
     return false;
 
   source.SendMessage(SCI_TARGETFROMSELECTION);
-  const int targetStart = source.SendMessage(SCI_GETTARGETSTART);
-  const int targetEnd = source.SendMessage(SCI_GETTARGETEND);
+  const auto targetStart = source.SendMessage(SCI_GETTARGETSTART);
+  const auto targetEnd = source.SendMessage(SCI_GETTARGETEND);
   if (targetStart == targetEnd) {
     const auto line = source.SendMessage(SCI_LINEFROMPOSITION, targetStart);
     source.SendMessage(SCI_SETTARGETEND, source.SendMessage(SCI_GETLINEENDPOSITION, line));
   }
   source.SendMessage(SCI_SETSEARCHFLAGS,BuildScintillaSearchFlags(findFlags, true),0);
   source.SendMessage(SCI_SETSTATUS, SC_STATUS_OK);
-  const int matchPos = source.SendMessage(SCI_SEARCHINTARGET,patlen,(LPARAM)pattern.get());
+  const auto matchPos = source.SendMessage(SCI_SEARCHINTARGET,patlen,(LPARAM)pattern.get());
   const bool readyToReplace = matchPos == targetStart &&
     source.SendMessage(SCI_GETTARGETEND) == targetEnd;
   return readyToReplace;
@@ -6294,7 +6294,7 @@ public:
 
     const int flags = BuildScintillaSearchFlags(m_view->m_fo.flags, m_view->IsXmlRegexp());
     m_source.SendMessage(SCI_SETSEARCHFLAGS, flags, 0);
-    int end = m_source.SendMessage(SCI_GETLENGTH);
+    auto end = m_source.SendMessage(SCI_GETLENGTH);
     m_source.SendMessage(SCI_SETTARGETSTART, 0);
     m_source.SendMessage(SCI_SETTARGETEND, end);
 
@@ -6312,7 +6312,7 @@ public:
       return;
 
     m_source.SendMessage(SCI_SETSTATUS, SC_STATUS_OK);
-    int pos = m_source.SendMessage(SCI_SEARCHINTARGET, patlen, (LPARAM)pattern.get());
+    auto pos = m_source.SendMessage(SCI_SEARCHINTARGET, patlen, (LPARAM)pattern.get());
     if (m_view->IsXmlRegexp() && m_view->ReportScintillaRegexError(m_source))
     {
       return;
@@ -6320,20 +6320,21 @@ public:
 
     int num_repl = 0;
     if (pos != -1 && pos <= end) {
-      int last_match = pos;
+      auto last_match = pos;
       m_source.SendMessage(SCI_BEGINUNDOACTION);
       while (pos != -1) {
-        const int matchlen = m_source.SendMessage(SCI_GETTARGETEND) - m_source.SendMessage(SCI_GETTARGETSTART);
-        int rlen = matchlen;
+        const auto matchlen = m_source.SendMessage(SCI_GETTARGETEND) - m_source.SendMessage(SCI_GETTARGETSTART);
+        auto rlen = matchlen;
         if (matchlen != 0 || replen != 0) {
           if (m_view->IsXmlRegexp())
             rlen = m_source.SendMessage(SCI_REPLACETARGETRE, replen, (LPARAM)replacement.get());
           else
-            m_source.SendMessage(SCI_REPLACETARGET, replen, (LPARAM)replacement.get());
-          ++num_repl;
+            rlen = m_source.SendMessage(SCI_REPLACETARGET, replen, (LPARAM)replacement.get());
+          if (rlen < 0) break;
+          if (num_repl < INT_MAX) ++num_repl;
         }
         end += rlen - matchlen;
-        const int resume = matchlen == 0 ? static_cast<int>(m_source.SendMessage(SCI_GETTARGETEND)) : pos + rlen;
+        const auto resume = matchlen == 0 ? m_source.SendMessage(SCI_GETTARGETEND) : pos + rlen;
         last_match = matchlen == 0 ? ScintillaPositionAfter(m_source, resume) : resume;
         if (last_match > end || (matchlen == 0 && last_match == resume) ||
             (!m_view->IsXmlRegexp() && last_match == end))
@@ -7288,7 +7289,7 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
     if (command == ID_PROFILE_OPEN_FOLDER) {
         const auto result = reinterpret_cast<INT_PTR>(::ShellExecuteW(m_hWnd, L"open",
             DeploymentContext::SettingsDirectory().c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-        if (result <= 32) showError(HRESULT_FROM_WIN32(result));
+        if (result <= 32) showError(HRESULT_FROM_WIN32(static_cast<DWORD>(result)));
         return 0;
     }
     if (m_automation_controller_token || !FbeScripts::ExecutionContexts().empty()) return 0;
@@ -8669,12 +8670,12 @@ void CMainFrame::ShowFb2Autocomplete(int character)
 		std::size_t Length() const { return static_cast<std::size_t>(::SendMessage(m_source, SCI_GETLENGTH, 0, 0)); }
 		void Read(std::size_t position, std::size_t length, std::string& text) const
 		{
-			text.assign(length, '\0');
-			Sci_TextRange range = {};
+			text.assign(length + 1, '\0');
+			Sci_TextRangeFull range = {};
 			range.chrg.cpMin = static_cast<sptr_t>(position);
 			range.chrg.cpMax = static_cast<sptr_t>(position + length);
 			range.lpstrText = &text[0];
-			::SendMessage(m_source, SCI_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&range));
+			::SendMessage(m_source, SCI_GETTEXTRANGEFULL, 0, reinterpret_cast<LPARAM>(&range));
 			text.resize(strlen(text.c_str()));
 		}
 	private:
@@ -8718,11 +8719,12 @@ void CMainFrame::GoToSelectedTreeItem()
 void CMainFrame::SciCollapse(int level2Collapse, bool mode)
 {
 	m_source.SendMessage(SCI_COLOURISE, 0, -1);
-	int maxLine = m_source.SendMessage(SCI_GETLINECOUNT);
+	const auto maxLine = m_source.SendMessage(SCI_GETLINECOUNT);
 
-	for (int line = 0; line < maxLine; line++)
+	for (Sci_Position line = 0; line < maxLine; ++line)
 	{
-		int level = m_source.SendMessage(SCI_GETFOLDLEVEL, line);
+		const auto foldLevel = m_source.SendMessage(SCI_GETFOLDLEVEL, line);
+		int level = static_cast<int>(foldLevel);
 		if (level & SC_FOLDLEVELHEADERFLAG)
 		{
 			level -= SC_FOLDLEVELBASE;
@@ -9606,11 +9608,11 @@ public:
 	void Read(std::size_t position, std::size_t length, std::string& text) const
 	{
 		text.assign(length + 1, '\0');
-		Sci_TextRange range = {};
+		Sci_TextRangeFull range = {};
 		range.chrg.cpMin = static_cast<sptr_t>(position);
 		range.chrg.cpMax = static_cast<sptr_t>(position + length);
 		range.lpstrText = &text[0];
-		::SendMessage(m_source, SCI_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&range));
+		::SendMessage(m_source, SCI_GETTEXTRANGEFULL, 0, reinterpret_cast<LPARAM>(&range));
 		text.resize(strlen(text.c_str()));
 	}
 private:
@@ -9643,9 +9645,9 @@ int SourceSelectionWordCount(HWND source, int start, int end)
 {
 	if(start >= end) return 0;
 	std::vector<char> text(static_cast<std::size_t>(end - start) + 1, '\0');
-	Sci_TextRange range = {};
+	Sci_TextRangeFull range = {};
 	range.chrg.cpMin = start; range.chrg.cpMax = end; range.lpstrText = &text[0];
-	::SendMessage(source, SCI_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&range));
+	::SendMessage(source, SCI_GETTEXTRANGEFULL, 0, reinterpret_cast<LPARAM>(&range));
 	const sptr_t length = static_cast<sptr_t>(strlen(text.data()));
 	return FBEStatusBar::CountUtf8Words(std::string(text.data(), static_cast<std::size_t>(length)));
 }
@@ -9887,29 +9889,32 @@ void CMainFrame::UpdateStatusBar()
 		encoding = m_doc->m_encoding;
 	if (m_editor_view_state.Current() == SOURCE)
 	{
-		const int caret = m_source.SendMessage(SCI_GETCURRENTPOS);
-		const int line = m_source.SendMessage(SCI_LINEFROMPOSITION, caret);
-		const int lineStart = m_source.SendMessage(SCI_POSITIONFROMLINE, line);
-		const int column = m_source.SendMessage(SCI_COUNTCHARACTERS, lineStart, caret);
+		// Translated status formats take int arguments.
+		const auto documentLength = m_source.SendMessage(SCI_GETLENGTH);
+		if (documentLength < 0 || documentLength >= INT_MAX) return;
+		const int caret = static_cast<int>(m_source.SendMessage(SCI_GETCURRENTPOS));
+		const int line = static_cast<int>(m_source.SendMessage(SCI_LINEFROMPOSITION, caret));
+		const int lineStart = static_cast<int>(m_source.SendMessage(SCI_POSITIONFROMLINE, line));
+		const int column = static_cast<int>(m_source.SendMessage(SCI_COUNTCHARACTERS, lineStart, caret));
 		wchar_t positionFormat[MAX_LOAD_STRING + 1] = {};
 		FbeLoadString(_Module.GetResourceInstance(), IDS_STATUS_POSITION, positionFormat, MAX_LOAD_STRING);
-		position.Format(positionFormat, line + 1, m_source.SendMessage(SCI_GETLINECOUNT), column + 1);
+		position.Format(positionFormat, line + 1, static_cast<int>(m_source.SendMessage(SCI_GETLINECOUNT)), column + 1);
 		SetStatusContext(SourceBreadcrumb(m_source.m_hWnd, caret));
-		const int selectionStart = m_source.SendMessage(SCI_GETSELECTIONSTART);
-		const int selectionEnd = m_source.SendMessage(SCI_GETSELECTIONEND);
+		const int selectionStart = static_cast<int>(m_source.SendMessage(SCI_GETSELECTIONSTART));
+		const int selectionEnd = static_cast<int>(m_source.SendMessage(SCI_GETSELECTIONEND));
 		if (selectionStart != selectionEnd)
 		{
 			wchar_t selectionFormat[MAX_LOAD_STRING + 1] = {};
 			FbeLoadString(_Module.GetResourceInstance(), IDS_STATUS_SELECTION, selectionFormat, MAX_LOAD_STRING);
-			const int selectedChars = m_source.SendMessage(SCI_COUNTCHARACTERS, selectionStart, selectionEnd);
-			const int startLine = m_source.SendMessage(SCI_LINEFROMPOSITION, selectionStart);
-			const int endLine = m_source.SendMessage(SCI_LINEFROMPOSITION, selectionEnd);
+			const int selectedChars = static_cast<int>(m_source.SendMessage(SCI_COUNTCHARACTERS, selectionStart, selectionEnd));
+			const int startLine = static_cast<int>(m_source.SendMessage(SCI_LINEFROMPOSITION, selectionStart));
+			const int endLine = static_cast<int>(m_source.SendMessage(SCI_LINEFROMPOSITION, selectionEnd));
 			const bool endAtLineStart = selectionEnd == m_source.SendMessage(SCI_POSITIONFROMLINE, endLine);
 			const int selectedLines = FBEStatusBar::SelectionLineCount(startLine, endLine, endAtLineStart);
 			selection.Format(selectionFormat, selectedChars, SourceSelectionWordCount(m_source.m_hWnd, selectionStart, selectionEnd), selectedLines);
 		}
 		int inspectedPosition = selectionStart != selectionEnd ? selectionStart :
-			(caret > 0 ? m_source.SendMessage(SCI_POSITIONBEFORE, caret) : -1);
+			(caret > 0 ? static_cast<int>(m_source.SendMessage(SCI_POSITIONBEFORE, caret)) : -1);
 		if (inspectedPosition >= 0 && inspectedPosition < m_source.SendMessage(SCI_GETLENGTH))
 		{
 			char bytes[5] = {};

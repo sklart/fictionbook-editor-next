@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include <limits>
 #include "../common/diagnostics/TraceZone.h"
 #include "../common/diagnostics/CoverageLambda.h"
 #include "../version.h"
@@ -256,10 +257,13 @@ Doc* FB::Doc::m_active_doc;
 bool FB::Doc::m_fast_mode;
 
 Doc   *Doc::LocateDocument(const wchar_t *id) {
-  unsigned long    lv;
-  if (swscanf(id,L"%lu",&lv)!=1)
-    return NULL;
-  return m_active_docs.Lookup((Doc*)lv);
+  if (!id || *id < L'0' || *id > L'9')
+    return nullptr;
+  wchar_t* end = nullptr;
+  const auto value = wcstoull(id, &end, 10);
+  if (*end || value >= (std::numeric_limits<ULONG_PTR>::max)())
+    return nullptr;
+  return m_active_docs.Lookup(reinterpret_cast<Doc*>(static_cast<ULONG_PTR>(value)));
 }
 
 // initialize a new Doc
@@ -3714,7 +3718,12 @@ bool  Doc::SetXMLAndValidate(HWND sci,bool fValidateOnly,int& errline,int& errco
     if(sourceOverride != NULL) {
       ustr.Attach(::SysAllocString(sourceOverride));
     } else {
-      int textlen=::SendMessage(sci, SCI_GETLENGTH, 0, 0);
+      const auto length = ::SendMessage(sci, SCI_GETLENGTH, 0, 0);
+      if (length < 0 || length >= INT_MAX) {
+        U::ReportError(HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW));
+        return false;
+      }
+      const auto textlen = static_cast<int>(length);
       std::vector<char> buffer;
       try {
         buffer.resize(textlen + 1);
@@ -3878,12 +3887,15 @@ long Doc::GetSavedPos(bstr_t &xml, bool deleteMarker)
 	{
 		return 0;
 	}
-	int pos = wpos - (wchar_t*)xml;
+	const auto offset = wpos - static_cast<const wchar_t*>(xml);
+	if (offset > INT_MAX || searchString.length() > static_cast<unsigned>(INT_MAX) - offset)
+		return 0;
+	const auto pos = static_cast<int>(offset);
 
 	if(deleteMarker)
 	{
 		CStringW cleaned((const wchar_t*)xml);
-		cleaned.Delete(pos, searchString.length());
+		cleaned.Delete(pos, static_cast<int>(searchString.length()));
 		xml = static_cast<const wchar_t*>(cleaned);
 	}
 	return pos;

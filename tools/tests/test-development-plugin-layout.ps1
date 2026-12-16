@@ -1,6 +1,7 @@
 <# Verifies that the authoritative development output mirrors the packaged plugin layout. #>
 [CmdletBinding()]
 param(
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [string]$Configuration = 'Release',
     [string]$OutputDirectory,
     [string]$BatchOutputDirectory
@@ -8,7 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repoRoot "out\$Configuration" }
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repoRoot $(if ($Platform -eq "x64") { "out\x64\$Configuration" } else { "out\$Configuration" }) }
 $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $BatchOutputDirectory = if ($BatchOutputDirectory) {
     $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BatchOutputDirectory)

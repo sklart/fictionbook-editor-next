@@ -20,12 +20,15 @@ if ($sourceEditor -notmatch 'SCI_SETMODEVENTMASK\s*,\s*SC_MOD_CHANGEFOLD\s*\|\s*
 if ($sourceEditor -notmatch 'if\s*\(notification\.modificationType\s*&\s*\(SC_MOD_INSERTTEXT\s*\|\s*SC_MOD_DELETETEXT\)\)\s*m_tagMatchState\.Invalidate\(\)') {
     throw 'Only text modifications may invalidate the XML cache.'
 }
-$matcherMethod = [regex]::Match($adapter, 'XmlTagMatcher&\s+XmlSourceTagHighlighter::Matcher\s*\(\)\s*\{(?<body>.*?)\n\}', [Text.RegularExpressions.RegexOptions]::Singleline)
-if (-not $matcherMethod.Success -or $matcherMethod.Groups['body'].Value -notmatch 'matcherRevision\s*!=\s*_state->documentRevision') {
+$matcherMethod = [regex]::Match($adapter, 'XmlTagMatcher\*\s+XmlSourceTagHighlighter::Matcher\s*\(\)\s*\{(?<body>.*?)\n\}', [Text.RegularExpressions.RegexOptions]::Singleline)
+if (-not $matcherMethod.Success -or $matcherMethod.Groups['body'].Value -notmatch 'matcherRevision\s*==\s*_state->documentRevision\)\s*return\s+_state->cachedMatcher') {
     throw 'Matcher must read the document only after a revision change.'
 }
-if ($matcherMethod.Groups['body'].Value -notmatch 'getText\s*\(\)') {
+if ($matcherMethod.Groups['body'].Value -notmatch 'getText\s*\(length\)') {
     throw 'Matcher must own the only adapter full-document read.'
+}
+if ($matcherMethod.Groups['body'].Value -notmatch 'length\s*>=\s*\(std::numeric_limits<int>::max\)\(\)') {
+    throw 'Matcher must reject document lengths outside the indicator range before reading text.'
 }
 $updateMethod = [regex]::Match($adapter, 'bool\s+XmlSourceTagHighlighter::UpdateHighlight\s*\([^)]*\)\s*\{(?<body>.*?)\n\}', [Text.RegularExpressions.RegexOptions]::Singleline)
 if (-not $updateMethod.Success) { throw 'UpdateHighlight implementation was not found.' }

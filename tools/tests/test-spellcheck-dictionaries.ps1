@@ -5,7 +5,8 @@
 
 [CmdletBinding()]
 param(
-    [string]$Configuration = "Release"
+    [string]$Configuration = "Release",
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,7 +14,8 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "..\build\ThirdPartySources.ps1")
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-$outputDir = Join-Path $repoRoot "out\$Configuration"
+$platformPath = if ($Platform -eq 'x64') { 'x64\' } else { '' }
+$outputDir = Join-Path $repoRoot "out\$platformPath$Configuration"
 $dictDir = Join-Path $outputDir "dict"
 $utf8 = New-Object System.Text.UTF8Encoding($false, $true)
 
@@ -217,8 +219,8 @@ if ($helperCalls -lt 3) {
     throw (Format-ThirdPartyText "0J7QttC40LTQsNC70L7RgdGMINC60LDQuiDQvNC40L3QuNC80YPQvCAzINCy0YvQt9C+0LLQsCDQvtC/0YDQtdC00LXQu9C10L3QuNGPINC60L7QtNC+0LLQvtC5INGB0YLRgNCw0L3QuNGG0Ysg0YHQu9C+0LLQsNGA0Y8sINC90LDQudC00LXQvdC+OiB7MH0u" $helperCalls)
 }
 
-& (Join-Path $repoRoot "tools\build\Import-VsDevEnvironment.ps1") -Arch x86 -HostArch x64
-$testDir = Join-Path $repoRoot "out\tests"
+& (Join-Path $repoRoot "tools\build\Import-VsDevEnvironment.ps1") -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64
+$testDir = Join-Path $repoRoot "out\$($platformPath)tests"
 New-Item -ItemType Directory -Path $testDir -Force | Out-Null
 $smokeExe = Join-Path $testDir "spellcheck-dictionary-smoke.exe"
 & cl.exe /nologo /EHsc /std:c++17 /DUNICODE /D_UNICODE /MT `
@@ -235,7 +237,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     "/Fo$testDir\\" `
     (Join-Path $PSScriptRoot "spellcheck-dictionary-smoke.cpp") `
     (Join-Path $testDir "spellcheck-splitter.obj") `
-    (Join-Path $repoRoot "build\hunspell\lib\$Configuration\libhunspell.lib") `
+    (Join-Path $repoRoot "build\hunspell\lib\$platformPath$Configuration\libhunspell.lib") `
     /link "/OUT:$smokeExe"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')

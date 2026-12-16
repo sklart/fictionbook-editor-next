@@ -1318,7 +1318,7 @@
                     m_catalogThemes[catalogRow].family == ComplexTheme && m_catalogThemes[catalogRow].kind == DualTheme;
                 auto* variant = EditableComplexVariant();
                 if(!variant || !variant->interfaceColors) {
-                    ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(2));
+                    ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(2));
                     return CloseManager(IDCANCEL);
                 }
                 const bool highContrast = ThemeManager::IsHighContrast();
@@ -1521,7 +1521,7 @@
             const auto draft = std::find_if(m_page.m_complexThemes.cbegin(), m_page.m_complexThemes.cend(),
                 [](const ComplexThemes::Theme& theme) { return theme.id == L"import-test"; });
             if(draft == m_page.m_complexThemes.cend()) {
-                ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(2));
+                ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(2));
                 return CloseManager(IDCANCEL);
             }
             SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(draft - m_page.m_complexThemes.cbegin()));

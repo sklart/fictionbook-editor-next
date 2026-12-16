@@ -190,7 +190,7 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc, 
 		if(!nonInteractive && FbePluginSettings::RuntimeDialogProbeRequested()) {
 			CHtmlExportOptionsDialog options;
 			options.LoadSettings();
-			if(options.Open((HWND)hWnd) != IDOK) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+			if(options.Open(static_cast<HWND>(LongToHandle(hWnd))) != IDOK) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
 			return S_OK;
 		}
 		// * construct doc pointer
@@ -269,7 +269,7 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc, 
 			HRESULT eventHr = CComObject<CHtmlFileDialogEvents>::CreateInstance(&rawEvents);
 			if (FAILED(eventHr) || !rawEvents) return FAILED(eventHr) ? eventHr : E_FAIL;
 			rawEvents->AddRef();
-			rawEvents->owner = (HWND)hWnd;
+			rawEvents->owner = static_cast<HWND>(LongToHandle(hWnd));
 			rawEvents->options = &options;
 			CComPtr<IFileDialogEvents> events;
 			eventHr = rawEvents->QueryInterface(IID_PPV_ARGS(&events));
@@ -289,7 +289,7 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc, 
 				return customize->AddPushButton(CHtmlFileDialogEvents::SettingsButtonId,
 					button);
 			};
-			const ModernFileDialog::Result result = ModernFileDialog::Show((HWND)hWnd, request);
+			const ModernFileDialog::Result result = ModernFileDialog::Show(static_cast<HWND>(LongToHandle(hWnd)), request);
 			if (result.outcome == ModernFileDialog::Outcome::Cancelled) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
 			if (result.outcome == ModernFileDialog::Outcome::Failed) {
 				FbeDiagnostic::HResult(L"file-dialog", L"FD203", result.error, L"Export HTML save dialog");

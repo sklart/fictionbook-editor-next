@@ -76,7 +76,7 @@ private:
 	bool m_allowEditMenu = true;
 	void ApplyStyles(const SourceEditorConfig& config);
 	void DefineMarker(int marker, int markerType, COLORREF fore, COLORREF back);
-	void ExpandFold(int& line, bool expand, bool force = false, int visibleLevels = 0, int level = -1);
+	void ExpandFold(Sci_Position& line, bool expand, bool force = false, int visibleLevels = 0, int level = -1);
 	static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 	void ShowContextMenu(LPARAM screenPosition);
 };

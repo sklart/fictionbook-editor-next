@@ -513,7 +513,16 @@ bool CSettingsHotkeysDlg::PrepareCommit(SettingsFileTransaction& files, CString&
 void CSettingsHotkeysDlg::Commit()
 {
 	_Settings.SetChangeKeybLayout(m_changeKeyb.GetCheck() == BST_CHECKED);
-	if(m_keybLayout.GetCurSel() >= 0 && m_keybLayout.GetItemData(m_keybLayout.GetCurSel()) != 0 && !m_keyboardLayoutIds[m_keybLayout.GetCurSel()].IsEmpty()) { _Settings.SetKeybLayout(m_keybLayout.GetItemData(m_keybLayout.GetCurSel())); _Settings.SetKeyboardLayoutId(m_keyboardLayoutIds[m_keybLayout.GetCurSel()]); }
+	const int selection = m_keybLayout.GetCurSel();
+	if (selection >= 0)
+	{
+		const auto layout = m_keybLayout.GetItemData(selection);
+		if (layout && layout != static_cast<DWORD_PTR>(CB_ERR) && layout <= MAXDWORD && !m_keyboardLayoutIds[selection].IsEmpty())
+		{
+			_Settings.SetKeybLayout(static_cast<DWORD>(layout));
+			_Settings.SetKeyboardLayoutId(m_keyboardLayoutIds[selection]);
+		}
+	}
 	// The frame rebuilds accelerators and dynamic tips on Apply/OK.
 }
 

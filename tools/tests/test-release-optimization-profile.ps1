@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$RequireEffectiveFlags)
+param([switch]$RequireEffectiveFlags, [ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -9,17 +9,18 @@ if (-not (Test-Path -LiteralPath $sharedProps -PathType Leaf)) { throw "Shared r
 $commonProps = Get-Content -Raw -LiteralPath $commonPropsPath
 if ($commonProps -notmatch 'ForceImportAfterCppProps' -or $commonProps -notmatch [regex]::Escape('FBE.ReleaseOptimization.props')) { throw 'Shared release optimization policy is not imported after Microsoft.Cpp.props.' }
 
+$subdir = if ($Platform -eq 'x64') { 'x64\' } else { '' }
 $speedProjects = @(
-    @{ Path = 'src\fbe\FBE.vcxproj'; TlogRoot = 'build\obj\fbe\Release'; Target = 'FBE.exe' },
-    @{ Path = 'src\fbe-convert\FBEConvert.vcxproj'; TlogRoot = 'build\obj\FBEConvert\Win32\Release'; Target = 'FBEConvertCLI.exe' },
-    @{ Path = 'src\fbv\FBV.vcxproj'; TlogRoot = 'build\obj\fbv\Win32\Release'; Target = 'FBV.exe' },
-    @{ Path = 'src\export-html\ExportHTML.vcxproj'; TlogRoot = 'build\obj\export-html\Win32\Release'; Target = 'ExportHTML.dll' },
-    @{ Path = 'src\export-docx\ExportDOCX.vcxproj'; TlogRoot = 'build\obj\export-docx\Win32\Release'; Target = 'ExportDOCX.dll' },
-    @{ Path = 'src\export-epub\ExportEPUB.vcxproj'; TlogRoot = 'build\obj\export-epub\Win32\Release'; Target = 'ExportEPUB.dll' },
-    @{ Path = 'src\import-epub\ImportEPUB.vcxproj'; TlogRoot = 'build\obj\import-epub\Win32\Release'; Target = 'ImportEPUB.dll' },
-    @{ Path = 'src\import-epub\ImportEPUBLunaSVG.vcxproj'; TlogRoot = 'build\obj\ImportEPUBLunaSVG\Win32\Release'; Target = 'ImportEPUBLunaSVG.dll' }
+    @{ Path = 'src\fbe\FBE.vcxproj'; TlogRoot = "build\obj\fbe\${subdir}Release"; Target = 'FBE.exe' },
+    @{ Path = 'src\fbe-convert\FBEConvert.vcxproj'; TlogRoot = "build\obj\FBEConvert\$Platform\Release"; Target = 'FBEConvertCLI.exe' },
+    @{ Path = 'src\fbv\FBV.vcxproj'; TlogRoot = "build\obj\fbv\$Platform\Release"; Target = 'FBV.exe' },
+    @{ Path = 'src\export-html\ExportHTML.vcxproj'; TlogRoot = "build\obj\export-html\$Platform\Release"; Target = 'ExportHTML.dll' },
+    @{ Path = 'src\export-docx\ExportDOCX.vcxproj'; TlogRoot = "build\obj\export-docx\$Platform\Release"; Target = 'ExportDOCX.dll' },
+    @{ Path = 'src\export-epub\ExportEPUB.vcxproj'; TlogRoot = "build\obj\export-epub\$Platform\Release"; Target = 'ExportEPUB.dll' },
+    @{ Path = 'src\import-epub\ImportEPUB.vcxproj'; TlogRoot = "build\obj\import-epub\$Platform\Release"; Target = 'ImportEPUB.dll' },
+    @{ Path = 'src\import-epub\ImportEPUBLunaSVG.vcxproj'; TlogRoot = "build\obj\ImportEPUBLunaSVG\$Platform\Release"; Target = 'ImportEPUBLunaSVG.dll' }
 )
-$shellProject = @{ Path = 'src\fbshell\FBShell.vcxproj'; TlogRoot = 'build\obj\fbshell\Release'; Target = 'FBShell.dll' }
+$shellProject = @{ Path = 'src\fbshell\FBShell.vcxproj'; TlogRoot = "build\obj\fbshell\${subdir}Release"; Target = 'FBShell.dll' }
 $projectPaths = @($speedProjects.Path) + $shellProject.Path + 'src\contracts\FBEContracts.vcxproj'
 foreach ($relativePath in $projectPaths) {
     $text = Get-Content -Raw -LiteralPath (Join-Path $repoRoot $relativePath)
@@ -36,7 +37,7 @@ if ($shellText -match "Condition=.*Release\|Win32[\s\S]*<Optimization>MaxSpeed</
 foreach ($relativePath in $projectPaths) {
     [xml]$projectXml = Get-Content -Raw -LiteralPath (Join-Path $repoRoot $relativePath)
     $namespace = New-Object System.Xml.XmlNamespaceManager($projectXml.NameTable); $namespace.AddNamespace('msb', $projectXml.DocumentElement.NamespaceURI)
-    $projectXml.SelectNodes('//msb:ItemDefinitionGroup[@Condition]', $namespace) | Where-Object { $_.GetAttribute('Condition') -match 'Release\|Win32' } | ForEach-Object {
+    $projectXml.SelectNodes('//msb:ItemDefinitionGroup[@Condition]', $namespace) | Where-Object { $_.GetAttribute('Condition') -match 'Release(\|(?:Win32|x64))?' } | ForEach-Object {
         $options = $_.SelectSingleNode('msb:ClCompile/msb:AdditionalOptions', $namespace)
         if ($null -ne $options -and $options.InnerText -notmatch [regex]::Escape('%(AdditionalOptions)')) { throw "Release|Win32 AdditionalOptions must retain inherited options: $relativePath" }
     }
@@ -142,7 +143,7 @@ function Assert-ParserRegressionTests {
     try { $entries | ForEach-Object { Assert-SpeedCommand $speed $_ }; throw 'Synthetic missing-/Gw multi-command test unexpectedly passed.' } catch { if ($_.Exception.Message -like 'Synthetic missing-*') { throw } }
 }
 Assert-ParserRegressionTests
-if (-not $RequireEffectiveFlags) { Write-Host 'Effective flag verification requires a Release|Win32 build; rerun with -RequireEffectiveFlags.'; exit 0 }
+if (-not $RequireEffectiveFlags) { Write-Host 'Effective flag verification requires a Release build; rerun with -RequireEffectiveFlags.'; exit 0 }
 
 function Get-ProjectTlogEntries {
     param([hashtable]$Project, [ValidateSet('Compiler', 'Linker')][string]$Kind)
@@ -159,7 +160,7 @@ function Get-ProjectTlogEntries {
         ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -File -Filter '*.lastbuildstate' -ErrorAction SilentlyContinue })
     if ($buildStates.Count -ne 1) { throw "Expected one Release build state below $($Project.TlogRoot) for $($Project.Path), found $($buildStates.Count)." }
     $latestInput = @($sharedProps, $commonPropsPath, (Join-Path $repoRoot $Project.Path)) | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc } | Sort-Object -Descending | Select-Object -First 1
-    if ($buildStates[0].LastWriteTimeUtc -lt $latestInput) { throw "Stale Release build state for $($Project.Path); rebuild Release|Win32." }
+    if ($buildStates[0].LastWriteTimeUtc -lt $latestInput) { throw "Stale Release build state for $($Project.Path); rebuild Release|$Platform." }
     Get-TlogCommandEntries (Get-Content -LiteralPath $tlog.FullName -Encoding Unicode) $Kind
 }
 foreach ($project in $speedProjects) {

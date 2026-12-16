@@ -5,26 +5,28 @@ param(
 
     [string]$PlatformToolset = "v143",
 
-    [switch]$UsePreparedPcre2
+    [switch]$UsePreparedPcre2,
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-& (Join-Path $repoRoot "tools\build\Import-VsDevEnvironment.ps1") -Arch x86 -HostArch x64 -PlatformToolset $PlatformToolset
+$platformPath = if ($Platform -eq 'x64') { 'x64\' } else { '' }
+& (Join-Path $repoRoot "tools\build\Import-VsDevEnvironment.ps1") -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset $PlatformToolset
 
-$installDir = Join-Path $repoRoot "build\pcre2\install\$Configuration"
+$installDir = Join-Path $repoRoot "build\pcre2\install\$platformPath$Configuration"
 if ($UsePreparedPcre2) {
     foreach ($path in @((Join-Path $installDir "include\pcre2.h"), (Join-Path $installDir "lib\pcre2-16-static.lib"))) {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Не найдена подготовленная PCRE2-зависимость: $path" }
     }
 } else {
-    $buildPcre2Arguments = @{ Configuration = $Configuration; Quiet = $true }
+    $buildPcre2Arguments = @{ Configuration = $Configuration; Platform = $Platform; Quiet = $true }
     if ($PlatformToolset) { $buildPcre2Arguments.PlatformToolset = $PlatformToolset }
     & (Join-Path $repoRoot "tools\build\build-pcre2.ps1") @buildPcre2Arguments
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
-$testDir = Join-Path $repoRoot "out\tests\pcre2-replace"
+$testDir = Join-Path $repoRoot "out\$($platformPath)tests\pcre2-replace"
 $testExe = Join-Path $testDir "pcre2-replace-smoke.exe"
 New-Item -ItemType Directory -Path $testDir -Force | Out-Null
 

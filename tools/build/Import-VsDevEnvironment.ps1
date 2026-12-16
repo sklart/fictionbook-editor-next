@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $sentinelVersion = if ($VcVarsVersion) { $VcVarsVersion } elseif ($PlatformToolset) { $PlatformToolset } else { "latest" }
-$environmentKey = "$Arch/$HostArch/$sentinelVersion"
+$environmentKey = "$Arch/$HostArch/$PlatformToolset/$sentinelVersion"
 if ($env:FBE_VSDEV_ACTIVE -eq $environmentKey -and
     $env:VSCMD_ARG_TGT_ARCH -eq $Arch -and
     $env:VSCMD_ARG_HOST_ARCH -eq $HostArch -and

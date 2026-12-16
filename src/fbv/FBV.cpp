@@ -409,7 +409,7 @@ int WINAPI _tWinMain(HINSTANCE hInstance,HINSTANCE hPrevInstance,
   // BLOCK: Run application
   {
 	  CMainDlg dlgMain;
-	  nRet = dlgMain.DoModal();
+	  nRet = static_cast<int>(dlgMain.DoModal());
   }
 
   _Module.Term();
