@@ -119,6 +119,7 @@ using System.Text;
 public static class FbeLargeTextWindow {
     delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr arg);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc callback, IntPtr arg);
+    [DllImport("user32.dll")] static extern bool EnumDesktopWindows(IntPtr desktop, EnumWindowsProc callback, IntPtr arg);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr hwnd, EnumWindowsProc callback, IntPtr arg);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
@@ -173,9 +174,9 @@ public static class FbeLargeTextWindow {
         return new[] { free, largestFree };
     }
 
-    public static IntPtr Find(uint pid) {
+    public static IntPtr Find(uint pid, IntPtr desktop) {
         IntPtr result = IntPtr.Zero;
-        EnumWindows(delegate(IntPtr hwnd, IntPtr arg) {
+        EnumWindowsProc callback = delegate(IntPtr hwnd, IntPtr arg) {
             uint owner;
             GetWindowThreadProcessId(hwnd, out owner);
             if (pid != owner) return true;
@@ -184,13 +185,15 @@ public static class FbeLargeTextWindow {
             if (name.ToString() != "FictionBookEditorFrame") return true;
             result = hwnd;
             return false;
-        }, IntPtr.Zero);
+        };
+        if (desktop == IntPtr.Zero) EnumWindows(callback, IntPtr.Zero);
+        else EnumDesktopWindows(desktop, callback, IntPtr.Zero);
         return result;
     }
 
-    public static string FindSlowScriptPrompt(uint pid) {
+    public static string FindSlowScriptPrompt(uint pid, IntPtr desktop) {
         string result = null;
-        EnumWindows(delegate(IntPtr hwnd, IntPtr arg) {
+        EnumWindowsProc callback = delegate(IntPtr hwnd, IntPtr arg) {
             uint owner;
             GetWindowThreadProcessId(hwnd, out owner);
             if (pid != owner) return true;
@@ -208,7 +211,9 @@ public static class FbeLargeTextWindow {
                 return false;
             }, IntPtr.Zero);
             return result == null;
-        }, IntPtr.Zero);
+        };
+        if (desktop == IntPtr.Zero) EnumWindows(callback, IntPtr.Zero);
+        else EnumDesktopWindows(desktop, callback, IntPtr.Zero);
         return result;
     }
 
@@ -230,9 +235,9 @@ function Get-LargeTextTrace($Isolation) {
         Sort-Object LastWriteTimeUtc | Select-Object -Last 1
 }
 
-function Save-LargeTextSlowScriptPrompt([int]$ProcessId, [string]$Report) {
+function Save-LargeTextSlowScriptPrompt([int]$ProcessId, [string]$Report, [IntPtr]$DesktopHandle) {
     try {
-        $prompt = [FbeLargeTextWindow]::FindSlowScriptPrompt($ProcessId)
+        $prompt = [FbeLargeTextWindow]::FindSlowScriptPrompt($ProcessId, $DesktopHandle)
         if ($prompt) {
             [ordered]@{ kind = 'mshtml-slow-script-dialog'; pid = $ProcessId; message = $prompt } |
                 ConvertTo-Json | Set-Content -LiteralPath (Join-Path (Split-Path -Parent $Report) 'slow-script-prompt.json') -Encoding UTF8
@@ -270,7 +275,7 @@ function Assert-LargeTextLoadMemory($Process, $Trace, [string]$Report) {
     }
 }
 
-function Wait-LargeTextWorkload($Process, $Isolation, [string]$ScenarioName, [string]$Report, [ref]$ExitTimestamp) {
+function Wait-LargeTextWorkload($Process, $Isolation, [string]$ScenarioName, [string]$Report, [ref]$ExitTimestamp, [IntPtr]$DesktopHandle) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $checkTraceAt = 0.0
     $delay = if ($TrackWorkloadUi) { 33 } else { 500 }
@@ -282,7 +287,7 @@ function Wait-LargeTextWorkload($Process, $Isolation, [string]$ScenarioName, [st
                 $checkTraceAt = $clock.Elapsed.TotalMilliseconds + 500
             }
             if (!$TrackWorkloadUi) { continue }
-            $frame = [FbeLargeTextWindow]::Find($Process.Id)
+            $frame = [FbeLargeTextWindow]::Find($Process.Id, $DesktopHandle)
             if ($frame -eq [IntPtr]::Zero) { continue }
             $started = [Diagnostics.Stopwatch]::GetTimestamp()
             $responded = [FbeLargeTextWindow]::ObserveUiMessage($frame)
@@ -307,7 +312,7 @@ function Wait-LargeTextWorkload($Process, $Isolation, [string]$ScenarioName, [st
         }
     }
     if (!$Process.HasExited) {
-        Save-LargeTextSlowScriptPrompt $Process.Id $Report
+        Save-LargeTextSlowScriptPrompt $Process.Id $Report $desktopHandle
         $null = Stop-IsolatedRuntimeProcess $Process
         throw "FBE runtime scenario '$ScenarioName' timed out after $TimeoutSeconds seconds. $(Get-IsolatedRuntimeDiagnostics $Isolation $Report)"
     }
@@ -315,12 +320,12 @@ function Wait-LargeTextWorkload($Process, $Isolation, [string]$ScenarioName, [st
 }
 
 function Measure-LargeTextOpen {
-    param($Process, $Isolation, $LaunchClock, [string]$Report)
+    param($Process, $Isolation, $LaunchClock, [string]$Report, [IntPtr]$DesktopHandle)
     while (!$Process.HasExited -and $LaunchClock.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
         $log = Get-LargeTextTrace $Isolation
         Assert-LargeTextLoadMemory $Process $log $Report
         if ($log -and (Select-String -LiteralPath $log.FullName -SimpleMatch 'code=S230;' -Quiet)) {
-            $frame = [FbeLargeTextWindow]::Find($Process.Id)
+            $frame = [FbeLargeTextWindow]::Find($Process.Id, $DesktopHandle)
             if ($frame -ne [IntPtr]::Zero -and [FbeLargeTextWindow]::Responds($frame)) {
                 $readyAt = $LaunchClock.Elapsed.TotalMilliseconds
                 $loadEvents = @(Select-String -LiteralPath $log.FullName -SimpleMatch 'code=D110;')
@@ -379,9 +384,36 @@ foreach ($build in $builds.Keys) {
     }
     $hashes[$build]['FBE.exe'] = (Get-FileHash -LiteralPath $builds[$build]).Hash
 }
+$nativeDependencies = [ordered]@{}
+foreach ($build in $builds.Keys) {
+    $machine = (Get-FbePeMetrics -Path $builds[$build]).machine
+    $runtime = Split-Path -Parent $builds[$build]
+    $versions = [ordered]@{}
+    foreach ($name in 'Scintilla.dll','Lexilla.dll') {
+        $path = Join-Path $runtime $name
+        if ((Get-FbePeMetrics -Path $path).machine -ne $machine) { throw "Wrong machine for $build/$name" }
+        $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($path).FileVersion
+        if ([string]::IsNullOrWhiteSpace($version)) { throw "Missing file version for $build/$name" }
+        $versions[$name] = $version
+    }
+    $nativeDependencies[$build] = [ordered]@{machine=$machine; versions=$versions}
+}
 if ($CandidateExe) {
-    foreach ($name in @('fb2.xsl','Scintilla.dll','Lexilla.dll','FictionBook.xsd')) {
-        if ($hashes.baseline[$name] -ne $hashes.optimized[$name]) { throw "Different dependency: $name" }
+    foreach ($name in 'fb2.xsl','FictionBook.xsd') {
+        if ($hashes.baseline[$name] -eq $hashes.optimized[$name]) { continue }
+        # XML parsers normalize line endings before interpreting the stylesheet or schema.
+        $baselineText = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $builds.baseline) $name)).Replace("`r`n", "`n")
+        $candidateText = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $builds.optimized) $name)).Replace("`r`n", "`n")
+        if (![string]::Equals($baselineText, $candidateText, [StringComparison]::Ordinal)) {
+            throw "Different dependency: $name"
+        }
+    }
+    foreach ($name in 'Scintilla.dll','Lexilla.dll') {
+        if ($nativeDependencies.baseline.machine -eq $nativeDependencies.optimized.machine) {
+            if ($hashes.baseline[$name] -ne $hashes.optimized[$name]) { throw "Different dependency: $name" }
+        } elseif ($nativeDependencies.baseline.versions[$name] -ne $nativeDependencies.optimized.versions[$name]) {
+            throw "Different dependency version: $name"
+        }
     }
 }
 [ordered]@{
@@ -390,6 +422,7 @@ if ($CandidateExe) {
     os = [Environment]::OSVersion.VersionString
     powerPlan = (powercfg /getactivescheme | Out-String).Trim()
     runtimeSha256 = $hashes
+    nativeDependencies = $nativeDependencies
     repeats = $Repeats
     warmups = 1
     transitionRepeatsPerProcess = 5
@@ -455,6 +488,7 @@ try {
             $process = $null
             $capture = $null
             $desktop = $null
+            $desktopHandle = [IntPtr]::Zero
             $fast = $FastMode -or ($CompareFastModes -and $build -eq 'optimized')
             $status = [ordered]@{scenario=$Scenario; fixture=$name; sha256=$entry[0].sha256; build=$build; repeat=$repeat; warmup=($repeat -eq 0); status='FAIL'; fastMode=$fast; nbspMarker=$NbspMarker}
             try {
@@ -506,6 +540,7 @@ try {
                 $launch = [Diagnostics.Stopwatch]::StartNew()
                 if ($HiddenDesktop -or $TracyCliDirectory) {
                     $desktop = [FbeHiddenWindowsDesktop]::new()
+                    $desktopHandle = $desktop.Handle
                     $environment = @{TRACY_PORT=$null;FBE_TRACY_WAIT_FOR_CAPTURE=$null}
                     if ($TracyCliDirectory -and $repeat -gt 0) {
                         $capture = Start-FbeTracyCapture -Directory $sample -CliDirectory $TracyCliDirectory -TimeoutSeconds $TimeoutSeconds
@@ -523,10 +558,10 @@ try {
                 $scenarioName = if ($Scenario -eq 'open') { 'large-text-open' } else { $env:FBE_NEXT_TEST_SCENARIO }
                 $exitedAt = $null
                 if ($Scenario -eq 'open') {
-                    Measure-LargeTextOpen $process $iso $launch $report
+                    Measure-LargeTextOpen $process $iso $launch $report $desktopHandle
                     $status.exitCode = $process.ExitCode
                 } else {
-                    $status.exitCode = Wait-LargeTextWorkload $process $iso $scenarioName $report ([ref]$exitedAt)
+                    $status.exitCode = Wait-LargeTextWorkload $process $iso $scenarioName $report ([ref]$exitedAt) $desktopHandle
                 }
                 if ($status.exitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw "FBE exit code $($status.exitCode)" }
                 if ($Scenario -ne 'open') {
@@ -611,7 +646,7 @@ try {
                     }
                 }
                 if ($Scenario -eq 'open' -and $process -and !$process.HasExited) {
-                    Save-LargeTextSlowScriptPrompt $process.Id $report
+                    Save-LargeTextSlowScriptPrompt $process.Id $report $desktopHandle
                     try { $null = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'large-text-open' -Report $report -TimeoutSeconds 1 }
                     catch { Write-Warning $_.Exception.Message }
                 }
