@@ -36,19 +36,43 @@ if (-not $OutputFile) {
 $OutputFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputFile)
 New-Item -ItemType Directory -Path (Split-Path -Parent $OutputFile) -Force | Out-Null
 $compiler = & (Join-Path $PSScriptRoot 'resolve-nsis.ps1')
-$arguments = @('/X!addincludedir ..\NSIS', '/X!addplugindir /x86-unicode ..\NSIS', "/DINPUTDIR=$inputPath", "/DOUTPUTFILE=$OutputFile")
-foreach ($name in @('FBE_SHELL_X86_SHA256','FBE_SHELL_X64_SHA256','FBE_SCHEMA_SHA256')) { $arguments += "/D$name=$($hashes[$name])" }
-if ($Platform -eq 'x64') { $arguments += '/DFBE_PAYLOAD_X64' }
-$arguments += 'MakeInstaller.nsi'
-if (Test-Path -LiteralPath $OutputFile) { Remove-Item -LiteralPath $OutputFile -Force }
-Push-Location $installerDir
+$longestInputPath = (Get-ChildItem -LiteralPath $inputPath -Recurse -Force -File |
+    ForEach-Object { $_.FullName.Length } | Measure-Object -Maximum).Maximum
+$inputAlias = $null
 try {
-    & $compiler @arguments
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $OutputFile -PathType Leaf)) { throw "NSIS build failed (exit $LASTEXITCODE): $OutputFile" }
-}
-catch {
+    $compilerInput = $inputPath
+    # makensis File /r reads Win32 paths and fails at MAX_PATH even when
+    # PowerShell can stage the same payload from a deeply nested checkout.
+    if ($longestInputPath -ge 260) {
+        $temporaryName = 'fbi-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+        $aliasPath = Join-Path ([IO.Path]::GetTempPath()) $temporaryName
+        if ($aliasPath.Length + $longestInputPath - $inputPath.Length -ge 260) {
+            throw 'The Windows temporary directory is too deeply nested for the NSIS payload.'
+        }
+        $inputAlias = (New-Item -ItemType Junction -Path $aliasPath -Target $inputPath).FullName
+        $compilerInput = $inputAlias
+        Write-Host 'Using a temporary short path for the verified NSIS payload.'
+    }
+    $arguments = @('/X!addincludedir ..\NSIS', '/X!addplugindir /x86-unicode ..\NSIS', "/DINPUTDIR=$compilerInput", "/DOUTPUTFILE=$OutputFile")
+    foreach ($name in @('FBE_SHELL_X86_SHA256','FBE_SHELL_X64_SHA256','FBE_SCHEMA_SHA256')) { $arguments += "/D$name=$($hashes[$name])" }
+    if ($Platform -eq 'x64') { $arguments += '/DFBE_PAYLOAD_X64' }
+    $arguments += 'MakeInstaller.nsi'
     if (Test-Path -LiteralPath $OutputFile) { Remove-Item -LiteralPath $OutputFile -Force }
-    throw
+    Push-Location $installerDir
+    try {
+        & $compiler @arguments
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $OutputFile -PathType Leaf)) { throw "NSIS build failed (exit $LASTEXITCODE): $OutputFile" }
+    }
+    catch {
+        if (Test-Path -LiteralPath $OutputFile) { Remove-Item -LiteralPath $OutputFile -Force }
+        throw
+    }
+    finally { Pop-Location }
 }
-finally { Pop-Location }
+finally {
+    if ($inputAlias) {
+        # Non-recursive deletion removes the junction and preserves the payload.
+        [IO.Directory]::Delete($inputAlias)
+    }
+}
 Write-Host "Installer built: $OutputFile"
