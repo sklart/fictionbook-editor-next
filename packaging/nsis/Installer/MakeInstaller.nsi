@@ -90,6 +90,13 @@ RequestExecutionLevel user
 !include "LogicLib.nsh"
 !include "Sections.nsh"
 !include "x64.nsh"
+!ifdef FBE_PAYLOAD_X64
+  !define FBE_PROGRAM_FILES "$PROGRAMFILES64"
+  !define FBE_PAYLOAD_ARCHITECTURE "x64"
+!else
+  !define FBE_PROGRAM_FILES "$PROGRAMFILES32"
+  !define FBE_PAYLOAD_ARCHITECTURE "Win32"
+!endif
 !include "FileFunc.nsh"
 !include "nsDialogs.nsh"
 
@@ -291,6 +298,13 @@ Var ShellRecoveryRequested
 !macroend
 
 Function .onInit
+  !ifdef FBE_PAYLOAD_X64
+    ${IfNot} ${RunningX64}
+      MessageBox MB_OK|MB_ICONSTOP "$(InstallRequiresX64)" /SD IDOK
+      SetErrorLevel 1633
+      Quit
+    ${EndIf}
+  !endif
   ClearErrors
   UAC::_ 5
   ${If} ${Errors}
@@ -419,7 +433,7 @@ Function ApplyDeploymentCommandLine
     StrCpy $DeploymentMode "installed"
     StrCpy $InstallScope "allusers"
     SetShellVarContext all
-    StrCpy $INSTDIR "$PROGRAMFILES32\${PRODUCT_NAME}"
+    StrCpy $INSTDIR "${FBE_PROGRAM_FILES}\${PRODUCT_NAME}"
     Return
   ${EndIf}
   ${If} $CommandLineCurrentUser == "1"
@@ -544,7 +558,7 @@ Function InstallScopePageCreate
   Pop $0
   ${NSD_CreateRadioButton} 10u 54u 100% 12u "$(InstallScopeAllUsers)"
   Pop $InstallScopeAllUsersRadio
-  ${NSD_CreateLabel} 24u 66u 100% 10u "$PROGRAMFILES32\${PRODUCT_NAME}"
+  ${NSD_CreateLabel} 24u 66u 100% 10u "${FBE_PROGRAM_FILES}\${PRODUCT_NAME}"
   Pop $0
   ${If} $InstallScope == "allusers"
     ${NSD_Check} $InstallScopeAllUsersRadio
@@ -583,7 +597,7 @@ Function ApplyInstallScopeSelection
     ${If} $SessionAllUsersInstallLocation != ""
       StrCpy $INSTDIR "$SessionAllUsersInstallLocation"
     ${Else}
-      StrCpy $INSTDIR "$PROGRAMFILES32\${PRODUCT_NAME}"
+      StrCpy $INSTDIR "${FBE_PROGRAM_FILES}\${PRODUCT_NAME}"
     ${EndIf}
   ${Else}
     StrCpy $InstallScope "current"
@@ -604,8 +618,25 @@ Function CheckOtherScopeConflict
   ${EndIf}
   ${If} $InstallScope == "allusers"
     ReadRegStr $0 HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ReadRegStr $1 HKLM "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ReadRegStr $2 HKLM "${PRODUCT_UNINST_KEY}" "PayloadArchitecture"
   ${Else}
     ReadRegStr $0 HKLM "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ReadRegStr $1 HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ReadRegStr $2 HKCU "${PRODUCT_UNINST_KEY}" "PayloadArchitecture"
+  ${EndIf}
+  ${If} $1 != ""
+    ${If} $2 == ""
+      StrCpy $2 "Win32"
+    ${EndIf}
+    ${If} $2 != "${FBE_PAYLOAD_ARCHITECTURE}"
+      IfSilent architecture_conflict_silent
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(InstallArchitectureConflict)$\r$\n$\r$\n$1"
+      Abort
+architecture_conflict_silent:
+      SetErrorLevel 1638
+      Quit
+    ${EndIf}
   ${EndIf}
   ${If} $0 != ""
     IfSilent conflict_silent
@@ -1184,7 +1215,7 @@ Function WriteDeploymentScopeTestProbe
     FileWrite $0 "ScopeTransitions=$ScopeTransitionResult$\r$\n"
   !endif
   ${If} $InstallScope == "allusers"
-    FileWrite $0 "UninstallRegistryRoot=HKLM$\r$\nProductionPath=$PROGRAMFILES32\${PRODUCT_NAME}$\r$\n"
+    FileWrite $0 "UninstallRegistryRoot=HKLM$\r$\nProductionPath=${FBE_PROGRAM_FILES}\${PRODUCT_NAME}$\r$\n"
   ${Else}
     FileWrite $0 "UninstallRegistryRoot=HKCU$\r$\nProductionPath=$LOCALAPPDATA\Programs\${PRODUCT_NAME}$\r$\n"
   ${EndIf}
@@ -1776,6 +1807,7 @@ SubSectionEnd
 Function WriteUninstallDisplayMetadata
   WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayName" "${PRODUCT_NAME}"
   WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayVersion" "${PRODUCT_VER_NUM}"
+  WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "PayloadArchitecture" "${FBE_PAYLOAD_ARCHITECTURE}"
   WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString" '$\"$INSTDIR\uninst.exe$\"'
   WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "QuietUninstallString" '$\"$INSTDIR\uninst.exe$\" /S'
   ; GetTime returns zero-padded day/month and the local installation date.

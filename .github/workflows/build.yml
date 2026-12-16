@@ -766,9 +766,99 @@ jobs:
             }
           }
 
+  native-x64:
+    needs: [scope, validate]
+    if: needs.scope.outputs.mode == 'STANDARD' || needs.scope.outputs.mode == 'FULL'
+    runs-on: windows-2022
+    timeout-minutes: 165
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 1
+      - name: Identify x64 toolchain
+        id: toolchain
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ./tools/build/Import-VsDevEnvironment.ps1 -Arch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+          if (-not $env:ImageVersion -or -not $env:VCToolsVersion) { throw 'Runner image and compiler versions are required for dependency caches.' }
+          $hash = (Get-FileHash -LiteralPath (Get-Command cl.exe).Source).Hash
+          "identity=$($env:ImageVersion)-$($env:VCToolsVersion)-$hash" >> $env:GITHUB_OUTPUT
+      - name: Restore dependency caches
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: dependencies
+        with:
+          path: |
+            build/pcre2
+            build/hunspell
+            build/libwebp
+            build/openjpeg
+            build/aom
+            build/libde265
+            build/libheif
+            out/x64/editor-runtime
+          key: ${{ runner.os }}-native-release-x64-v143-${{ steps.toolchain.outputs.identity }}-${{ hashFiles('third_party/**', 'tools/build/build-*.ps1', 'tools/build/CmakeBuildTree.ps1', 'tools/build/Resolve-VsCmake.ps1') }}
+      - name: Build native x64 Release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          $cached = '${{ steps.dependencies.outputs.cache-hit }}' -eq 'true'
+          $arguments = @{ Configuration='Release'; Platform='x64'; SkipUpx=$true; StrictFirstPartyWarnings=$true; ReusePreparedPcre2=$cached; ReusePreparedImageStack=$cached; ReuseEditorRuntime=$cached }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $arguments.ReleaseVersion = $env:GITHUB_REF_NAME.Substring(1) }
+          ./tools/build/build.ps1 @arguments
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Save dependency caches
+        if: steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/pcre2
+            build/hunspell
+            build/libwebp
+            build/openjpeg
+            build/aom
+            build/libde265
+            build/libheif
+            out/x64/editor-runtime
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
+      - name: Test native ABI and conversion
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ./tools/tests/test-fbe-contract-generation.ps1 -Platform x64
+          ./tools/tests/test-plugin-v2-abi.ps1 -Platform x64
+          ./tools/tests/test-bundled-plugin-local-activation.ps1 -Platform x64
+          ./tools/tests/test-fbe-convert.ps1 -FbeConvertExe out/x64/Release/FBEConvertCLI.exe
+          ./tools/tests/test-export-docx-v2-runtime.ps1 -Platform x64 -IncludeBatch
+          ./tools/tests/test-xml-source-cache-runtime.ps1 -Platform x64
+          ./tools/tests/test-mode-aware-updater-behavior.ps1 -Platform x64
+      - name: Verify and package x64
+        if: needs.scope.outputs.mode == 'FULL'
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          choco upgrade nsis --version=3.13.0 --no-progress --yes
+          foreach ($platform in 'Win32','x64') { ./tools/build/build-shell-integration.ps1 -Platform $platform -SkipUpx }
+          ./tools/build/build-fbv-verb-mui.ps1
+          ./tools/build/verify-release.ps1 -Platform x64 -FullValidation -SkipLocalizationPreflight -SkipUpdateManifest
+          $arguments = @{ Platform='x64'; SkipBuild=$true; SkipPropertyHandlerBuild=$true; SkipFbvVerbMuiBuild=$true; SkipReleaseVerification=$true; SkipUpx=$true }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $arguments.ReleaseTag = $env:GITHUB_REF_NAME
+            if ($env:GITHUB_REF_NAME -match '^v\d+\.\d+\.\d+-') { $arguments.Prerelease = $true }
+          }
+          ./tools/build/create-release.ps1 @arguments
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.scope.outputs.mode == 'FULL'
+        with:
+          name: FictionBookEditorNext-${{ github.sha }}-x64-release
+          path: out/x64/artifacts
+          if-no-files-found: error
+
   package:
     if: github.event_name != 'pull_request'
-    needs: [scope, validate, build]
+    needs: [scope, validate, build, native-x64]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -854,12 +944,27 @@ jobs:
             }
           }
           ./tools/build/verify-artifacts.ps1 @arguments
+      - name: Download verified x64 packages
+        if: needs.scope.outputs.mode == 'FULL'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: FictionBookEditorNext-${{ github.sha }}-x64-release
+          path: out/x64/artifacts
+      - name: Assemble both architectures
+        if: needs.scope.outputs.mode == 'FULL'
+        shell: pwsh
+        run: |
+          $native = @(Get-ChildItem out/x64/artifacts -File | Where-Object Name -Match '-x64-(setup\.exe|portable\.zip|symbols\.zip)$')
+          if ($native.Count -ne 3) { throw 'Expected three verified x64 artifacts.' }
+          $native | Copy-Item -Destination out/artifacts
+          ./tools/build/write-artifact-checksums.ps1 -ArtifactsDirectory out/artifacts
       - name: Create update manifest candidate
         if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
-          ./tools/build/new-update-manifest-candidate.ps1 -ArtifactsRoot out/artifacts -OutputPath out/release/update.xml -ReleaseTag "$env:GITHUB_REF_NAME"
+          ./tools/build/new-update-manifest-candidate.ps1 -ArtifactsRoot out/artifacts -OutputPath out/release/update.xml -ReleaseTag "$env:GITHUB_REF_NAME" -IncludeX64
+          ./tools/build/validate-update-manifest.ps1 -ManifestPath out/release/update.xml -ExpectedReleaseTag "$env:GITHUB_REF_NAME" -RequireX64
       - name: Upload release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1033,12 +1138,12 @@ jobs:
 
   manual-full-gate:
     if: always() && needs.scope.outputs.mode == 'FULL'
-    needs: [scope, validate, build, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste]
+    needs: [scope, validate, build, native-x64, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every full validation job
-        if: ${{ needs.scope.result != 'success' || needs.validate.result != 'success' || needs.build.result != 'success' || needs.package.result != 'success' || needs.release-asan.result != 'success' || needs.release-ubsan.result != 'success' || needs.release-scripts.result != 'success' || needs.release-docs.result != 'success' || needs.community-runtime.result != 'success' || needs.description-paste.result != 'success' }}
+        if: ${{ needs.scope.result != 'success' || needs.validate.result != 'success' || needs.build.result != 'success' || needs.native-x64.result != 'success' || needs.package.result != 'success' || needs.release-asan.result != 'success' || needs.release-ubsan.result != 'success' || needs.release-scripts.result != 'success' || needs.release-docs.result != 'success' || needs.community-runtime.result != 'success' || needs.description-paste.result != 'success' }}
         run: exit 1
       - run: echo "Full validation passed"
 

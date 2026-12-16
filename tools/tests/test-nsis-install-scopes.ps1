@@ -1,6 +1,6 @@
 ﻿<# Exercises NSIS' test-only deployment branches without installing FBE. #>
 [CmdletBinding()]
-param([string]$TestDirectory)
+param([string]$TestDirectory, [ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -41,6 +41,7 @@ function Invoke-ScopeProbe([string]$Name, [string[]]$Defines, [string[]]$RunArgu
     $directory = Join-Path $testRoot $Name
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
     $setup = Join-Path $directory 'scope-probe.exe'
+    if ($Platform -eq 'x64') { $Defines += '/DFBE_PAYLOAD_X64' }
     $arguments = @(
         '/V4',
         '/X!addincludedir ..\NSIS',
@@ -148,7 +149,8 @@ if (-not $installerSource.Contains('!insertmacro FBE_RestoreElevationVar $ShellR
 
 $allUsers = Invoke-ScopeProbe 'allusers' @() @('/S', '/ALLUSERS')
 if ($allUsers.State.DeploymentMode -ne 'installed' -or $allUsers.State.InstallScope -ne 'allusers' -or
-    $allUsers.State.UninstallRegistryRoot -ne 'HKLM' -or $allUsers.State.ProductionPath -notmatch 'Program Files') {
+    $allUsers.State.UninstallRegistryRoot -ne 'HKLM' -or $allUsers.State.ProductionPath -notmatch 'Program Files' -or
+    ($Platform -eq 'x64' -and $allUsers.State.ProductionPath -match '\(x86\)')) {
     throw "All Users scope probe returned an unexpected state: $($allUsers.State | Out-String)"
 }
 

@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [ValidateSet('Win32')][string]$Platform = 'Win32',
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [string]$ArtifactsDirectory,
     [string]$ReleaseTag,
     [switch]$AllowLegacyWin7Aliases
@@ -9,7 +9,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 . (Join-Path $PSScriptRoot 'UpdateVersion.ps1')
-if (-not $ArtifactsDirectory) { $ArtifactsDirectory = Join-Path $repoRoot 'out\artifacts' }
+. (Join-Path $PSScriptRoot 'PeBinaryMetrics.ps1')
+if (-not $ArtifactsDirectory) { $ArtifactsDirectory = Join-Path $repoRoot $(if ($Platform -eq 'x64') { 'out\x64\artifacts' } else { 'out\artifacts' }) }
 $ArtifactsDirectory = (Resolve-Path -LiteralPath $ArtifactsDirectory).Path
 $versionText = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\version.h')
 $match = [regex]::Match($versionText, 'FBE_VERSION_STRING\s+"(?<version>\d+\.\d+\.\d+)"')
@@ -20,7 +21,7 @@ $releaseVersion = if ($ReleaseTag) {
     $ReleaseTag.Substring(1)
 } else { $version }
 if ((Get-FbeBaseVersion $releaseVersion) -ne $version) { throw "ReleaseTag $ReleaseTag не соответствует базовой версии $version." }
-$legacy308MigrationRequired = -not [string]::IsNullOrWhiteSpace($ReleaseTag) -and (Test-FbeLegacy308MigrationRequired $releaseVersion)
+$legacy308MigrationRequired = $Platform -eq "Win32" -and -not [string]::IsNullOrWhiteSpace($ReleaseTag) -and (Test-FbeLegacy308MigrationRequired $releaseVersion)
 if ($AllowLegacyWin7Aliases -and -not $legacy308MigrationRequired) {
     throw 'Legacy Win7 aliases допустимы только для migration series 3.0.8.'
 }
@@ -98,7 +99,7 @@ try {
         if ($entries -notcontains $name) { throw "Portable archive is missing release component: $name" }
     }
 
-    $sharedPayload = @($manifest.core.required | Where-Object { $_ -like 'Help\*' -or $_ -eq 'Resources\easter_egg.dll' })
+    $sharedPayload = @($manifest.core.required | Where-Object { $_ -like 'Help\*' -or $_ -match '\.(exe|dll)$' })
     $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
     if (-not $sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
     if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to verify shared installer resources.' }
@@ -107,9 +108,13 @@ try {
     try {
         & $sevenZip x $setupExe "-o$($extracted.FullName)" @sharedPayload -y | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Could not extract shared installer resources: $setupExe" }
+        $expectedMachine = if ($Platform -eq 'x64') { '0x8664' } else { '0x014c' }
         foreach ($name in $sharedPayload) {
             $installedFile = Join-Path $extracted.FullName $name
             if (-not (Test-Path -LiteralPath $installedFile -PathType Leaf)) { throw "Installer is missing shared resource: $name" }
+            if ($name -match '\.(exe|dll)$' -and (Get-FbePeMetrics -Path $installedFile).machine -ne $expectedMachine) {
+                throw "Installer has a mismatched native module: $name"
+            }
             $entry = $archive.GetEntry($name.Replace('\', '/'))
             if (-not $entry) { throw "Portable archive is missing shared resource: $name" }
             $stream = $entry.Open()
@@ -136,4 +141,78 @@ try {
     if ($symbolEntries | Where-Object { $_ -match '\.(obj|lib|exp)$' }) { throw 'Symbols archive contains build artifacts.' }
 }
 finally { $symbolArchive.Dispose() }
+if (-not ('FbeReleaseSymbolIndex' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class FbeReleaseSymbolIndex {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct Index {
+        public uint SizeOfStruct;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 261)] public string File;
+        public int Stripped;
+        public uint Timestamp, Size;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 261)] public string DebugFile;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 261)] public string PdbFile;
+        public Guid Guid;
+        public uint Signature, Age;
+    }
+    [DllImport("dbghelp.dll", EntryPoint = "SymSrvGetFileIndexInfoW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool Read(string path, ref Index info, uint flags);
+}
+"@
+}
+function Get-SymbolIndex([string]$Path) {
+    $record = [FbeReleaseSymbolIndex+Index]::new()
+    $record.SizeOfStruct = [Runtime.InteropServices.Marshal]::SizeOf($record)
+    if (![FbeReleaseSymbolIndex]::Read($Path, [ref]$record, 0) -or $record.Guid -eq [guid]::Empty -or $record.Age -eq 0) {
+        throw "Missing debug identity: $Path"
+    }
+    return "$($record.Guid)/$($record.Age)"
+}
+$symbolsToBinaries = [ordered]@{
+    'FBE.pdb' = 'FBE.exe'
+    'FBV.pdb' = 'FBV.exe'
+    'FBEConvertCLI.pdb' = 'FBEConvertCLI.exe'
+    'ExportHTML.pdb' = 'Plugins\ExportHTML.dll'
+    'ExportDOCX.pdb' = 'Plugins\ExportDOCX.dll'
+    'ExportEPUB.pdb' = 'Plugins\ExportEPUB.dll'
+    'ImportEPUB.pdb' = 'Plugins\ImportEPUB.dll'
+    'ImportEPUBLunaSVG.pdb' = 'Plugins\ImportEPUBLunaSVG.dll'
+    'ImportFB3.pdb' = 'Plugins\ImportFB3.dll'
+    'ExportFB3.pdb' = 'Plugins\ExportFB3.dll'
+    'FBShell.propertyhandler.win32.pdb' = 'FBShell.dll'
+    'FBShell.propertyhandler.x64.pdb' = 'FBShell64.dll'
+}
+$scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('fbe-symbols-' + [guid]::NewGuid().ToString('N')))
+try {
+    $programEntries = @($symbolsToBinaries.Values | Where-Object { $_ -notlike 'FBShell*.dll' })
+    & $sevenZip x $setupExe "-o$($scratch.FullName)" @programEntries '-ir!FBShell.dll' '-ir!FBShell64.dll' -y | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not extract installer binaries for symbol verification.' }
+    $shellFiles = @{}
+    foreach ($pair in @(@('FBShell.dll','0x014c'), @('FBShell64.dll','0x8664'))) {
+        $matches = @(Get-ChildItem -LiteralPath $scratch.FullName -Recurse -File -Filter $pair[0])
+        if ($matches.Count -eq 0) { throw "Missing shell extension: $($pair[0])" }
+        $hashes = @($matches | Get-FileHash | Select-Object -ExpandProperty Hash -Unique)
+        if ($hashes.Count -ne 1 -or (Get-FbePeMetrics $matches[0].FullName).machine -ne $pair[1]) {
+            throw "Unexpected shell extension payload: $($pair[0])"
+        }
+        $shellFiles[$pair[0]] = $matches[0].FullName
+    }
+    $symbols = [IO.Compression.ZipFile]::OpenRead($symbolsZip)
+    try {
+        foreach ($name in $symbolsToBinaries.Keys) {
+            $entry = $symbols.GetEntry($name)
+            if (!$entry) { throw "PDB entry is missing: $name" }
+            $pdb = Join-Path $scratch.FullName $name
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $pdb)
+            $relative = $symbolsToBinaries[$name]
+            $binary = if ($shellFiles.ContainsKey($relative)) { $shellFiles[$relative] } else { Join-Path $scratch.FullName $relative }
+            if ((Get-SymbolIndex $pdb) -ne (Get-SymbolIndex $binary)) {
+                throw "PDB does not match the binary in the installer: $name"
+            }
+        }
+    } finally { $symbols.Dispose() }
+} finally { $scratch.Delete($true) }
 Write-Host "Unified release artifacts verified: $ArtifactsDirectory"

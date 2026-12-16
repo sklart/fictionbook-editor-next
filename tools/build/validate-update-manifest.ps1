@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)] [string]$ManifestPath,
     [string]$ExpectedReleaseTag,
-    [ValidateSet('StableFeed', 'PrereleaseFeed', 'Any')] [string]$Feed = 'Any'
+    [ValidateSet('StableFeed', 'PrereleaseFeed', 'Any')] [string]$Feed = 'Any',
+    [switch]$RequireX64
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,8 +35,11 @@ $assetVersion = if ($version -eq '3.0.8-rc.1') {
     Get-FbeBaseVersion $version
 } else { Get-FbeAssetVersion $version }
 $artifacts = @{ Setup = "FictionBookEditorNext-$assetVersion-win32-setup.exe"; Portable = "FictionBookEditorNext-$assetVersion-win32-portable.zip" }
-$hasArtifacts = $null -ne $document.FBE.Artifacts
+$artifactNodes = @($document.FBE.SelectNodes('Artifacts'))
+Require ($artifactNodes.Count -le 1) 'Ожидался максимум один элемент Artifacts.'
+$hasArtifacts = $artifactNodes.Count -eq 1
 if (-not $hasArtifacts) {
+    Require (-not $RequireX64) 'Отсутствует Artifacts/X64.'
     Require ($type -eq 'stable') 'Prerelease manifest обязан содержать <Artifacts>.'
     $legacyUrl = Get-One $document 'DownloadUrl'; $legacyHash = Get-One $document 'SHA256'
     Require ($legacyHash -match '^[0-9A-Fa-f]{64}$') 'Legacy SHA256 недопустим.'
@@ -51,7 +55,11 @@ function Test-ArtifactPair {
         [Parameter(Mandatory)][string]$Label
     )
     foreach ($kind in @('Setup', 'Portable')) {
-        $url = [string]$Node.($kind + 'Url'); $hash = [string]$Node.($kind + 'SHA256')
+        $urls = @($Node.SelectNodes($kind + 'Url'))
+        $hashes = @($Node.SelectNodes($kind + 'SHA256'))
+        Require ($urls.Count -eq 1 -and $hashes.Count -eq 1) "$Label $kind должен содержать один URL и один SHA256."
+        $url = $urls[0].InnerText
+        $hash = $hashes[0].InnerText
         Require ($hash -match '^[0-9A-Fa-f]{64}$') "$Label $kind SHA256 недопустим."
         $expected = "https://github.com/sklart/fictionbook-editor-next/releases/download/$tag/$($Names[$kind])"
         Require ($url -ceq $expected) "$Label $kind URL не является доверенным URL ожидаемого артефакта."
@@ -67,6 +75,15 @@ Require ($hasUnifiedNodes -or $hasLegacyNodes) 'Artifacts должен соде�
 
 if ($hasUnifiedNodes) {
     Test-ArtifactPair -Node $document.FBE.Artifacts -Names $artifacts -Label 'Unified artifact'
+}
+
+$x64Nodes = @($document.FBE.Artifacts.SelectNodes('X64'))
+Require ($x64Nodes.Count -le 1) 'Ожидался максимум один элемент Artifacts/X64.'
+if ($RequireX64) { Require ($x64Nodes.Count -eq 1) 'Отсутствует Artifacts/X64.' }
+if ($x64Nodes.Count -eq 1) {
+    Require $hasUnifiedNodes 'X64 требует сохранения unified полей Win32.'
+    $x64Names = @{ Setup = "FictionBookEditorNext-$assetVersion-x64-setup.exe"; Portable = "FictionBookEditorNext-$assetVersion-x64-portable.zip" }
+    Test-ArtifactPair -Node $x64Nodes[0] -Names $x64Names -Label 'X64 artifact'
 }
 
 if ($hasLegacyNodes) {

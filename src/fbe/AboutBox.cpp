@@ -41,21 +41,17 @@ namespace
 		return url.CompareNoCase(expectedUrl) == 0;
 	}
 
-	CString GetPortableUpdateUrl(const CString& setupUrl)
-	{
-		CString url(setupUrl);
-		url.Replace(L"-setup.exe", L"-portable.zip");
-		return url;
-	}
 
 	bool GetUniqueNodeText(const MSXML2::IXMLDOMElementPtr& root, const wchar_t* name, CString& value);
 
 	bool GetUniqueChildElement(
 		const MSXML2::IXMLDOMElementPtr& root,
 		const wchar_t* name,
-		MSXML2::IXMLDOMElementPtr& value)
+		MSXML2::IXMLDOMElementPtr& value,
+		bool* present = nullptr)
 	{
 		value = nullptr;
+		if (present) *present = false;
 		if (!root) return false;
 		MSXML2::IXMLDOMNodeListPtr nodes = root->childNodes;
 		if (!nodes) return false;
@@ -65,6 +61,7 @@ namespace
 			if (!node || node->nodeType != MSXML2::NODE_ELEMENT) continue;
 			CString nodeName = node->baseName.length() > 0 ? static_cast<const wchar_t*>(node->baseName) : static_cast<const wchar_t*>(node->nodeName);
 			if (nodeName.CompareNoCase(name) != 0) continue;
+			if (present) *present = true;
 			if (value) return false;
 			value = node;
 		}
@@ -74,10 +71,31 @@ namespace
 	bool GetArtifact(
 		const MSXML2::IXMLDOMElementPtr& root,
 		CString& url,
-		CString& sha256)
+		CString& sha256,
+		bool& legacy)
 	{
+		legacy = false;
 		MSXML2::IXMLDOMElementPtr artifacts;
-		if (!GetUniqueChildElement(root, L"Artifacts", artifacts)) return false;
+		bool hasArtifacts = false;
+		if (!GetUniqueChildElement(root, L"Artifacts", artifacts, &hasArtifacts))
+		{
+			// A legacy feed has only the Win32 installer at the root.
+			if (!root || hasArtifacts || IsX64UpdateClient() || DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable)
+				return false;
+			MSXML2::IXMLDOMElementPtr unused;
+			bool hasTag = false, hasType = false;
+			GetUniqueChildElement(root, L"ReleaseTag", unused, &hasTag);
+			GetUniqueChildElement(root, L"ReleaseType", unused, &hasType);
+			legacy = !hasTag && !hasType && GetUniqueNodeText(root, L"DownloadUrl", url) &&
+				GetUniqueNodeText(root, L"SHA256", sha256);
+			return legacy;
+		}
+		if (IsX64UpdateClient())
+		{
+			MSXML2::IXMLDOMElementPtr x64;
+			if (!GetUniqueChildElement(artifacts, L"X64", x64)) return false;
+			artifacts = x64;
+		}
 		const UpdateArtifact artifact = SelectUpdateArtifact(
 			DeploymentContext::CurrentMode(),
 			FBE_VERSION_WSTRING);
@@ -153,29 +171,6 @@ namespace
 		return !value.IsEmpty();
 	}
 
-	bool GetSimpleXmlTagText(
-		const CString& xml,
-		const wchar_t* name,
-		CString& value)
-	{
-		CString openTag;
-		openTag.Format(L"<%s>", name);
-		CString closeTag;
-		closeTag.Format(L"</%s>", name);
-
-		const int openPosition = xml.Find(openTag);
-		if (openPosition < 0)
-			return false;
-
-		const int valuePosition = openPosition + openTag.GetLength();
-		const int closePosition = xml.Find(closeTag, valuePosition);
-		if (closePosition < 0)
-			return false;
-
-		value = xml.Mid(valuePosition, closePosition - valuePosition);
-		value.Trim();
-		return !value.IsEmpty();
-	}
 
 	CString DecodeUtf8OrAnsi(const std::string& data)
 	{
@@ -338,6 +333,7 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	SetIcon(LoadIcon(_Module.GetResourceInstance(),MAKEINTRESOURCE(IDR_MAINFRAME)));
 
 	CString stamp(build_timestamp);
+	stamp += IsX64UpdateClient() ? L" (x64)" : L" (Win32)";
 	::SetWindowText(GetDlgItem(IDC_BUILDSTAMP), stamp);
 
 	CString bname(build_name);
@@ -483,14 +479,6 @@ LRESULT CAboutDlg::OnUpdate(WORD, WORD /* unused: wID */, HWND, BOOL&)
 {
 	if (!m_UpdateURL.IsEmpty())
 	{
-		// A portable copy must never download and execute the installed setup.
-		// The same release is offered as a ZIP in the browser, leaving its
-		// Data directory and deployment mode under the user's control.
-		if (DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable)
-		{
-			ShellExecute(m_hWnd, L"open", GetPortableUpdateUrl(m_UpdateURL), NULL, NULL, SW_SHOWNORMAL);
-			return 0L;
-		}
 		SetUpdateButtonVisible(false);
 		DeleteAllDownload();
 
@@ -748,27 +736,12 @@ void CAboutDlg::OnAfterDownloadFinish (FCHttpDownload* pTask)
 				bool releaseTagOk = rootOk && GetUniqueNodeText(root, L"ReleaseTag", releaseTag);
 				bool releaseTypeOk = rootOk && GetUniqueNodeText(root, L"ReleaseType", releaseType);
 				bool betaOk = rootOk && GetUniqueNodeText(root, L"Beta", beta);
-				bool urlOk = rootOk && GetArtifact(root, updateURL, updateSHA256);
-				bool shaOk = urlOk;
-				const bool profileManifest = urlOk;
-				if (!profileManifest)
-				{
-					urlOk = rootOk && GetUniqueNodeText(root, L"DownloadUrl", updateURL);
-					shaOk = rootOk && GetUniqueNodeText(root, L"SHA256", updateSHA256);
-				}
+				bool legacyManifest = false;
+				const bool urlOk = rootOk && GetArtifact(root, updateURL, updateSHA256, legacyManifest);
+				const bool shaOk = urlOk;
 				// Legacy manifests predate ReleaseTag and describe stable releases only.
-				if (!releaseTagOk && versionOk) { releaseTag.Format(L"v%s", availableVersion.GetString()); releaseTagOk = true; releaseType = L"stable"; releaseTypeOk = true; beta = L"false"; betaOk = true; }
+				if (legacyManifest && versionOk) { releaseTag.Format(L"v%s", availableVersion.GetString()); releaseTagOk = true; releaseType = L"stable"; releaseTypeOk = true; beta = L"false"; betaOk = true; }
 
-				if ((!versionOk || !urlOk || !shaOk) && rootOk)
-				{
-					// update.xml — маленький контролируемый манифест без вложенных
-					// одноимённых тегов. Fallback нужен, чтобы проверка обновлений не
-					// зависела от особенностей MSXML DOM/XPath на конкретной системе.
-					versionOk = GetSimpleXmlTagText(manifestText, L"Version", availableVersion);
-					urlOk = GetSimpleXmlTagText(manifestText, L"DownloadUrl", updateURL);
-					shaOk = GetSimpleXmlTagText(manifestText, L"SHA256", updateSHA256);
-					AppendUpdateTrace(L"manifest DOM nodes fallback: simple tag extraction used");
-				}
 
 				trace.Format(
 					L"manifest checks: root=%s rootOk=%d versionOk=%d urlOk=%d shaOk=%d isVersion=%d",
@@ -895,8 +868,13 @@ void CAboutDlg::OnAfterDownloadFinish (FCHttpDownload* pTask)
 				throw E_FAIL;
 			SetDlgItemText (IDC_TEXT_STATUS, m_sDownloadReady);
 
-			// run new installation
-			RunUpdate(filename);
+			if (DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable)
+			{
+				if (reinterpret_cast<INT_PTR>(ShellExecute(m_hWnd, L"open", filename, nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+					throw E_FAIL;
+			}
+			else
+				RunUpdate(filename);
 		}
 		catch (...)
 		{
@@ -1195,7 +1173,8 @@ bool CAboutDlg::SaveVerifiedUpdate(const std::string& data, CString& filename)
 	if (::StringFromGUID2(updateId, updateIdText, _countof(updateIdText)) == 0)
 		return false;
 
-	filename.Format(L"%sFBENext-update-%s.exe", tempDirectory, updateIdText);
+	filename.Format(L"%sFBENext-update-%s.%s", tempDirectory, updateIdText,
+		DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable ? L"zip" : L"exe");
 	HANDLE file = ::CreateFile(
 		filename,
 		GENERIC_WRITE,

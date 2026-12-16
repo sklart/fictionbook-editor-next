@@ -2,6 +2,8 @@
 param(
     [string]$Configuration = "Release",
 
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
+
     [string]$PlatformToolset = 'v143',
 
     [string]$BatchOutputDirectory,
@@ -47,7 +49,9 @@ if (-not $SkipLocalizationPreflight) {
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 . (Join-Path $PSScriptRoot 'editor-runtime-helpers.ps1')
 $trackedEditorRuntimeSnapshot = Get-TrackedEditorRuntimeDllSnapshot -RepositoryRoot $repoRoot
-$outputDir = Join-Path $repoRoot "out\$Configuration"
+$outputPrefix = if ($Platform -eq 'x64') { 'out\x64' } else { 'out' }
+$outputDir = Join-Path $repoRoot "$outputPrefix\$Configuration"
+$editorRuntimeDir = Join-Path $repoRoot $(if ($Platform -eq "x64") { "out\x64\editor-runtime" } else { "out\editor-runtime" })
 $runtimeXsl = Join-Path $repoRoot 'runtime\html.xsl'
 $stagedXsl = Join-Path $outputDir 'html.xsl'
 if (-not (Test-Path -LiteralPath $stagedXsl -PathType Leaf)) { throw "Staged runtime is stale: missing html.xsl at $stagedXsl" }
@@ -80,12 +84,12 @@ $expectedVersion = $versionMatch.Groups["version"].Value
 $runTables = $RunTableTests -or $FullValidation
 
 # Fail before the long GUI suite if this invocation is looking at stale output.
-& (Join-Path $PSScriptRoot 'build-provenance.ps1') -Action Validate -Kind CommonCore `
+& (Join-Path $PSScriptRoot 'build-provenance.ps1') -Action Validate -Kind CommonCore -Platform $Platform `
     -Configuration $Configuration -CommonDirectory $outputDir
-& (Join-Path $PSScriptRoot 'build-provenance.ps1') -Action Validate -Kind Runtime `
-    -Configuration $Configuration -ProfileDirectory (Join-Path $repoRoot "out\editor-runtime") `
+& (Join-Path $PSScriptRoot 'build-provenance.ps1') -Action Validate -Kind Runtime -Platform $Platform `
+    -Configuration $Configuration -ProfileDirectory $editorRuntimeDir `
     -BatchDirectory $batchOutputDir
-& (Join-Path $repoRoot 'tools\tests\test-development-plugin-layout.ps1') `
+& (Join-Path $repoRoot 'tools\tests\test-development-plugin-layout.ps1') -Platform $Platform `
     -Configuration $Configuration -OutputDirectory $outputDir -BatchOutputDirectory $batchOutputDir
 & (Join-Path $repoRoot 'tools\tests\test-conversion-plan.ps1')
 
@@ -151,21 +155,24 @@ $requiredSymbols = @(
 & (Join-Path $repoRoot "tools\tests\test-description-layout.ps1")
 & (Join-Path $repoRoot "tools\tests\test-xml-tag-matcher.ps1")
 & (Join-Path $repoRoot "tools\tests\test-xml-source-cache-performance.ps1")
-& (Join-Path $repoRoot "tools\tests\test-xml-source-cache-runtime.ps1")
+& (Join-Path $repoRoot "tools\tests\test-xml-source-cache-runtime.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-editor-runtime-output-isolation.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbd-support-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-archive-document-support.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-document-file-dialog-boundary.ps1")
-& (Join-Path $repoRoot "tools\tests\test-archive-zip-functional.ps1")
+& (Join-Path $repoRoot "tools\tests\test-archive-zip-functional.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fb2-schema-metadata.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fb2-schema-metadata-culture.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fb2-common-boundary.ps1")
 if (-not $SkipEarlyRuntimeSuites) {
     & (Join-Path $repoRoot "tools\tests\test-first-party-msbuild-policy.ps1")
 }
-& (Join-Path $repoRoot "tools\tests\test-release-optimization-profile.ps1") -RequireEffectiveFlags
-& (Join-Path $repoRoot "tools\tests\test-fbe-contract-generation.ps1") -Configuration $Configuration
-& (Join-Path $repoRoot "tools\tests\test-export-plugin-x64-rejection.ps1") -Configuration $Configuration
+& (Join-Path $repoRoot "tools\tests\test-release-optimization-profile.ps1") -RequireEffectiveFlags -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-fbe-contract-generation.ps1") -Configuration $Configuration -Platform $Platform
+if ((Test-Path -LiteralPath (Join-Path $repoRoot "out\$Configuration\FBEConvertCLI.exe")) -and
+    (Test-Path -LiteralPath (Join-Path $repoRoot "out\x64\$Configuration\FBEConvertCLI.exe"))) {
+    & (Join-Path $repoRoot 'tools\tests\test-docx-architecture-matrix.ps1') -Configuration $Configuration
+}
 & (Join-Path $repoRoot "tools\tests\test-fbe-plugin-host-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-source-helpers-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-search-boundary.ps1")
@@ -369,7 +376,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & (Join-Path $repoRoot "tools\tests\test-image-codec-build-contract.ps1")
 $imageImportTestArguments = @{ Configuration = $Configuration }
 if ($PlatformToolset) { $imageImportTestArguments.PlatformToolset = $PlatformToolset }
-& (Join-Path $repoRoot "tools\tests\test-image-import-native.ps1") @imageImportTestArguments
+& (Join-Path $repoRoot "tools\tests\test-image-import-native.ps1") -Platform $Platform @imageImportTestArguments
 & (Join-Path $repoRoot "tools\tests\test-fb2-binary-inspector.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-fb2-binary-inspection-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-save-sections-safe-replacement.ps1")
@@ -378,10 +385,10 @@ if ($PlatformToolset) { $imageImportTestArguments.PlatformToolset = $PlatformToo
 if (-not $SkipUpdateManifest) {
     & (Join-Path $repoRoot "tools\tests\test-update-manifest.ps1")
 }
-& (Join-Path $repoRoot "tools\tests\test-spellcheck-dictionaries.ps1") -Configuration $Configuration
+& (Join-Path $repoRoot "tools\tests\test-spellcheck-dictionaries.ps1") -Platform $Platform -Configuration $Configuration
 if ($LASTEXITCODE -ne 0) { throw "Spellcheck dictionary verification failed: $LASTEXITCODE" }
 & (Join-Path $repoRoot "tools\tests\test-fbe-spellcheck-russian-yo.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
-& (Join-Path $repoRoot "tools\tests\test-spellcheck-corpus-regression.ps1") -Configuration $Configuration
+& (Join-Path $repoRoot "tools\tests\test-spellcheck-corpus-regression.ps1") -Platform $Platform -Configuration $Configuration
 & (Join-Path $repoRoot "tools\tests\test-spell-visible-paragraphs.ps1")
 $pcre2TestArguments = @{
     Configuration = $Configuration
@@ -391,18 +398,18 @@ if ($PlatformToolset) {
     $pcre2TestArguments.PlatformToolset = $PlatformToolset
 }
 if (-not $SkipEarlyRuntimeSuites) {
-    & (Join-Path $repoRoot 'tools\tests\test-search-core-suite.ps1') -Configuration $Configuration -PlatformToolset $PlatformToolset -FbeExe (Join-Path $outputDir 'FBE.exe')
+    & (Join-Path $repoRoot 'tools\tests\test-search-core-suite.ps1') -Platform $Platform -Configuration $Configuration -PlatformToolset $PlatformToolset -FbeExe (Join-Path $outputDir 'FBE.exe')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
-& (Join-Path $repoRoot "tools\tests\test-pcre2-wrapper.ps1") @pcre2TestArguments
-& (Join-Path $repoRoot "tools\tests\test-pcre2-replace.ps1") @pcre2TestArguments
-& (Join-Path $repoRoot "tools\tests\test-pcre2-cache.ps1") @pcre2TestArguments
-& (Join-Path $repoRoot "tools\tests\test-export-epub-cyrillic.ps1") -Configuration $Configuration
+& (Join-Path $repoRoot "tools\tests\test-pcre2-wrapper.ps1") -Platform $Platform @pcre2TestArguments
+& (Join-Path $repoRoot "tools\tests\test-pcre2-replace.ps1") -Platform $Platform @pcre2TestArguments
+& (Join-Path $repoRoot "tools\tests\test-pcre2-cache.ps1") -Platform $Platform @pcre2TestArguments
+& (Join-Path $repoRoot "tools\tests\test-export-epub-cyrillic.ps1") -Platform $Platform -Configuration $Configuration
 & (Join-Path $repoRoot 'tools\tests\test-import-epub-batch-dll-abi.ps1') `
     -DllPath (Join-Path $outputDir 'Plugins\ImportEPUB.dll') `
     -ConvertExecutable (Join-Path $outputDir 'FBEConvertCLI.exe') `
-    -SmokeEpubPath (Join-Path $repoRoot 'out\tests\export-epub-cyrillic\fb2-metadata-cyrillic-smoke.epub')
-& (Join-Path $repoRoot "tools\tests\test-export-epub-xhtml11.ps1") -Configuration $Configuration
+    -SmokeEpubPath (Join-Path $repoRoot "$outputPrefix\tests\export-epub-cyrillic\fb2-metadata-cyrillic-smoke.epub")
+& (Join-Path $repoRoot "tools\tests\test-export-epub-xhtml11.ps1") -Platform $Platform -Configuration $Configuration
 & (Join-Path $repoRoot "tools\tests\test-plugin-mojibake.ps1")
 & (Join-Path $repoRoot "tools\tests\test-plugin-static-runtime.ps1")
 & (Join-Path $repoRoot "tools\tests\test-plugin-per-user-registration.ps1")
@@ -410,10 +417,10 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-plugin-missing-module.ps1")
 & (Join-Path $repoRoot "tools\tests\test-plugin-command-ranges.ps1")
 & (Join-Path $repoRoot "tools\tests\test-last-plugin-routing.ps1")
-& (Join-Path $repoRoot "tools\tests\test-plugin-v2-abi.ps1") -Configuration $Configuration
+& (Join-Path $repoRoot "tools\tests\test-plugin-v2-abi.ps1") -Configuration $Configuration -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-plugin-v2-negotiation-policy.ps1")
 if ($Configuration -eq 'Release') {
-    & (Join-Path $repoRoot 'tools\tests\test-fb3-package.ps1')
+    & (Join-Path $repoRoot 'tools\tests\test-fb3-package.ps1') -Platform $Platform
 }
 & (Join-Path $repoRoot 'tools\tests\test-fb3-editor-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -BatchOutputDirectory $batchOutputDir
 & (Join-Path $repoRoot 'tools\tests\test-fbe-convert.ps1') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
@@ -423,12 +430,12 @@ if (-not $SkipEarlyRuntimeSuites) {
     & (Join-Path $repoRoot 'tools\tests\test-fbe-shell-drop-release-gate.ps1') `
         -FbeExe (Join-Path $outputDir 'FBE.exe') -EvidenceDirectory (Join-Path $repoRoot 'out\tests\shell-import-drop')
 }
-& (Join-Path $repoRoot "tools\tests\test-export-html-v2-runtime.ps1") -Configuration $Configuration
-& (Join-Path $repoRoot "tools\tests\test-export-epub-v2-runtime.ps1") -Configuration $Configuration -RuntimeDirectory $outputDir
-& (Join-Path $repoRoot "tools\tests\test-export-epub-zip-core.ps1") -Configuration $Configuration
+& (Join-Path $repoRoot "tools\tests\test-export-html-v2-runtime.ps1") -Configuration $Configuration -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-export-epub-v2-runtime.ps1") -Configuration $Configuration -RuntimeDirectory $outputDir -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-export-epub-zip-core.ps1") -Platform $Platform -Configuration $Configuration
 & (Join-Path $repoRoot "tools\tests\test-export-epub-preflight-log.ps1") -ConvertExecutable (Join-Path $outputDir "FBEConvertCLI.exe")
-& (Join-Path $repoRoot "tools\tests\test-export-docx-v2-runtime.ps1") -Configuration $Configuration
-& (Join-Path $repoRoot "tools\tests\test-import-epub-v2-runtime.ps1") -Configuration $Configuration
+& (Join-Path $repoRoot "tools\tests\test-export-docx-v2-runtime.ps1") -Configuration $Configuration -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-import-epub-v2-runtime.ps1") -Platform $Platform -Configuration $Configuration
 & (Join-Path $repoRoot 'tools\tests\test-import-epub-fidelity.ps1') -ConvertExecutable (Join-Path $outputDir 'FBEConvertCLI.exe')
 & (Join-Path $repoRoot 'tools\tests\test-import-epub-secure-zip.ps1') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
 & (Join-Path $repoRoot "tools\tests\test-prerelease-epub-import.ps1") -Importer (Join-Path $outputDir "FBEConvertCLI.exe")
@@ -478,7 +485,7 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-portable-diagnostic-cleanup-isolation.ps1") -FbeExecutable (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-portable-atomic-persistence.ps1")
 & (Join-Path $repoRoot "tools\tests\test-mode-aware-updater.ps1")
-& (Join-Path $repoRoot "tools\tests\test-mode-aware-updater-behavior.ps1")
+& (Join-Path $repoRoot "tools\tests\test-mode-aware-updater-behavior.ps1") -FbeExecutable (Join-Path $outputDir "FBE.exe") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-runtime-lang-output-layout.ps1") -Configuration $Configuration -OutputDirectory $outputDir
 & (Join-Path $repoRoot "tools\tests\test-status-bar-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-status-bar-unicode.ps1")
@@ -508,7 +515,7 @@ if (-not $SkipEarlyRuntimeSuites) {
 }
 & (Join-Path $repoRoot "tools\tests\test-nsis-shell-lifecycle.ps1")
 & (Join-Path $repoRoot "tools\tests\test-nsis-uninstall-user-data.ps1")
-& (Join-Path $repoRoot "tools\tests\test-bundled-plugin-local-activation.ps1") -Configuration $Configuration -RuntimeDirectory $outputDir
+& (Join-Path $repoRoot "tools\tests\test-bundled-plugin-local-activation.ps1") -Configuration $Configuration -RuntimeDirectory $outputDir -Platform $Platform
 if ($AllowUserComRegistration) {
     & (Join-Path $repoRoot "tools\tests\test-import-epub-registration.ps1") -Configuration $Configuration -AllowUserRegistration
 } else {
@@ -560,26 +567,23 @@ if ($FullValidation) {
     & (Join-Path $repoRoot "tools\tests\test-librusec-genres-portable.ps1") -FbeExecutable (Join-Path $outputDir "FBE.exe")
 }
 
-& (Join-Path $repoRoot "tools\tests\test-scintilla.ps1") `
-    -EditorRuntimeDirectory (Join-Path $repoRoot "out\editor-runtime")
+& (Join-Path $repoRoot "tools\tests\test-scintilla.ps1") -Platform $Platform `
+    -EditorRuntimeDirectory $editorRuntimeDir
 
 # Every binary in the single release must pass the Windows 7 import gate.
 & (Join-Path $repoRoot "tools\tests\test-win7-import-input-coverage.ps1")
 $sharedReleaseFiles = @(
     "FBE.exe", "FBV.exe", "Plugins\ExportHTML.dll", "Plugins\ExportDOCX.dll", "Plugins\ExportEPUB.dll",
-    "Plugins\ImportEPUB.dll", "Plugins\ImportEPUBLunaSVG.dll", "Plugins\ImportFB3.dll", "Plugins\ExportFB3.dll", "FBShell.dll", "Lang\Shell\FBVVerbResources.dll"
+    "Plugins\ImportEPUB.dll", "Plugins\ImportEPUBLunaSVG.dll", "Plugins\ImportFB3.dll", "Plugins\ExportFB3.dll", "FBShell.dll"
 )
-& (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") `
-    -Configuration $Configuration `
-    -OutputDirectory $outputDir `
-    -IncludeNames $sharedReleaseFiles
+& (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") -Configuration $Configuration -OutputDirectory $outputDir -IncludeNames $sharedReleaseFiles
+& (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") -Configuration $Configuration -OutputDirectory (Join-Path $repoRoot "out\$Configuration") -IncludeNames @("Lang\Shell\FBVVerbResources.dll")
 
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") `
     -Configuration $Configuration `
     -OutputDirectory $batchOutputDir `
     -IncludeNames @("FBEConvertCLI.exe")
 
-$editorRuntimeDir = Join-Path $repoRoot "out\editor-runtime"
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") `
     -Configuration $Configuration `
     -OutputDirectory $editorRuntimeDir `
@@ -653,6 +657,13 @@ foreach ($name in $requiredFiles) {
 
     Test-BinarySecurityFlags -Path $path `
         -RequireControlFlowGuard:($name -in $controlFlowGuardFiles)
+    Test-PeMachine -Path $path -ExpectedMachine $(if ($Platform -eq "x64") { 0x8664 } else { 0x014c })
+    if ($name -eq 'FBE.exe') {
+        . (Join-Path $PSScriptRoot 'PeBinaryMetrics.ps1')
+        $metrics = Get-FbePeMetrics $path
+        if (!$metrics.protection.largeAddressAware) { throw 'FBE.exe must be large-address aware.' }
+        if ($Platform -eq 'x64' -and !$metrics.protection.highEntropyVA) { throw 'FBE.exe x64 requires high-entropy ASLR.' }
+    }
 }
 
 foreach ($propertyHandler in @(
