@@ -91,7 +91,7 @@ $runTables = $RunTableTests -or $FullValidation
     -BatchDirectory $batchOutputDir
 & (Join-Path $repoRoot 'tools\tests\test-development-plugin-layout.ps1') -Platform $Platform `
     -Configuration $Configuration -OutputDirectory $outputDir -BatchOutputDirectory $batchOutputDir
-& (Join-Path $repoRoot 'tools\tests\test-conversion-plan.ps1')
+& (Join-Path $repoRoot 'tools\tests\test-conversion-plan.ps1') -Platform $Platform
 
 $requiredFiles = @(
     "FBE.exe",
@@ -153,7 +153,7 @@ $requiredSymbols = @(
 & (Join-Path $repoRoot "tools\tests\test-fbe-spellcheck-scroll-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-description-idle-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-description-layout.ps1")
-& (Join-Path $repoRoot "tools\tests\test-xml-tag-matcher.ps1")
+& (Join-Path $repoRoot "tools\tests\test-xml-tag-matcher.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-xml-source-cache-performance.ps1")
 & (Join-Path $repoRoot "tools\tests\test-xml-source-cache-runtime.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-editor-runtime-output-isolation.ps1")
@@ -258,7 +258,7 @@ if (-not $SkipEarlyRuntimeSuites) {
 }
 
 # Runs once in both local verification and CI, including SkipEarlyRuntimeSuites.
-& (Join-Path $repoRoot "tools\tests\test-font-preview-combo-runtime.ps1")
+& (Join-Path $repoRoot "tools\tests\test-font-preview-combo-runtime.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fbe-document-tree-selection-contract.ps1")
 foreach ($treeMode in @('portable', 'installed')) {
     & (Join-Path $repoRoot "tools\tests\test-fbe-document-tree-window-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Mode $treeMode
@@ -350,8 +350,8 @@ foreach ($commandRouteOperation in @('insert-row-above','insert-row-below','dele
 & (Join-Path $repoRoot "tools\tests\test-fbe-test-report-diagnostics.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-binary-serialization.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-binary-save.ps1")
-& (Join-Path $repoRoot "tools\tests\test-fbe-binary-save-runtime.ps1")
-& (Join-Path $repoRoot "tools\tests\test-fbe-binary-id-differential.ps1") -PlatformToolset $PlatformToolset
+& (Join-Path $repoRoot "tools\tests\test-fbe-binary-save-runtime.ps1") -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-fbe-binary-id-differential.ps1") -Platform $Platform -PlatformToolset $PlatformToolset
 & (Join-Path $repoRoot "tools\tests\test-fbe-binary-rename-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-image-import-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-block-image-structure-contract.ps1")
@@ -377,7 +377,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $imageImportTestArguments = @{ Configuration = $Configuration }
 if ($PlatformToolset) { $imageImportTestArguments.PlatformToolset = $PlatformToolset }
 & (Join-Path $repoRoot "tools\tests\test-image-import-native.ps1") -Platform $Platform @imageImportTestArguments
-& (Join-Path $repoRoot "tools\tests\test-fb2-binary-inspector.ps1")
+& (Join-Path $repoRoot "tools\tests\test-fb2-binary-inspector.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fbe-fb2-binary-inspection-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-save-sections-safe-replacement.ps1")
 & (Join-Path $repoRoot "tools\tests\test-save-sections-split-behavior.ps1")
@@ -454,12 +454,12 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-export-html-standalone.ps1")
 & (Join-Path $repoRoot "tools\tests\test-export-html-correctness.ps1")
 & (Join-Path $repoRoot "tools\tests\test-export-html-settings-xsl.ps1")
-& (Join-Path $repoRoot "tools\tests\test-export-html-resource-audit.ps1")
-& (Join-Path $repoRoot "tools\tests\test-export-html-settings-store.ps1")
+& (Join-Path $repoRoot "tools\tests\test-export-html-resource-audit.ps1") -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-export-html-settings-store.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-export-html-template-selection.ps1")
-& (Join-Path $repoRoot "tools\tests\test-export-html-template-resolver-native.ps1")
-& (Join-Path $repoRoot "tools\tests\test-export-html-writer.ps1")
-& (Join-Path $repoRoot "tools\tests\test-export-html-split.ps1")
+& (Join-Path $repoRoot "tools\tests\test-export-html-template-resolver-native.ps1") -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-export-html-writer.ps1") -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-export-html-split.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-export-html-split-e2e.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-export-html-modes.ps1")
 }
@@ -517,7 +517,7 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-nsis-uninstall-user-data.ps1")
 & (Join-Path $repoRoot "tools\tests\test-bundled-plugin-local-activation.ps1") -Configuration $Configuration -RuntimeDirectory $outputDir -Platform $Platform
 if ($AllowUserComRegistration) {
-    & (Join-Path $repoRoot "tools\tests\test-import-epub-registration.ps1") -Configuration $Configuration -AllowUserRegistration
+    & (Join-Path $repoRoot "tools\tests\test-import-epub-registration.ps1") -Platform $Platform -Configuration $Configuration -AllowUserRegistration
 } else {
     Write-Warning 'SKIPPED: ImportEPUB registration smoke writes the real user registry; local plug-in activation was tested separately.'
 }
@@ -526,7 +526,7 @@ if ($AllowUserComRegistration) {
 
 if ($FullValidation) {
     Write-Host 'Running FULL GUI, production, stress and benchmark validation.'
-    & (Join-Path $repoRoot 'tools\tests\test-fbe-binary-store-contract.ps1')
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-binary-store-contract.ps1') -Platform $Platform
     & (Join-Path $repoRoot 'tools\tests\test-fbe-binary-store-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
     & (Join-Path $repoRoot 'tools\tests\test-binary-store-scripting-compatibility.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
     if (-not $SkipEarlyRuntimeSuites) {
@@ -560,7 +560,7 @@ if ($FullValidation) {
     & (Join-Path $repoRoot "tools\tests\test-fbe-idle-interaction-performance-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
     & (Join-Path $repoRoot "tools\tests\test-image-import-fbe-roundtrip.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
     & (Join-Path $repoRoot "tools\tests\test-export-html-images-e2e.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
-    & (Join-Path $repoRoot "tools\tests\test-plugin-settings-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
+    & (Join-Path $repoRoot "tools\tests\test-plugin-settings-runtime.ps1") -Platform $Platform -FbeExe (Join-Path $outputDir "FBE.exe")
     & (Join-Path $repoRoot "tools\tests\test-plugin-options-tabs-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Mode portable
     & (Join-Path $repoRoot "tools\tests\test-plugin-options-tabs-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Mode installed
     & (Join-Path $repoRoot "tools\tests\test-portable-registry-isolation.ps1") -FbeExecutable (Join-Path $outputDir "FBE.exe") -SkipPluginSettingsRuntime

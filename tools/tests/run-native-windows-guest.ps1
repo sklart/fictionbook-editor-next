@@ -81,7 +81,7 @@ try {
 } catch {
     $_ | Format-List * -Force
 } finally {
-    $status | Set-Content -LiteralPath (Join-Path $result 'exit.txt')
+    [IO.File]::WriteAllText((Join-Path $result 'exit.txt'), [string]$status)
     Stop-Transcript | Out-Null
 }
 exit $status
