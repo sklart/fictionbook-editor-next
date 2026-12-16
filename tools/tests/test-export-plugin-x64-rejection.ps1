@@ -1,4 +1,4 @@
-<# Verifies that historical x64 export configurations fail before they can
+<# Verifies that remaining unsupported x64 export configurations fail before they can
    request the Win32-only FBE contract or produce an x64 plug-in. #>
 [CmdletBinding()]
 param([ValidateSet('Debug','Release')][string]$Configuration = 'Release')
@@ -18,7 +18,6 @@ $contractBefore = if (Test-Path -LiteralPath $contractX64) { Get-ChildItem -Lite
 
 foreach ($case in @(
     @{ Name = 'ExportHTML'; Project = 'src\export-html\ExportHTML.vcxproj' },
-    @{ Name = 'ExportDOCX'; Project = 'src\export-docx\ExportDOCX.vcxproj' },
     @{ Name = 'ExportEPUB'; Project = 'src\export-epub\ExportEPUB.vcxproj' }
 )) {
     $output = Join-Path $testRoot $case.Name

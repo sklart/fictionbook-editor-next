@@ -29,6 +29,9 @@
     <OutDir Condition="'$(FbeSanitizer)' == 'Address' and ('$(MSBuildProjectName)' == 'ImportFB3' or '$(MSBuildProjectName)' == 'ExportFB3')">$(FbeRepoRoot)\out\asan\$(Configuration)\Plugins\</OutDir>
     <IntDir Condition="'$(FbeSanitizer)' == 'Address'">$(FbeRepoRoot)\build\asan\obj\$(MSBuildProjectName)\$(Platform)\$(Configuration)\</IntDir>
     <FbeSanitizerBuildstampOptions Condition="'$(FbeSanitizer)' == 'Address'">/Fd"$(IntDir)buildstamp.pdb"</FbeSanitizerBuildstampOptions>
+    <FbeDependencyPlatformDirectory Condition="'$(Platform)' == 'x64'">x64\</FbeDependencyPlatformDirectory>
+    <FbeNativeOutputRoot>$(FbeRepoRoot)\out\</FbeNativeOutputRoot>
+    <FbeNativeOutputRoot Condition="'$(Platform)' == 'x64'">$(FbeRepoRoot)\out\x64\</FbeNativeOutputRoot>
     <FbeGeneratedRoot>$(FbeRepoRoot)\build\generated\</FbeGeneratedRoot>
     <FbeApiOutputDirectory>$(FbeGeneratedRoot)$(Platform)\$(Configuration)\fbe-api\</FbeApiOutputDirectory>
   </PropertyGroup>

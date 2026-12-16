@@ -2,7 +2,7 @@
 param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
-    [ValidateSet('Win32')]
+    [ValidateSet('Win32', 'x64')]
     [string]$Platform = 'Win32',
     [string]$PlatformToolset = 'v143'
 )
@@ -10,8 +10,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
+$targetArch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
 $null = & (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') `
-    -Arch x86 -HostArch x64 -PlatformToolset $PlatformToolset -VcVarsVersion '14.44'
+    -Arch $targetArch -HostArch x64 -PlatformToolset $PlatformToolset -VcVarsVersion '14.44'
 
 # Reuse the VS instance pinned by Import-VsDevEnvironment above. Besides avoiding
 # another discovery process per runtime test, this keeps MIDL and CL in one VS.
