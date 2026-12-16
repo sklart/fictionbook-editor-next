@@ -1,489 +1,701 @@
-<!--Ф. И. О. + правка инициалов к версии 1.3-->
+<!--Ф. И. О. + правка инициалов к версии 1.31-->
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
 <html>
+
 <head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-<title>Ф. И. О. + правка инициалов</title>
-<style>
-/* Общая обвязка окна */
-html,body{height:100%;margin:0;padding:0}
-body{background:#f5f5f5;font:12px Tahoma,Arial,sans-serif;color:#222;
-     overflow:hidden;position:relative}
-#outer{padding:8px 10px;box-sizing:border-box}
-
-.lbl{color:#444;margin:4px 0 1px 0}
-.cnt{color:#666;float:right;font-weight:normal}
-.legend{font:9px Tahoma,Arial,sans-serif;color:#666;margin:-1px 0 2px 0}
-
-/* Поле «Предлагаемая замена» и «Оригинал» — однострочные */
-#edit,#orig{font:16px Tahoma,Arial,sans-serif;padding:2px 5px;border:1px solid #999;
-            background:#fff;height:24px;line-height:20px;overflow:hidden;
-            white-space:nowrap;box-sizing:border-box}
-#edit{cursor:text}
-#orig{cursor:default}
-#edit:focus{outline:1px solid #69c}
-
-/* Кнопки En>Ru / Ru>En — под полем замены */
-.alph{margin:4px 0 4px 0}
-.alph input{padding:2px 10px;font:11px Tahoma;cursor:pointer;margin-right:4px}
-
-/* Поле «Абзац» — 3 строки по 20px */
-#ctx{font:16px "Courier New",monospace;padding:2px 5px;border:1px solid #999;
-     background:#fff;height:62px;line-height:20px;overflow:auto;
-     white-space:normal;word-wrap:break-word;
-     box-sizing:border-box;cursor:default}
-
-/* 6 кнопок — привязаны к body, всегда в правом нижнем углу окна */
-#btns{position:absolute;right:10px;bottom:8px;width:220px;z-index:10}
-#btns table{border-collapse:separate;border-spacing:3px 3px;width:100%}
-#btns td{padding:0;width:50%}
-#btns input{display:inline-block;width:100%;padding:2px 0;font:12px Tahoma;cursor:pointer;box-sizing:border-box}
-</style>
-</head>
-<body>
-<div id="outer">
-  <div class="lbl"><span class="cnt" id="cnt"></span>Предлагаемая замена:</div>
-  <div class="legend" id="legend"></div>
-  <div id="edit" contenteditable="true" onkeydown="return onEditKey()"></div>
-
-  <div class="alph">
-    <input type="button" value="En&gt;Ru" onmousedown="return false" onclick="convertEdit('en2ru')">
-    <input type="button" value="Ru&gt;En" onmousedown="return false" onclick="convertEdit('ru2en')">
-  </div>
-
-  <div class="lbl">Оригинал:</div>
-  <div id="orig"></div>
-
-  <div class="lbl">Абзац:</div>
-  <div id="ctx"></div>
-</div>
-
-<div id="btns">
-  <table>
-    <tr>
-      <td><input type="button" value="Заменить все"   title="F2"  onclick="doClose('yesAll')"></td>
-      <td><input type="button" value="Заменить"       title="Enter" onclick="doClose('yes')" style="font-weight:bold"></td>
-    </tr>
-    <tr>
-      <td><input type="button" value="Пропустить все" title="F3"  onclick="doClose('skipAll')"></td>
-      <td><input type="button" value="Пропустить"     title="Esc" onclick="doClose('skip')"></td>
-    </tr>
-    <tr>
-      <td><input type="button" value="Прервать"       onclick="doClose('stop')"></td>
-      <td><input type="button" value="Справка"        onclick="showHelp()"></td>
-    </tr>
-  </table>
-</div>
-
-<script language="javascript">
-// ============================================================================
-// HTML-диалог «Замена инициалов».
-// Получает A (dialogArguments) из основного скрипта:
-//   A.defaultValue — предлагаемая замена
-//   A.original     — оригинал (для поля «Оригинал»)
-//   A.paragraph    — HTML абзаца с подсветкой текущего совпадения
-//   A.counter      — счётчик замен
-//   A.dialogLeft / A.dialogTop — куда нас поставил основной скрипт
-//   A.borderX / A.borderY      — известная рамка окна IE6
-//   A.variant      — 1 или 3 (режим визуализации пробелов)
-//
-// Возвращает R:
-//   R.action = yes | yesAll | skip | skipAll | stop
-//   R.value  = итоговый текст поля «Предлагаемая замена»
-//   R.actualLeft / R.actualTop  — куда реально попало окно
-//   R.dlgLeft / R.dlgTop        — что мы получили в A.dialogLeft/dialogTop
-//
-// Горячие клавиши:
-//   Enter   — Заменить
-//   Esc     — Пропустить
-//   F2      — Заменить все
-//   F3      — Пропустить все
-// ============================================================================
-
-// ★ Режим визуализации пробелов в #ctx:
-//   1 — белые inline-block пробелы
-//   3 — вариант 1 + гарантированный «хвост» после re70
-// Должно совпадать с переменной variant в основном скрипте
-var variant = 1;
-
-var enColor = "green";   // цвет латинских букв
-var ruColor = "red";     // цвет кириллических букв
-
-// Карты для ручных конвертеров En>Ru / Ru>En
-var DLG_RU2EN = {'А':'A','В':'B','С':'C','Е':'E','Н':'H','К':'K','М':'M','О':'O','Р':'P','Т':'T','Х':'X','У':'Y',
-                 'а':'a','с':'c','е':'e','о':'o','р':'p','х':'x','у':'y','к':'k','м':'m',
-                 '0':'O'};
-var DLG_EN2RU = {'A':'А','B':'В','C':'С','E':'Е','H':'Н','K':'К','M':'М','O':'О','P':'Р','T':'Т','X':'Х','Y':'У',
-                 'a':'а','c':'с','e':'е','o':'о','p':'р','x':'х','y':'у','k':'к','m':'м',
-                 '0':'О','3':'З'};
-
-var R = { action: "stop", value: "" };
-
-// Данные из основного скрипта
-var A;
-try { A = window.dialogArguments; } catch(e) { A = null; }
-if (!A) A = { defaultValue: "", original: "", paragraph: "", counter: 0,
-              dialogLeft: -1, dialogTop: -1, borderX: 0, borderY: 0, variant: 1 };
-
-var _dlgLeft = (typeof A.dialogLeft === "number") ? A.dialogLeft : -1;
-var _dlgTop  = (typeof A.dialogTop  === "number") ? A.dialogTop  : -1;
-
-// Если основной скрипт передал variant — используем его (синхронизация).
-if (typeof A.variant === "number" && (A.variant == 1 || A.variant == 3)) {
-  variant = A.variant;
-}
-
-// Возвращает {L, T} = screenLeft/screenTop (в IE6 — client area, без рамки).
-function getScreenLT() {
-  try {
-    return {
-      L: (typeof window.screenLeft !== "undefined") ? window.screenLeft : window.screenX,
-      T: (typeof window.screenTop  !== "undefined") ? window.screenTop  : window.screenY
-    };
-  } catch(e) { return { L: -1, T: -1 }; }
-}
-
-function escHtml(s) {
-  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-}
-function isEn(c){ return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
-function isRu(c){ return (c >= 'А' && c <= 'я') || c == 'Ё' || c == 'ё'; }
-
-function colorizePlainText(text) {
-  var out = "", i = 0, n = text.length;
-  while (i < n) {
-    var c = text.charAt(i);
-    var cls = isEn(c) ? 1 : (isRu(c) ? 2 : 0);
-    var j = i + 1;
-    while (j < n) {
-      var c2 = text.charAt(j);
-      var cl2 = isEn(c2) ? 1 : (isRu(c2) ? 2 : 0);
-      if (cl2 !== cls) break;
-      j++;
-    }
-    var run = escHtml(text.substring(i, j));
-    if (cls === 1) out += '<span style="color:' + enColor + '">' + run + '</span>';
-    else if (cls === 2) out += '<span style="color:' + ruColor + '">' + run + '</span>';
-    else out += run;
-    i = j;
-  }
-  return out;
-}
-
-// ★ Рекурсивно раскрашивает текстовые узлы.
-//   ВАЖНО: строка "if(i==2) txt = txt.replace(/^ /, '\u2002');"
-//   (без флага g) убирает «съедание» ведущего пробела в поле «Абзац».
-//   i==2 — третий рекурсивный вызов, соответствующий #ctx.
-function colorizeElement(el) {
-  if (!el) return;
-  var kids = [], i;
-  for (i = 0; i < el.childNodes.length; i++) kids.push(el.childNodes[i]);
-  for (i = 0; i < kids.length; i++) {
-    var nd = kids[i];
-    if (nd.nodeType == 3) {
-      var txt = nd.nodeValue;
-
-      if(i==1 || i==2) txt = txt.replace(/^ /, '\u2002'); // ← без g, только первый пробел
-	 //
-      var has = false;
-      for (var p = 0; p < txt.length; p++) {
-        var ch = txt.charAt(p);
-        if (isEn(ch) || isRu(ch)) { has = true; break; }
-      }
-      if (!has) continue;
-      var holder = document.createElement("SPAN");
-      holder.innerHTML = colorizePlainText(txt);
-      var par = nd.parentNode;
-      while (holder.firstChild) par.insertBefore(holder.firstChild, nd);
-      par.removeChild(nd);
-    } else if (nd.nodeType == 1) {
-      var tg = nd.nodeName.toLowerCase();
-      if (tg == "script" || tg == "style") continue;
-      if (nd.style && nd.style.color) continue;
-      colorizeElement(nd);
-    }
-  }
-}
-
-// Видимый пробел: <span style="display:inline-block;width:6px;height:16px">&nbsp;</span>
-function makeVisibleSpace() {
-  var sp = document.createElement("SPAN");
-  if (variant == 1 || variant == 3) {
-    sp.style.display = "inline-block";
-    sp.style.width  = "6px";
-    sp.style.height = "16px";
-  }
-  sp.innerHTML = "&nbsp;";
-  return sp;
-}
-
-// Оборачивает каждый " " / "\u00A0" в makeVisibleSpace().
-function preserveSpacesInCtx(el) {
-  if (!el) return;
-  var kids = [], i;
-  for (i = 0; i < el.childNodes.length; i++) kids.push(el.childNodes[i]);
-  for (i = 0; i < kids.length; i++) {
-    var nd = kids[i];
-    if (nd.nodeType == 3) {
-      var txt = nd.nodeValue;
-      if (txt.indexOf(" ") === -1 && txt.indexOf("\t") === -1 && txt.indexOf("\u00A0") === -1) continue;
-      var holder = document.createElement("SPAN");
-      var j, buf = "";
-      for (j = 0; j < txt.length; j++) {
-        var c = txt.charAt(j);
-        if (c == " " || c == "\u00A0") {
-          if (buf) { holder.appendChild(document.createTextNode(buf)); buf = ""; }
-          holder.appendChild(makeVisibleSpace());
-        } else if (c == "\t") {
-          if (buf) { holder.appendChild(document.createTextNode(buf)); buf = ""; }
-          for (var kk = 0; kk < 4; kk++) holder.appendChild(makeVisibleSpace());
-        } else {
-          buf += c;
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>Ф. И. О. + правка инициалов</title>
+    <style>
+        /* Общая обвязка окна */
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            padding: 0
         }
-      }
-      if (buf) holder.appendChild(document.createTextNode(buf));
-      var par = nd.parentNode;
-      while (holder.firstChild) par.insertBefore(holder.firstChild, nd);
-      par.removeChild(nd);
-    } else if (nd.nodeType == 1) {
-      var tg = nd.nodeName.toLowerCase();
-      if (tg == "script" || tg == "style") continue;
-      preserveSpacesInCtx(nd);
-    }
-  }
-}
 
-// Разрывает жёлтую плашку по <span>&nbsp;</span> (внутренние пробелы).
-function splitHighlightAtSpaces(el) {
-  if (!el) return;
-  var hls = [], i;
-  var all = el.getElementsByTagName("SPAN");
-  for (i = 0; i < all.length; i++) {
-    var st = all[i].style && all[i].style.background;
-    if (st && st.toLowerCase().indexOf("ff0") !== -1) hls.push(all[i]);
-  }
-  for (i = 0; i < hls.length; i++) splitOneHighlight(hls[i]);
-}
+        body {
+            background: #f5f5f5;
+            font: 12px Tahoma, Arial, sans-serif;
+            color: #222;
+            overflow: hidden;
+            position: relative
+        }
 
-function splitOneHighlight(hl) {
-  if (!hl || !hl.parentNode) return;
-  var par = hl.parentNode;
-  var kids = [], j;
-  for (j = 0; j < hl.childNodes.length; j++) kids.push(hl.childNodes[j]);
+        #outer {
+            padding: 8px 10px;
+            box-sizing: border-box
+        }
 
-  var groups = [[]];
-  for (j = 0; j < kids.length; j++) {
-    var nd = kids[j];
-    var isSpaceSpan = false;
-    if (nd.nodeType == 1 && nd.nodeName.toLowerCase() == "span") {
-      var inner = (nd.innerHTML || "").toLowerCase();
-      if (inner.indexOf("&nbsp;") !== -1 && inner.replace(/&nbsp;/g, "").replace(/\s/g, "") === "") {
-        isSpaceSpan = true;
-      }
-    }
-    if (isSpaceSpan) groups.push([]);
-    else groups[groups.length - 1].push(nd);
-  }
-  if (groups.length <= 1) return;
+        .lbl {
+            color: #444;
+            margin: 4px 0 1px 0
+        }
 
-  var frag = document.createDocumentFragment();
-  for (j = 0; j < groups.length; j++) {
-    var g = groups[j];
-    if (g.length > 0) {
-      var hlPart = document.createElement("SPAN");
-      hlPart.style.background = "#ff0";
-      for (var m = 0; m < g.length; m++) hlPart.appendChild(g[m].cloneNode(true));
-      frag.appendChild(hlPart);
-    }
-    if (j < groups.length - 1) frag.appendChild(makeVisibleSpace());
-  }
-  par.replaceChild(frag, hl);
-}
+        .cnt {
+            color: #666;
+            float: right;
+            font-weight: normal
+        }
 
-function dlgGetText(el) {
-  if (!el) return "";
-  if (el.nodeType == 3) return el.nodeValue;
-  if (el.nodeType == 1) {
-    var s = "";
-    for (var i = 0; i < el.childNodes.length; i++) s += dlgGetText(el.childNodes[i]);
-    return s;
-  }
-  return "";
-}
-function dlgXlat(t, map) {
-  var o = "";
-  for (var i = 0; i < t.length; i++) {
-    var c = t.charAt(i), r = map[c];
-    o += (r === undefined ? c : r);
-  }
-  return o;
-}
+        .legend {
+            font: 9px Tahoma, Arial, sans-serif;
+            color: #666;
+            margin: -1px 0 2px 0
+        }
 
-// Кнопки En>Ru / Ru>En. Конвертируют либо выделенный фрагмент, либо всё поле.
-function convertEdit(dir) {
-  var ed = document.getElementById("edit");
-  if (!ed) return;
-  var map = (dir == "en2ru") ? DLG_EN2RU : DLG_RU2EN;
-  var sel = null;
-  try { sel = document.selection.createRange(); } catch(e) { sel = null; }
-  if (sel && sel.text && sel.text.length > 0) {
-    var par = sel.parentElement ? sel.parentElement() : null;
-    if (par && ed.contains(par)) {
-      var nt = dlgXlat(sel.text, map);
-      if (nt != sel.text) {
-        try { sel.pasteHTML(colorizePlainText(nt)); return; } catch(e2) {}
-      }
-      return;
-    }
-  }
-  var all = dlgGetText(ed);
-  var nt2 = dlgXlat(all, map);
-  if (nt2 != all) {
-    ed.innerHTML = colorizePlainText(nt2);
-    try { ed.focus(); } catch(e) {}
-  }
-}
+        /* Поле «Предлагаемая замена» и «Оригинал» — однострочные */
+        #edit,
+        #orig {
+            font: 16px Tahoma, Arial, sans-serif;
+            padding: 2px 5px;
+            border: 1px solid #999;
+            background: #fff;
+            height: 24px;
+            line-height: 20px;
+            overflow: hidden;
+            white-space: nowrap;
+            box-sizing: border-box
+        }
 
-function getEditText() { return dlgGetText(document.getElementById("edit")); }
+        #edit {
+            cursor: text
+        }
 
-// Закрытие диалога. Возвращает R в основной скрипт.
-function doClose(action) {
-  R.action = action;
-  R.value  = getEditText();
-  var p = getScreenLT();
-  R.actualLeft = p.L;
-  R.actualTop  = p.T;
-  R.dlgLeft    = _dlgLeft;
-  R.dlgTop     = _dlgTop;
-  window.returnValue = R;
-  window.close();
-}
+        #orig {
+            cursor: default
+        }
 
-// Enter = Заменить, Esc = Пропустить.
-// Ctrl/Alt/Shift оставляем глобальному обработчику (F2/F3).
-function onEditKey() {
-  var ev = window.event;
-  if (ev.ctrlKey || ev.altKey || ev.shiftKey) return true;
-  if (ev.keyCode == 13) { doClose("yes");  return false; }
-  if (ev.keyCode == 27) { doClose("skip"); return false; }
-  return true;
-}
+        #edit:focus {
+            outline: 1px solid #69c
+        }
 
-// ★ Глобальные горячие клавиши (работают независимо от фокуса):
-//   F2 (113) → Заменить все
-//   F3 (114) → Пропустить все
-// У «Прервать» горячей клавиши нет (Ctrl+Shift+Esc перехватывается Windows).
-function onGlobalKey() {
-  var ev = window.event;
-  if (!ev) return true;
+        /* Кнопки En>Ru / Ru>En — под полем замены */
+        .alph {
+            margin: 4px 0 4px 0
+        }
 
-  if (ev.keyCode == 113) {   // F2
-    try { ev.returnValue = false; ev.cancelBubble = true; } catch(e) {}
-    doClose("yesAll");
-    return false;
-  }
-  if (ev.keyCode == 114) {   // F3
-    try { ev.returnValue = false; ev.cancelBubble = true; } catch(e) {}
-    doClose("skipAll");
-    return false;
-  }
-  return true;
-}
-document.onkeydown = onGlobalKey;
+        .alph input {
+            padding: 2px 10px;
+            font: 11px Tahoma;
+            cursor: pointer;
+            margin-right: 4px
+        }
 
-function showHelp() {
-  var url = "Ф. И. О. + правка инициалов_справка.htm";
-  try {
-    window.showModalDialog(url, null,
-      "dialogWidth:560px;dialogHeight:480px;center:yes;resizable:yes;status:no;help:no;scroll:yes");
-  } catch(e) {
-    try { window.open(url, "_blank", "width=560,height=480,scrollbars=yes,resizable=yes"); } catch(e2) {}
-  }
-}
+        /* Поле «Абзац» — 3 строки по 20px */
+        #ctx {
+            font: 16px "Courier New", monospace;
+            padding: 2px 5px;
+            border: 1px solid #999;
+            background: #fff;
+            height: 62px;
+            line-height: 20px;
+            overflow: auto;
+            white-space: normal;
+            word-wrap: break-word;
+            box-sizing: border-box;
+            cursor: default
+        }
 
-// Легенда цветов под заголовком «Предлагаемая замена:»
-(function buildLegend(){
-  var lg = document.getElementById("legend");
-  if (!lg) return;
-  lg.innerHTML = '(Цвет <span style="color:' + ruColor + '">кириллицы</span>; ' +
-                 'Цвет <span style="color:' + enColor + '">латиницы</span>)';
-})();
+        /* 6 кнопок — привязаны к body, всегда в правом нижнем углу окна */
+        #btns {
+            position: absolute;
+            right: 10px;
+            bottom: 8px;
+            width: 220px;
+            z-index: 10
+        }
 
-// ==================== ЗАПОЛНЕНИЕ ПОЛЕЙ ====================
+        #btns table {
+            border-collapse: separate;
+            border-spacing: 3px 3px;
+            width: 100%
+        }
 
-// «Предлагаемая замена» — раскрашенный текст
-var ed = document.getElementById("edit");
-if (ed) ed.innerHTML = colorizePlainText(A.defaultValue || "");
+        #btns td {
+            padding: 0;
+            width: 50%
+        }
 
-// «Оригинал» — раскрашенный текст
-var elOrig = document.getElementById("orig");
-if (elOrig) elOrig.innerHTML = colorizePlainText(A.original || "");
+        #btns input {
+            display: inline-block;
+            width: 100%;
+            padding: 2px 0;
+            font: 12px Tahoma;
+            cursor: pointer;
+            box-sizing: border-box
+        }
+    </style>
+</head>
 
-// «Абзац» — HTML с подсветкой + раскраска + видимые пробелы
-var elCtx = document.getElementById("ctx");
-if (elCtx) {
-  elCtx.innerHTML = A.paragraph || "";
-  colorizeElement(elCtx);
-  preserveSpacesInCtx(elCtx);
-  splitHighlightAtSpaces(elCtx);
-  setTimeout(scrollCtxToMiddle, 10);
-}
+<body>
+    <div id="outer">
+        <div class="lbl"><span class="cnt" id="cnt"></span>Предлагаемая замена:</div>
+        <div class="legend" id="legend"></div>
+        <div id="edit" contenteditable="true" onkeydown="return onEditKey()"></div>
 
-document.getElementById("cnt").innerHTML = "… " + (A.counter || 0) + " …";
+        <div class="alph">
+            <input type="button" value="En&gt;Ru" onmousedown="return false" onclick="convertEdit('en2ru')">
+            <input type="button" value="Ru&gt;En" onmousedown="return false" onclick="convertEdit('ru2en')">
+        </div>
 
-// Ставим курсор в конец поля замены (без выделения)
-setTimeout(function(){
-  try {
-    ed.focus();
-    var r = document.selection.createRange();
-    r.moveToElementText(ed);
-    r.collapse(false);
-    r.select();
-  } catch(e) {}
-}, 10);
+        <div class="lbl">Оригинал:</div>
+        <div id="orig"></div>
 
-// Прокручивает #ctx так, чтобы жёлтая плашка была примерно в середине.
-function scrollCtxToMiddle() {
-  var box = document.getElementById("ctx");
-  if (!box) return;
-  var hl = null, kids = box.getElementsByTagName("SPAN"), i;
-  for (i = 0; i < kids.length; i++) {
-    var st = kids[i].style && kids[i].style.background;
-    if (st && st.toLowerCase().indexOf("ff0") !== -1) { hl = kids[i]; break; }
-  }
-  if (!hl) return;
-  var top = 0, node = hl;
-  while (node && node != box) { top += node.offsetTop || 0; node = node.offsetParent; }
-  var hh = hl.offsetHeight || 20;
-  var center = top + hh / 2;
-  var visH = box.clientHeight || 62;
-  var want = center - visH / 2;
-  if (want < 0) want = 0;
-  box.scrollTop = want;
-}
+        <div class="lbl">Абзац:</div>
+        <div id="ctx"></div>
+    </div>
 
-// ★ Сохранение позиции при закрытии КРЕСТИКОМ (кнопки идут через doClose).
-//   Если рамка ещё не откалибрована (bX==0 && bY==0) — cookie НЕ пишем,
-//   иначе окно «ползёт» вправо/вниз на каждом запуске.
-function savePos() {
-  try {
-    var p = getScreenLT();
-    if (p.L < 0) return;
-    var bX = (A && typeof A.borderX === "number") ? A.borderX : 0;
-    var bY = (A && typeof A.borderY === "number") ? A.borderY : 0;
-    if (bX == 0 && bY == 0) return;   // не калибровано — не сохраняем
-    var newL = p.L - bX;
-    var newT = p.T - bY;
-    if (newL < 0) newL = 0;
-    if (newT < 0) newT = 0;
-    var val = newL + ";" + newT + ";" + bX + ";" + bY;
-    var expires = new Date();
-    expires.setTime(expires.getTime() + 365 * 24 * 60 * 60 * 1000);
-    document.cookie = "initials_pos=" + encodeURIComponent(val) +
-                      "; expires=" + expires.toUTCString() + "; path=/";
-  } catch(e) {}
-}
-window.onunload = savePos;
-</script>
+    <div id="btns">
+        <table>
+            <tr>
+                <td><input type="button" value="Заменить все" title="F2" onclick="doClose('yesAll')"></td>
+                <td><input type="button" value="Заменить" title="Enter" onclick="doClose('yes')" style="font-weight:bold"></td>
+            </tr>
+            <tr>
+                <td><input type="button" value="Пропустить все" title="F3" onclick="doClose('skipAll')"></td>
+                <td><input type="button" value="Пропустить" title="Esc" onclick="doClose('skip')"></td>
+            </tr>
+            <tr>
+                <td><input type="button" value="Прервать" onclick="doClose('stop')"></td>
+                <td><input type="button" value="Справка" onclick="showHelp()"></td>
+            </tr>
+        </table>
+    </div>
+
+    <script language="javascript">
+        // ============================================================================
+        // HTML-диалог «Замена инициалов».
+        // Получает A (dialogArguments) из основного скрипта:
+        //   A.defaultValue — предлагаемая замена
+        //   A.original     — оригинал (для поля «Оригинал»)
+        //   A.paragraph    — HTML абзаца с подсветкой текущего совпадения
+        //   A.counter      — счётчик замен
+        //   A.dialogLeft / A.dialogTop — куда нас поставил основной скрипт
+        //   A.borderX / A.borderY      — известная рамка окна IE6
+        //   A.variant      — 1 или 3 (режим визуализации пробелов)
+        //
+        // Возвращает R:
+        //   R.action = yes | yesAll | skip | skipAll | stop
+        //   R.value  = итоговый текст поля «Предлагаемая замена»
+        //   R.actualLeft / R.actualTop  — куда реально попало окно
+        //   R.dlgLeft / R.dlgTop        — что мы получили в A.dialogLeft/dialogTop
+        //
+        // Горячие клавиши:
+        //   Enter   — Заменить
+        //   Esc     — Пропустить
+        //   F2      — Заменить все
+        //   F3      — Пропустить все
+        // ============================================================================
+
+        // ★ Режим визуализации пробелов в #ctx:
+        //   1 — белые inline-block пробелы
+        //   3 — вариант 1 + гарантированный «хвост» после re70
+        // Должно совпадать с переменной variant в основном скрипте
+        var variant = 1;
+
+        var enColor = "green"; // цвет латинских букв
+        var ruColor = "red"; // цвет кириллических букв
+
+        // Карты для ручных конвертеров En>Ru / Ru>En
+        var DLG_RU2EN = {
+            'А': 'A',
+            'В': 'B',
+            'С': 'C',
+            'Е': 'E',
+            'Н': 'H',
+            'К': 'K',
+            'М': 'M',
+            'О': 'O',
+            'Р': 'P',
+            'Т': 'T',
+            'Х': 'X',
+            'У': 'Y',
+            'а': 'a',
+            'с': 'c',
+            'е': 'e',
+            'о': 'o',
+            'р': 'p',
+            'х': 'x',
+            'у': 'y',
+            'к': 'k',
+            'м': 'm',
+            '0': 'O'
+        };
+        var DLG_EN2RU = {
+            'A': 'А',
+            'B': 'В',
+            'C': 'С',
+            'E': 'Е',
+            'H': 'Н',
+            'K': 'К',
+            'M': 'М',
+            'O': 'О',
+            'P': 'Р',
+            'T': 'Т',
+            'X': 'Х',
+            'Y': 'У',
+            'a': 'а',
+            'c': 'с',
+            'e': 'е',
+            'o': 'о',
+            'p': 'р',
+            'x': 'х',
+            'y': 'у',
+            'k': 'к',
+            'm': 'м',
+            '0': 'О',
+            '3': 'З'
+        };
+
+        var R = {
+            action: "stop",
+            value: ""
+        };
+
+        // Данные из основного скрипта
+        var A;
+        try {
+            A = window.dialogArguments;
+        } catch (e) {
+            A = null;
+        }
+        if (!A) A = {
+            defaultValue: "",
+            original: "",
+            paragraph: "",
+            counter: 0,
+            dialogLeft: -1,
+            dialogTop: -1,
+            borderX: 0,
+            borderY: 0,
+            variant: 1
+        };
+
+        var _dlgLeft = (typeof A.dialogLeft === "number") ? A.dialogLeft : -1;
+        var _dlgTop = (typeof A.dialogTop === "number") ? A.dialogTop : -1;
+
+        // Если основной скрипт передал variant — используем его (синхронизация).
+        if (typeof A.variant === "number" && (A.variant == 1 || A.variant == 3)) {
+            variant = A.variant;
+        }
+
+        // Возвращает {L, T} = screenLeft/screenTop (в IE6 — client area, без рамки).
+        function getScreenLT() {
+            try {
+                return {
+                    L: (typeof window.screenLeft !== "undefined") ? window.screenLeft : window.screenX,
+                    T: (typeof window.screenTop !== "undefined") ? window.screenTop : window.screenY
+                };
+            } catch (e) {
+                return {
+                    L: -1,
+                    T: -1
+                };
+            }
+        }
+
+        function escHtml(s) {
+            return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function isEn(c) {
+            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        }
+
+        function isRu(c) {
+            return (c >= 'А' && c <= 'я') || c == 'Ё' || c == 'ё';
+        }
+
+        function colorizePlainText(text) {
+            var out = "",
+                i = 0,
+                n = text.length;
+            while (i < n) {
+                var c = text.charAt(i);
+                var cls = isEn(c) ? 1 : (isRu(c) ? 2 : 0);
+                var j = i + 1;
+                while (j < n) {
+                    var c2 = text.charAt(j);
+                    var cl2 = isEn(c2) ? 1 : (isRu(c2) ? 2 : 0);
+                    if (cl2 !== cls) break;
+                    j++;
+                }
+                var run = escHtml(text.substring(i, j));
+                if (cls === 1) out += '<span style="color:' + enColor + '">' + run + '</span>';
+                else if (cls === 2) out += '<span style="color:' + ruColor + '">' + run + '</span>';
+                else out += run;
+                i = j;
+            }
+            return out;
+        }
+
+        // ★ Рекурсивно раскрашивает текстовые узлы.
+        //   ВАЖНО: строка "if(i==2) txt = txt.replace(/^ /, '\u2002');"
+        //   (без флага g) убирает «съедание» ведущего пробела в поле «Абзац».
+        //   i==2 — третий рекурсивный вызов, соответствующий #ctx.
+        function colorizeElement(el) {
+            if (!el) return;
+            var kids = [],
+                i;
+            for (i = 0; i < el.childNodes.length; i++) kids.push(el.childNodes[i]);
+            for (i = 0; i < kids.length; i++) {
+                var nd = kids[i];
+                if (nd.nodeType == 3) {
+                    var txt = nd.nodeValue;
+
+                    if (i == 1 || i == 2) txt = txt.replace(/^ /, '\u2002'); // ← без g, только первый пробел
+                    //
+                    var has = false;
+                    for (var p = 0; p < txt.length; p++) {
+                        var ch = txt.charAt(p);
+                        if (isEn(ch) || isRu(ch)) {
+                            has = true;
+                            break;
+                        }
+                    }
+                    if (!has) continue;
+                    var holder = document.createElement("SPAN");
+                    holder.innerHTML = colorizePlainText(txt);
+                    var par = nd.parentNode;
+                    while (holder.firstChild) par.insertBefore(holder.firstChild, nd);
+                    par.removeChild(nd);
+                } else if (nd.nodeType == 1) {
+                    var tg = nd.nodeName.toLowerCase();
+                    if (tg == "script" || tg == "style") continue;
+                    if (nd.style && nd.style.color) continue;
+                    colorizeElement(nd);
+                }
+            }
+        }
+
+        // Видимый пробел: <span style="display:inline-block;width:6px;height:16px">&nbsp;</span>
+        function makeVisibleSpace() {
+            var sp = document.createElement("SPAN");
+            if (variant == 1 || variant == 3) {
+                sp.style.display = "inline-block";
+                sp.style.width = "6px";
+                sp.style.height = "16px";
+            }
+            sp.innerHTML = "&nbsp;";
+            return sp;
+        }
+
+        // Оборачивает каждый " " / "\u00A0" в makeVisibleSpace().
+        function preserveSpacesInCtx(el) {
+            if (!el) return;
+            var kids = [],
+                i;
+            for (i = 0; i < el.childNodes.length; i++) kids.push(el.childNodes[i]);
+            for (i = 0; i < kids.length; i++) {
+                var nd = kids[i];
+                if (nd.nodeType == 3) {
+                    var txt = nd.nodeValue;
+                    if (txt.indexOf(" ") === -1 && txt.indexOf("\t") === -1 && txt.indexOf("\u00A0") === -1) continue;
+                    var holder = document.createElement("SPAN");
+                    var j, buf = "";
+                    for (j = 0; j < txt.length; j++) {
+                        var c = txt.charAt(j);
+                        if (c == " " || c == "\u00A0") {
+                            if (buf) {
+                                holder.appendChild(document.createTextNode(buf));
+                                buf = "";
+                            }
+                            holder.appendChild(makeVisibleSpace());
+                        } else if (c == "\t") {
+                            if (buf) {
+                                holder.appendChild(document.createTextNode(buf));
+                                buf = "";
+                            }
+                            for (var kk = 0; kk < 4; kk++) holder.appendChild(makeVisibleSpace());
+                        } else {
+                            buf += c;
+                        }
+                    }
+                    if (buf) holder.appendChild(document.createTextNode(buf));
+                    var par = nd.parentNode;
+                    while (holder.firstChild) par.insertBefore(holder.firstChild, nd);
+                    par.removeChild(nd);
+                } else if (nd.nodeType == 1) {
+                    var tg = nd.nodeName.toLowerCase();
+                    if (tg == "script" || tg == "style") continue;
+                    preserveSpacesInCtx(nd);
+                }
+            }
+        }
+
+        // Разрывает жёлтую плашку по <span>&nbsp;</span> (внутренние пробелы).
+        function splitHighlightAtSpaces(el) {
+            if (!el) return;
+            var hls = [],
+                i;
+            var all = el.getElementsByTagName("SPAN");
+            for (i = 0; i < all.length; i++) {
+                var st = all[i].style && all[i].style.background;
+                if (st && st.toLowerCase().indexOf("ff0") !== -1) hls.push(all[i]);
+            }
+            for (i = 0; i < hls.length; i++) splitOneHighlight(hls[i]);
+        }
+
+        function splitOneHighlight(hl) {
+            if (!hl || !hl.parentNode) return;
+            var par = hl.parentNode;
+            var kids = [],
+                j;
+            for (j = 0; j < hl.childNodes.length; j++) kids.push(hl.childNodes[j]);
+
+            var groups = [
+                []
+            ];
+            for (j = 0; j < kids.length; j++) {
+                var nd = kids[j];
+                var isSpaceSpan = false;
+                if (nd.nodeType == 1 && nd.nodeName.toLowerCase() == "span") {
+                    var inner = (nd.innerHTML || "").toLowerCase();
+                    if (inner.indexOf("&nbsp;") !== -1 && inner.replace(/&nbsp;/g, "").replace(/\s/g, "") === "") {
+                        isSpaceSpan = true;
+                    }
+                }
+                if (isSpaceSpan) groups.push([]);
+                else groups[groups.length - 1].push(nd);
+            }
+            if (groups.length <= 1) return;
+
+            var frag = document.createDocumentFragment();
+            for (j = 0; j < groups.length; j++) {
+                var g = groups[j];
+                if (g.length > 0) {
+                    var hlPart = document.createElement("SPAN");
+                    hlPart.style.background = "#ff0";
+                    for (var m = 0; m < g.length; m++) hlPart.appendChild(g[m].cloneNode(true));
+                    frag.appendChild(hlPart);
+                }
+                if (j < groups.length - 1) frag.appendChild(makeVisibleSpace());
+            }
+            par.replaceChild(frag, hl);
+        }
+
+        function dlgGetText(el) {
+            if (!el) return "";
+            if (el.nodeType == 3) return el.nodeValue;
+            if (el.nodeType == 1) {
+                var s = "";
+                for (var i = 0; i < el.childNodes.length; i++) s += dlgGetText(el.childNodes[i]);
+                return s;
+            }
+            return "";
+        }
+
+        function dlgXlat(t, map) {
+            var o = "";
+            for (var i = 0; i < t.length; i++) {
+                var c = t.charAt(i),
+                    r = map[c];
+                o += (r === undefined ? c : r);
+            }
+            return o;
+        }
+
+        // Кнопки En>Ru / Ru>En. Конвертируют либо выделенный фрагмент, либо всё поле.
+        function convertEdit(dir) {
+            var ed = document.getElementById("edit");
+            if (!ed) return;
+            var map = (dir == "en2ru") ? DLG_EN2RU : DLG_RU2EN;
+            var sel = null;
+            try {
+                sel = document.selection.createRange();
+            } catch (e) {
+                sel = null;
+            }
+            if (sel && sel.text && sel.text.length > 0) {
+                var par = sel.parentElement ? sel.parentElement() : null;
+                if (par && ed.contains(par)) {
+                    var nt = dlgXlat(sel.text, map);
+                    if (nt != sel.text) {
+                        try {
+                            sel.pasteHTML(colorizePlainText(nt));
+                            return;
+                        } catch (e2) {}
+                    }
+                    return;
+                }
+            }
+            var all = dlgGetText(ed);
+            var nt2 = dlgXlat(all, map);
+            if (nt2 != all) {
+                ed.innerHTML = colorizePlainText(nt2);
+                try {
+                    ed.focus();
+                } catch (e) {}
+            }
+        }
+
+        function getEditText() {
+            return dlgGetText(document.getElementById("edit"));
+        }
+
+        // Закрытие диалога. Возвращает R в основной скрипт.
+        function doClose(action) {
+            R.action = action;
+            R.value = getEditText();
+            var p = getScreenLT();
+            R.actualLeft = p.L;
+            R.actualTop = p.T;
+            R.dlgLeft = _dlgLeft;
+            R.dlgTop = _dlgTop;
+            window.returnValue = R;
+            window.close();
+        }
+
+        // Enter = Заменить, Esc = Пропустить.
+        // Ctrl/Alt/Shift оставляем глобальному обработчику (F2/F3).
+        function onEditKey() {
+            var ev = window.event;
+            if (ev.ctrlKey || ev.altKey || ev.shiftKey) return true;
+            if (ev.keyCode == 13) {
+                doClose("yes");
+                return false;
+            }
+            if (ev.keyCode == 27) {
+                doClose("skip");
+                return false;
+            }
+            return true;
+        }
+
+        // ★ Глобальные горячие клавиши (работают независимо от фокуса):
+        //   F2 (113) → Заменить все
+        //   F3 (114) → Пропустить все
+        // У «Прервать» горячей клавиши нет (Ctrl+Shift+Esc перехватывается Windows).
+        function onGlobalKey() {
+            var ev = window.event;
+            if (!ev) return true;
+
+            if (ev.keyCode == 113) { // F2
+                try {
+                    ev.returnValue = false;
+                    ev.cancelBubble = true;
+                } catch (e) {}
+                doClose("yesAll");
+                return false;
+            }
+            if (ev.keyCode == 114) { // F3
+                try {
+                    ev.returnValue = false;
+                    ev.cancelBubble = true;
+                } catch (e) {}
+                doClose("skipAll");
+                return false;
+            }
+            return true;
+        }
+        document.onkeydown = onGlobalKey;
+
+        function showHelp() {
+            var url = "Ф. И. О. + правка инициалов_справка.htm";
+            try {
+                window.showModalDialog(url, null,
+                    "dialogWidth:560px;dialogHeight:480px;center:yes;resizable:yes;status:no;help:no;scroll:yes");
+            } catch (e) {
+                try {
+                    window.open(url, "_blank", "width=560,height=480,scrollbars=yes,resizable=yes");
+                } catch (e2) {}
+            }
+        }
+
+        // Легенда цветов под заголовком «Предлагаемая замена:»
+        (function buildLegend() {
+            var lg = document.getElementById("legend");
+            if (!lg) return;
+            lg.innerHTML = '(Цвет <span style="color:' + ruColor + '">кириллицы</span>; ' +
+                'Цвет <span style="color:' + enColor + '">латиницы</span>)';
+        })();
+
+        // ==================== ЗАПОЛНЕНИЕ ПОЛЕЙ ====================
+
+        // «Предлагаемая замена» — раскрашенный текст
+        var ed = document.getElementById("edit");
+        if (ed) ed.innerHTML = colorizePlainText(A.defaultValue || "");
+
+        // «Оригинал» — раскрашенный текст
+        var elOrig = document.getElementById("orig");
+        if (elOrig) elOrig.innerHTML = colorizePlainText(A.original || "");
+
+        // «Абзац» — HTML с подсветкой + раскраска + видимые пробелы
+        var elCtx = document.getElementById("ctx");
+        if (elCtx) {
+            elCtx.innerHTML = A.paragraph || "";
+            colorizeElement(elCtx);
+            preserveSpacesInCtx(elCtx);
+            splitHighlightAtSpaces(elCtx);
+            setTimeout(scrollCtxToMiddle, 10);
+        }
+
+        document.getElementById("cnt").innerHTML = "… " + (A.counter || 0) + " …";
+
+        // Ставим курсор в конец поля замены (без выделения)
+        setTimeout(function() {
+            try {
+                ed.focus();
+                var r = document.selection.createRange();
+                r.moveToElementText(ed);
+                r.collapse(false);
+                r.select();
+            } catch (e) {}
+        }, 10);
+
+        // Прокручивает #ctx так, чтобы жёлтая плашка была примерно в середине.
+        function scrollCtxToMiddle() {
+            var box = document.getElementById("ctx");
+            if (!box) return;
+            var hl = null,
+                kids = box.getElementsByTagName("SPAN"),
+                i;
+            for (i = 0; i < kids.length; i++) {
+                var st = kids[i].style && kids[i].style.background;
+                if (st && st.toLowerCase().indexOf("ff0") !== -1) {
+                    hl = kids[i];
+                    break;
+                }
+            }
+            if (!hl) return;
+            var top = 0,
+                node = hl;
+            while (node && node != box) {
+                top += node.offsetTop || 0;
+                node = node.offsetParent;
+            }
+            var hh = hl.offsetHeight || 20;
+            var center = top + hh / 2;
+            var visH = box.clientHeight || 62;
+            var want = center - visH / 2;
+            if (want < 0) want = 0;
+            box.scrollTop = want;
+        }
+
+        // ★ Сохранение позиции при закрытии КРЕСТИКОМ (кнопки идут через doClose).
+        //   Если рамка ещё не откалибрована (bX==0 && bY==0) — cookie НЕ пишем,
+        //   иначе окно «ползёт» вправо/вниз на каждом запуске.
+        function savePos() {
+            try {
+                var p = getScreenLT();
+                if (p.L < 0) return;
+                var bX = (A && typeof A.borderX === "number") ? A.borderX : 0;
+                var bY = (A && typeof A.borderY === "number") ? A.borderY : 0;
+                if (bX == 0 && bY == 0) return; // не калибровано — не сохраняем
+                var newL = p.L - bX;
+                var newT = p.T - bY;
+                if (newL < 0) newL = 0;
+                if (newT < 0) newT = 0;
+                var val = newL + ";" + newT + ";" + bX + ";" + bY;
+                var expires = new Date();
+                expires.setTime(expires.getTime() + 365 * 24 * 60 * 60 * 1000);
+                document.cookie = "initials_pos=" + encodeURIComponent(val) +
+                    "; expires=" + expires.toUTCString() + "; path=/";
+            } catch (e) {}
+        }
+        window.onunload = savePos;
+    </script>
 </body>
+
 </html>
