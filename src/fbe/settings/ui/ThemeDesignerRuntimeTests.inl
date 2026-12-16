@@ -1283,7 +1283,7 @@
         }
         if(mode == 24) {
             const bool valid = VerifyDirectDesignerEntry();
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteDirectEntryResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteDirectEntryResult", LongToHandle(valid ? 1 : 2));
             return CloseManager(IDCANCEL);
         }
         if(mode == 23) {
@@ -1300,7 +1300,7 @@
             }
             const bool valid = dc && ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0) == 1;
             TraceThemeDesignerTest(mode, "preview-ready");
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             PostMessage(WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), 0);
             return 0;
         }
@@ -1380,7 +1380,7 @@
                 valid = automaticAudit == 319U;
             }
             ::SetPropW(m_page.m_hWnd, L"FBE.ComplexAutomaticAudit", reinterpret_cast<HANDLE>(automaticAudit));
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             return CloseManager(valid ? IDOK : IDCANCEL);
         }
         if(mode == 22) {
@@ -1514,7 +1514,7 @@
                 valid = valid && codeAudit == 63U;
             }
             ::SetPropW(m_page.m_hWnd, L"FBE.ComplexCodeAudit", reinterpret_cast<HANDLE>(codeAudit));
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             return CloseManager(valid ? IDOK : IDCANCEL);
         }
         if(mode == 19) {
@@ -1581,7 +1581,7 @@
                 valid = (::GetWindowLongPtrW(m_hex, GWL_STYLE) & WS_VISIBLE) && valid;
             }
             ::SetPropW(m_page.m_hWnd, L"FBE.ComplexFontAudit", reinterpret_cast<HANDLE>(fontAudit));
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             return CloseManager(valid ? IDOK : IDCANCEL);
         }
         if(mode == 15 || mode == 16) {
@@ -1612,7 +1612,7 @@
                         (ThemeManager::IsHighContrast() || (*copied.dark->interfaceColors)[THEME_COLOR_WINDOW] == background);
                 }
             }
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             return CloseManager(valid && mode == 16 ? IDOK : IDCANCEL);
         }
         if(mode == 17 || mode == 18) {
@@ -1623,7 +1623,7 @@
                 SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(draft - m_page.m_complexThemes.cbegin()));
                 DeleteSelectedComplexTheme();
             }
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             return CloseManager(valid && mode == 18 ? IDOK : IDCANCEL);
         }
         if(mode == 13 || mode == 14) {
@@ -1634,7 +1634,7 @@
                 Components::Body | Components::Description | Components::Xml | Components::Fonts;
             const bool valid = m_complexAppearance == ComplexThemes::Appearance::System &&
                 ApplyComplexComponents(selected, error);
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             return CloseManager(valid ? IDOK : IDCANCEL);
         }
         if(mode == 11 || mode == 12) {
@@ -1794,7 +1794,7 @@
                     theme->dark->xml->colors[XML_SRC_STYLE_XML_TAG_NAME] == RGB(0xc8, 0x98, 0x32) &&
                     theme->dark->xml->colors[XML_SRC_STYLE_XML_ENTITY] == RGB(0xc8, 0x88, 0x4f) &&
                     !theme->dark->xml->colors[XML_SRC_STYLE_XML_TAG_DELIMITER]));
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             ::SetPropW(m_page.m_hWnd, L"FBE.ComplexEditAudit", reinterpret_cast<HANDLE>(xmlEditAudit));
             return CloseManager(valid && mode == 12 ? IDOK : IDCANCEL);
         }
@@ -1807,7 +1807,7 @@
             CString error;
             const bool valid = AvailableComplexComponents() == all && ::IsWindowEnabled(m_copy) &&
                 ApplyComplexComponents(mode == 9 ? Components::Body : all, error);
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             return CloseManager(valid ? IDOK : IDCANCEL);
         }
         if(mode == 7 || mode == 8) {
@@ -1866,7 +1866,7 @@
                 valid = importAudit == 127U;
             }
             ::SetPropW(m_page.m_hWnd, L"FBE.ComplexImportAudit", reinterpret_cast<HANDLE>(importAudit));
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(valid ? 1 : 2));
             PostMessage(WM_COMMAND, MAKEWPARAM(mode == 8 ? IDOK : IDCANCEL, BN_CLICKED), 0);
             return 0;
         }
@@ -1881,7 +1881,7 @@
                 const bool cancelled = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteCopyDialogAudit")) == 1 &&
                     m_page.m_interfacePalette.GetCount() == countBefore && !::IsWindowEnabled(m_hex);
                 ::RemovePropW(m_page.m_hWnd, L"FBE.PaletteCopyDialogAudit");
-                ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(offered && cancelled ? 1 : 2));
+                ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(offered && cancelled ? 1 : 2));
                 PostMessage(WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(IDCANCEL).m_hWnd));
                 return 0;
             }
@@ -1916,7 +1916,7 @@
                     (::IsWindowEnabled(m_hex) ? 32U : 0U) | (!(::GetWindowLongPtrW(m_builtinNote, GWL_STYLE) & WS_VISIBLE) ? 64U : 0U);
                 ::SetPropW(m_page.m_hWnd, L"FBE.PaletteCopySteps", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(audit)));
             }
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(offered && created && edited ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(offered && created && edited ? 1 : 2));
             const int command = mode == 5 ? IDOK : IDCANCEL;
             PostMessage(WM_COMMAND, MAKEWPARAM(command, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(command).m_hWnd));
             return 0;
@@ -1942,7 +1942,7 @@
                 changed = m_xmlConfig.colors[SourceEditorColorXmlTagName] == RGB(0x62,0x49,0xA2) &&
                     m_page.m_sourcePage->SelectedColorOverrides() == original && changed;
             }
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(changed ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(changed ? 1 : 2));
             PostMessage(WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(IDOK).m_hWnd));
             return 0;
         }
@@ -2406,7 +2406,7 @@
         } else passed = false;
         checkpoint(64);
         ::SetPropW(m_page.m_hWnd, L"FBE.PaletteInteractionAudit", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(audit)));
-        ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(passed ? 1 : 2));
+        ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", LongToHandle(passed ? 1 : 2));
         PostMessage(WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(IDCANCEL).m_hWnd));
         return 0;
     }
