@@ -49,6 +49,14 @@ foreach ($project in @('src/fbe-convert/FBEConvert.vcxproj')) {
     }
 }
 
+$nativeX64Block = [regex]::Match($workflow, '(?ms)^  native-x64:\r?\n.*?(?=^  [a-z][a-z0-9-]*:|\z)').Value
+$nativeX64Verifier = [regex]::Match($nativeX64Block, '(?m)^\s*\./tools/build/verify-release\.ps1[^\r\n]*').Value
+foreach ($option in @('-Platform x64', '-FullValidation', '-AllowUserComRegistration')) {
+    if ($nativeX64Verifier -notmatch ([regex]::Escape($option) + '\b')) {
+        throw "The hosted x64 full release verifier must pass $option."
+    }
+}
+
 $packageBlock = [regex]::Match($workflow, '(?s)package:.*?publish:').Value
 if ($packageBlock -match '(?m)^\s*submodules:\s*recursive\s*$' -or
     $packageBlock -notmatch 'git submodule update --init --depth=1 third_party/scintilla third_party/pcre2 third_party/hunspell third_party/libwebp third_party/openjpeg third_party/libheif third_party/libde265 third_party/aom third_party/lunasvg third_party/uac' -or

@@ -1514,11 +1514,11 @@ installed_core_state:
   ReadRegStr $0 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "InstallLocation"
   ${If} $0 == $INSTDIR
     ReadRegDWORD $PreviousAssociationOwned ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "AssociationRegistered"
-    ${If} $PreviousAssociationOwned == 1
-      !insertmacro FbeUpgradeDocumentIcon ".fb2" "FictionBook.2" ${FBE_DOCUMENT_FB2_ICON_ID}
-      !insertmacro FbeUpgradeDocumentIcon ".fbd" "FictionBook.Description" ${FBE_DOCUMENT_FBD_ICON_ID}
-    ${EndIf}
     ReadRegDWORD $PreviousValidateOwned ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "ValidateVerbInstalled"
+  ${EndIf}
+  ${If} $PreviousAssociationOwned == 1
+    !insertmacro FbeUpgradeDocumentIcon ".fb2" "FictionBook.2" ${FBE_DOCUMENT_FB2_ICON_ID}
+    !insertmacro FbeUpgradeDocumentIcon ".fbd" "FictionBook.Description" ${FBE_DOCUMENT_FBD_ICON_ID}
   ${EndIf}
   ; uninstall info must exist for any successful installation, not only when
   ; optional system integration is selected

@@ -842,7 +842,7 @@ jobs:
           choco upgrade nsis --version=3.13.0 --no-progress --yes
           foreach ($platform in 'Win32','x64') { ./tools/build/build-shell-integration.ps1 -Platform $platform -SkipUpx }
           ./tools/build/build-fbv-verb-mui.ps1
-          ./tools/build/verify-release.ps1 -Platform x64 -FullValidation -SkipLocalizationPreflight -SkipUpdateManifest
+          ./tools/build/verify-release.ps1 -Platform x64 -FullValidation -AllowUserComRegistration -SkipLocalizationPreflight -SkipUpdateManifest
           $arguments = @{ Platform='x64'; SkipBuild=$true; SkipPropertyHandlerBuild=$true; SkipFbvVerbMuiBuild=$true; SkipReleaseVerification=$true; SkipUpx=$true }
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $arguments.ReleaseTag = $env:GITHUB_REF_NAME
