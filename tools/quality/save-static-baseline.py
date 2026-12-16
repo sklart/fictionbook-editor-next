@@ -1,4 +1,4 @@
-"""Save a reproducible baseline from a successful full Win32 analysis."""
+"""Save a reproducible baseline from a successful full analysis."""
 import argparse
 import json
 from pathlib import Path
@@ -20,6 +20,7 @@ def main():
         parser.error("The report must contain first-party analysis from one supported tool.")
 
     metadata = {field: report[field] for field in FIELDS}
+    metadata["platform"] = report.get("platform", "Win32")
     findings = sorted(report["findings"], key=lambda item: item["id"])
     args.baseline.parent.mkdir(parents=True, exist_ok=True)
     # Keep one diagnostic per line so adding or resolving one yields a focused diff.

@@ -176,10 +176,10 @@ function Get-FirstPartyToolchainFingerprint {
         sanitizer = $Sanitizer
         compiler = $(if ($clangToolchain) { 'clang-cl' } else { 'MSVC' })
         compilerVersion = $(if ($clangToolchain) { $clangToolchain.compilerVersion } else { $env:VCToolsVersion })
-        compilerPath = $(if ($clangToolchain) { $clangToolchain.compilerPath } else { Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/cl.exe' })
+        compilerPath = $(if ($clangToolchain) { $clangToolchain.compilerPath } else { Join-Path $env:VCToolsInstallDir "bin/HostX64/$targetArch/cl.exe" })
         linker = $(if ($clangToolchain) { $clangToolchain.linker } else { 'MSVC LINK' })
         linkerVersion = $(if ($clangToolchain) { $clangToolchain.linkerVersion } else { $env:VCToolsVersion })
-        linkerPath = $(if ($clangToolchain) { $clangToolchain.linkerPath } else { Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/link.exe' })
+        linkerPath = $(if ($clangToolchain) { $clangToolchain.linkerPath } else { Join-Path $env:VCToolsInstallDir "bin/HostX64/$targetArch/link.exe" })
         configuration = $Configuration
         platform = $Platform
         platformToolset = $PlatformToolset

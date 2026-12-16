@@ -130,7 +130,7 @@ def cppcheck_unit(root, command, entry, directory):
             return None
         return first_party_path(root, filename, entry["directory"])
 
-    # Clang only preprocesses SDK/ATL macros with the recorded Win32 flags.
+    # Clang only preprocesses SDK/ATL macros with the recorded MSVC flags.
     # Cppcheck parses and analyzes the remaining first-party source itself.
     selected, saw_source = None, False
     with snapshot.open("wb") as target, (directory / "preprocessor.log").open("wb") as errors:
@@ -145,7 +145,7 @@ def cppcheck_unit(root, command, entry, directory):
                     # Expansion of __pragma(warning) can appear between do/while tokens.
                     target.write(b"\n" if line.startswith(b"#pragma warning") else line)
             if compiler.wait():
-                return [], [f"Win32 preprocessing failed for {expected}: {directory / 'preprocessor.log'}"]
+                return [], [f"MSVC preprocessing failed for {expected}: {directory / 'preprocessor.log'}"]
     if not saw_source:
         return [], [f"No first-party source survived preprocessing for {expected}"]
     standard = "--std=c89" if source.suffix.lower() == ".c" else "--std=c++17"
@@ -175,6 +175,8 @@ def run(args):
             raise ValueError("Could not identify the analyzed Git revision.")
         commit = revision.stdout.strip()
         provenance = json.loads((args.database / "compilation-inputs.json").read_text(encoding="utf-8"))
+        if any(item.get("platform", "Win32") != args.platform for item in provenance):
+            raise ValueError("Compilation inputs belong to a different architecture")
         version_result = invoke([str(args.executable), "--version"], root)
         version_match = re.search(r"^\s*(?:LLVM version|Cppcheck)\s+(\d+(?:\.\d+)+)",
                                   version_result.stdout, re.MULTILINE)
@@ -197,7 +199,8 @@ def run(args):
                         infrastructure.append(f"clang-tidy exit {result.returncode} at batch {index}")
         else:
             entries = json.loads((args.database / "compile_commands.json").read_text(encoding="utf-8"))
-            command = [str(args.executable), "--platform=win32W", "--library=windows", "--inconclusive",
+            platform = "win64" if args.platform == "x64" else "win32W"
+            command = [str(args.executable), f"--platform={platform}", "--library=windows", "--inconclusive",
                        "--enable=warning,style,performance,portability,information", "--xml", "--xml-version=2"]
             units = output / "cppcheck-units"
 
@@ -225,8 +228,9 @@ def run(args):
     previous = {}
     if args.baseline:
         baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
-        if baseline["tool"] != args.tool or baseline["status"] != "PASS":
-            infrastructure.append("Baseline belongs to a different tool or was produced by a failed run")
+        if (baseline["tool"] != args.tool or baseline["status"] != "PASS"
+                or baseline.get("platform", "Win32") != args.platform):
+            infrastructure.append("Baseline belongs to a different tool or platform, or was produced by a failed run")
         else:
             previous = {item["id"]: item for item in baseline["findings"]}
     new = [current[key] for key in sorted(current.keys() - previous.keys())]
@@ -240,7 +244,7 @@ def run(args):
     compilation_inputs = sorted(set((Path(item["file"]).resolve().relative_to(root).as_posix(), item["project"])
                                     for item in provenance))
     result = dict(schemaVersion=1, status=status, tool=args.tool, version=version,
-                  commit=commit,
+                  commit=commit, platform=args.platform,
                   utc=dt.datetime.now(dt.timezone.utc).isoformat(), configuration=args.configuration,
                   arguments=command, full=args.full, units=len(provenance), compilationInputs=compilation_inputs,
                   infrastructure=infrastructure,
@@ -272,6 +276,7 @@ def main():
     parser.add_argument("--tool", choices=["clang-tidy", "cppcheck"], required=True)
     for name in ("root", "executable", "database", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--platform", choices=["Win32", "x64"], default="Win32")
     parser.add_argument("--configuration", default="Release")
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--full", action="store_true")
