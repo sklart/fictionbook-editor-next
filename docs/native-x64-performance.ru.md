@@ -10,7 +10,18 @@
     -Fixture text-1mib,text-5mib,text-10mib,text-25mib -HiddenDesktop -Repeats 5
 ~~~
 
-Полный сценарий workload включает редактирование и проверку перехода в тело, Undo/Redo, XSD и сохранение. Для изолированного измерения открытия и сохранения используйте `-RoundtripOnly`. Отдельно зафиксируйте Undo/Redo, закрытие, повторное открытие, XSD, эквивалентность XML и целостность вложений. Для 50 МиБ критерий приёмки требует три последовательных полных прохода x64. Для 100 МиБ сохраняйте исход каждой операции, в том числе тайм-ауты и ошибки.
+Полный сценарий workload включает редактирование, проверку перехода в тело, Undo/Redo, XSD и сохранение. Для измерения открытия и сохранения используйте `-RoundtripOnly`. Для 100 МиБ сохраняйте исход каждой операции, включая тайм-ауты и ошибки.
+
+Для приёмки 50 МиБ используйте отдельный FB2 с иллюстрацией. Сценарий `-AcceptanceRoundtrip` применяет правку XML, проверяет её в «Теле», проверяет Undo и Redo следующего ввода, валидирует XSD, сохраняет книгу и дожидается закрытия редактора.
+
+~~~powershell
+python .\tools\perf\generate-large-text-corpus.py $acceptanceCorpus --sizes 50 --with-acceptance-image
+.\tools\perf\run-large-text-benchmark.ps1 -FbeExe $candidateExe `
+    -CorpusDirectory $acceptanceCorpus -OutputDirectory $acceptanceOutput -Scenario workload `
+    -AcceptanceRoundtrip -Fixture text-50mib-with-image -HiddenDesktop -TraceWorkloadPhases -Repeats 3 -TimeoutSeconds 1600
+~~~
+
+Откройте каждый из трёх сохранённых FB2 новым процессом. Проверьте два тела, разделы и ссылки, текст `SourcZe edit Last Unicode paragraph` в абзаце `perf-last` и SHA-256 декодированного вложения `acceptance.png`. Ожидаемый SHA-256 вложения — `e3dfdd9c55ab8463eab8f0fb6eba370ff3d6badf800de2d13bebca187b3deb49`.
 
 Измеритель определяет архитектуру по заголовку PE запущенного файла. При анализе `VirtualQueryEx` верхняя граница Win32 сохраняет историческое окно в 4 ГиБ. Для x64 используется максимальный пользовательский адрес ОС. Сопоставляйте зарезервированную, подтверждённую и свободную память с учётом этого различия адресных пространств. Методика прежних сценариев содержит описание метрик. [Phase D](performance-large-text-phase-d.md)
 

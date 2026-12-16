@@ -14,6 +14,7 @@ param(
     [switch]$CompareRecoveryModes,
     [switch]$RecoveryOnly,
     [switch]$RoundtripOnly,
+    [switch]$AcceptanceRoundtrip,
     [switch]$CompareSaveValidationModes,
     [switch]$SourceTransitionsOnly,
     [switch]$SearchSnapshotOnly,
@@ -41,6 +42,10 @@ if ($RecoveryOnly -and (!$CompareRecoveryModes -or $TrackWorkloadUi -or $PasteOn
 }
 if ($RoundtripOnly -and ($Scenario -ne 'workload' -or $CompareRecoveryModes)) {
     throw 'RoundtripOnly requires the workload scenario with the standard save path'
+}
+if ($AcceptanceRoundtrip -and ($Scenario -ne 'workload' -or $RoundtripOnly -or
+    $SourceTransitionsOnly -or $SearchSnapshotOnly -or $PasteOnly -or $CompareRecoveryModes)) {
+    throw 'AcceptanceRoundtrip requires the workload scenario with no other workload subset'
 }
 if ($SourceTransitionsOnly -and ($Scenario -ne 'workload' -or $RoundtripOnly -or $CompareRecoveryModes)) {
     throw 'SourceTransitionsOnly requires the workload scenario with no other workload subset'
@@ -96,7 +101,7 @@ $variables = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TRACE',
     'FBE_NEXT_TEST_NORMALIZATION_SCOPES','FBE_PHASE_D_NORMALIZATION_ROLLBACK','FBE_PHASE_D_TRACE_PHASES',
     'FBE_PHASE_D_SOURCE_TRANSITIONS_ONLY','FBE_PHASE_D_SOURCE_BLOCKS',
     'FBE_PHASE_D_SEARCH_SNAPSHOT_ONLY','FBE_PHASE_D_SAVE_VALIDATION_FILE','FBE_PHASE_D_PASTE_ONLY',
-    'FBE_PHASE_D_RECOVERY_ONLY','FBE_PHASE_D_REUSE_PASTE_CARET')
+    'FBE_PHASE_D_RECOVERY_ONLY','FBE_PHASE_D_REUSE_PASTE_CARET','FBE_PHASE_D_ACCEPTANCE_ROUNDTRIP')
 $original = @{}
 foreach ($name in $variables) { $original[$name] = [Environment]::GetEnvironmentVariable($name) }
 
@@ -432,6 +437,7 @@ if ($CandidateExe) {
     fastMode = [bool]$FastMode
     compareFastModes = [bool]$CompareFastModes
     trackWorkloadUi = [bool]$TrackWorkloadUi
+    acceptanceRoundtrip = [bool]$AcceptanceRoundtrip
     hiddenDesktop = [bool]($HiddenDesktop -or $TracyCliDirectory)
     traceWorkloadPhases = [bool]$TraceWorkloadPhases
     compareRecoveryModes = [bool]$CompareRecoveryModes
@@ -521,6 +527,7 @@ try {
                     $env:FBE_PHASE_D_SAVE_VALIDATION_FILE = if ($CompareSaveValidationModes) {
                         if ($build -eq 'optimized') { '1' } else { '0' }
                     } else { $null }
+                    $env:FBE_PHASE_D_ACCEPTANCE_ROUNDTRIP = if ($AcceptanceRoundtrip) { '1' } else { $null }
                     $env:FBE_PHASE_D_SOURCE_TRANSITIONS_ONLY = if ($SourceTransitionsOnly) { '1' } else { $null }
                     $env:FBE_PHASE_D_SEARCH_SNAPSHOT_ONLY = if ($SearchSnapshotOnly) { '1' } else { $null }
                     $env:FBE_PHASE_D_PASTE_ONLY = if ($PasteOnly) { '1' } else { $null }
@@ -594,7 +601,16 @@ try {
                             if ($status.sourceSha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'Invalid Source SHA-256' }
                         }
                     } else {
-                        if ($RoundtripOnly) {
+                        if ($AcceptanceRoundtrip) {
+                            $actual = @($rows.operation | Where-Object { $_ -ne 'BEGIN' })
+                            $expected = @('open_document','ready_repaint','body_source','source_body_unchanged',
+                                'body_source_repeated','source_body_edited','source_edit_text_verified','type_after_source',
+                                'undo_after_source','redo_after_source','validate','save','integrated_begin_qpc','close_requested_qpc')
+                            if (($actual -join ',') -ne ($expected -join ',') -or
+                                !(Test-Path -LiteralPath (Join-Path $sample 'roundtrip.fb2') -PathType Leaf)) {
+                                throw 'Incomplete x64 acceptance round trip or missing saved FB2'
+                            }
+                        } elseif ($RoundtripOnly) {
                             $operations = @('open_document','ready_repaint')
                             if ($VerifyNormalizationRollback) { $operations += 'normalize_rollback' }
                             $operations += @('save','integrated_begin_qpc','close_requested_qpc')
