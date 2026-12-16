@@ -111,3 +111,6 @@ LangString ShellMaintenanceFailed ${LANG_UKRAINIAN} "Не вдалося зав�
 LangString ShellForeignRetained ${LANG_UKRAINIAN} "Системна інтеграція належить іншому встановленню та збережена."
 
 LangString ShellMaintenancePrepareFailed ${LANG_UKRAINIAN} "Не вдалося підготувати засоби обслуговування. Стан системної інтеграції збережено. Закрийте програми, що використовують тимчасові файли, і повторіть запуск. Подробиці — у журналі встановлення."
+
+LangString InstallRequiresX64 ${LANG_UKRAINIAN} "Для цього інсталятора потрібна 64-розрядна Windows."
+LangString InstallArchitectureConflict ${LANG_UKRAINIAN} "Щоб змінити розрядність програми, створіть резервну копію налаштувань, видаліть установлену копію та запустіть цей інсталятор."

@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory=$true)]
     [string]$DllPath,
 
     [string]$ExpectedDllSha256 = "",
@@ -45,13 +45,13 @@ function Assert-PackageHash {
 
 function Write-Status {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Result,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Step,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Code,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Message
     )
 
@@ -76,11 +76,11 @@ function Write-Status {
 
 function Write-EmergencyStatus {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Step,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Code,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Message
     )
 
@@ -133,11 +133,11 @@ function Open-MachineRegistry {
 
 function Invoke-RegSvr32 {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$RegSvr32Path,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string[]]$Arguments,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$WorkingDirectory
     )
 
@@ -151,7 +151,7 @@ function Invoke-RegSvr32 {
 
 function Get-ComClassRegistryPath {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Clsid
     )
 
@@ -160,9 +160,9 @@ function Get-ComClassRegistryPath {
 
 function Get-ComClassRegistrationState {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Clsid,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$ExpectedDllPath
     )
 
@@ -194,13 +194,13 @@ function Get-ComClassRegistrationState {
 
 function Set-ComClassRegistrationFallback {
     param(
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$Clsid,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$DisplayName,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$ThreadingModel,
-        [Parameter(Mandatory)]
+        [Parameter(Mandatory=$true)]
         [string]$ModulePath
     )
 

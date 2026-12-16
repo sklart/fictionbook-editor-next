@@ -3,6 +3,7 @@
 param(
     [ValidateSet('Debug','Release')][string]$Configuration = 'Release',
     [string]$PlatformToolset = 'v143',
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [Parameter(Mandatory)][string]$FbeExe
 )
 $ErrorActionPreference = 'Stop'
@@ -20,8 +21,8 @@ Invoke-Test 'test-search-typographic-spaces-runtime.ps1' -TestArguments @{
     ArtifactDirectory = Join-Path $root 'out/tests/search-typographic-spaces'
 }
 Invoke-Test 'test-search-preset-store.ps1' -TestArguments @{ PlatformToolset = $PlatformToolset }
-Invoke-Test 'test-search-preset-catalog.ps1' -TestArguments @{ Configuration = $Configuration; UsePreparedPcre2 = $true; PlatformToolset = $PlatformToolset }
-Invoke-Test 'test-search-preset-design-fixtures.ps1' -TestArguments @{ Configuration = $Configuration; PlatformToolset = $PlatformToolset }
+Invoke-Test 'test-search-preset-catalog.ps1' -TestArguments @{ Configuration = $Configuration; Platform = $Platform; UsePreparedPcre2 = $true; PlatformToolset = $PlatformToolset }
+Invoke-Test 'test-search-preset-design-fixtures.ps1' -TestArguments @{ Configuration = $Configuration; Platform = $Platform; PlatformToolset = $PlatformToolset }
 Invoke-Test 'test-search-preset-source-scintilla.ps1' -TestArguments @{ FbeExe = $FbeExe; PlatformToolset = $PlatformToolset }
 Invoke-Test 'test-search-preset-preview.ps1'
 Invoke-Test 'test-search-preset-live-refresh.ps1'
@@ -40,5 +41,5 @@ Invoke-Test 'test-regex-quick-reference-insertion.ps1'
 Invoke-Test 'test-search-preset-nbsp.ps1'
 Invoke-Test 'test-fbe-find-replace-selection-seed.ps1'
 Invoke-Test 'test-fbe-find-replace-ui-contract.ps1'
-Invoke-Test 'test-pcre2-match-loop.ps1' -TestArguments @{ Configuration = $Configuration; UsePreparedPcre2 = $true; PlatformToolset = $PlatformToolset }
+Invoke-Test 'test-pcre2-match-loop.ps1' -TestArguments @{ Configuration = $Configuration; Platform = $Platform; UsePreparedPcre2 = $true; PlatformToolset = $PlatformToolset }
 Write-Host 'Search Core suite passed.'

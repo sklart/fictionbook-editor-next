@@ -12,7 +12,9 @@ param(
 
     [switch]$ReusePreparedPcre2,
 
-    [switch]$Quiet
+    [switch]$Quiet,
+
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,7 +23,8 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 $sourceDir = Join-Path $repoRoot "third_party\pcre2"
 $buildRoot = Join-Path $repoRoot "build\pcre2"
-$installDir = Join-Path $buildRoot "install\$Configuration"
+$platformDirectory = if ($Platform -eq 'x64') { 'x64\' } else { '' }
+$installDir = Join-Path $buildRoot "install\$platformDirectory$Configuration"
 
 function Get-CMakeVisualStudioGenerator {
     param(
@@ -86,9 +89,10 @@ $cmake = $vs.CMake
 $generator = $vs.Generator
 $generatorSuffix = if ($generator -eq "Visual Studio 17 2022") { "vs2022" } else { "vs2026" }
 $toolsetSuffix = if ($PlatformToolset) { $PlatformToolset } else { "default-toolset" }
-$buildDir = Join-Path $buildRoot "$Configuration-$generatorSuffix-$toolsetSuffix"
+$buildDir = Join-Path $buildRoot "$platformDirectory$Configuration-$generatorSuffix-$toolsetSuffix"
 $metadataPath = Join-Path $installDir "fbe-pcre2-fingerprint.json"
 $mutexName = "Global\FBeditor-build-pcre2-$Configuration-$generatorSuffix-$toolsetSuffix"
+if ($Platform -eq "x64") { $mutexName += "-x64" }
 $pcre2Commit = (git -C $sourceDir rev-parse HEAD).Trim()
 $pcre2CodeUnitWidth = 16
 $pcre2Unicode = $true
@@ -106,7 +110,7 @@ Write-Host "PCRE2: каталог установки = $installDir"
 # MSVC minor toolset would otherwise be reused.
 if (-not $ReusePreparedPcre2) {
     & (Join-Path $PSScriptRoot 'CmakeBuildTree.ps1') -Action Prepare -DependencyName 'pcre2' `
-        -BuildDirectory $buildDir -InstallDirectory $installDir -Vs $vs -PlatformToolset $PlatformToolset | Out-Host
+        -BuildDirectory $buildDir -InstallDirectory $installDir -Vs $vs -PlatformToolset $PlatformToolset -Platform $Platform | Out-Host
     New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
     New-Item -ItemType Directory -Path $installDir -Force | Out-Null
 }
@@ -241,7 +245,8 @@ function Test-PreparedPcre2Fingerprint {
         throw "PCRE2 cache не содержит fingerprint: $metadataPath"
     }
     $metadata = Get-Content -Raw -LiteralPath $metadataPath | ConvertFrom-Json
-    if ($metadata.configuration -ne $Configuration -or $metadata.generator -ne $generator -or
+    if (($Platform -eq "x64" -and $metadata.platform -ne $Platform) -or
+        $metadata.configuration -ne $Configuration -or $metadata.generator -ne $generator -or
         $metadata.platformToolset -ne $PlatformToolset -or $metadata.commit -ne $pcre2Commit -or
         $metadata.codeUnitWidth -ne $pcre2CodeUnitWidth -or $metadata.unicode -ne $pcre2Unicode -or
         $metadata.jit -ne $pcre2Jit -or $metadata.installationPath -ne $vs.InstallationPath -or
@@ -266,7 +271,7 @@ try {
         "-S", $sourceDir,
         "-B", $buildDir,
         "-G", $generator,
-        "-A", "Win32",
+        "-A", $Platform,
 		"-T", $vs.GeneratorToolset,
 		"-D", "CMAKE_GENERATOR_INSTANCE=$($vs.GeneratorInstance)",
         "-D", "CMAKE_INSTALL_PREFIX=$installDir",
@@ -287,7 +292,7 @@ try {
         throw "Конфигурация PCRE2 завершилась с кодом $exitCode."
     }
 	& (Join-Path $PSScriptRoot 'CmakeBuildTree.ps1') -Action Write -DependencyName 'pcre2' `
-		-BuildDirectory $buildDir -InstallDirectory $installDir -Vs $vs -PlatformToolset $PlatformToolset | Out-Host
+		-BuildDirectory $buildDir -InstallDirectory $installDir -Vs $vs -PlatformToolset $PlatformToolset -Platform $Platform | Out-Host
 
     foreach ($target in @("pcre2-16-static")) {
         Write-Host "PCRE2: сборка цели $target"
@@ -319,6 +324,7 @@ try {
     Assert-Pcre2Prepared
     [ordered]@{
         configuration = $Configuration
+        platform = $Platform
         generator = $generator
         platformToolset = $PlatformToolset
 		installationPath = $vs.InstallationPath

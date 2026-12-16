@@ -5,15 +5,17 @@ param(
     [string]$EditorRuntimeDirectory = '',
     [string]$BatchOutputDirectory = '',
     [string]$ProvenanceDirectory = '',
-    [string]$BuildOutputDirectory = ''
+    [string]$BuildOutputDirectory = '',
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 . (Join-Path $PSScriptRoot 'PackageLayout.ps1')
 $layout = Get-FbePackageLayout -RepositoryRoot $repoRoot
-$buildOutput = if ($BuildOutputDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildOutputDirectory) } else { Join-Path $repoRoot "out\$Configuration" }
-$editorRuntime = if ($EditorRuntimeDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EditorRuntimeDirectory) } else { Join-Path $repoRoot 'runtime' }
+$outputPrefix = if ($Platform -eq 'x64') { 'out\x64' } else { 'out' }
+$buildOutput = if ($BuildOutputDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildOutputDirectory) } else { Join-Path $repoRoot "$outputPrefix\$Configuration" }
+$editorRuntime = if ($EditorRuntimeDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EditorRuntimeDirectory) } elseif ($Platform -eq 'x64') { Join-Path $repoRoot 'out\x64\editor-runtime' } else { Join-Path $repoRoot 'runtime' }
 $batchOutput = if ($BatchOutputDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BatchOutputDirectory) } else { $buildOutput }
 $stage = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 
@@ -22,8 +24,8 @@ foreach ($path in @($buildOutput, $editorRuntime, $batchOutput)) {
 }
 $commonSource = $buildOutput
 $commonPlugins = Join-Path $commonSource 'Plugins'
-$commonProvenanceArguments = @{ Action = 'Validate'; Kind = 'CommonCore'; Configuration = $Configuration; CommonDirectory = $commonSource }
-$runtimeProvenanceArguments = @{ Action = 'Validate'; Kind = 'Runtime'; Configuration = $Configuration; ProfileDirectory = $editorRuntime; BatchDirectory = $batchOutput }
+$commonProvenanceArguments = @{ Action = 'Validate'; Kind = 'CommonCore'; Configuration = $Configuration; Platform = $Platform; CommonDirectory = $commonSource }
+$runtimeProvenanceArguments = @{ Action = 'Validate'; Kind = 'Runtime'; Configuration = $Configuration; Platform = $Platform; ProfileDirectory = $editorRuntime; BatchDirectory = $batchOutput }
 if ($ProvenanceDirectory) {
     $commonProvenanceArguments.ProvenanceDirectory = $ProvenanceDirectory
     $runtimeProvenanceArguments.ProvenanceDirectory = $ProvenanceDirectory

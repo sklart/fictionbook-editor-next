@@ -203,7 +203,7 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 		if(!EnsureEditorPage()) { EndDialog(IDCANCEL); return FALSE; }
 		InitializeSourcePage();
 		::SetPropW(::GetParent(m_hWnd), L"FBE_CARET_INITIAL_SYSTEM",
-			reinterpret_cast<HANDLE>(_Settings.GetCaretPreferences().mode == TextCaretMode::System ? 1 : 2));
+			LongToHandle(_Settings.GetCaretPreferences().mode == TextCaretMode::System ? 1 : 2));
 		// Test-only automation still commits through the normal global OK path.
 		// Use independent pages so ApplyConfChanges covers more than one category.
 		m_commonPage->CheckDlgButton(IDC_CREATE_BACKUP_FILE, IsBackupSettingsSaveRuntimeTest() ? BST_UNCHECKED : BST_CHECKED);
@@ -272,7 +272,7 @@ LRESULT CSettingsDlg::OnTimer(UINT, WPARAM timerId, LPARAM, BOOL&)
 			if(m_uiProbeStage==3) {
 				::SetKeyboardState(m_uiProbeKeyboard);SelectPage(SettingsPageId::General);m_navigation.SetFocus();
 				const bool probes=ProbeUiDefects();
-				::SetPropW(GetParent(), L"FBE_UI_DEFECTS_SETTINGS", reinterpret_cast<HANDLE>(probes&&m_uiModalKeysPassed?1:2));
+				::SetPropW(GetParent(), L"FBE_UI_DEFECTS_SETTINGS", LongToHandle(probes&&m_uiModalKeysPassed?1:2));
 				BOOL handled=FALSE;return OnClickedCancel(0,IDCANCEL,NULL,handled);
 			}
 			if(m_uiProbeStage==1)m_hotkeysPage->m_hkGroups.SetFocus();
@@ -1330,7 +1330,7 @@ bool CSettingsDlg::ProbeLayout()
 				selectionColor() == ThemeManager::SelectionBackgroundColor() && selectedTextVisible() &&
 				rowColor(initialSelection + 1) == ThemeManager::ControlColor() && navPassed;
 			if(oldFocus && ::IsWindow(oldFocus)) ::SetFocus(oldFocus);
-			::SetPropW(GetParent(), L"FBE_SETTINGS_NAV_PALETTE", reinterpret_cast<HANDLE>(navPassed ? 1 : 2));
+			::SetPropW(GetParent(), L"FBE_SETTINGS_NAV_PALETTE", LongToHandle(navPassed ? 1 : 2));
 			passed = passed && navPassed;
 		}
 		if(paintOnly) {
@@ -1419,7 +1419,7 @@ bool CSettingsDlg::ProbeLayout()
 				::DestroyWindow(horizontal);
 			}
 			const bool listPassed = pixel == ThemeManager::SelectionBackgroundColor() && multiPassed && horizontalPassed;
-			::SetPropW(GetParent(), L"FBE_SETTINGS_LIST_PALETTE", reinterpret_cast<HANDLE>(listPassed ? 1 : 2));
+			::SetPropW(GetParent(), L"FBE_SETTINGS_LIST_PALETTE", LongToHandle(listPassed ? 1 : 2));
 			passed = listPassed && passed;
 		}
 		if(index == PageIndex(SettingsPageId::Images) && ThemeManager::UsesPaletteSurface() && paintOnly) {
@@ -1484,7 +1484,7 @@ bool CSettingsDlg::ProbeLayout()
 			const bool captionValid = multilineAligned && wrappedAligned && expectedCaption == caption && measured &&
 				textSize.cx + UiMetrics::ScaleForDpi(20, m_layoutDpi) <= fieldClient.right && textSize.cy <= fieldClient.bottom &&
 				(::GetWindowLongPtrW(field, GWL_STYLE) & BS_TYPEMASK) == BS_AUTOCHECKBOX;
-			::SetPropW(GetParent(), L"FBE_SETTINGS_CHECKBOX_CAPTION_PASSED", reinterpret_cast<HANDLE>(captionValid ? 1 : 2));
+			::SetPropW(GetParent(), L"FBE_SETTINGS_CHECKBOX_CAPTION_PASSED", LongToHandle(captionValid ? 1 : 2));
 			auto togglePixel = [&](HWND control) {
 				RECT bounds={}; ::GetClientRect(control,&bounds); CImage image;
 				if(bounds.right<10 || bounds.bottom<10 || !image.Create(bounds.right,bounds.bottom,32)) return static_cast<COLORREF>(CLR_INVALID);
@@ -1616,7 +1616,7 @@ bool CSettingsDlg::ProbeLayout()
 				const size_t offset = static_cast<size_t>((y * width + x) * 3);
 				if(before[offset] != hover[offset] || before[offset + 1] != hover[offset + 1] || before[offset + 2] != hover[offset + 2]) hoverTextStable = false;
 			}
-			::SetPropW(GetParent(), L"FBE_SETTINGS_HOVER_TEXT_PASSED", reinterpret_cast<HANDLE>(hoverTextStable ? 1 : 2));
+			::SetPropW(GetParent(), L"FBE_SETTINGS_HOVER_TEXT_PASSED", LongToHandle(hoverTextStable ? 1 : 2));
 			const BOOL wasEnabled = ::IsWindowEnabled(field);
 			const LRESULT originalCheck = ::SendMessageW(field, BM_GETCHECK, 0, 0);
 			::EnableWindow(field, FALSE); ::SendMessageW(field, BM_SETCHECK, BST_UNCHECKED, 0);
@@ -1648,9 +1648,9 @@ bool CSettingsDlg::ProbeLayout()
 				if(x < textStart) boxChanged = boxChanged || different; else if(different) textUnchanged = false;
 			}
 			const bool disabledPassed = textPixels > 0 && highlightPixels == 0 && boxChanged && textUnchanged;
-			::SetPropW(GetParent(), L"FBE_SETTINGS_DISABLED_TEXT_PASSED", reinterpret_cast<HANDLE>(disabledPassed ? 1 : 2));
+			::SetPropW(GetParent(), L"FBE_SETTINGS_DISABLED_TEXT_PASSED", LongToHandle(disabledPassed ? 1 : 2));
 			const bool paintPassed = !before.empty() && before == after && disabledPassed && captionValid && hoverTextStable;
-			::SetPropW(GetParent(), L"FBE_SETTINGS_GROUP_PAINT_PASSED", reinterpret_cast<HANDLE>(paintPassed ? 1 : 2));
+			::SetPropW(GetParent(), L"FBE_SETTINGS_GROUP_PAINT_PASSED", LongToHandle(paintPassed ? 1 : 2));
 			passed = passed && paintPassed;
 		}
 		if(index == PageIndex(SettingsPageId::Editor) && paintOnly && ThemeManager::UsesPaletteSurface()) {
@@ -1719,7 +1719,7 @@ bool CSettingsDlg::ProbeLayout()
 				}
 			}
 			::EnableWindow(label,labelWasEnabled);
-			::SetPropW(GetParent(),L"FBE_SETTINGS_DISABLED_LABEL_PAINT",reinterpret_cast<HANDLE>(disabledLabel?1:2));
+			::SetPropW(GetParent(),L"FBE_SETTINGS_DISABLED_LABEL_PAINT",LongToHandle(disabledLabel?1:2));
 			passed = passed && disabledLabel;
 			HWND button = m_generalPage->GetDlgItem(IDC_PALETTE_MANAGE);
 			RECT buttonRect = {}; ::GetClientRect(button, &buttonRect);
@@ -1979,7 +1979,7 @@ bool CSettingsDlg::ProbeLayout()
 	passed = passed && spellingGeometry();
 	const int originalDictionaryWidth = controlRect(dictionaryField).Width();
 	const int originalButtonLeft = controlRect(dictionaryButton).left;
-	const LRESULT spellingEnabled = m_spellingPage->SendDlgItemMessage(IDC_USESPELLCHECKER, BM_GETCHECK);
+	const UINT spellingEnabled = static_cast<UINT>(m_spellingPage->SendDlgItemMessage(IDC_USESPELLCHECKER, BM_GETCHECK));
 	const HWND spellingToggle = m_spellingPage->GetDlgItem(IDC_USESPELLCHECKER);
 	m_spellingPage->CheckDlgButton(IDC_USESPELLCHECKER, BST_UNCHECKED);
 	::SendMessageW(m_spellingPage->m_hWnd, WM_COMMAND, MAKEWPARAM(IDC_USESPELLCHECKER, BN_CLICKED),
@@ -2384,7 +2384,7 @@ bool CSettingsDlg::ProbeLayout()
 	if(repaintPages) passed = passed && repaintFailures == 0;
 	if(hoverPages) passed = passed && hoverFailures == 0;
 	checkpoint("settings-layout-final-geometry-and-paint");
-	::SetPropW(::GetParent(m_hWnd), L"FBE_SETTINGS_LAYOUT_PASSED", reinterpret_cast<HANDLE>(passed ? 1 : 2));
+	::SetPropW(::GetParent(m_hWnd), L"FBE_SETTINGS_LAYOUT_PASSED", LongToHandle(passed ? 1 : 2));
 	return passed;
 }
 

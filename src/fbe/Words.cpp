@@ -765,6 +765,9 @@ public:
 		{
 			NMLVCUSTOMDRAW* lvCd = (NMLVCUSTOMDRAW*)hdr;
 			static COLORREF defSiColor;
+			if ((cd->dwDrawStage & CDDS_ITEM) && cd->dwItemSpec >= static_cast<DWORD_PTR>(m_words.GetSize()))
+				return CDRF_DODEFAULT;
+			const auto item = static_cast<int>(cd->dwItemSpec);
 
 			switch(cd->dwDrawStage)
 			{
@@ -772,12 +775,12 @@ public:
 				return CDRF_NOTIFYITEMDRAW;
 			case CDDS_ITEMPREPAINT:
 				{
-					if(m_words[cd->dwItemSpec].flags & WARN)
+					if(m_words[item].flags & WARN)
 						lvCd->clrTextBk = RGB(255, 150, 150);
 					else
 						lvCd->clrTextBk = cd->dwItemSpec & 1 ? RGB(255, 255, 200) : RGB(255, 255, 220);
 
-					if(m_lv.GetItemState(cd->dwItemSpec, LVIS_SELECTED) == LVIS_SELECTED)
+					if(m_lv.GetItemState(item, LVIS_SELECTED) == LVIS_SELECTED)
 					{
 						lvCd->clrText = RGB(255, 255, 255);
 						lvCd->clrTextBk = RGB(10, 36, 106);
@@ -789,12 +792,12 @@ public:
 				{
 					defSiColor = lvCd->clrText;
 
-					if(m_words[cd->dwItemSpec].flags & HASREPL)
+					if(m_words[item].flags & HASREPL)
 						lvCd->clrText = RGB(0, 0, 0);
 					else
 						lvCd->clrText = ::GetSysColor(COLOR_GRAYTEXT);// system gray color for unspecified default replacement
 
-					if(m_lv.GetItemState(cd->dwItemSpec, LVIS_SELECTED) == LVIS_SELECTED)
+					if(m_lv.GetItemState(item, LVIS_SELECTED) == LVIS_SELECTED)
 						lvCd->clrText = RGB(255, 255, 255);
 
 					return CDRF_NOTIFYPOSTPAINT;
@@ -966,7 +969,7 @@ public:
 
 	static BOOL CALLBACK EnumChildProc(HWND hWnd, LPARAM lParam)
 	{
-		int diff_h = lParam;
+		const auto diff_h = static_cast<int>(lParam);
 
 		CWindow dlgFrame = ::GetParent(hWnd);
 		if(dlgFrame == ::lv_hWnd)
@@ -1099,7 +1102,7 @@ public:
 
 bool ShowWordsDialog(FB::Doc& document, HWND parent)
 {
-	int i,j;
+	int i;
 
 	CSimpleArray<FB::Doc::Word> hwords;
 	document.GetWordList(FB::Doc::GW_INCLUDE_HYPHENS | FB::Doc::GW_HYPHENS_ONLY, hwords, L"P");
@@ -1134,11 +1137,11 @@ bool ShowWordsDialog(FB::Doc& document, HWND parent)
 			else // word is > hc, advance hc
 				++j;
 		}*/
-		int exclsize = _Settings.m_words.size();
+		const auto exclsize = _Settings.m_words.size();
 		int hwsize = hwords.GetSize();
 		for(i = 0; i < hwsize; ++i)
 		{
-			for(j = 0; j < exclsize; ++j)
+			for(size_t j = 0; j < exclsize; ++j)
 			{
 				if(hwords[i].word.CompareNoCase(_Settings.m_words[j].m_word) == 0)
 				{

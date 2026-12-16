@@ -1,9 +1,10 @@
 <# Calls FBE's production UpdateArtifact selector without downloading anything. #>
 [CmdletBinding()]
-param([string]$FbeExecutable)
+param([ValidateSet('Win32','x64')][string]$Platform = 'Win32', [string]$FbeExecutable)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if (-not $FbeExecutable) { $FbeExecutable = Join-Path $root 'out\Release\FBE.exe' }
+$architecture = $Platform.ToLowerInvariant()
+if (-not $FbeExecutable) { $FbeExecutable = Join-Path $root $(if ($Platform -eq 'x64') { 'out\x64\Release\FBE.exe' } else { 'out\Release\FBE.exe' }) }
 $FbeExecutable = (Resolve-Path -LiteralPath $FbeExecutable).Path
 $selector = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\UpdateArtifact.h')
 $updater = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\AboutBox.cpp')
@@ -13,7 +14,7 @@ foreach ($forbidden in @('Modern', 'Win7', 'CompatibilityTarget', 'win7-win32'))
 }
 
 function Assert-Artifact([string]$Mode, [string[]]$Arguments, [string]$ExpectedType, [string]$ExpectedSuffix) {
-    $output = Join-Path $root "out\tests\mode-aware-updater-$Mode.json"
+    $output = Join-Path $root "out\tests\mode-aware-updater-$architecture-$Mode.json"
     Remove-Item -LiteralPath $output -Force -ErrorAction SilentlyContinue
     $process = Start-Process -FilePath $FbeExecutable -ArgumentList $Arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $output
     if ($process.ExitCode -ne 0) { throw "Production $Mode artifact selector exited with $($process.ExitCode)." }
@@ -23,6 +24,6 @@ function Assert-Artifact([string]$Mode, [string[]]$Arguments, [string]$ExpectedT
     }
 }
 
-Assert-Artifact 'portable' @('--portable', '--print-update-artifact') 'Portable' '-win32-portable\.zip$'
-Assert-Artifact 'installed' @('--installed', '--print-update-artifact') 'Setup' '-win32-setup\.exe$'
+Assert-Artifact 'portable' @('--portable', '--print-update-artifact') 'Portable' "-${architecture}-portable\.zip$"
+Assert-Artifact 'installed' @('--installed', '--print-update-artifact') 'Setup' "-${architecture}-setup\.exe$"
 Write-Host 'Installed and portable updater selectors chose only unified artifacts (no download).'

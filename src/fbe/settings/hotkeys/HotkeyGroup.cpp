@@ -4,7 +4,7 @@
 CHotkeysGroup::CHotkeysGroup() : m_name_resource_id(0) {}
 CHotkeysGroup::CHotkeysGroup(CString reg_name, int nameResourceId) : m_reg_name(reg_name), m_name_resource_id(nameResourceId) { m_name = FbeLoadCString(nameResourceId); }
 bool CHotkeysGroup::operator < (const CHotkeysGroup& other) const { return m_name.CompareNoCase(other.m_name) < 0; }
-int CHotkeysGroup::GetProperties(std::vector<CString>& properties) { properties.push_back(L"GroupName"); properties.push_back(L"Hotkey"); return properties.size(); }
+int CHotkeysGroup::GetProperties(std::vector<CString>& properties) { properties.push_back(L"GroupName"); properties.push_back(L"Hotkey"); return static_cast<int>((std::min)(properties.size(), static_cast<size_t>(INT_MAX))); }
 bool CHotkeysGroup::GetPropertyValue(const CString& propertyName, CProperty& property)
 {
 	if(propertyName == L"GroupName") { property = m_reg_name; return true; }

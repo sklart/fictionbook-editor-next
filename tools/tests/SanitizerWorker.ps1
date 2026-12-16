@@ -5,6 +5,8 @@ $case=Get-Content -Raw -LiteralPath $CaseFile | ConvertFrom-Json
 $repoRoot=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $outputDir=$case.outputDirectory; $batchOutputDir=$outputDir
 $Configuration='Release'; $PlatformToolset='v143'
+$Platform='Win32'
+$epubSmokePath=Join-Path (Split-Path -Parent $outputDir) 'tests/export-epub-cyrillic/fb2-metadata-cyrillic-smoke.epub'
 $env:MSBUILDDISABLENODEREUSE='1'
 Set-Location -LiteralPath $repoRoot
 try {

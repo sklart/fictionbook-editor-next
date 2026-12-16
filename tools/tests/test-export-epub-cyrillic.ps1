@@ -14,15 +14,19 @@ param(
     [string]$Configuration = "Release",
     [string]$DllPath = "",
     [string]$FixturePath = "",
-    [string]$OutputPath = ""
+    [string]$OutputPath = "",
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = "Stop"
 
-if ([Environment]::Is64BitProcess) {
+if ($Platform -eq 'x64' -and -not [Environment]::Is64BitProcess) {
+    throw 'The x64 EPUB plug-in requires a 64-bit PowerShell host.'
+}
+if ($Platform -eq 'Win32' -and [Environment]::Is64BitProcess) {
     $x86PowerShell = Join-Path $env:WINDIR "SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
     if (Test-Path -LiteralPath $x86PowerShell) {
-        $arguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $PSCommandPath, "-Configuration", $Configuration)
+        $arguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $PSCommandPath, "-Configuration", $Configuration, "-Platform", $Platform)
         if (-not [string]::IsNullOrWhiteSpace($DllPath)) { $arguments += @("-DllPath", $DllPath) }
         if (-not [string]::IsNullOrWhiteSpace($FixturePath)) { $arguments += @("-FixturePath", $FixturePath) }
         if (-not [string]::IsNullOrWhiteSpace($OutputPath)) { $arguments += @("-OutputPath", $OutputPath) }
@@ -33,9 +37,10 @@ if ([Environment]::Is64BitProcess) {
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$platformPath = if ($Platform -eq 'x64') { 'x64\' } else { '' }
 
 if ([string]::IsNullOrWhiteSpace($DllPath)) {
-    $DllPath = Join-Path $repoRoot "out\$Configuration\Plugins\ExportEPUB.dll"
+    $DllPath = Join-Path $repoRoot "out\$platformPath$Configuration\Plugins\ExportEPUB.dll"
 }
 $DllPath = (Resolve-Path -LiteralPath $DllPath).Path
 
@@ -45,7 +50,7 @@ if ([string]::IsNullOrWhiteSpace($FixturePath)) {
 $FixturePath = (Resolve-Path -LiteralPath $FixturePath).Path
 
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-    $testDir = Join-Path $repoRoot "out\tests\export-epub-cyrillic"
+    $testDir = Join-Path $repoRoot "out\$($platformPath)tests\export-epub-cyrillic"
     New-Item -ItemType Directory -Path $testDir -Force | Out-Null
     $OutputPath = Join-Path $testDir "fb2-metadata-cyrillic-smoke.epub"
 }

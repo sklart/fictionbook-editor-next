@@ -4,6 +4,7 @@ param(
     [string]$Report = (Join-Path $PSScriptRoot '../../build/xml-search-engine-2.0/native.txt'),
     [ValidateSet('portable','installed')][string]$Mode = 'portable',
     [ValidateSet('light','dark','custom')][string]$Theme = 'light',
+    [ValidateRange(1,600)][int]$TimeoutSeconds = 90,
     [switch]$Capture
 )
 $ErrorActionPreference = 'Stop'
@@ -39,7 +40,7 @@ try {
     if ($Capture) { $envMap.FBE_NEXT_FOLLOWUP_CAPTURE_DIR = Split-Path -Parent $path }
     if ($Mode -eq 'installed') { $envMap.FBE_NEXT_TEST_SETTINGS_DIRECTORY = $settings }
     $process = $desktop.Start($iso.Exe, $iso.Runtime, [string[]]@("--$Mode", '-b', $reportPath, $fixture), $envMap)
-    $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $scenario -Report $reportPath -TimeoutSeconds 90
+    $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $scenario -Report $reportPath -TimeoutSeconds $TimeoutSeconds
     if ([FbeHiddenWindowsDesktop]::InputDesktopName() -ne $inputDesktop) { throw 'Input desktop changed.' }
     if (!(Test-Path -LiteralPath $reportPath)) { throw "Missing scenario report (exit $exitCode)." }
     Copy-Item -LiteralPath $reportPath -Destination $path -Force

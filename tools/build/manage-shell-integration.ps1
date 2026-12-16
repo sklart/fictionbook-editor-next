@@ -42,6 +42,9 @@ try {
     if($Operation -eq 'Update'){foreach($hash in $hashes){if($hash -notmatch '^[0-9a-fA-F]{64}$'){throw 'Missing package SHA-256.'}}}
     $context=@{Directory=[IO.Path]::GetFullPath($Directory);InstallationDirectory=[IO.Path]::GetFullPath($InstallationDirectory).TrimEnd('\');PayloadDirectory=$PayloadDirectory;ToolsDirectory=$toolsDirectory;Hashes=$hashes;Platform=$platform;NativeName=$nativeName;NativeIndex=$index;LegacyDirectories=@($LegacyDirectories.Split('|') | Where-Object {$_});PreviousProperty=$PreviousProperty;PreviousSystem=$PreviousSystem;PreviousInstallLocation=$PreviousInstallLocation;RequireRecovery=$requireRecovery}
     $result=Invoke-ShellLifecycle $context $Operation
+    if($result -isnot [System.Collections.IDictionary]){
+        $result=New-ShellResult 'error' 'INVALID_HELPER_RESULT' ($PreviousProperty -eq 1) $false $true 'The shell helper returned an invalid result; explicit recovery is required.'
+    }
 }
 catch {$result.Message=$_.Exception.Message}
 try {

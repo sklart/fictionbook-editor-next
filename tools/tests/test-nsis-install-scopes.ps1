@@ -1,6 +1,6 @@
 ﻿<# Exercises NSIS' test-only deployment branches without installing FBE. #>
 [CmdletBinding()]
-param([string]$TestDirectory)
+param([string]$TestDirectory, [ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -13,6 +13,7 @@ if ($TestDirectory) {
 }
 $testProductName = 'FBE-Scope-Probe-' + [guid]::NewGuid().ToString('N')
 $testUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + $testProductName
+$expectedDirectoryName = if ($Platform -eq 'x64') { "$testProductName x64" } else { $testProductName }
 $makensis = & (Join-Path $root 'tools\build\resolve-nsis.ps1')
 if ($LASTEXITCODE -ne 0 -or -not $makensis) { throw 'Unable to resolve makensis for NSIS scope smoke.' }
 
@@ -41,6 +42,7 @@ function Invoke-ScopeProbe([string]$Name, [string[]]$Defines, [string[]]$RunArgu
     $directory = Join-Path $testRoot $Name
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
     $setup = Join-Path $directory 'scope-probe.exe'
+    if ($Platform -eq 'x64') { $Defines += '/DFBE_PAYLOAD_X64' }
     $arguments = @(
         '/V4',
         '/X!addincludedir ..\NSIS',
@@ -137,7 +139,7 @@ foreach ($license in @('LICENSE', 'gpl-3.0.ru.txt', 'gpl-3.0.ua.txt')) {
 }
 $current = Invoke-ScopeProbe 'current' @() @('/S', '/CURRENTUSER', '/RECOVERSHELL')
 if ($current.State.DeploymentMode -ne 'installed' -or $current.State.InstallScope -ne 'current' -or
-    $current.State.UninstallRegistryRoot -ne 'HKCU' -or $current.State.ProductionPath -notmatch ('\\Programs\\' + [regex]::Escape($testProductName) + '$')) {
+    $current.State.UninstallRegistryRoot -ne 'HKCU' -or $current.State.ProductionPath -notmatch ('\\Programs\\' + [regex]::Escape($expectedDirectoryName) + '$')) {
     throw "Current User scope probe returned an unexpected state: $($current.State | Out-String)"
 }
 if ($current.State.ProductionPath -match 'Program Files') { throw 'Current User scope selected Program Files semantics.' }
@@ -148,7 +150,9 @@ if (-not $installerSource.Contains('!insertmacro FBE_RestoreElevationVar $ShellR
 
 $allUsers = Invoke-ScopeProbe 'allusers' @() @('/S', '/ALLUSERS')
 if ($allUsers.State.DeploymentMode -ne 'installed' -or $allUsers.State.InstallScope -ne 'allusers' -or
-    $allUsers.State.UninstallRegistryRoot -ne 'HKLM' -or $allUsers.State.ProductionPath -notmatch 'Program Files') {
+    $allUsers.State.UninstallRegistryRoot -ne 'HKLM' -or $allUsers.State.ProductionPath -notmatch 'Program Files' -or
+    (Split-Path -Leaf $allUsers.State.ProductionPath) -ne $expectedDirectoryName -or
+    ($Platform -eq 'x64' -and $allUsers.State.ProductionPath -match '\(x86\)')) {
     throw "All Users scope probe returned an unexpected state: $($allUsers.State | Out-String)"
 }
 

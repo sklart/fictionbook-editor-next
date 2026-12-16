@@ -6,18 +6,25 @@ Runs the real NSIS lifecycle on a clean Windows test machine.
 Unlike test-nsis-install-scopes.ps1 this test never uses the probe build.
 It deliberately refuses to overwrite an existing installation.  Run it from
 an elevated PowerShell session: that is required to exercise the HKLM and
-Program Files (x86) branch.
+Program Files branch for the payload architecture.
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$InstallerPath)
+param(
+    [Parameter(Mandatory)][string]$InstallerPath,
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
+)
 
 $ErrorActionPreference = 'Stop'
 $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
 $product = 'FictionBook Editor Next'
-$currentDir = Join-Path $env:LOCALAPPDATA "Programs\$product"
-$machineDir = Join-Path ${env:ProgramFiles(x86)} $product
+$directoryName = if ($Platform -eq 'x64') { "$product x64" } else { $product }
+$programFiles = if ($Platform -eq 'x64') { $env:ProgramW6432 } else { ${env:ProgramFiles(x86)} }
+if (!$programFiles) { throw "The lifecycle test requires the appropriate Program Files directory." }
+$currentDir = Join-Path $env:LOCALAPPDATA "Programs\$directoryName"
+$machineDir = Join-Path $programFiles $directoryName
 $currentKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product"
-$machineKey = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product"
+$machineSoftware = if ([IntPtr]::Size -eq 8) { 'HKLM:\Software\Wow6432Node' } else { 'HKLM:\Software' }
+$machineKey = Join-Path $machineSoftware "Microsoft\Windows\CurrentVersion\Uninstall\$product"
 $portableDir = Join-Path $PSScriptRoot "..\..\out\tests\nsis-lifecycle-portable"
 $shellKeys = @('HKCU:\Software\Classes\FictionBook.2', 'HKCU:\Software\Classes\.fb2', 'HKLM:\Software\Classes\FictionBook.2', 'HKLM:\Software\Classes\.fb2', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PropertySystem\PropertyHandlers\.fb2', 'HKLM:\Software\Classes\CLSID\{D4A47F38-1E5A-4F0D-B1C9-6D2A4A6B1F42}', 'HKLM:\Software\Classes\CLSID\{D4A47F38-1E5A-4F0D-B1C9-6D2A4A6B1F42}\InprocServer32', 'HKLM:\Software\Classes\CLSID\{4F99D1F0-5D76-4B9C-9D3D-9E6B8B4C7E31}', 'HKLM:\Software\Classes\CLSID\{4F99D1F0-5D76-4B9C-9D3D-9E6B8B4C7E31}\InprocServer32', 'HKLM:\Software\Classes\.fb2\ShellEx', 'HKLM:\Software\Classes\FictionBook.2\ShellEx')
 $shellFiles = @((Join-Path $env:ProgramData 'FictionBook Editor Next\Shell\FBShell.dll'), (Join-Path $env:ProgramData 'FictionBook Editor Next\Shell\FBShell64.dll'), (Join-Path $env:ProgramData 'FictionBook Editor Next\Shell\FBE.Sequence.propdesc'))
@@ -33,6 +40,10 @@ function Invoke-Uninstall([string]$Directory) {
     Assert (Test-Path -LiteralPath $uninstaller -PathType Leaf) "Missing uninstaller: $uninstaller"
     $p = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
     Assert ($p.ExitCode -eq 0) "uninstall $Directory returned $($p.ExitCode)."
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ((Test-Path -LiteralPath $Directory) -and $timer.Elapsed.TotalSeconds -lt 60) {
+        Start-Sleep -Milliseconds 250
+    }
 }
 function Get-RegistryState([string]$Key) {
     if (-not (Test-Path -LiteralPath $Key)) { return '<absent>' }
@@ -81,7 +92,7 @@ try {
     Assert (-not (Test-Path -LiteralPath $currentDir)) 'Current User uninstall left program files.'
     Assert (-not (Test-Path -LiteralPath $currentKey)) 'Current User uninstall left HKCU record.'
 
-    # All Users uses Program Files (x86)/HKLM and supports a same-scope upgrade.
+    # All Users uses the payload-specific Program Files directory and supports a same-scope upgrade.
     Invoke-Setup @('/S', '/ALLUSERS')
     Assert (Test-Path (Join-Path $machineDir 'FBE.exe')) 'All Users installation missing FBE.exe.'
     Assert ((Get-ItemProperty -LiteralPath $machineKey).InstallScope -eq 'allusers') 'All Users installation did not write HKLM scope.'

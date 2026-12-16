@@ -682,7 +682,7 @@ static void LoadGenres()
 
   char	  buffer[1024];
   while (fgets(buffer,sizeof(buffer),fp)) {
-    int	  l=strlen(buffer);
+    size_t	  l=strlen(buffer);
     if (l>0 && buffer[l-1]=='\n') 
       buffer[--l]='\0';
     if (l>0 && buffer[l-1]=='\r')
@@ -724,7 +724,7 @@ static HMENU MakeGenresMenu()
 			g = g_genres[i].groupid;
 			cur.Detach();
 			cur.CreatePopupMenu();
-			ret.AppendMenu(MF_POPUP | MF_STRING, (UINT)(HMENU)cur, g_genre_groups[g]);
+			ret.AppendMenu(MF_POPUP | MF_STRING, reinterpret_cast<UINT_PTR>(static_cast<HMENU>(cur)), g_genre_groups[g]);
 		}
 	cur.AppendMenu(MF_STRING, i + MENU_BASE, g_genres[i].text);
 	}
@@ -764,7 +764,7 @@ static HMENU MakeDescComponentsMenu()
 			g=descElement.groupid;
 			cur.Detach();
 			cur.CreatePopupMenu();
-			ret.AppendMenu(MF_POPUP|MF_STRING,(UINT)(HMENU)cur,descElement.text);
+			ret.AppendMenu(MF_POPUP|MF_STRING,reinterpret_cast<UINT_PTR>(static_cast<HMENU>(cur)),descElement.text);
 			continue;
 		}
 		cur.AppendMenu(MF_STRING,i+MENU_BASE,descElement.text);
@@ -824,7 +824,7 @@ HRESULT ExternalHelper::GenrePopup(IDispatch */* unused: obj */,LONG x,LONG y,BS
 
 	char	  buffer[1024];
 	while (fgets(buffer,sizeof(buffer),fp)) {
-		int	  l=strlen(buffer);
+		size_t	  l=strlen(buffer);
 		if (l>0 && buffer[l-1]=='\n')
 			buffer[--l]='\0';
 		if (l>0 && buffer[l-1]=='\r')

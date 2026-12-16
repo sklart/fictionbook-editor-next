@@ -71,7 +71,7 @@ static HRESULT	sGetClassName(VARIANT *w,VARIANT *result) {
 
   wchar_t name[1024];
   name[0] = 0;
-  GetClassNameW((HWND)V_UI4(&vi),name,sizeof(name)/sizeof(name[0]));
+  GetClassNameW(static_cast<HWND>(ULongToHandle(V_UI4(&vi))),name,sizeof(name)/sizeof(name[0]));
   V_VT(result) = VT_BSTR;
   V_BSTR(result) = SysAllocString(name);
 
@@ -90,7 +90,7 @@ static HRESULT	sGetWindowText(VARIANT *w,VARIANT *result) {
 
   wchar_t name[1024];
   name[0] = 0;
-  GetWindowTextW((HWND)V_UI4(&vi),name,sizeof(name)/sizeof(name[0]));
+  GetWindowTextW(static_cast<HWND>(ULongToHandle(V_UI4(&vi))),name,sizeof(name)/sizeof(name[0]));
   V_VT(result) = VT_BSTR;
   V_BSTR(result) = SysAllocString(name);
 
@@ -110,7 +110,7 @@ static HRESULT	sRunProgram(VARIANT *path,VARIANT *args,VARIANT *result) {
     return DISP_E_TYPEMISMATCH;
   }
 
-  DWORD v = (DWORD)ShellExecuteW(GetActiveWindow(),NULL,V_BSTR(&vp),args ? V_BSTR(&va) : NULL,L"C:\\",SW_SHOWNORMAL);
+  const INT_PTR v = reinterpret_cast<INT_PTR>(ShellExecuteW(GetActiveWindow(),NULL,V_BSTR(&vp),args ? V_BSTR(&va) : NULL,L"C:\\",SW_SHOWNORMAL));
 
   if (result) {
     V_VT(result) = VT_UI4;
@@ -132,7 +132,7 @@ static HRESULT	sGetWindowPID(VARIANT *w,VARIANT *result) {
 
   DWORD	  pid = 0;
 
-  GetWindowThreadProcessId((HWND)V_UI4(&vp),&pid);
+  GetWindowThreadProcessId(static_cast<HWND>(ULongToHandle(V_UI4(&vp))),&pid);
 
   if (result) {
     V_VT(result) = VT_UI4;
@@ -144,66 +144,27 @@ static HRESULT	sGetWindowPID(VARIANT *w,VARIANT *result) {
   return S_OK;
 }
 
-typedef HRESULT  (*GenFunc)(...);
-static struct {
-  const wchar_t	*name;
-  unsigned	minargs,maxargs;
-  GenFunc	func;
+using ScriptFunction = HRESULT (*)(VARIANT* args, unsigned count, VARIANT* result);
+static const struct {
+  const wchar_t* name;
+  unsigned minargs, maxargs;
+  ScriptFunction invoke;
 } g_funcs[] = {
-  { L"Win32Call", 0,  0,  0			},
-  { L"Load",	  1,  1,  (GenFunc)sLoad	},
-  { L"Message",	  1,  1,  (GenFunc)sMessage	},
-  { L"GetClassName",1,1,  (GenFunc)sGetClassName},
-  { L"GetWindowText",1,1, (GenFunc)sGetWindowText},
-  { L"RunProgram",1,  2,  (GenFunc)sRunProgram	},
-  { L"GetWindowPID",1,1,  (GenFunc)sGetWindowPID},
-  { L"MsgBox",1,1,		  (GenFunc)sMessage},
+  { L"Win32Call", 0, 0, nullptr },
+  { L"Load", 1, 1, [](VARIANT* a, unsigned, VARIANT*) { return sLoad(a); } },
+  { L"Message", 1, 1, [](VARIANT* a, unsigned, VARIANT*) { return sMessage(a); } },
+  { L"GetClassName", 1, 1, [](VARIANT* a, unsigned, VARIANT* r) { return sGetClassName(a, r); } },
+  { L"GetWindowText", 1, 1, [](VARIANT* a, unsigned, VARIANT* r) { return sGetWindowText(a, r); } },
+  { L"RunProgram", 1, 2, [](VARIANT* a, unsigned count, VARIANT* r) {
+      return count == 2 ? sRunProgram(a + 1, a, r) : sRunProgram(a, nullptr, r);
+    } },
+  { L"GetWindowPID", 1, 1, [](VARIANT* a, unsigned, VARIANT* r) { return sGetWindowPID(a, r); } },
+  { L"MsgBox", 1, 1, [](VARIANT* a, unsigned, VARIANT*) { return sMessage(a); } },
 };
 
-#define	NUMFUNCS  (sizeof(g_funcs)/sizeof(g_funcs[0]))
+#define NUMFUNCS (sizeof(g_funcs)/sizeof(g_funcs[0]))
 
-static HRESULT	__declspec(naked) VCall(GenFunc /* unused: fp */,unsigned /* unused: argc */,unsigned /* unused: null */,
-					VARIANT */* unused: argv */,VARIANT */* unused: result */)
-{
-  __asm {
-    push    ebx
-    push    esi
-    push    ebp
-    mov	    ebp,esp
-
-    mov	    eax,[ebp+16]
-    mov	    ebx,[ebp+20]
-    mov	    ecx,[ebp+28]
-    mov	    edx,[ebp+32]
-    mov	    esi,[ebp+24]
-
-    push    edx
-
-lv:
-    cmp	    esi,0
-    je	    li
-    push    0
-    dec	    esi
-    jmp	    lv
-li:
-    cmp	    ebx,0
-    je	    lo
-    dec	    ebx
-    push    ecx
-    add	    ecx,16
-    jmp	    li
-lo:
-
-    call    eax
-
-    mov	    esp,ebp
-    pop	    ebp
-    pop	    esi
-    pop	    ebx
-    ret
-  };
-}
-
+#if defined(_M_IX86)
 static DWORD __declspec(naked)	Win32CallImpl(FARPROC /* unused: proc */,unsigned /* unused: argc */,DWORD */* unused: argv */)
 {
   __asm {
@@ -286,6 +247,11 @@ static HRESULT	Win32Call(unsigned argc,VARIANT *argv,VARIANT *result) {
 
   return S_OK;
 }
+#else
+// The historical bridge passes 32-bit stack slots and is only defined for x86.
+static HRESULT Win32Call(unsigned, VARIANT*, VARIANT*) { return E_NOTIMPL; }
+#endif
+
 
 class ScriptCB : public IDispatch {
   ULONG	m_refs;
@@ -359,7 +325,7 @@ public:
     if (result)
       VariantInit(result);
 
-    return VCall(g_funcs[id-1].func,params->cArgs,g_funcs[id-1].maxargs-params->cArgs,params->rgvarg,result);
+    return g_funcs[id-1].invoke(params->rgvarg, params->cArgs, result);
   }
 };
 

@@ -1,6 +1,7 @@
 // Microsoft Visual C++ generated resource script.
 //
 #include "resource.h"
+#include "DocumentIconResourceIds.h"
 #include "../version.h"
 
 #define APSTUDIO_READONLY_SYMBOLS
@@ -815,7 +816,13 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
+#ifdef FBE_TARGET_X64
+IDR_MAINFRAME           ICON                    "res\\FBE2-x64.ico"
+#else
 IDR_MAINFRAME           ICON                    "res\\FBE2.ico"
+#endif
+IDI_DOCUMENT_FB2        ICON                    "res\\Document-FB2.ico"
+IDI_DOCUMENT_FBD        ICON                    "res\\Document-FBD.ico"
 IDI_FB2_QUALITY         ICON                    "res\\Fb2Quality.ico"
 IDI_FB2_MERGE           ICON                    "res\\Fb2Merge.ico"
 IDI_FB2_SPLIT           ICON                    "res\\Fb2Split.ico"

@@ -2,7 +2,9 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Debug', 'Release')]
-    [string]$Configuration = 'Release'
+    [string]$Configuration = 'Release',
+    [ValidateSet('Win32', 'x64')]
+    [string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -46,12 +48,9 @@ foreach ($producer in @('src\export-html\ExportHTML.vcxproj', 'src\export-docx\E
     if ($producerText.Contains('Midl Include="..\contracts\fbe.idl"')) {
         throw "Contract consumer independently generates fbe.idl: $producer"
     }
-    if ($producerText -notmatch 'RejectUnsupportedExportPluginPlatform' -or $producerText -notmatch "Condition=.*Win32") {
-        throw "Unsupported x64 export platform is not explicitly rejected: $producer"
-    }
 }
 
-$apiDirectory = & (Join-Path $PSScriptRoot 'ensure-fbe-api.ps1') -Configuration $Configuration
+$apiDirectory = & (Join-Path $PSScriptRoot 'ensure-fbe-api.ps1') -Configuration $Configuration -Platform $Platform
 foreach ($name in @('FBE.h', 'FBE_i.c', 'FBE.tlb')) {
     if (-not (Test-Path -LiteralPath (Join-Path $apiDirectory $name) -PathType Leaf)) {
         throw "FBE API output is missing after MIDL generation: $name"

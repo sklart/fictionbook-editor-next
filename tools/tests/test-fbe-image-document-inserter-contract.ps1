@@ -1,10 +1,11 @@
 <# Exercises invalid-argument result propagation without allocating image data. #>
 [CmdletBinding()]
-param()
+param([ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-. (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -PlatformToolset v143
+$arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+. (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch $arch -PlatformToolset v143
 $compiler = Get-Command cl.exe -ErrorAction Stop
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('fbe-image-inserter-contract-' + $PID)
 New-Item -ItemType Directory -Path $temp | Out-Null

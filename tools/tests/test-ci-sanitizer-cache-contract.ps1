@@ -35,6 +35,14 @@ foreach ($sanitizer in @('asan','ubsan')) {
     if ($workflow -notmatch "(?s)release-${sanitizer}:\s*\r?\n\s*needs: scope\s*\r?\n\s*if: needs.scope.outputs.mode == 'FULL'.*\r?\n\s*uses: ./\.github/workflows/$sanitizer.yml") { throw "Release must call $sanitizer on the tagged SHA" }
 }
 . (Join-Path $PSScriptRoot 'SanitizerCatalog.ps1')
+$epubExport = $catalog.tests | Where-Object id -eq 'release.export-epub-cyrillic'
+$epubImport = $catalog.tests | Where-Object id -eq 'release.import-epub-batch-dll-abi'
+$exportCommands = @(Get-FbeSanitizerCommands -Entry $epubExport -Matrices @{} -Sanitizer Undefined)
+$importCommands = @(Get-FbeSanitizerCommands -Entry $epubImport -Matrices @{} -Sanitizer Undefined)
+if ($exportCommands.Count -ne 1 -or $exportCommands[0] -notmatch '-OutputPath \$epubSmokePath\b' -or
+    $importCommands.Count -ne 1 -or $importCommands[0] -notmatch '-SmokeEpubPath \$epubSmokePath\b') {
+    throw 'The sanitizer EPUB producer and consumer must use the same diagnostic fixture path.'
+}
 $testSha = 'a' * 40
 Assert-FbeSanitizerProvenance -Head $testSha -BuildCommit $testSha
 $rejected = $false
@@ -58,7 +66,7 @@ foreach ($check in @('scripts','docs')) {
     if ($workflow -notmatch "(?s)release-${check}:\s*\r?\n\s*needs: scope\s*\r?\n\s*$trigger[^\r\n]*\r?\n\s*uses: ./\.github/workflows/$file.yml") { throw "Missing release $check gate." }
     if (-not (Get-Content -Raw (Join-Path $root ".github/workflows/$file.yml")).Contains('workflow_call:')) { throw "Missing reusable $check workflow." }
 }
-if ($workflow -notmatch "(?s)manual-full-gate:.*?always\(\).*?needs: \[scope, validate, build, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste\].*?needs.release-asan.result != 'success'.*?needs.release-ubsan.result != 'success'.*?needs.release-scripts.result != 'success'.*?needs.release-docs.result != 'success'.*?needs.community-runtime.result != 'success'.*?needs.description-paste.result != 'success'") { throw 'Manual full gate must reject skipped or failed sanitizer, script, documentation and description paste jobs.' }
+if ($workflow -notmatch "(?s)manual-full-gate:.*?always\(\).*?needs: \[scope, validate, build, native-x64, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste\].*?needs\.native-x64\.result != 'success'.*?needs.release-asan.result != 'success'.*?needs.release-ubsan.result != 'success'.*?needs.release-scripts.result != 'success'.*?needs.release-docs.result != 'success'.*?needs.community-runtime.result != 'success'.*?needs.description-paste.result != 'success'") { throw 'Manual full gate must reject skipped or failed x64, sanitizer, script, documentation and description paste jobs.' }
 foreach ($sanitizer in @('asan','ubsan')) {
     if ($workflow -notmatch "(?s)release-${sanitizer}:.*?needs.scope.outputs.mode == 'FULL'.*?uses: ./\.github/workflows/$sanitizer.yml\s*\r?\n\s*with:\s*\r?\n\s*full_validation: .*needs.scope.outputs.mode == 'FULL'") { throw "Manual FULL must explicitly call $sanitizer." }
 }

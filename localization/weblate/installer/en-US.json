@@ -49,6 +49,8 @@
   "nsis.FrenchDict": "French",
   "nsis.GermanDict": "German",
   "nsis.ImportPluginsGroup": "Import plugins",
+  "nsis.InstallArchitectureConflict": "To change the application architecture, back up your settings and uninstall the existing copy before running this setup.",
+  "nsis.InstallRequiresX64": "This installer requires 64-bit Windows.",
   "nsis.InstallScopeAllUsers": "For all users — administrator rights required",
   "nsis.InstallScopeConflict": "To change the installation scope, uninstall the existing FictionBook Editor Next copy first, then run this setup again. Your user settings will be preserved.",
   "nsis.InstallScopeCurrent": "Only for me (recommended) — no administrator rights required",

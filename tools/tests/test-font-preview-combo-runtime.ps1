@@ -1,9 +1,13 @@
 [CmdletBinding()]
-param([ValidateRange(10, 600)][int]$TimeoutSeconds = 90)
+param(
+    [ValidateRange(10, 600)][int]$TimeoutSeconds = 90,
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
+)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-& (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143
+$arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+& (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch $arch -HostArch x64 -PlatformToolset v143
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $scratch = New-IsolatedFbeScratchDirectory -Name 'font-preview-combo'
 $exe = Join-Path $scratch.Root 'font-preview-combo-runtime.exe'

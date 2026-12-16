@@ -1,10 +1,10 @@
 ﻿[CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$Directory,
-    [Parameter(Mandatory)][string]$ExpectedX86Sha256,
-    [Parameter(Mandatory)][string]$ExpectedX64Sha256,
-    [Parameter(Mandatory)][string]$ExpectedSchemaSha256,
-    [Parameter(Mandatory)][string]$StatusFilePath
+    [Parameter(Mandatory=$true)][string]$Directory,
+    [Parameter(Mandatory=$true)][string]$ExpectedX86Sha256,
+    [Parameter(Mandatory=$true)][string]$ExpectedX64Sha256,
+    [Parameter(Mandatory=$true)][string]$ExpectedSchemaSha256,
+    [Parameter(Mandatory=$true)][string]$StatusFilePath
 )
 $ErrorActionPreference = 'Stop'
 $sessionDirectory=Split-Path -Parent $MyInvocation.MyCommand.Path

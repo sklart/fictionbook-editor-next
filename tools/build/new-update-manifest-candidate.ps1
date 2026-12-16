@@ -4,7 +4,9 @@ param(
     [string]$ArtifactsRoot,
     [string]$OutputPath,
     [Parameter(Mandatory)]
-    [string]$ReleaseTag
+    [string]$ReleaseTag,
+    [switch]$IncludeX64,
+    [string]$X64ArtifactsRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,14 +26,20 @@ $assetVersion = Get-FbeAssetVersion $releaseVersion
 $legacy308MigrationRequired = Test-FbeLegacy308MigrationRequired $releaseVersion
 $root = (Resolve-Path -LiteralPath $ArtifactsRoot).Path
 
-function Get-ArtifactMetadata([string]$Name) {
-    $path = Join-Path $root $Name
+function Get-ArtifactMetadata([string]$Name, [string]$Directory = $root) {
+    $path = Join-Path $Directory $Name
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Не найден release artifact для update manifest: $path" }
     return @{ Url = "https://github.com/sklart/fictionbook-editor-next/releases/download/$ReleaseTag/$Name"; Hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
 }
 
 $setup = Get-ArtifactMetadata "FictionBookEditorNext-$assetVersion-win32-setup.exe"
 $portable = Get-ArtifactMetadata "FictionBookEditorNext-$assetVersion-win32-portable.zip"
+if ($X64ArtifactsRoot -and -not $IncludeX64) { throw 'X64ArtifactsRoot requires IncludeX64.' }
+if ($IncludeX64) {
+    $x64Root = if ($X64ArtifactsRoot) { (Resolve-Path -LiteralPath $X64ArtifactsRoot).Path } else { $root }
+    $x64Setup = Get-ArtifactMetadata "FictionBookEditorNext-$assetVersion-x64-setup.exe" $x64Root
+    $x64Portable = Get-ArtifactMetadata "FictionBookEditorNext-$assetVersion-x64-portable.zip" $x64Root
+}
 $legacyWin7Setup = $null
 $legacyWin7Portable = $null
 $legacySetup = $null
@@ -57,6 +65,12 @@ foreach ($pair in @(@('Name', "FictionBook Editor Next Release $releaseVersion")
 $artifacts = $document.CreateElement('Artifacts'); [void]$fbe.AppendChild($artifacts)
 foreach ($pair in @(@('SetupUrl', $setup.Url), @('SetupSHA256', $setup.Hash), @('PortableUrl', $portable.Url), @('PortableSHA256', $portable.Hash))) {
     $node = $document.CreateElement($pair[0]); $node.InnerText = $pair[1]; [void]$artifacts.AppendChild($node)
+}
+if ($IncludeX64) {
+    $x64 = $document.CreateElement('X64'); [void]$artifacts.AppendChild($x64)
+    foreach ($pair in @(@('SetupUrl', $x64Setup.Url), @('SetupSHA256', $x64Setup.Hash), @('PortableUrl', $x64Portable.Url), @('PortableSHA256', $x64Portable.Hash))) {
+        $node = $document.CreateElement($pair[0]); $node.InnerText = $pair[1]; [void]$x64.AppendChild($node)
+    }
 }
 if ($legacy308MigrationRequired) {
     $modern = $document.CreateElement('Modern'); [void]$artifacts.AppendChild($modern)

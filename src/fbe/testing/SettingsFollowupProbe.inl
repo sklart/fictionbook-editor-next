@@ -236,7 +236,7 @@ bool CSettingsDlg::ProbeFollowup()
     m_sourcePage->m_draftThemeId = opening;
     m_sourcePage->m_themeDrafts = drafts; m_sourcePage->m_themeSelectionHistory = history;
     m_sourcePage->LoadSourceThemeControlsFromSettings();
-    ::SetPropW(::GetParent(m_hWnd), L"FBE_SETTINGS_FOLLOWUP_PASSED", reinterpret_cast<HANDLE>(passed ? 1 : 2));
+    ::SetPropW(::GetParent(m_hWnd), L"FBE_SETTINGS_FOLLOWUP_PASSED", LongToHandle(passed ? 1 : 2));
     return passed;
 }
 

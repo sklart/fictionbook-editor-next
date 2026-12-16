@@ -164,8 +164,11 @@ function Restore-ShellSnapshot($Context,$Snapshot) {
 function Invoke-ShellChild($Context,[string]$Name,[object[]]$Arguments,[string]$Section) {
     $status=Join-Path $Context.ToolsDirectory ('child-'+$Section+'.ini');[IO.File]::Delete($status)
     $path=Join-Path $Context.ToolsDirectory $Name
-    & (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File $path @Arguments -StatusFilePath $status
+    # Keep the child process's diagnostics out of the lifecycle result.
+    & (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File $path @Arguments -StatusFilePath $status |
+        ForEach-Object { Write-Host $_ }
     if($LASTEXITCODE -ne 0){throw "Shell helper failed: $Name; ExitCode=$LASTEXITCODE"}
+    if(-not [IO.File]::Exists($status)){throw "Shell helper did not write its status: $Name; ExitCode=$LASTEXITCODE"}
     $values=@{};foreach($line in [IO.File]::ReadAllLines($status)){$i=$line.IndexOf('=');if($i -gt 0){$values[$line.Substring(0,$i)]=$line.Substring($i+1)}}
     if($values['Result'] -ne 'ok'){throw "Shell helper did not complete: $Name; Result=$($values['Result']); Code=$($values['Code'])"}
 }

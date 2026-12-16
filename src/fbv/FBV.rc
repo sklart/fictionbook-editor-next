@@ -135,7 +135,11 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
+#ifdef FBE_TARGET_X64
+IDI_MAIN                ICON                    "res\\FBV-x64.ico"
+#else
 IDI_MAIN                ICON                    "..\\FBE\\res\\FBE.ico"
+#endif
 
 
 /////////////////////////////////////////////////////////////////////////////

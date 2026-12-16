@@ -111,3 +111,6 @@ LangString ShellMaintenanceFailed ${LANG_RUSSIAN} "Не удалось заве�
 LangString ShellForeignRetained ${LANG_RUSSIAN} "Системная интеграция принадлежит другой установке и сохранена."
 
 LangString ShellMaintenancePrepareFailed ${LANG_RUSSIAN} "Не удалось подготовить средства обслуживания. Состояние системной интеграции сохранено. Закройте программы, использующие временные файлы, и повторите запуск. Подробности — в журнале установки."
+
+LangString InstallRequiresX64 ${LANG_RUSSIAN} "Для этого установщика требуется 64-разрядная Windows."
+LangString InstallArchitectureConflict ${LANG_RUSSIAN} "Чтобы сменить разрядность приложения, сделайте резервную копию настроек, удалите установленную копию и запустите этот установщик."

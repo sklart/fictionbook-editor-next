@@ -1,9 +1,9 @@
-[CmdletBinding()] param([string]$Configuration = 'Release', [string]$RuntimeDirectory)
+[CmdletBinding()] param([ValidateSet('Win32','x64')][string]$Platform = 'Win32', [string]$Configuration = 'Release', [string]$RuntimeDirectory)
 $ErrorActionPreference = 'Stop'; $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $root "out\$Configuration" }
+if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $root $(if ($Platform -eq "x64") { "out\x64\$Configuration" } else { "out\$Configuration" }) }
 $dll = Join-Path $RuntimeDirectory "Plugins\ExportHTML.dll"; if (-not (Test-Path -LiteralPath $dll)) { throw "Missing ExportHTML.dll: $dll" }
-& (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143
-$apiDirectory = & (Join-Path $PSScriptRoot 'ensure-fbe-api.ps1') -Configuration $Configuration
+& (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset v143
+$apiDirectory = & (Join-Path $PSScriptRoot 'ensure-fbe-api.ps1') -Configuration $Configuration -Platform $Platform
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $scratch = New-IsolatedFbeScratchDirectory -Name 'export-html-v2'
 $exe = Join-Path $scratch.Root 'export-html-v2-runtime.exe'

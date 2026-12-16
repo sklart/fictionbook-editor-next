@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param()
 
 $ErrorActionPreference = "Stop"
@@ -29,7 +29,10 @@ $buildText = Get-Content -Raw -LiteralPath $buildInstallerPs1
 if ($buildText -notmatch [regex]::Escape("Join-Path `$repoRoot 'out\package\InstallerInput'") -or
     $buildText -notmatch [regex]::Escape("'prepare-installer.ps1') -CoreDirectory `$CoreDirectory -IntegrationDirectory `$IntegrationDirectory -OutputDirectory `$OutputDirectory") -or
     $buildText -notmatch [regex]::Escape('(Resolve-Path -LiteralPath $OutputDirectory).Path') -or
-    $buildText -notmatch [regex]::Escape('"/DINPUTDIR=$inputPath"') -or
+    $buildText -notmatch [regex]::Escape('$compilerInput = $inputPath') -or
+    $buildText -notmatch [regex]::Escape('New-Item -ItemType Junction -Path $aliasPath -Target $inputPath') -or
+    $buildText -notmatch [regex]::Escape('$compilerInput = $inputAlias') -or
+    $buildText -notmatch [regex]::Escape('"/DINPUTDIR=$compilerInput"') -or
     $buildText -notmatch [regex]::Escape("`$arguments += 'MakeInstaller.nsi'")) {
     throw "build-installer.ps1 должен передавать NSIS подготовленный InstallerInput через /DINPUTDIR."
 }

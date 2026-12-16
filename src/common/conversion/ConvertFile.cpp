@@ -9,6 +9,7 @@
 
 #include <atlcom.h>
 #include <cstring>
+#include <fstream>
 #include <limits>
 #include <shlwapi.h>
 
@@ -22,8 +23,12 @@ public:
     explicit Module(LPCWSTR path)
         : m_handle(::LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32))
     {
-        if (!m_handle && ::GetLastError() == ERROR_INVALID_PARAMETER)
+        if (m_handle) return;
+        m_loadError = ::GetLastError();
+        if (m_loadError == ERROR_INVALID_PARAMETER) {
             m_handle = ::LoadLibraryExW(path, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+            m_loadError = m_handle ? ERROR_SUCCESS : ::GetLastError();
+        }
     }
 
     ~Module() { if (m_handle) ::FreeLibrary(m_handle); }
@@ -32,7 +37,7 @@ public:
 
     HRESULT Create(REFCLSID id, IUnknown** instance) const
     {
-        if (!m_handle) return HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND);
+        if (!m_handle) return HRESULT_FROM_WIN32(m_loadError);
         using GetClassObject = HRESULT (STDAPICALLTYPE*)(REFCLSID, REFIID, void**);
         const auto factoryFunction = reinterpret_cast<GetClassObject>(::GetProcAddress(m_handle, "DllGetClassObject"));
         if (!factoryFunction) return E_NOINTERFACE;
@@ -42,8 +47,45 @@ public:
         return factory->CreateInstance(nullptr, IID_IUnknown, reinterpret_cast<void**>(instance));
     }
 
+    const wchar_t* FailureMessage(LPCWSTR path) const
+    {
+        if (m_handle) return L"Could not activate the conversion plug-in COM class";
+
+        if (m_loadError == ERROR_MOD_NOT_FOUND || m_loadError == ERROR_DLL_NOT_FOUND
+            || m_loadError == ERROR_FILE_NOT_FOUND || m_loadError == ERROR_PATH_NOT_FOUND) {
+            if (::GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES)
+                return L"A dependency of the conversion plug-in is missing";
+            const auto attributesError = ::GetLastError();
+            if (attributesError == ERROR_FILE_NOT_FOUND || attributesError == ERROR_PATH_NOT_FOUND)
+                return L"The conversion plug-in is missing";
+        }
+
+        if (m_loadError == ERROR_BAD_EXE_FORMAT || m_loadError == ERROR_EXE_MACHINE_TYPE_MISMATCH) {
+            std::ifstream image(path, std::ios::binary);
+            IMAGE_DOS_HEADER dos{};
+            DWORD signature{};
+            IMAGE_FILE_HEADER header{};
+            if (image.read(reinterpret_cast<char*>(&dos), sizeof(dos)) && dos.e_magic == IMAGE_DOS_SIGNATURE
+                && dos.e_lfanew >= static_cast<LONG>(sizeof(dos)) && image.seekg(dos.e_lfanew)
+                && image.read(reinterpret_cast<char*>(&signature), sizeof(signature)) && signature == IMAGE_NT_SIGNATURE
+                && image.read(reinterpret_cast<char*>(&header), sizeof(header))) {
+#ifdef _WIN64
+                constexpr WORD expected = IMAGE_FILE_MACHINE_AMD64;
+#else
+                constexpr WORD expected = IMAGE_FILE_MACHINE_I386;
+#endif
+                if (header.Machine != expected)
+                    return L"The conversion plug-in architecture does not match the converter";
+            }
+            return L"The conversion plug-in or one of its dependencies has an invalid executable format";
+        }
+
+        return L"Could not load the conversion plug-in";
+    }
+
 private:
     HMODULE m_handle;
+    DWORD m_loadError = ERROR_SUCCESS;
 };
 
 class ATL_NO_VTABLE FileConversionHost : public CComObjectRootEx<CComSingleThreadModel>,
@@ -177,7 +219,7 @@ JobResult ConvertFile(const PluginDescriptor& plugin, const Job& job, const std:
     const Module module(plugin.modulePath);
     CComPtr<IUnknown> instance;
     auto hr = module.Create(plugin.clsid, &instance);
-    if (FAILED(hr)) return Failed(hr, L"Could not load the conversion plug-in");
+    if (FAILED(hr)) return Failed(hr, module.FailureMessage(plugin.modulePath));
     const CComQIPtr<IFBEPluginInfo2> info(instance);
     const bool exporting = plugin.type == L"Export";
     const auto required = exporting ? ExplicitExportTargetCapability : ExplicitImportSourceCapability;

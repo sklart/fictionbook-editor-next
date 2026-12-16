@@ -57,12 +57,11 @@ public:
 		return m_directCall.Call(message, wParam, lParam);
 	}
 
-    int getCurrentDocLen() {
-        return int(execute(SCI_GETLENGTH));
-    };
+	Sci_Position getCurrentDocLen() {
+		return execute(SCI_GETLENGTH);
+	}
 
-	std::string getText() {
-		const int length = getCurrentDocLen();
+	std::string getText(Sci_Position length) {
 		std::string text(static_cast<size_t>(length) + 1, '\0');
 		execute(SCI_GETTEXT, static_cast<WPARAM>(text.size()), reinterpret_cast<LPARAM>(&text[0]));
 		text.resize(static_cast<size_t>(length));
@@ -135,8 +134,8 @@ private:
 	void ClearCurrentRanges();
 	void ClearDiagnosticRanges();
 	void FillRange(int indicator, const XmlByteRange& range, vector<pair<int, int> >& ranges);
-	XmlTagMatcher& Matcher();
-	void RefreshDiagnostics(const XmlTagHighlightOptions& options, XmlTagMatcher& matcher);
+	XmlTagMatcher* Matcher();
+	void RefreshDiagnostics(const XmlTagHighlightOptions& options, const XmlTagMatcher& matcher);
 };
 
 #endif //XMLMATCHEDTAGSHIGHLIGHTER_H

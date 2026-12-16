@@ -1,17 +1,24 @@
 ﻿[CmdletBinding()]
-param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'))
+param(
+    [string]$FbeExe,
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
+)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
-& (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion '14.44'
-$api = & (Join-Path $PSScriptRoot 'ensure-fbe-api.ps1') -Configuration Release
-$objects = Join-Path $root 'out/tests/plugin-settings'; New-Item -ItemType Directory -Force $objects | Out-Null
+$arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+$outputPrefix = if ($Platform -eq 'x64') { 'out/x64' } else { 'out' }
+if (!$FbeExe) { $FbeExe = Join-Path $root "$outputPrefix/Release/FBE.exe" }
+& (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $arch -HostArch x64 -PlatformToolset v143 -VcVarsVersion '14.44'
+$api = & (Join-Path $PSScriptRoot 'ensure-fbe-api.ps1') -Configuration Release -Platform $Platform
+$objects = Join-Path $root "$outputPrefix/tests/plugin-settings"; New-Item -ItemType Directory -Force $objects | Out-Null
 $harness = Join-Path $objects 'plugin-settings-runtime.exe'
 & cl.exe /nologo /EHsc /std:c++17 /utf-8 /DUNICODE /D_UNICODE "/I$api" "/Fo:$objects\\" (Join-Path $PSScriptRoot 'plugin-settings-runtime-harness.cpp') (Join-Path $api 'FBE_i.c') /link /MANIFEST:EMBED ("/MANIFESTINPUT:" + (Join-Path $root "src/fbe/res/FBE.exe.manifest")) ole32.lib oleaut32.lib shell32.lib user32.lib gdi32.lib gdiplus.lib comctl32.lib "/OUT:$harness"
 if($LASTEXITCODE -ne 0) { throw 'Plug-in settings harness did not compile.' }
 $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'plugin-settings'
 $passed = $false
 $registryFixture = 'Software\FBEPluginSettingsTests\' + [guid]::NewGuid().ToString('N')
+$registryView = if ($Platform -eq 'x64') { [Microsoft.Win32.RegistryView]::Registry64 } else { [Microsoft.Win32.RegistryView]::Registry32 }
 $oldFixture = $env:FBE_NEXT_TEST_REGISTRY_ROOT
 $env:FBE_NEXT_TEST_REGISTRY_ROOT = $registryFixture
 $names = @('export-html','export-docx','import-epub','export-epub')
@@ -172,7 +179,7 @@ try {
     if((Snapshot) -cne $before) { throw 'Portable plug-ins changed the Installed registry profile.' }
     # Redirect HKCU only inside the native Installed test process. Seed the old
     # key layout and verify it is retained, without touching the user's keys.
-    $view = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser,[Microsoft.Win32.RegistryView]::Registry32)
+    $view = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser,$registryView)
     try {
         for($i=0; $i -lt $names.Count; ++$i) {
             $key = $view.CreateSubKey("$registryFixture\$base$($legacy[$i])")
@@ -206,7 +213,7 @@ try {
 } finally {
     $env:FBE_NEXT_TEST_REGISTRY_ROOT = $oldFixture
     try {
-        $view = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser,[Microsoft.Win32.RegistryView]::Registry32)
+        $view = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser,$registryView)
         try { $view.DeleteSubKeyTree($registryFixture, $false) } finally { $view.Dispose() }
     } catch { $passed = $false; throw }
     finally { Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed }

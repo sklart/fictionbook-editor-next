@@ -965,7 +965,7 @@ LRESULT CTreeView::OnClick(UINT /* unused: uMsg */, WPARAM wParam, LPARAM lParam
 			return 0;
 		}
 	}
-	bHandled = SetMultiSelection(wParam, lParam);
+	bHandled = SetMultiSelection(static_cast<UINT>(wParam), lParam);
   // check if we are going to hit an item
   /*UINT	  flags=0;
   CTreeItem ii(HitTest(CPoint(LOWORD(lParam),HIWORD(lParam)),&flags));

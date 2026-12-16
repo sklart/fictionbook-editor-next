@@ -162,9 +162,11 @@ public:
         if (!bExplorer)
         {
             LPTSTR lpszPath = m_ofn.lpstrFile;
-            while(*lpszPath != chDelimiter)
+            while(*lpszPath && *lpszPath != chDelimiter)
                 lpszPath = _tcsinc(lpszPath);
-            strPath = strPath.Left(lpszPath - m_ofn.lpstrFile);
+            const auto length = lpszPath - m_ofn.lpstrFile;
+            if (length > INT_MAX) { pos = NULL; return CString(); }
+            strPath = strPath.Left(static_cast<int>(length));
         }
 
         LPTSTR lpszFileName = lpsz;
@@ -178,7 +180,11 @@ public:
         else
         {
             if (!bExplorer)
-                strFileName = strFileName.Left(lpsz - lpszFileName);
+            {
+                const auto length = lpsz - lpszFileName;
+                if (length > INT_MAX) { pos = NULL; return CString(); }
+                strFileName = strFileName.Left(static_cast<int>(length));
+            }
 
             lpsz = _tcsinc(lpsz);
             if (*lpsz == '\0') 
