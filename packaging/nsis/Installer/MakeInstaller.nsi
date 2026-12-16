@@ -123,6 +123,7 @@ RequestExecutionLevel user
 
 ; Welcome page
 !define MUI_WELCOMEPAGE_TITLE_3LINES
+!define MUI_WELCOMEPAGE_TEXT "${PRODUCT_VERSION}$\r$\n$\r$\n$(MUI_TEXT_WELCOME_INFO_TEXT)"
 !insertmacro MUI_PAGE_WELCOME
 
 ; License page
@@ -166,7 +167,6 @@ var ICONS_GROUP
 !define MUI_FINISHPAGE_TITLE "$(FinishPageTitle)${FBE_SETUP_ARCH_SUFFIX}"
 !define MUI_FINISHPAGE_TEXT "$(FinishPageText)"
 !define MUI_FINISHPAGE_TITLE_3LINES
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishPageShow
 !insertmacro MUI_PAGE_FINISH
 
 ; Uninstaller pages
@@ -214,7 +214,7 @@ UninstPage custom un.UserDataPageCreate un.UserDataPageLeave
 !include "Localization\Ukrainian.nsh"
 !include "Generated\EuropeanFallback.generated.nsh"
 
-Name "${PRODUCT_NAME_VERSION}"
+Name "${FBE_INSTALLER_NAME} ${PRODUCT_VER_NUM}"
 OutFile "${OUTPUTFILE}"
 InstallDir "${FBE_DEFAULT_CURRENT_DIRECTORY}"
 ; InstallDirRegKey accepts only physical hives.  The custom scope page selects
@@ -880,12 +880,6 @@ FunctionEnd
 
 Function ExecAppFile
   !insertmacro UAC_AsUser_ExecShell "" "$INSTDIR\FBE.exe" "" "$INSTDIR" SW_SHOWNORMAL
-FunctionEnd
-
-Function FinishPageShow
-  ; Финальная страница использует короткие локализованные строки, чтобы
-  ; не подтягивать длинное имя сборки в заголовок и чекбокс запуска.
-  System::Call 'user32::SetWindowPos(p $mui.FinishPage.Run, p 0, i 205, i 241, i 320, i 34, i 0x0004)'
 FunctionEnd
 
 !include "ShellMaintenanceStatus.nsh"
