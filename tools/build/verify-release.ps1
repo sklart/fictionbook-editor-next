@@ -404,11 +404,12 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-pcre2-wrapper.ps1") -Platform $Platform @pcre2TestArguments
 & (Join-Path $repoRoot "tools\tests\test-pcre2-replace.ps1") -Platform $Platform @pcre2TestArguments
 & (Join-Path $repoRoot "tools\tests\test-pcre2-cache.ps1") -Platform $Platform @pcre2TestArguments
-& (Join-Path $repoRoot "tools\tests\test-export-epub-cyrillic.ps1") -Platform $Platform -Configuration $Configuration
+$epubSmokePath = Join-Path $repoRoot "$outputPrefix\tests\export-epub-cyrillic\fb2-metadata-cyrillic-smoke.epub"
+& (Join-Path $repoRoot "tools\tests\test-export-epub-cyrillic.ps1") -Platform $Platform -Configuration $Configuration -OutputPath $epubSmokePath
 & (Join-Path $repoRoot 'tools\tests\test-import-epub-batch-dll-abi.ps1') `
     -DllPath (Join-Path $outputDir 'Plugins\ImportEPUB.dll') `
     -ConvertExecutable (Join-Path $outputDir 'FBEConvertCLI.exe') `
-    -SmokeEpubPath (Join-Path $repoRoot "$outputPrefix\tests\export-epub-cyrillic\fb2-metadata-cyrillic-smoke.epub")
+    -SmokeEpubPath $epubSmokePath
 & (Join-Path $repoRoot "tools\tests\test-export-epub-xhtml11.ps1") -Platform $Platform -Configuration $Configuration
 & (Join-Path $repoRoot "tools\tests\test-plugin-mojibake.ps1")
 & (Join-Path $repoRoot "tools\tests\test-plugin-static-runtime.ps1")
@@ -572,7 +573,7 @@ if ($FullValidation) {
     -EditorRuntimeDirectory $editorRuntimeDir
 
 # Every binary in the single release must pass the Windows 7 import gate.
-& (Join-Path $repoRoot "tools\tests\test-win7-import-input-coverage.ps1")
+& (Join-Path $repoRoot "tools\tests\test-win7-import-input-coverage.ps1") -Platform $Platform
 $sharedReleaseFiles = @(
     "FBE.exe", "FBV.exe", "Plugins\ExportHTML.dll", "Plugins\ExportDOCX.dll", "Plugins\ExportEPUB.dll",
     "Plugins\ImportEPUB.dll", "Plugins\ImportEPUBLunaSVG.dll", "Plugins\ImportFB3.dll", "Plugins\ExportFB3.dll", "FBShell.dll"
