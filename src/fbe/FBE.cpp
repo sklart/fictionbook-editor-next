@@ -2,6 +2,7 @@
 //
 
 #include "stdafx.h"
+#include "../common/BuildArchitecture.h"
 #include <locale.h>
 #include <sys/stat.h>
 
@@ -174,11 +175,7 @@ static bool PrintRuntimePaths()
 	const std::wstring dictionariesDirectory = EscapeJson(DeploymentContext::UserDictionariesDirectory());
 	const std::wstring themesDirectory = EscapeJson(DeploymentContext::UserThemesDirectory());
 	const std::wstring scriptsDirectory = EscapeJson(DeploymentContext::UserScriptsDirectory());
-#if defined(_WIN64)
-	const wchar_t* architecture = L"x64";
-#else
-	const wchar_t* architecture = L"Win32";
-#endif
+	const wchar_t* architecture = FbeBuild::Architecture;
 	CString json; json.Format(L"{\"mode\":\"%s\",\"architecture\":\"%s\",\"executableDirectory\":\"%s\",\"resourceRoot\":\"%s\",\"dataRoot\":\"%s\",\"settingsDirectory\":\"%s\",\"diagnosticsDirectory\":\"%s\",\"recoveryDirectory\":\"%s\",\"logsDirectory\":\"%s\",\"cacheDirectory\":\"%s\",\"tempDirectory\":\"%s\",\"dictionariesDirectory\":\"%s\",\"themesDirectory\":\"%s\",\"scriptsDirectory\":\"%s\",\"registryPersistenceAllowed\":%s}\r\n", mode, architecture, executableDirectory.c_str(), executableDirectory.c_str(), dataRoot.c_str(), settingsDirectory.c_str(), diagnosticsDirectory.c_str(), recoveryDirectory.c_str(), logsDirectory.c_str(), cacheDirectory.c_str(), tempDirectory.c_str(), dictionariesDirectory.c_str(), themesDirectory.c_str(), scriptsDirectory.c_str(), DeploymentContext::RegistryPersistenceAllowed() ? L"true" : L"false");
 	const int bytes = ::WideCharToMultiByte(CP_UTF8, 0, json, -1, NULL, 0, NULL, NULL); std::vector<char> output(bytes);
 	::WideCharToMultiByte(CP_UTF8, 0, json, -1, &output[0], bytes, NULL, NULL); DWORD written = 0;
@@ -555,6 +552,9 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 		ATLTRACE(L"Main window creation failed!\n");
 		return 1;
 	}
+	CString initialCaption;
+	initialCaption.Format(L"FB Editor Next (%s)", FbeBuild::Architecture);
+	wndMain.SetWindowText(initialCaption);
 	StartupTrace::Event(L"startup", L"S192", L"main frame created");
 	StartupTrace::AppendTestStartupBreadcrumb("run-frame-create-complete");
 	// WM_POSTCREATE may start the unattended benchmark, which closes the

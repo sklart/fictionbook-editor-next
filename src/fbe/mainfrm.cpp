@@ -2,6 +2,7 @@
 //
 /////////////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
+#include "../common/BuildArchitecture.h"
 #include "../common/diagnostics/TraceZone.h"
 #include "../common/diagnostics/CoverageLambda.h"
 #include "settings/ui/EditorFontFamilies.h"
@@ -3045,6 +3046,7 @@ BOOL CMainFrame::OnIdle()
 		}
 		tt += m_change_state ? L" +" : L" -";
 		CString title(tt + L" FB Editor Next");
+		title.AppendFormat(L" (%s)", FbeBuild::Architecture);
 		if (StartupTrace::Enabled())
 			title += GetDiagnosticTraceText(L"fbe.trace.title_suffix", L" [Диагностика]");
 		if(g_hasPreviousDiagnosticCrash) title += FbeLoadRuntimeStringByKey(L"fbe.diagnostics.crash_notice",L" [New crash report: Help > Diagnostics]");

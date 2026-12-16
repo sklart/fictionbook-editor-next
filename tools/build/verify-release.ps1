@@ -505,7 +505,7 @@ if (-not $SkipEarlyRuntimeSuites) {
 if (-not $SkipEarlyRuntimeSuites) {
     # CI runs this executable NSIS smoke in the PR build or package job, where
     # the required compiler is provisioned exactly once for that job.
-    & (Join-Path $repoRoot "tools\tests\test-nsis-install-scopes.ps1")
+    & (Join-Path $repoRoot "tools\tests\test-nsis-install-scopes.ps1") -Platform $Platform
 }
 & (Join-Path $repoRoot "tools\tests\test-nsis-ownership-safe-uninstall.ps1")
 if (-not $SkipEarlyRuntimeSuites) {

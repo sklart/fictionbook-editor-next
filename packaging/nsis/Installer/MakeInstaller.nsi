@@ -18,7 +18,15 @@ Unicode true
 !ifndef PRODUCT_VENDOR
 !define PRODUCT_VENDOR "FBE Team"
 !endif
-!define PRODUCT_NAME_VERSION "${PRODUCT_NAME} ${PRODUCT_VERSION}"
+!ifdef FBE_PAYLOAD_X64
+  !define FBE_SETUP_ARCH_SUFFIX " (x64)"
+  !define FBE_DIRECTORY_NAME "${PRODUCT_NAME} x64"
+!else
+  !define FBE_SETUP_ARCH_SUFFIX ""
+  !define FBE_DIRECTORY_NAME "${PRODUCT_NAME}"
+!endif
+!define FBE_INSTALLER_NAME "${PRODUCT_NAME}${FBE_SETUP_ARCH_SUFFIX}"
+!define PRODUCT_NAME_VERSION "${FBE_INSTALLER_NAME} ${PRODUCT_VERSION}"
 !ifndef OUTPUTFILE
 !define OUTPUTFILE "${PRODUCT_NAME_VERSION}.exe"
 !endif
@@ -97,9 +105,15 @@ RequestExecutionLevel user
   !define FBE_PROGRAM_FILES "$PROGRAMFILES32"
   !define FBE_PAYLOAD_ARCHITECTURE "Win32"
 !endif
+!define FBE_DEFAULT_CURRENT_DIRECTORY "$LOCALAPPDATA\Programs\${FBE_DIRECTORY_NAME}"
+!define FBE_DEFAULT_ALLUSERS_DIRECTORY "${FBE_PROGRAM_FILES}\${FBE_DIRECTORY_NAME}"
+!define FBE_DEFAULT_PORTABLE_DIRECTORY "$EXEDIR\${FBE_DIRECTORY_NAME} Portable"
 !include "FileFunc.nsh"
 !include "nsDialogs.nsh"
 
+!ifdef FBE_PAYLOAD_X64
+  !define MUI_LANGDLL_WINDOWTITLE "${FBE_INSTALLER_NAME}"
+!endif
 !define MUI_ABORTWARNING
 !define MUI_ICON "${NSISDIR}\Contrib\Graphics\Icons\modern-install.ico"
 !define MUI_UNICON "${NSISDIR}\Contrib\Graphics\Icons\modern-uninstall.ico"
@@ -148,8 +162,8 @@ var ICONS_GROUP
 ; Finish page
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION ExecAppFile
-!define MUI_FINISHPAGE_RUN_TEXT "$(FinishPageRunText)"
-!define MUI_FINISHPAGE_TITLE "$(FinishPageTitle)"
+!define MUI_FINISHPAGE_RUN_TEXT "$(FinishPageRunText)${FBE_SETUP_ARCH_SUFFIX}"
+!define MUI_FINISHPAGE_TITLE "$(FinishPageTitle)${FBE_SETUP_ARCH_SUFFIX}"
 !define MUI_FINISHPAGE_TEXT "$(FinishPageText)"
 !define MUI_FINISHPAGE_TITLE_3LINES
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishPageShow
@@ -202,7 +216,7 @@ UninstPage custom un.UserDataPageCreate un.UserDataPageLeave
 
 Name "${PRODUCT_NAME_VERSION}"
 OutFile "${OUTPUTFILE}"
-InstallDir "$LOCALAPPDATA\Programs\${PRODUCT_NAME}"
+InstallDir "${FBE_DEFAULT_CURRENT_DIRECTORY}"
 ; InstallDirRegKey accepts only physical hives.  The custom scope page selects
 ; Program Files for All Users; HKCU preserves the current-user default here.
 InstallDirRegKey HKCU "${PRODUCT_DIR_REGKEY}" ""
@@ -426,21 +440,27 @@ Function ApplyDeploymentCommandLine
     StrCpy $DeploymentMode "portable"
     StrCpy $InstallScope "current"
     SetShellVarContext current
-    StrCpy $INSTDIR "$EXEDIR\${PRODUCT_NAME} Portable"
+    StrCpy $INSTDIR "${FBE_DEFAULT_PORTABLE_DIRECTORY}"
     Return
   ${EndIf}
   ${If} $CommandLineAllUsers == "1"
     StrCpy $DeploymentMode "installed"
     StrCpy $InstallScope "allusers"
     SetShellVarContext all
-    StrCpy $INSTDIR "${FBE_PROGRAM_FILES}\${PRODUCT_NAME}"
+    ReadRegStr $INSTDIR HKLM "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ${If} $INSTDIR == ""
+      StrCpy $INSTDIR "${FBE_DEFAULT_ALLUSERS_DIRECTORY}"
+    ${EndIf}
     Return
   ${EndIf}
   ${If} $CommandLineCurrentUser == "1"
     StrCpy $DeploymentMode "installed"
     StrCpy $InstallScope "current"
     SetShellVarContext current
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${PRODUCT_NAME}"
+    ReadRegStr $INSTDIR HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ${If} $INSTDIR == ""
+      StrCpy $INSTDIR "${FBE_DEFAULT_CURRENT_DIRECTORY}"
+    ${EndIf}
   ${EndIf}
 FunctionEnd
 
@@ -504,7 +524,7 @@ Function DeploymentModePageCreate
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 20u "$(DeploymentModeTitle)"
+  ${NSD_CreateLabel} 0 0 100% 20u "$(DeploymentModeTitle)${FBE_SETUP_ARCH_SUFFIX}"
   Pop $0
   ${NSD_CreateRadioButton} 10u 28u 100% 12u "$(DeploymentModeInstalled)"
   Pop $DeploymentModeInstallRadio
@@ -529,7 +549,7 @@ Function DeploymentModePageLeave
     StrCpy $DeploymentMode "portable"
     StrCpy $InstallScope "current"
     SetShellVarContext current
-    StrCpy $INSTDIR "$EXEDIR\${PRODUCT_NAME} Portable"
+    StrCpy $INSTDIR "${FBE_DEFAULT_PORTABLE_DIRECTORY}"
     Call DisablePortableIntegration
   ${Else}
     ${If} $DeploymentMode == "portable"
@@ -554,11 +574,11 @@ Function InstallScopePageCreate
   Pop $0
   ${NSD_CreateRadioButton} 10u 28u 100% 12u "$(InstallScopeCurrent)"
   Pop $InstallScopeCurrentRadio
-  ${NSD_CreateLabel} 24u 40u 100% 10u "$LOCALAPPDATA\Programs\${PRODUCT_NAME}"
+  ${NSD_CreateLabel} 24u 40u 100% 10u "${FBE_DEFAULT_CURRENT_DIRECTORY}"
   Pop $0
   ${NSD_CreateRadioButton} 10u 54u 100% 12u "$(InstallScopeAllUsers)"
   Pop $InstallScopeAllUsersRadio
-  ${NSD_CreateLabel} 24u 66u 100% 10u "${FBE_PROGRAM_FILES}\${PRODUCT_NAME}"
+  ${NSD_CreateLabel} 24u 66u 100% 10u "${FBE_DEFAULT_ALLUSERS_DIRECTORY}"
   Pop $0
   ${If} $InstallScope == "allusers"
     ${NSD_Check} $InstallScopeAllUsersRadio
@@ -597,7 +617,7 @@ Function ApplyInstallScopeSelection
     ${If} $SessionAllUsersInstallLocation != ""
       StrCpy $INSTDIR "$SessionAllUsersInstallLocation"
     ${Else}
-      StrCpy $INSTDIR "${FBE_PROGRAM_FILES}\${PRODUCT_NAME}"
+      StrCpy $INSTDIR "${FBE_DEFAULT_ALLUSERS_DIRECTORY}"
     ${EndIf}
   ${Else}
     StrCpy $InstallScope "current"
@@ -605,7 +625,7 @@ Function ApplyInstallScopeSelection
     ${If} $SessionCurrentInstallLocation != ""
       StrCpy $INSTDIR "$SessionCurrentInstallLocation"
     ${Else}
-      StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${PRODUCT_NAME}"
+      StrCpy $INSTDIR "${FBE_DEFAULT_CURRENT_DIRECTORY}"
     ${EndIf}
   ${EndIf}
 FunctionEnd
@@ -679,6 +699,16 @@ Function CheckIEVersion
 ok:
 FunctionEnd
 
+!macro FBE_FindValidatorWindow Target
+  FindWindow ${Target} "" "FictionBook Validator"
+  ${If} ${Target} == 0
+    FindWindow ${Target} "" "FictionBook Validator (Win32)"
+  ${EndIf}
+  ${If} ${Target} == 0
+    FindWindow ${Target} "" "FictionBook Validator (x64)"
+  ${EndIf}
+!macroend
+
 Function CheckFBERunning
 check:
   FindWindow $0 "FictionBookEditorFrame"
@@ -686,7 +716,7 @@ check:
   MessageBox MB_OK|MB_ICONSTOP $(ErrCheckFBERunning)
   Goto check
 ok1:
-  FindWindow $0 "" "FictionBook Validator"
+  !insertmacro FBE_FindValidatorWindow $0
   IntCmp $0 0 ok2
   MessageBox MB_OK|MB_ICONSTOP $(ErrCheckFBVRunning)
   Goto check
@@ -816,7 +846,7 @@ check:
   MessageBox MB_OK|MB_ICONSTOP $(ErrCheckFBERunning)
   Goto check
 ok1:
-  FindWindow $0 "" "FictionBook Validator"
+  !insertmacro FBE_FindValidatorWindow $0
   IntCmp $0 0 ok2
   MessageBox MB_OK|MB_ICONSTOP $(ErrCheckFBVRunning)
   Goto check
@@ -1215,9 +1245,9 @@ Function WriteDeploymentScopeTestProbe
     FileWrite $0 "ScopeTransitions=$ScopeTransitionResult$\r$\n"
   !endif
   ${If} $InstallScope == "allusers"
-    FileWrite $0 "UninstallRegistryRoot=HKLM$\r$\nProductionPath=${FBE_PROGRAM_FILES}\${PRODUCT_NAME}$\r$\n"
+    FileWrite $0 "UninstallRegistryRoot=HKLM$\r$\nProductionPath=${FBE_DEFAULT_ALLUSERS_DIRECTORY}$\r$\n"
   ${Else}
-    FileWrite $0 "UninstallRegistryRoot=HKCU$\r$\nProductionPath=$LOCALAPPDATA\Programs\${PRODUCT_NAME}$\r$\n"
+    FileWrite $0 "UninstallRegistryRoot=HKCU$\r$\nProductionPath=${FBE_DEFAULT_CURRENT_DIRECTORY}$\r$\n"
   ${EndIf}
   ${If} $DeploymentMode == "portable"
     FileOpen $1 "$INSTDIR\portable.ini" w
