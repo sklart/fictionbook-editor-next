@@ -40,8 +40,10 @@ try {
 
     $metadata = Join-Path $result 'runtime-paths.json'
     Invoke-NativeProbe $editor @('--portable', '--print-runtime-paths') 30 $metadata
-    $paths = Get-Content -Raw -LiteralPath $metadata | ConvertFrom-Json
-    if ($paths.architecture -ne $Platform -or $paths.mode -ne 'portable') { throw 'Unexpected app architecture or deployment mode.' }
+    # Windows 7 SP1 includes Windows PowerShell 2.0.
+    $paths = [IO.File]::ReadAllText($metadata)
+    if ($paths -notmatch ('"architecture"\s*:\s*"' + $Platform + '"') -or
+        $paths -notmatch '"mode"\s*:\s*"portable"') { throw 'Unexpected app architecture or deployment mode.' }
 
     $env:FBE_NEXT_TEST_MODE = '1'
     $env:FBE_NEXT_TEST_SCENARIO = 'xml-search-engine-2'
