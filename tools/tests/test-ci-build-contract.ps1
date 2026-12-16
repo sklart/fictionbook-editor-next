@@ -76,7 +76,7 @@ foreach ($script in @('tools\build\build-libwebp.ps1','tools\build\build-openjpe
     foreach ($required in @('Resolve-VsCmake.ps1','CmakeBuildTree.ps1','-Action Prepare','-Action Write')) { if (-not $scriptText.Contains($required)) { throw "$script must use the shared CMake resolver and fingerprint." } }
 }
 if ($workflow -notmatch '(?m)^\s*build:\s*\r?\n\s*needs:\s*\[scope, validate\]\s*$' -or
-    $workflow -notmatch '(?m)^\s*package:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*\[scope, validate, build\]\s*$' -or
+    $workflow -notmatch '(?m)^\s*package:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*\[scope, validate, build, native-x64\]\s*$' -or
     $workflow -notmatch '(?m)^\s*publish:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*manual-full-gate\s*$') {
     throw 'Publication must depend on the shared FULL gate.'
 }
