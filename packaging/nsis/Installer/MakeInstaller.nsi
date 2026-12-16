@@ -2046,7 +2046,11 @@ Section Uninstall
   ReadRegDWORD $1 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "AssociationRegistered"
   ${If} $1 = 1
     !insertmacro FbeUnregisterDocument ".fb2" "FictionBook.2" ${FBE_DOCUMENT_FB2_ICON_ID} ""
-    ReadRegStr $2 SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "PreviousProgId"
+    StrCpy $2 ""
+    ReadRegStr $0 SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "Captured"
+    ${If} $0 == "1"
+      ReadRegStr $2 SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "PreviousProgId"
+    ${EndIf}
     !insertmacro FbeUnregisterDocument ".fbd" "FictionBook.Description" ${FBE_DOCUMENT_FBD_ICON_ID} "$2"
   ${EndIf}
 

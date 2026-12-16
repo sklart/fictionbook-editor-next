@@ -7,6 +7,7 @@ $document = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\FBDoc.cpp')
 $catalog = Get-Content -Raw -LiteralPath (Join-Path $root 'localization\app-ui\catalog.json') | ConvertFrom-Json
 $xsl = Get-Content -Raw -LiteralPath (Join-Path $root 'runtime\fb2.xsl')
 $installer = Get-Content -Raw -LiteralPath (Join-Path $root 'packaging\nsis\Installer\MakeInstaller.nsi')
+$associations = Get-Content -Raw -LiteralPath (Join-Path $root 'packaging\nsis\Installer\DocumentAssociations.nsh')
 $fixtures = Join-Path $root 'tools\tests\fixtures\fbd'
 $checklist = Join-Path $root 'tools\tests\fbd-manual-checklist.md'
 $fixtureNames = 'description_only.fbd', 'empty_body.fbd', 'with_cover.fbd', 'unicode_metadata.fbd'
@@ -72,8 +73,21 @@ if([string]::IsNullOrWhiteSpace($catalog.seedStrings.'fbe.status.fbd.validation_
 if($document -notmatch 'HasMeaningfulFb2BodyContent' -or $document -notmatch 'child->nodeType == NODE_ELEMENT') { throw 'FB2 body normalization must ignore whitespace-only nodes.' }
 if($document -notmatch 'descendants->length != 4') { throw 'Synthetic FBD body must be classified structurally.' }
 if($document -notmatch 'fbdsynthetic", 0') { throw 'Modified synthetic body must be promoted before serialization.' }
-if($installer -notmatch 'PreviousProgId' -or $installer -notmatch 'fbd_uninstall_remove_owned') { throw 'Installer does not preserve and restore a prior FBD association.' }
-if($installer -notmatch 'FictionBook\.Description') { throw 'Installer does not define a distinct FBD ProgID.' }
+if ($installer -notmatch '!insertmacro FbeRegisterDocument "\.fbd" "FictionBook\.Description" .*\$\{FBE_DOCUMENT_FBD_ICON_ID\}') {
+  throw 'Installer must register FBD with its distinct ProgID and document icon.'
+}
+if ($installer -notmatch '\\FbdAssociation" "Captured"') {
+  throw 'Legacy FBD restoration must be conditional on a captured choice.'
+}
+if ($installer -notmatch '\\FbdAssociation" "PreviousProgId"' -or
+    $installer -notmatch '!insertmacro FbeUnregisterDocument "\.fbd" "FictionBook\.Description" \$\{FBE_DOCUMENT_FBD_ICON_ID\} "\$2"' -or
+    $associations -notmatch 'WriteRegStr SHCTX "Software\\Classes\\\$\{EXT\}" "" "\$\{PREVIOUS\}"') {
+  throw 'Installer must restore a preserved legacy FBD association only when its registration is removed.'
+}
+if ($associations -notmatch 'FileExts\\\$\{EXT\}\\UserChoice' -or
+    $associations -notmatch '\$\{If\} \$1 == ""\s+\$\{If\} \$2 == ""\s+\$\{OrIf\} \$2 == "\$\{PROGID\}"\s+WriteRegStr SHCTX "Software\\Classes\\\$\{EXT\}" "" "\$\{PROGID\}"') {
+  throw 'Installer must preserve an existing default or an explicit third-party file association.'
+}
 if($installer -match 'FictionBook\.Description\\shell\\Validate') { throw 'FBD must not receive the FB2 Validate shell verb.' }
 if(-not (Test-Path -LiteralPath $checklist)) { throw 'Missing FBD manual integration checklist.' }
 $manual = Get-Content -Raw -LiteralPath $checklist
