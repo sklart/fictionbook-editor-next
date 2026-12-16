@@ -193,11 +193,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Локальный справочник API с
 & (Join-Path $repoRoot "tools\tests\test-package-layout-copy.ps1")
 & (Join-Path $repoRoot "tools\tests\test-package-layout-integration-stage.ps1")
 & (Join-Path $repoRoot "tools\tests\test-package-layout-core-stage.ps1")
-& (Join-Path $repoRoot "tools\tests\test-fb2-source-structural-context.ps1")
-& (Join-Path $repoRoot "tools\tests\test-fb2-source-autocomplete.ps1")
+& (Join-Path $repoRoot "tools\tests\test-fb2-source-structural-context.ps1") -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-fb2-source-autocomplete.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-source-eol-annotations.ps1")
 & (Join-Path $repoRoot "tools\tests\test-source-special-representations.ps1")
-& (Join-Path $repoRoot "tools\tests\test-fbe-source-xml-declaration.ps1")
+& (Join-Path $repoRoot "tools\tests\test-fbe-source-xml-declaration.ps1") -Platform $Platform -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-source-allocate-lines.ps1")
 & (Join-Path $repoRoot "tools\tests\test-editor-runtime-fingerprint.ps1")
 & (Join-Path $repoRoot "tools\tests\test-editor-background-assets.ps1") -RuntimeDirectory (Join-Path $outputDir "Backgrounds")
@@ -279,7 +279,7 @@ if ($SkipClipboardRuntime) {
 } else {
     & (Join-Path $repoRoot "tools\tests\test-fbe-visual-dom-normalizer-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 }
-& (Join-Path $repoRoot "tools\tests\test-fbe-structural-trace-contract.ps1")
+& (Join-Path $repoRoot "tools\tests\test-fbe-structural-trace-contract.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-cite-poem-undo-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-cite-poem-undo-production.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-body-structural-editor-boundary.ps1")
@@ -356,7 +356,7 @@ foreach ($commandRouteOperation in @('insert-row-above','insert-row-below','dele
 & (Join-Path $repoRoot "tools\tests\test-image-import-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-block-image-structure-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-image-document-inserter-boundary.ps1")
-& (Join-Path $repoRoot "tools\tests\test-fbe-image-document-inserter-contract.ps1")
+& (Join-Path $repoRoot "tools\tests\test-fbe-image-document-inserter-contract.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fbe-image-document-inserter-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-empty-image-placeholder.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-empty-image-placeholder-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
@@ -367,7 +367,7 @@ foreach ($commandRouteOperation in @('insert-row-above','insert-row-below','dele
 & (Join-Path $repoRoot "tools\tests\test-css-regression.ps1")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & (Join-Path $repoRoot "tools\tests\test-note-preview-regression.ps1")
-& (Join-Path $repoRoot "tools\tests\test-link-navigation.ps1")
+& (Join-Path $repoRoot "tools\tests\test-link-navigation.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fbe-link-navigation-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-link-navigation-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-reference-navigation-boundary.ps1")
@@ -389,7 +389,7 @@ if (-not $SkipUpdateManifest) {
 if ($LASTEXITCODE -ne 0) { throw "Spellcheck dictionary verification failed: $LASTEXITCODE" }
 & (Join-Path $repoRoot "tools\tests\test-fbe-spellcheck-russian-yo.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-spellcheck-corpus-regression.ps1") -Platform $Platform -Configuration $Configuration
-& (Join-Path $repoRoot "tools\tests\test-spell-visible-paragraphs.ps1")
+& (Join-Path $repoRoot "tools\tests\test-spell-visible-paragraphs.ps1") -Platform $Platform
 $pcre2TestArguments = @{
     Configuration = $Configuration
     UsePreparedPcre2 = $true
@@ -488,11 +488,11 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-mode-aware-updater-behavior.ps1") -FbeExecutable (Join-Path $outputDir "FBE.exe") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-runtime-lang-output-layout.ps1") -Configuration $Configuration -OutputDirectory $outputDir
 & (Join-Path $repoRoot "tools\tests\test-status-bar-contract.ps1")
-& (Join-Path $repoRoot "tools\tests\test-status-bar-unicode.ps1")
-& (Join-Path $repoRoot "tools\tests\test-status-bar-behavior.ps1")
-& (Join-Path $repoRoot "tools\tests\test-search-viewport-position.ps1")
+& (Join-Path $repoRoot "tools\tests\test-status-bar-unicode.ps1") -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-status-bar-behavior.ps1") -Platform $Platform
+& (Join-Path $repoRoot "tools\tests\test-search-viewport-position.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fbe-body-source-selection-transfer.ps1")
-& (Join-Path $repoRoot "tools\tests\test-fbe-body-source-selection-transfer-behavior.ps1")
+& (Join-Path $repoRoot "tools\tests\test-fbe-body-source-selection-transfer-behavior.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fbe-body-source-transition-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-body-source-transition-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -ValidationOnly
 & (Join-Path $repoRoot "tools\tests\test-language-packs-inventory.ps1")
