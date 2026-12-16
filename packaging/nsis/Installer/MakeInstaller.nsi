@@ -574,8 +574,13 @@ Function InstallScopePageCreate
   Pop $0
   ${NSD_CreateRadioButton} 10u 28u 100% 12u "$(InstallScopeCurrent)"
   Pop $InstallScopeCurrentRadio
+  ; Show the per-user path even when All Users is currently selected.
+  SetShellVarContext current
   ${NSD_CreateLabel} 24u 40u 100% 10u "${FBE_DEFAULT_CURRENT_DIRECTORY}"
   Pop $0
+  ${If} $InstallScope == "allusers"
+    SetShellVarContext all
+  ${EndIf}
   ${NSD_CreateRadioButton} 10u 54u 100% 12u "$(InstallScopeAllUsers)"
   Pop $InstallScopeAllUsersRadio
   ${NSD_CreateLabel} 24u 66u 100% 10u "${FBE_DEFAULT_ALLUSERS_DIRECTORY}"
