@@ -190,7 +190,7 @@ function Get-IsolatedRuntimeProcesses {
         foreach ($process in @(Get-Process -ErrorAction Stop | Where-Object { $names.ContainsKey($_.ProcessName) })) {
             try {
                 if ($process.HasExited) { continue }
-                $path = $process.MainModule.FileName
+                $path = Get-IsolatedProcessImagePath $process
                 if (-not $path) { throw 'Executable path unavailable' }
                 $ticks = $process.StartTime.ToUniversalTime().Ticks
                 if ($path.StartsWith($ownedRoot, [StringComparison]::OrdinalIgnoreCase) -or $process.ProcessName -in $helpers) {
@@ -307,7 +307,7 @@ function Confirm-IsolatedRuntimeProcess {
             if ($process.WaitForExit(0)) { $after = 'exited'; return }
             $before = 'running'
             $checkExternalImage = $Snapshot.PSObject.Properties['CheckExternalImage'] -and $Snapshot.CheckExternalImage
-            $path = if ($checkExternalImage) { Get-IsolatedProcessImagePath $process } else { $process.MainModule.FileName }
+            $path = Get-IsolatedProcessImagePath $process
             $ticks = $process.StartTime.ToUniversalTime().Ticks
             $detail = "live_path=$path; live_start_ticks=$ticks"
             $ownedRoot = [IO.Path]::GetFullPath($Isolation.Root).TrimEnd('\') + '\'
