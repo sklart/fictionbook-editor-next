@@ -43,7 +43,11 @@ Build на входящем PR № 82 завершился успешно. `scop
 
 На принятой ревизии Fast Checks, Localization checks, ASan и UBSan завершились успешно. OSV на `master` и `weblate/intake` сохранил прежний код 2 и тот же состав находок и ограничений охвата. [Fast Checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/49656285353) · [Localization checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/49656285328) · [Sanitizers](https://github.com/sklart/fictionbook-editor-next/actions/runs/49656285512) · [OSV на master](https://github.com/sklart/fictionbook-editor-next/actions/runs/49656285335) · [OSV на intake](https://github.com/sklart/fictionbook-editor-next/actions/runs/49656571063).
 
-Промежуточный статус — **PARTIAL**. Проверка GUI Windows с переводом ожидает подходящей сборки. Libre остаётся пробным периодом. Для выпуска, если перевод включается в кандидат, новая проверенная ревизия источников — `4c4f33ef9`.
+**Hosted Weblate Integration — ACCEPTED.** Сборка Win32, упаковка и проверка буфера обмена завершились успешно на `4c4f33ef9cbe2a950709807295f6de72c974a0c9`. При проверке портативного артефакта сверены SHA-256 ZIP и хеши FBE.exe и FBV.exe с манифестом сборки. [Build и артефакты](https://github.com/sklart/fictionbook-editor-next/actions/runs/49656285376).
+
+В одноразовом профиле `uk-UA` открылся XSD-валидный FB2 с двумя вложенными секциями. В меню «Правка» отображалось «Прибрати зовнішній розділ», при навигации с Alt под буквой «б» отображалась черта мнемоники. В принятом каталоге и экспорте Weblate сохранено точное `&б`. На выбранном абзаце пункт был недоступен, поэтому вызов команды клавишей и изменение дерева документа в этот прогон не проверялись. В украинском ресурсе FBV.exe (ID 108, LANGID 0x0422) прочитано точное значение `Помилка COM: %x [%s]`. Диалог ошибки COM не вызывался.
+
+В авторизованных настройках Plugins и Installer поле «Репозиторий исходного кода» указывает на `weblate://fictionbook-editor-next/editor`. Libre остаётся на пробном периоде. Проверенная ревизия источников для кандидата — `4c4f33ef9`. [Plugins](https://hosted.weblate.org/settings/fictionbook-editor-next/plugins/#vcs) · [Installer](https://hosted.weblate.org/settings/fictionbook-editor-next/installer/#vcs).
 
 Предыдущие прогоны, глоссарий и контекст сохранены ниже. История подготовки доступна в исходной ветке. [Материалы редакции 2](https://github.com/sklart/fictionbook-editor-next/tree/07b5334033d9e2b81613185a7ca7e923b1651639).
 
