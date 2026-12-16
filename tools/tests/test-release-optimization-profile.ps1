@@ -39,7 +39,7 @@ foreach ($relativePath in $projectPaths) {
     $namespace = New-Object System.Xml.XmlNamespaceManager($projectXml.NameTable); $namespace.AddNamespace('msb', $projectXml.DocumentElement.NamespaceURI)
     $projectXml.SelectNodes('//msb:ItemDefinitionGroup[@Condition]', $namespace) | Where-Object { $_.GetAttribute('Condition') -match 'Release(\|(?:Win32|x64))?' } | ForEach-Object {
         $options = $_.SelectSingleNode('msb:ClCompile/msb:AdditionalOptions', $namespace)
-        if ($null -ne $options -and $options.InnerText -notmatch [regex]::Escape('%(AdditionalOptions)')) { throw "Release|Win32 AdditionalOptions must retain inherited options: $relativePath" }
+        if ($null -ne $options -and $options.InnerText -notmatch [regex]::Escape('%(AdditionalOptions)')) { throw "Release AdditionalOptions must retain inherited options: $relativePath" }
     }
 }
 Write-Host 'Release optimization profile structural policy passed.'
