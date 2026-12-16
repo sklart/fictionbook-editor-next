@@ -288,6 +288,23 @@ try {
     if (!$rejected -or !(Test-Path $waitRoot)) { throw 'Invalid diagnostics location must leave the runtime intact.' }
     Complete-IsolatedFbeRuntime -Isolation $waitIsolation -Passed $true
     $env:FBE_RUNTIME_FAILURE_ARTIFACTS = $testArtifacts
+    $lockedRuntime = New-IsolatedFbeScratchDirectory -Name 'locked-cleanup'
+    $lockedPath = Join-Path $lockedRuntime.Root 'locked.txt'
+    $lockedMarker = Join-Path $lockedRuntime.Root '.fbe-runtime-owner.json'
+    $lock = [IO.File]::Open($lockedPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try {
+        $rejected = $false
+        try { Complete-IsolatedFbeRuntime -Isolation $lockedRuntime -Passed $true } catch { $rejected = $true }
+        if (!$rejected -or !(Test-Path -LiteralPath $lockedMarker -PathType Leaf)) {
+            throw 'A partial cleanup must preserve the marker of an owned, locked runtime.'
+        }
+    } finally {
+        $lock.Dispose()
+        if (Test-Path -LiteralPath $lockedMarker -PathType Leaf) {
+            Complete-IsolatedFbeRuntime -Isolation $lockedRuntime -Passed $true
+        }
+    }
+    if (Test-Path -LiteralPath $lockedRuntime.Root) { throw 'Cleanup did not succeed after unlocking the payload.' }
     $unownedRoot = Join-Path ([IO.Path]::GetTempPath()) ('fr-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $unownedRoot | Out-Null
     try {
