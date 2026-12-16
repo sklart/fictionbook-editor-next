@@ -480,6 +480,7 @@ if (-not $SkipLocalizationPreflight) {
 if (-not $SkipEarlyRuntimeSuites) {
     & (Join-Path $repoRoot "tools\tests\test-portable-scripts-infrastructure.ps1")
 }
+& (Join-Path $repoRoot "tools\tests\test-windows-icon-resources.ps1") -Platform $Platform -BinaryDirectory $outputDir
 & (Join-Path $repoRoot "tools\tests\test-runtime-paths-cli.ps1") -FbeExecutable (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-portable-copies-isolation.ps1") -FbeExecutable (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-portable-diagnostic-cleanup-isolation.ps1") -FbeExecutable (Join-Path $outputDir "FBE.exe")

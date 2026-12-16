@@ -122,6 +122,7 @@ try {
             finally { $stream.Dispose() }
             if ($zipHash -ne (Get-FileHash -LiteralPath $installedFile).Hash) { throw "Resource differs between the installer and portable archive: $name" }
         }
+        & (Join-Path $repoRoot 'tools/tests/test-windows-icon-resources.ps1') -Platform $Platform -BinaryDirectory $extractPath -Installer $setupExe
     }
     finally { $extracted.Delete($true) }
 }
