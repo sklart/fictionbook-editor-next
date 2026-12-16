@@ -1,76 +1,139 @@
-<!--Справка — Ф. И. О. + правка инициалов к версии 1.3-->
+<!--Справка — Ф. И. О. + правка инициалов к версии 1.31-->
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
 <html>
+
 <head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-<title>Справка — Ф. И. О. + правка инициалов</title>
-<style>
-body{margin:0;padding:14px 18px;background:#f5f5f5;font:12px Tahoma,Arial,sans-serif;color:#222;line-height:1.45}
-h1{font-size:15px;margin:0 0 10px 0;color:#333}
-h2{font-size:13px;margin:14px 0 4px 0;color:#333;border-bottom:1px solid #ccc;padding-bottom:2px}
-p{margin:6px 0}
-kbd{background:#fff;border:1px solid #bbb;padding:0 4px;font:11px "Courier New",monospace;border-radius:2px}
-.mono{font-family:"Courier New",monospace}
-.note{color:#555;font-size:11px;margin-top:14px;border-top:1px dashed #bbb;padding-top:8px}
-#btns{text-align:right;margin-top:16px}
-#btns input{padding:4px 16px;font:12px Tahoma;cursor:pointer}
-</style>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>Справка — Ф. И. О. + правка инициалов</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 14px 18px;
+            background: #f5f5f5;
+            font: 12px Tahoma, Arial, sans-serif;
+            color: #222;
+            line-height: 1.45
+        }
+
+        h1 {
+            font-size: 15px;
+            margin: 0 0 10px 0;
+            color: #333
+        }
+
+        h2 {
+            font-size: 13px;
+            margin: 14px 0 4px 0;
+            color: #333;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 2px
+        }
+
+        p {
+            margin: 6px 0
+        }
+
+        kbd {
+            background: #fff;
+            border: 1px solid #bbb;
+            padding: 0 4px;
+            font: 11px "Courier New", monospace;
+            border-radius: 2px
+        }
+
+        .mono {
+            font-family: "Courier New", monospace
+        }
+
+        .note {
+            color: #555;
+            font-size: 11px;
+            margin-top: 14px;
+            border-top: 1px dashed #bbb;
+            padding-top: 8px
+        }
+
+        #btns {
+            text-align: right;
+            margin-top: 16px
+        }
+
+        #btns input {
+            padding: 4px 16px;
+            font: 12px Tahoma;
+            cursor: pointer
+        }
+    </style>
 </head>
+
 <body>
-<!-- ★ Якорь в самом начале — чтобы IE6 в showModalDialog не прокручивал справку
+    <!-- ★ Якорь в самом начале — чтобы IE6 в showModalDialog не прокручивал справку
      к первому фокусируемому элементу (кнопке «Закрыть» внизу). -->
-<a name="top"></a>
+    <a name="top"></a>
 
-<h1>Ф. И. О. + правка инициалов — справка (v1.3)</h1>
+    <h1>Ф. И. О. + правка инициалов — справка (v1.31)</h1>
 
-<p>Скрипт ищет в тексте ФИО в семи вариантах, включая «А.С.Пушкин», «Пушкин  А.С.», «А. Пушкин», «Gibson М.» и подобные. Для каждого найденного фрагмента он открывает диалог с предложением замены на стандартный вид с неразрывными пробелами. Если при этом в русских ФИО буквы инициалов в результате ошибок распознавания оказались буквами латиницы из числа похожих на кириллицу, то скрипт предлагает и их заменить. Это касается и иностранных ФИО, в которые попали инициалы кириллицей.</p>
-<p><FONT color=red>Скрипт ищет и исправляет ошибки кириллицы-латиницы ТОЛЬКО в инициалах с еще НЕ проставленными неразрывными пробелами.</FONT></p>
+    <p>Скрипт ищет в тексте ФИО в семи вариантах, включая «А.С.Пушкин», «Пушкин А.С.», «А. Пушкин», «Gibson М.» и подобные. Для каждого найденного фрагмента он открывает диалог с предложением замены на стандартный вид с неразрывными пробелами. Если при этом в русских ФИО буквы инициалов в результате ошибок распознавания оказались буквами латиницы из числа похожих на кириллицу, то скрипт предлагает и их заменить. Это касается и иностранных ФИО, в которые попали инициалы кириллицей.</p>
+    <p>
+        <FONT color=red>Скрипт ищет и исправляет ошибки кириллицы-латиницы ТОЛЬКО в инициалах с еще НЕ проставленными неразрывными пробелами.</FONT>
+    </p>
 
-<h2>Подокна диалога</h2>
-<p><b>Предлагаемая замена:</b> то, что будет вставлено в документ. Поле редактируемое — текст можно поправить вручную.</p>
-<p><b>Оригинал:</b> исходный фрагмент, который будет заменён.</p>
-<p><b>Абзац:</b> весь абзац, где найдено совпадение. Текущий матч подсвечен жёлтым. Ранее обработанные фрагменты показаны уже в реальном виде. Строка автоматически прокручивается так, чтобы подсветка была по центру.</p>
-<p><b>Цвета букв:</b> кириллица отображается красным (<span class="mono">ruColor = "red"</span>), латиница — зелёным (<span class="mono">enColor = "green"</span>). Настраивается в начале HTML-файла.</p>
+    <h2>Подокна диалога</h2>
+    <p><b>Предлагаемая замена:</b> то, что будет вставлено в документ. Поле редактируемое — текст можно поправить вручную.</p>
+    <p><b>Оригинал:</b> исходный фрагмент, который будет заменён.</p>
+    <p><b>Абзац:</b> весь абзац, где найдено совпадение. Текущий матч подсвечен жёлтым. Ранее обработанные фрагменты показаны уже в реальном виде. Строка автоматически прокручивается так, чтобы подсветка была по центру.</p>
+    <p><b>Цвета букв:</b> кириллица отображается красным (<span class="mono">ruColor = "red"</span>), латиница — зелёным (<span class="mono">enColor = "green"</span>). Настраивается в начале HTML-файла.</p>
 
-<h2>Кнопки диалога</h2>
-<p><kbd>Заменить (Enter)</kbd> — заменить текущий матч на текст из поля «Предлагаемая замена».</p>
-<p><kbd>Заменить все (F2)</kbd> — заменить и запомнить новый вариант: при повторном обнаружении того же оригинала замена произойдёт автоматически, без диалога.</p>
-<p><kbd>Пропустить (Esc)</kbd> — оставить текущий матч без изменений (в этот раз).</p>
-<p><kbd>Пропустить все (F3)</kbd> — оставить матч и запомнить его: больше диалог для этого оригинала не появится.</p>
-<p><kbd>Прервать</kbd> — остановить обработку документа. Поведение зависит от переменной <span class="mono">edition</span> (см. ниже).</p>
-<p><kbd>Справка</kbd> — открыть этот файл.</p>
+    <h2>Кнопки диалога</h2>
+    <p><kbd>Заменить (Enter)</kbd> — заменить текущий матч на текст из поля «Предлагаемая замена».</p>
+    <p><kbd>Заменить все (F2)</kbd> — заменить и запомнить новый вариант: при повторном обнаружении того же оригинала замена произойдёт автоматически, без диалога.</p>
+    <p><kbd>Пропустить (Esc)</kbd> — оставить текущий матч без изменений (в этот раз).</p>
+    <p><kbd>Пропустить все (F3)</kbd> — оставить матч и запомнить его: больше диалог для этого оригинала не появится.</p>
+    <p><kbd>Прервать</kbd> — остановить обработку документа. Поведение зависит от переменной <span class="mono">edition</span> (см. ниже).</p>
+    <p><kbd>Справка</kbd> — открыть этот файл.</p>
 
-<h2>Поведение кнопки «Прервать» — переменная edition</h2>
-<p>В начале основного скрипта есть переменная <span class="mono">edition</span>, которая определяет, что происходит при нажатии «Прервать»:</p>
-<p><b><span class="mono">edition = 1</span></b> (по умолчанию) — «Прервать» <b>отменяет все замены текущего абзаца</b>. Документ в этом абзаце остаётся как был, а их количество не засчитывается в итоговую статистику.</p>
-<p><b><span class="mono">edition = 2</span></b> — «Прервать» <b>доделывает текущий абзац</b>: уже подтверждённые в нём замены записываются в документ и учитываются в статистике. После этого обработка прекращается.</p>
-<p>В обоих случаях ранее завершённые абзацы остаются изменёнными, и их замены учитываются.</p>
-<p><b>Пример.</b> В абзаце три совпадения. Пользователь нажал «Заменить» на первом, «Заменить» на втором, «Прервать» на третьем.</p>
-<ul>
-  <li><span class="mono">edition = 1</span> → в абзаце <b>ничего</b> не заменено, итог «Произведено замен: 0» (если это был первый абзац).</li>
-  <li><span class="mono">edition = 2</span> → в абзаце <b>заменены</b> два первых совпадения, итог «Произведено замен: 2».</li>
-</ul>
+    <h2>Поведение кнопки «Прервать» — переменная edition</h2>
+    <p>В начале основного скрипта есть переменная <span class="mono">edition</span>, которая определяет, что происходит при нажатии «Прервать»:</p>
+    <p><b><span class="mono">edition = 1</span></b> (по умолчанию) — «Прервать» <b>отменяет все замены текущего абзаца</b>. Документ в этом абзаце остаётся как был, а их количество не засчитывается в итоговую статистику.</p>
+    <p><b><span class="mono">edition = 2</span></b> — «Прервать» <b>доделывает текущий абзац</b>: уже подтверждённые в нём замены записываются в документ и учитываются в статистике. После этого обработка прекращается.</p>
+    <p>В обоих случаях ранее завершённые абзацы остаются изменёнными, и их замены учитываются.</p>
+    <p><b>Пример.</b> В абзаце три совпадения. Пользователь нажал «Заменить» на первом, «Заменить» на втором, «Прервать» на третьем.</p>
+    <ul>
+        <li><span class="mono">edition = 1</span> → в абзаце <b>ничего</b> не заменено, итог «Произведено замен: 0» (если это был первый абзац).</li>
+        <li><span class="mono">edition = 2</span> → в абзаце <b>заменены</b> два первых совпадения, итог «Произведено замен: 2».</li>
+    </ul>
 
-<h2>Автоконверсия алфавита (enLat)</h2>
-<p>У каждого типа совпадения в основном скрипте есть поле <span class="mono">enLat</span>:</p>
-<p><span class="mono">enLat: 1</span> — включена (по умолчанию для всех, кроме <span class="mono">re70</span>).<br>
-<span class="mono">enLat: 0</span> — выключена (для «Пётр I» и подобных).</p>
-<p>Если <span class="mono">enLat = 1</span>, скрипт перед показом диалога сравнивает количество латинских и кириллических букв в предлагаемой замене и приводит все буквы к тому алфавиту, которого больше (при равенстве — к латинице). Знаки препинания, цифры и неразрывные пробелы сохраняются.</p>
-<p>Пример: <span class="mono"><FONT color=green>A</FONT>.<FONT color=green>C</FONT>.<FONT color=red>Пушкин</FONT></span> → латиницы 2, кириллицы 6 → все буквы становятся кириллицей: <span class="mono"><FONT color=red>А</FONT>. <FONT color=red>С</FONT>. <FONT color=red>Пушкин</FONT></span>.</p>
-<p>Пример: <span class="mono"><FONT color=green>Gibson</FONT> <FONT color=red>М</FONT>.</span> → латиницы 6, кириллицы 1 → все буквы становятся латиницей: <span class="mono"><FONT color=green>Gibson</FONT> <FONT color=green>М</FONT>.</span>.</p>
+    <h2>Автоконверсия алфавита (enLat)</h2>
+    <p>У каждого типа совпадения в основном скрипте есть поле <span class="mono">enLat</span>:</p>
+    <p><span class="mono">enLat: 1</span> — включена (по умолчанию для всех, кроме <span class="mono">re70</span>).<br>
+        <span class="mono">enLat: 0</span> — выключена (для «Пётр I» и подобных).
+    </p>
+    <p>Если <span class="mono">enLat = 1</span>, скрипт перед показом диалога сравнивает количество латинских и кириллических букв в предлагаемой замене и приводит все буквы к тому алфавиту, которого больше (при равенстве — к латинице). Знаки препинания, цифры и неразрывные пробелы сохраняются.</p>
+    <p>Пример: <span class="mono">
+            <FONT color=green>A</FONT>.<FONT color=green>C</FONT>.<FONT color=red>Пушкин</FONT>
+        </span> → латиницы 2, кириллицы 6 → все буквы становятся кириллицей: <span class="mono">
+            <FONT color=red>А</FONT>. <FONT color=red>С</FONT>. <FONT color=red>Пушкин</FONT>
+        </span>.</p>
+    <p>Пример: <span class="mono">
+            <FONT color=green>Gibson</FONT>
+            <FONT color=red>М</FONT>.
+        </span> → латиницы 6, кириллицы 1 → все буквы становятся латиницей: <span class="mono">
+            <FONT color=green>Gibson</FONT>
+            <FONT color=green>М</FONT>.
+        </span>.</p>
 
-<h2>Кнопки En&gt;Ru и Ru&gt;En</h2>
-<p>Принудительно меняют алфавит букв в поле «Предлагаемая замена»:</p>
-<p><kbd>En&gt;Ru</kbd> — латиница → кириллица (только визуально похожие буквы).</p>
-<p><kbd>Ru&gt;En</kbd> — кириллица → латиница (только визуально похожие буквы).</p>
-<p>Если в поле есть выделение — конвертируется только выделенный фрагмент; если нет — весь текст поля.</p>
+    <h2>Кнопки En&gt;Ru и Ru&gt;En</h2>
+    <p>Принудительно меняют алфавит букв в поле «Предлагаемая замена»:</p>
+    <p><kbd>En&gt;Ru</kbd> — латиница → кириллица (только визуально похожие буквы).</p>
+    <p><kbd>Ru&gt;En</kbd> — кириллица → латиница (только визуально похожие буквы).</p>
+    <p>Если в поле есть выделение — конвертируется только выделенный фрагмент; если нет — весь текст поля.</p>
 
-<h2>Цифры как буквы</h2>
-<p>В регулярные выражения <span class="mono">re10…re60</span> добавлены символы цифр <span class="mono">0</span> и <span class="mono">3</span>. В отличии от букв они отображаются в полях подокон диалога обычным шрифтом черного цвета, как и все остальные символы. Это позволяет находить «0.<FONT color=red>И</FONT>.<FONT color=red>Иванов</FONT>», «<FONT color=red>И</FONT>.<FONT color=green>O</FONT>.<FONT color=red>Петров</FONT>» (английская O), «<FONT color=red>Фрейд</FONT> З.» и подобные.</p>
-<p>При автоконверсии <span class="mono">enLat</span>: <span class="mono">0→<FONT color=green>O</FONT></span> при перевесе латиницы, <span class="mono">0→<FONT color=red>О</FONT></span> и <span class="mono">3→<FONT color=red>З</FONT></span> при перевесе кириллицы. Кнопки <kbd>En&gt;Ru</kbd> / <kbd>Ru&gt;En</kbd> делают то же вручную.</p>
-<p><b>Ограничение:</b> <span class="mono">0</span> и <span class="mono">3</span> ищутся только в <b>позиции инициала</b>, не внутри фамилии. «Иван0в» не будет найдено — это защита от ложных срабатываний на числа.</p>
+    <h2>Цифры как буквы</h2>
+    <p>В регулярные выражения <span class="mono">re10…re60</span> добавлены символы цифр <span class="mono">0</span> и <span class="mono">3</span>. В отличии от букв они отображаются в полях подокон диалога обычным шрифтом черного цвета, как и все остальные символы. Это позволяет находить «0.<FONT color=red>И</FONT>.<FONT color=red>Иванов</FONT>», «<FONT color=red>И</FONT>.<FONT color=green>O</FONT>.<FONT color=red>Петров</FONT>» (английская O), «<FONT color=red>Фрейд</FONT> З.» и подобные.</p>
+    <p>При автоконверсии <span class="mono">enLat</span>: <span class="mono">0→<FONT color=green>O</FONT></span> при перевесе латиницы, <span class="mono">0→<FONT color=red>О</FONT></span> и <span class="mono">3→<FONT color=red>З</FONT></span> при перевесе кириллицы. Кнопки <kbd>En&gt;Ru</kbd> / <kbd>Ru&gt;En</kbd> делают то же вручную.</p>
+    <p><b>Ограничение:</b> <span class="mono">0</span> и <span class="mono">3</span> ищутся только в <b>позиции инициала</b>, не внутри фамилии. «Иван0в» не будет найдено — это защита от ложных срабатываний на числа.</p>
 
-<!--<h2>Режим variant (визуализация пробелов в «Абзац»)</h2>
+    <!--<h2>Режим variant (визуализация пробелов в «Абзац»)</h2>
 <p>В начале основного скрипта и HTML-файла есть переменная <span class="mono">variant</span>. Она управляет тем, как в поле «Абзац» отображаются пробелы:</p>
 <p><span class="mono">variant = 1</span> — каждый пробел заменяется на белый inline-block 6×16. Работает для всех regex.</p>
 <p><span class="mono">variant = 3</span> — вариант 1 плюс гарантированный «хвост» после подсветки <span class="mono">re70</span> («Пётр&nbsp;I»), если в данных пробела нет. Полезно, если FBE обрезает trailing-пробел в абзаце.</p>
@@ -98,49 +161,50 @@ kbd{background:#fff;border:1px solid #bbb;padding:0 4px;font:11px "Courier New",
   <li><b>«От позиции курсора до конца документа ничего не найдено»</b> — только если скрипт дошёл до конца документа <b>без единой замены</b> и пользователь <b>не нажимал</b> «Прервать».</li>
 </ul>-->
 
-<h2>Настройка</h2>
-<p>Основные параметры в начале <span class="mono">Инициалы.js</span>:</p>
-<ul>
-  <li><span class="mono">name</span> — имя скрипта (показывается в заголовке);</li>
-  <li><span class="mono">VersionNumber</span> — версия;</li>
-  <li><span class="mono">ObrabotkaHistory</span> / <span class="mono">ObrabotkaAnnotation</span> — обрабатывать ли блоки history/annotation;</li>
-  <!--<li><span class="mono">dialogCorner</span> — 0 (центр) или 1 (левый верхний угол) при первом запуске;</li>
+    <h2>Настройка</h2>
+    <p>Основные параметры в начале <span class="mono">Инициалы.js</span>:</p>
+    <ul>
+        <li><span class="mono">name</span> — имя скрипта (показывается в заголовке);</li>
+        <li><span class="mono">VersionNumber</span> — версия;</li>
+        <li><span class="mono">ObrabotkaHistory</span> / <span class="mono">ObrabotkaAnnotation</span> — обрабатывать ли блоки history/annotation;</li>
+        <!--<li><span class="mono">dialogCorner</span> — 0 (центр) или 1 (левый верхний угол) при первом запуске;</li>
   <li><span class="mono">variant</span> — 1 или 3 (визуализация пробелов);</li>-->
-  <li><span class="mono">edition</span> — 1 (Прервать отменяет абзац) или 2 (Прервать доделывает абзац);</li>
-  <li><span class="mono">DIALOG_PATH</span> — путь к HTML-диалогу (при проблемах сделать абсолютным).</li>
-  <li><span class="mono">glava</span> — 0 (Не показывать совпадения вида "Глава IV") или 1 (Показывать);</li>
-</ul>
-<!--<p>Параметры в начале <span class="mono">HTML/Инициалы.htm</span>:</p>
+        <li><span class="mono">edition</span> — 1 (Прервать отменяет абзац) или 2 (Прервать доделывает абзац);</li>
+        <li><span class="mono">DIALOG_PATH</span> — путь к HTML-диалогу (при проблемах сделать абсолютным).</li>
+        <li><span class="mono">glava</span> — 0 (Не показывать совпадения вида "Глава IV") или 2 (Показывать);</li>
+    </ul>
+    <!--<p>Параметры в начале <span class="mono">HTML/Инициалы.htm</span>:</p>
 <ul>
   <li><span class="mono">variant</span> — 1 или 3 (должно совпадать с основным скриптом);</li>
   <li><span class="mono">enColor</span>, --><span class="mono">enColor/ruColor</span> — цвета латинских и кириллических букв.</li>
-</ul>
+    </ul>
 
-<div class="note">
-Если диалог не открывается — проверьте путь к HTML-файлу в <span class="mono">DIALOG_PATH</span> (например, задайте абсолютный путь <span class="mono">C:/Program Files/FictionBook Editor/HTML/Ф. И. О. + правка инициалов.htm</span>).<br>
-Все три файла должны быть сохранены в UTF-8 без BOM.
-</div>
+    <div class="note">
+        Если диалог не открывается — проверьте путь к HTML-файлу в <span class="mono">DIALOG_PATH</span> (например, задайте абсолютный путь <span class="mono">C:/Program Files/FictionBook Editor/HTML/Ф. И. О. + правка инициалов.htm</span>).<br>
+        Все три файла должны быть сохранены в UTF-8 без BOM.
+    </div>
 
-<div id="btns"><input type="button" value="Закрыть" onclick="window.close()"></div>
+    <div id="btns"><input type="button" value="Закрыть" onclick="window.close()"></div>
 
-<script language="javascript">
-// ★ IE6 в showModalDialog автоматически фокусирует первый input/button —
-//   это «Закрыть» внизу страницы, из-за чего справка открывается
-//   прокрученной в конец. Принудительно возвращаемся к началу.
-window.onload = function() {
-  function toTop() {
-    try {
-      if (window.location.hash !== "#top") window.location.hash = "#top";
-      window.scrollTo(0, 0);
-      if (document.body) document.body.scrollTop = 0;
-      if (document.documentElement) document.documentElement.scrollTop = 0;
-    } catch(e) {}
-  }
-  toTop();
-  setTimeout(toTop, 20);
-  setTimeout(toTop, 200);
-  setTimeout(toTop, 500);
-};
-</script>
+    <script language="javascript">
+        // ★ IE6 в showModalDialog автоматически фокусирует первый input/button —
+        //   это «Закрыть» внизу страницы, из-за чего справка открывается
+        //   прокрученной в конец. Принудительно возвращаемся к началу.
+        window.onload = function() {
+            function toTop() {
+                try {
+                    if (window.location.hash !== "#top") window.location.hash = "#top";
+                    window.scrollTo(0, 0);
+                    if (document.body) document.body.scrollTop = 0;
+                    if (document.documentElement) document.documentElement.scrollTop = 0;
+                } catch (e) {}
+            }
+            toTop();
+            setTimeout(toTop, 20);
+            setTimeout(toTop, 200);
+            setTimeout(toTop, 500);
+        };
+    </script>
 </body>
+
 </html>
