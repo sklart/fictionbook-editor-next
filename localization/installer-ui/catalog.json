@@ -955,6 +955,26 @@
         "ru-RU": "Не удалось подготовить средства обслуживания. Состояние системной интеграции сохранено. Закройте программы, использующие временные файлы, и повторите запуск. Подробности — в журнале установки.",
         "uk-UA": "Не вдалося підготувати засоби обслуговування. Стан системної інтеграції збережено. Закрийте програми, що використовують тимчасові файли, і повторіть запуск. Подробиці — у журналі встановлення."
       }
+    },
+    "nsis.InstallRequiresX64": {
+      "source": "This installer requires 64-bit Windows.",
+      "component": "installer.nsi",
+      "nsisName": "InstallRequiresX64",
+      "translations": {
+        "en-US": "This installer requires 64-bit Windows.",
+        "ru-RU": "Для этого установщика требуется 64-разрядная Windows.",
+        "uk-UA": "Для цього інсталятора потрібна 64-розрядна Windows."
+      }
+    },
+    "nsis.InstallArchitectureConflict": {
+      "source": "To change the application architecture, back up your settings and uninstall the existing copy before running this setup.",
+      "component": "installer.nsi",
+      "nsisName": "InstallArchitectureConflict",
+      "translations": {
+        "en-US": "To change the application architecture, back up your settings and uninstall the existing copy before running this setup.",
+        "ru-RU": "Чтобы сменить разрядность приложения, сделайте резервную копию настроек, удалите установленную копию и запустите этот установщик.",
+        "uk-UA": "Щоб змінити розрядність програми, створіть резервну копію налаштувань, видаліть установлену копію та запустіть цей інсталятор."
+      }
     }
   }
 }
