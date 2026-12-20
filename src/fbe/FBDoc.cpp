@@ -3000,6 +3000,16 @@ bool Doc::WriteBackgroundRecovery(MSXML2::IXMLDOMDocument2Ptr& document, Fiction
     return false;
 }
 
+bool Doc::SaveRecoveryCopy(const CString& filename)
+{
+    // Standalone snapshots (including the diagnostic workload) have no
+    // archive sidecar. Retain the original atomic publication semantics.
+    return SaveRecoveryCopy(filename, [](const CString& temporary, const CString& destination) {
+        return ::MoveFileExW(temporary, destination,
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+    });
+}
+
 bool Doc::SaveRecoveryCopy(const CString& filename,
     const std::function<bool(const CString&, const CString&)>& commit)
 {
