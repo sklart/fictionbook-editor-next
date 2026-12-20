@@ -84,8 +84,9 @@ function Invoke-SanitizerCase {
     }
     $monitor=$null; $process=$null; $timedOut=$false
     try {
-        $telemetry=if($env:VCToolsInstallDir) { Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/VCTIP.EXE' } else { $null }
-        $alternateTelemetry=if($env:VCToolsInstallDir) { Join-Path $env:VCToolsInstallDir 'bin/HostX86/x86/VCTIP.EXE' } else { $null }
+        $targetArch=if($env:VSCMD_ARG_TGT_ARCH -eq 'x64') {'x64'} else {'x86'}
+        $telemetry=if($env:VCToolsInstallDir) { Join-Path $env:VCToolsInstallDir "bin/HostX64/$targetArch/VCTIP.EXE" } else { $null }
+        $alternateTelemetry=if($env:VCToolsInstallDir) { Join-Path $env:VCToolsInstallDir "bin/HostX86/$targetArch/VCTIP.EXE" } else { $null }
         $monitor=[SanitizerProcessMonitor]::new($telemetry,$Sanitizer,$alternateTelemetry)
         $stdout=Join-Path $directoryPath 'stdout.log'; $stderr=Join-Path $directoryPath 'stderr.log'
         # The suspended worker receives one command line; reject embedded quotes in paths.

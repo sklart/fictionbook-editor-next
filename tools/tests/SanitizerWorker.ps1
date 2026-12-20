@@ -1,21 +1,25 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param([Parameter(Mandatory)][string]$CaseFile)
 $ErrorActionPreference='Stop'
 $case=Get-Content -Raw -LiteralPath $CaseFile | ConvertFrom-Json
 $repoRoot=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $outputDir=$case.outputDirectory; $batchOutputDir=$outputDir
 $Configuration='Release'; $PlatformToolset='v143'
-$Platform='Win32'
+$Platform=if($case.platform){$case.platform}else{'Win32'}
+if($Platform -notin @('Win32','x64')) {throw 'Unsupported sanitizer architecture.'}
+$targetArch=if($Platform -eq 'x64') {'x64'} else {'x86'}
+$env:FBE_SANITIZER_TARGET_ARCH=$targetArch
+$global:FbeUbsanTarget=if($Platform -eq 'x64') {'x86_64-pc-windows-msvc'} else {'i686-pc-windows-msvc'}
 $epubSmokePath=Join-Path (Split-Path -Parent $outputDir) 'tests/export-epub-cyrillic/fb2-metadata-cyrillic-smoke.epub'
 $env:MSBUILDDISABLENODEREUSE='1'
 Set-Location -LiteralPath $repoRoot
 try {
-    if($env:VCToolsVersion -notlike '14.44*' -or $env:VSCMD_ARG_TGT_ARCH -ne 'x86') { throw 'Sanitizer worker requires the prepared VC 14.44 x86 environment.' }
+    if($env:VCToolsVersion -notlike '14.44*' -or $env:VSCMD_ARG_TGT_ARCH -ne $targetArch) { throw 'Sanitizer worker requires the prepared VC 14.44 target environment.' }
     # Harnesses request v143, latest, or explicit 14.44 through the shared
     # importer. All three must reuse this pinned diagnostic environment.
     # Re-running VsDevCmd inside every worker also spawns short-lived registry
     # probes unrelated to the runtime scenario under observation.
-    foreach($version in @('v143','latest','14.44')) { [Environment]::SetEnvironmentVariable("FBE_VSDEV_x86_x64_${version}_INITIALIZED",'1','Process') }
+    foreach($version in @('v143','latest','14.44')) { [Environment]::SetEnvironmentVariable("FBE_VSDEV_$($targetArch)_x64_${version}_INITIALIZED",'1','Process') }
     if($case.sanitizer -eq 'Undefined') {
         if(-not (Test-Path -LiteralPath $case.clangClPath)) { throw 'Recorded UBSan clang-cl is unavailable; no compiler fallback.' }
         $env:FBE_UBSAN_CLANG=$case.clangClPath
@@ -26,7 +30,7 @@ try {
         function global:cl.exe {
             $forward=@($args | Where-Object {$_ -ne '/GL'} | ForEach-Object {if($_ -eq '/MD'){'/MT'}else{$_}})
             [string[]]$compilerOptions=$global:FbeUbsanHelperOptions
-            & $env:FBE_UBSAN_CLANG --target=i686-pc-windows-msvc @compilerOptions @forward
+            & $env:FBE_UBSAN_CLANG ("--target="+$global:FbeUbsanTarget) @compilerOptions @forward
             $global:LASTEXITCODE=$LASTEXITCODE
         }
     }

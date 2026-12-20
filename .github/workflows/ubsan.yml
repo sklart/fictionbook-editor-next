@@ -16,6 +16,10 @@ permissions:
 jobs:
   ubsan:
     runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [Win32, x64]
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,13 +37,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect source status before build.' }
           [IO.File]::WriteAllLines((Join-Path (Get-Location) 'out/tests/ubsan/source-before.log'), [string[]]$status)
           if ($status.Count) { throw 'Source is dirty before build.' }
-      - name: Prepare native LLVM with i386 UBSan runtime
+      - name: Prepare native LLVM with target UBSan runtime
         timeout-minutes: 15
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           New-Item -ItemType Directory -Force out/tests/ubsan | Out-Null
-          $toolchain = ./tools/build/prepare-ubsan-llvm.ps1 6>&1 | ForEach-Object {
+          $toolchain = ./tools/build/prepare-ubsan-llvm.ps1 -Platform ${{ matrix.platform }} 6>&1 | ForEach-Object {
             if ($_ -is [Management.Automation.InformationRecord]) {
               $message = $_.MessageData.ToString()
               $message | Add-Content out/tests/ubsan/toolchain.log -Encoding utf8
@@ -47,22 +51,22 @@ jobs:
             } else { $_ }
           }
           $toolchain | ConvertTo-Json -Depth 4 | Set-Content out/tests/ubsan/toolchain.json -Encoding utf8
-          Copy-Item -LiteralPath (Join-Path $toolchain.runtimeDirectory '.fbe-i386-runtime.json') -Destination out/tests/ubsan/compiler-rt.json
+          Copy-Item -LiteralPath (Join-Path $toolchain.runtimeDirectory ".fbe-${{ matrix.platform == 'x64' && 'x86_64' || 'i386' }}-runtime.json") -Destination out/tests/ubsan/compiler-rt.json
           "FBE_LLVM_ROOT=$(Split-Path (Split-Path $toolchain.compilerPath))" >> $env:GITHUB_ENV
       - name: Verify Clang probe before product integration
         shell: pwsh
-        run: ./tools/tests/test-ubsan-infrastructure.ps1
-      - name: Build isolated Release Win32 UndefinedBehaviorSanitizer
+        run: ./tools/tests/test-ubsan-infrastructure.ps1 -Platform ${{ matrix.platform }}
+      - name: Build isolated Release ${{ matrix.platform }} UndefinedBehaviorSanitizer
         shell: pwsh
         run: |
           $watch = [Diagnostics.Stopwatch]::StartNew()
           try {
-            ./tools/build/build.ps1 -Configuration Release -Platform Win32 -Sanitizer Undefined *> out/tests/ubsan/build.log
+            ./tools/build/build.ps1 -Configuration Release -Platform ${{ matrix.platform }} -Sanitizer Undefined *> out/tests/ubsan/build.log
             if (-not $? -or $LASTEXITCODE -ne 0) { throw 'UBSan build failed; see build.log' }
           } finally { $watch.Stop(); "UBSan build: $([math]::Round($watch.Elapsed.TotalSeconds, 1)) s." >> $env:GITHUB_STEP_SUMMARY }
       - name: Verify UBSan build and production rejection policy
         shell: pwsh
-        run: ./tools/tests/test-ubsan-build-policy.ps1
+        run: ./tools/tests/test-ubsan-build-policy.ps1 -Platform ${{ matrix.platform }}
       - name: Record and reconcile verified MIDL output
         shell: pwsh
         run: |
@@ -76,7 +80,7 @@ jobs:
       - name: Run focused sanitizer checks
         if: ${{ !inputs.full_validation && inputs.diagnostic_cases == '' }}
         shell: pwsh
-        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Undefined -Focused
+        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Undefined -Focused -Platform ${{ matrix.platform }}
       - name: Run selected diagnostic cases
         if: inputs.diagnostic_cases != ''
         shell: pwsh
@@ -86,11 +90,11 @@ jobs:
           $ids = @($env:UBSAN_DIAGNOSTIC_CASES.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
           if (-not $ids.Count) { throw 'Diagnostic selection is empty.' }
           'Partial UBSan selection.' >> $env:GITHUB_STEP_SUMMARY
-          ./tools/tests/run-sanitizers.ps1 -Sanitizer Undefined -Contour Full -Id $ids
+          ./tools/tests/run-sanitizers.ps1 -Sanitizer Undefined -Contour Full -Id $ids -Platform ${{ matrix.platform }}
       - name: Run UBSan FULL
         if: inputs.full_validation && inputs.diagnostic_cases == ''
         shell: pwsh
-        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Undefined -AllowUserComRegistration
+        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Undefined -AllowUserComRegistration -Platform ${{ matrix.platform }}
       - name: Ensure failures have a summary
         if: always()
         shell: pwsh
@@ -107,7 +111,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ubsan-diagnostics
+          name: ubsan-diagnostics${{ matrix.platform == 'x64' && '-x64' || '' }}
           path: |
             out/tests/ubsan/**/*.log
             out/tests/ubsan/**/ubsan.*
@@ -121,7 +125,7 @@ jobs:
             out/tests/ubsan/compiler-rt.json
             out/tools/llvm-runtime-*/build-*/configure.log
             out/tools/llvm-runtime-*/build-*/build.log
-            out/ubsan/Release/fbe-sanitizer.json
-            out/ubsan/Release/fbe-ubsan-toolchain.json
+            out/ubsan/${{ matrix.platform == 'x64' && 'x64/' || '' }}Release/fbe-sanitizer.json
+            out/ubsan/${{ matrix.platform == 'x64' && 'x64/' || '' }}Release/fbe-ubsan-toolchain.json
           if-no-files-found: error
           retention-days: 14

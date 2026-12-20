@@ -1,8 +1,11 @@
-﻿[CmdletBinding()]
-param()
+[CmdletBinding()]
+param([ValidateSet('Win32','x64')][string]$Platform='Win32')
 $ErrorActionPreference='Stop'
+$targetArch=if($Platform -eq 'x64') {'x64'} else {'x86'}
+$runtimeArch=if($Platform -eq 'x64') {'x86_64'} else {'i386'}
+$platformDirectory=if($Platform -eq 'x64') {'x64/'} else {''}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $targetArch -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
 . (Join-Path $PSScriptRoot 'SanitizerHarness.ps1')
 $out=Join-Path $root ('out/tests/asan/self-test-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -36,9 +39,9 @@ int main(int argc, char** argv) {
 }
 '@ | Set-Content $source -Encoding utf8
 $exe=Join-Path $out 'asan-probe.exe'
-$runtime=Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/clang_rt.asan_dynamic-i386.dll'
+$runtime=Join-Path $env:VCToolsInstallDir "bin/HostX64/$targetArch/clang_rt.asan_dynamic-$runtimeArch.dll"
 Copy-Item -LiteralPath $runtime -Destination $out
-Copy-Item -LiteralPath (Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/llvm-symbolizer.exe') -Destination $out
+Copy-Item -LiteralPath (Join-Path $env:VCToolsInstallDir "bin/HostX64/$targetArch/llvm-symbolizer.exe") -Destination $out
 $worker=Join-Path $out 'masked-child.ps1'
 @{source=$source;exe=$exe;directory=$out} | ConvertTo-Json | Set-Content (Join-Path $out 'compiler.json') -Encoding utf8
 @'
@@ -49,6 +52,8 @@ if($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 exit $LASTEXITCODE
 '@ | Set-Content $worker -Encoding utf8
 $clean=Invoke-SanitizerCase -Name 'infrastructure.clean' -Worker $worker -Directory (Join-Path $out 'clean') -Executable $exe -TimeoutSeconds 60
+. (Join-Path $root 'tools/build/PeBinaryMetrics.ps1')
+if ((Get-FbePeMetrics -Path $exe).machine -ne $(if($Platform -eq 'x64') {'0x8664'} else {'0x014c'})) { throw 'Diagnostic probe PE architecture mismatch.' }
 if($clean.status -ne 'PASS') { throw 'Clean instrumented probe did not pass complete process observation.' }
 if(-not @($clean.allProcesses | Where-Object Name -eq 'cl.exe').Count -or -not @($clean.processes | Where-Object Instrumented).Count) { throw 'Compiler and freshly built instrumented child were not observed.' }
 [IO.File]::WriteAllText($worker, "& `"$exe`" silent`r`nexit 0`r`n", [Text.UTF8Encoding]::new($true))

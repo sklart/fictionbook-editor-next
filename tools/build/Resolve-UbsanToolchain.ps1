@@ -1,6 +1,8 @@
 [CmdletBinding()]
-param([string]$LlvmRoot)
+param([string]$LlvmRoot, [ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 $ErrorActionPreference = 'Stop'
+$runtimeArch = if ($Platform -eq 'x64') { 'x86_64' } else { 'i386' }
+$target = if ($Platform -eq 'x64') { 'x86_64-pc-windows-msvc' } else { 'i686-pc-windows-msvc' }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $explicit = if($LlvmRoot) { $LlvmRoot } else { $env:FBE_LLVM_ROOT }
 $candidates = @()
@@ -35,12 +37,12 @@ foreach($compiler in @($candidates | Select-Object -Unique)) {
     $version = $Matches[1]
     if([version]$version -lt [version]'21.1.8') { $reasons += "$compiler : LLVM $version predates the supported 21.1.8 baseline"; continue }
     $resource = ((& $compiler -print-resource-dir 2>&1) -join '').Trim()
-    $runtime = Join-Path $resource 'lib/windows/clang_rt.ubsan_standalone-i386.lib'
-    $cxx = Join-Path $resource 'lib/windows/clang_rt.ubsan_standalone_cxx-i386.lib'
+    $runtime = Join-Path $resource "lib/windows/clang_rt.ubsan_standalone-$runtimeArch.lib"
+    $cxx = Join-Path $resource "lib/windows/clang_rt.ubsan_standalone_cxx-$runtimeArch.lib"
     $symbolizer = Join-Path (Split-Path $compiler) 'llvm-symbolizer.exe'
     $linker = Join-Path (Split-Path $compiler) 'lld-link.exe'
     if(-not (Test-Path -LiteralPath $runtime) -or -not (Test-Path -LiteralPath $cxx) -or -not (Test-Path -LiteralPath $symbolizer) -or -not(Test-Path -LiteralPath $linker)) {
-        $reasons += "$compiler : missing native i386 UBSan runtime, symbolizer or lld-link in $resource"; continue
+        $reasons += "$compiler : missing native $runtimeArch UBSan runtime, symbolizer or lld-link in $resource"; continue
     }
     $llvmText=(& $symbolizer --version 2>&1) -join "`n"
     if($LASTEXITCODE -ne 0 -or $llvmText -notmatch 'LLVM version (\d+\.\d+\.\d+)' -or $Matches[1] -ne $version) { $reasons += "$compiler : compiler/symbolizer LLVM version mismatch"; continue }
@@ -51,9 +53,9 @@ foreach($compiler in @($candidates | Select-Object -Unique)) {
         compilerSha256=(Get-FileHash $compiler).Hash
         llvmVersion=$version
         linker='lld-link'; linkerPath=$linker; linkerVersion=$version; linkerSha256=(Get-FileHash $linker).Hash
-        target='i686-pc-windows-msvc'; architecture='Win32'; resourceDirectory=$resource
+        target=$target; architecture=$Platform; resourceDirectory=$resource
         runtimeDirectory=(Split-Path $runtime); runtimeLibrary=$runtime; cxxRuntimeLibrary=$cxx
         runtimeSha256=(Get-FileHash $runtime).Hash; symbolizerPath=$symbolizer
     }
 }
-throw "UBSan build = BLOCKED: native clang-cl with i386 UBSan runtime and llvm-symbolizer required. $($reasons -join '; ') Run tools/build/prepare-ubsan-llvm.ps1 or set FBE_LLVM_ROOT. No MSVC fallback."
+throw "UBSan build = BLOCKED: native clang-cl with $runtimeArch UBSan runtime and llvm-symbolizer required. $($reasons -join '; ') Run tools/build/prepare-ubsan-llvm.ps1 or set FBE_LLVM_ROOT. No MSVC fallback."

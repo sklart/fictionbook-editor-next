@@ -21,7 +21,7 @@
     </Link>
   </ItemDefinitionGroup>
   <Target Name="ValidateFbeSanitizer" BeforeTargets="PrepareForBuild">
-    <Error Condition="'$(Configuration)|$(Platform)|$(PlatformToolset)' != 'Release|Win32|v143'" Text="AddressSanitizer requires Release Win32 v143." />
+    <Error Condition="'$(Configuration)' != 'Release' or ('$(Platform)' != 'Win32' and '$(Platform)' != 'x64') or '$(PlatformToolset)' != 'v143'" Text="AddressSanitizer requires Release Win32/x64 v143." />
     <Error Condition="!$([System.String]::Copy('$(VCToolsVersion)').StartsWith('14.44'))" Text="AddressSanitizer contour requires VC Tools 14.44." />
     <Error Condition="'$(FbeLanguageStandard)' != 'stdcpp17'" Text="AddressSanitizer contour retains the C++17 baseline." />
   </Target>

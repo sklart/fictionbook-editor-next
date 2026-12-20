@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Собирает основной solution FBE и предварительно подготавливает ключевые зависимости.
 #>
@@ -238,8 +238,8 @@ if (("$env:CL $env:_CL_") -match '(?i)[/-]fsanitize[=:](address|undefined)') {
     throw 'Use -Sanitizer Address or Undefined instead of injecting sanitizer flags through CL/_CL_; vendor and production outputs must stay isolated.'
 }
 if ($Sanitizer -ne 'None') {
-    if ($Platform -ne 'Win32' -or $Configuration -ne 'Release' -or $PlatformToolset -ne 'v143' -or $FbeLanguageStandard -ne 'stdcpp17' -or $BatchOutputDirectory) {
-        throw 'Sanitizers require Release Win32 v143 C++17 and isolated batch output.'
+    if ($Configuration -ne 'Release' -or $PlatformToolset -ne 'v143' -or $FbeLanguageStandard -ne 'stdcpp17' -or $BatchOutputDirectory) {
+        throw 'Sanitizers require Release Win32/x64 v143 C++17 and isolated batch output.'
     }
     if ([Environment]::OSVersion.Version.Major -lt 10) { throw 'ASan diagnostics require Windows 10/11.' }
     $SkipUpx = $true
@@ -248,7 +248,7 @@ $sanitizerFolder = if ($Sanitizer -eq 'Address') { 'asan' } elseif ($Sanitizer -
 $ubsanToolchain = $null
 $clangToolchain = $null
 if ($Sanitizer -eq 'Undefined') {
-    $ubsanToolchain = & (Join-Path $PSScriptRoot 'Resolve-UbsanToolchain.ps1') -LlvmRoot $LlvmRoot
+    $ubsanToolchain = & (Join-Path $PSScriptRoot 'Resolve-UbsanToolchain.ps1') -LlvmRoot $LlvmRoot -Platform $Platform
     $clangToolchain = $ubsanToolchain
     Write-Host $ubsanToolchain.versionText
     Write-Host "UBSan target=$($ubsanToolchain.target); architecture=$($ubsanToolchain.architecture); runtime=$($ubsanToolchain.runtimeLibrary)"
@@ -257,7 +257,7 @@ if ($EnableCoverage) {
     $clangToolchain = & (Join-Path $repoRoot 'tools/quality/resolve-coverage-toolchain.ps1') -LlvmRoot $LlvmRoot -RuntimeDirectory $CoverageRuntimeDirectory
     Write-Host "Coverage compiler $($clangToolchain.compilerVersion); i386 runtime $($clangToolchain.runtimeSha256)"
 }
-$diagnosticFolder = if ($engineeringMode) { $engineeringMode } else { $sanitizerFolder }
+$diagnosticFolder = if ($engineeringMode) { $engineeringMode } elseif ($sanitizerFolder -and $Platform -eq 'x64') { "$sanitizerFolder/x64" } else { $sanitizerFolder }
 $outputFolder = if ($diagnosticFolder) { "out/$diagnosticFolder" } elseif ($Platform -eq 'x64') { 'out/x64' } else { 'out' }
 $commonOutput = Join-Path $repoRoot "$outputFolder/$Configuration"
 $provenanceDirectory = Join-Path $repoRoot "$outputFolder/build-provenance"
@@ -281,7 +281,7 @@ if ($EnableCoverage) {
     $coverageTypeLibraries = Join-Path $repoRoot 'build/coverage/generated/type-libraries'
     & (Join-Path $PSScriptRoot 'prepare-ubsan-type-libraries.ps1') -OutputDirectory $coverageTypeLibraries
 } elseif ($clangToolchain) {
-    & (Join-Path $PSScriptRoot 'prepare-ubsan-type-libraries.ps1')
+    & (Join-Path $PSScriptRoot 'prepare-ubsan-type-libraries.ps1') -Platform $Platform
 }
 if ($EnableTracy) {
     $tracy = & (Join-Path $repoRoot 'tools/quality/build-tracy-client.ps1')
@@ -430,7 +430,7 @@ else {
 Write-Host "Подготовка generated Hunspell project/header..."
 & (Join-Path $repoRoot "tools\build\build-hunspell.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset -Platform $Platform -PrepareOnly
 if ($clangToolchain) {
-    & (Join-Path $repoRoot 'tools\build\build-hunspell.ps1') -Configuration $Configuration -PlatformToolset $PlatformToolset -ForLld
+    & (Join-Path $repoRoot 'tools\build\build-hunspell.ps1') -Configuration $Configuration -PlatformToolset $PlatformToolset -Platform $Platform -ForLld
     if ($LASTEXITCODE) { throw 'The Clang diagnostic no-LTCG Hunspell dependency build failed.' }
 }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -707,11 +707,11 @@ Assert-TrackedEditorRuntimeDllSnapshot -RepositoryRoot $repoRoot -Snapshot $trac
     -PlatformToolset $PlatformToolset -ProvenanceDirectory $provenanceDirectory -Platform $Platform -Sanitizer $Sanitizer @compilerProvenanceArguments
 
 if ($Sanitizer -eq 'Address') {
-    & (Join-Path $PSScriptRoot 'complete-sanitizer-build.ps1') -OutputDirectory $commonOutput
+    & (Join-Path $PSScriptRoot 'complete-sanitizer-build.ps1') -Platform $Platform -OutputDirectory $commonOutput
 }
 
 if ($Sanitizer -eq 'Undefined') {
-    & (Join-Path $PSScriptRoot 'complete-sanitizer-build.ps1') -Sanitizer Undefined -OutputDirectory $commonOutput -LlvmRoot $(Split-Path (Split-Path $ubsanToolchain.compilerPath))
+    & (Join-Path $PSScriptRoot 'complete-sanitizer-build.ps1') -Platform $Platform -Sanitizer Undefined -OutputDirectory $commonOutput -LlvmRoot $(Split-Path (Split-Path $ubsanToolchain.compilerPath))
 }
 
 if ($engineeringMode) {

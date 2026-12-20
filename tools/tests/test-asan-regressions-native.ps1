@@ -1,13 +1,16 @@
-﻿[CmdletBinding()]
-param([ValidateSet('None','Address')][string]$Sanitizer='None')
+[CmdletBinding()]
+param([ValidateSet('None','Address')][string]$Sanitizer='None', [ValidateSet('Win32','x64')][string]$Platform='Win32')
 $ErrorActionPreference='Stop'
+$targetArch=if($Platform -eq 'x64') {'x64'} else {'x86'}
+$runtimeArch=if($Platform -eq 'x64') {'x86_64'} else {'i386'}
+$platformDirectory=if($Platform -eq 'x64') {'x64/'} else {''}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $targetArch -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
 $relative=if($Sanitizer -eq 'Address') { 'out/tests/asan/regressions-' } else { 'out/tests/memory-regressions/' }
 $out=Join-Path $root ($relative+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $out | Out-Null
 $flags=@('/nologo','/W4','/WX','/external:env:INCLUDE','/external:W0','/EHsc','/MT','/O2','/GL','/Zi','/std:c++17','/utf-8','/Zc:wchar_t-','/DUNICODE','/D_UNICODE','/DWINVER=0x0601','/D_WIN32_WINNT=0x0601')
-if($Sanitizer -eq 'Address') { $flags+=@('/fsanitize=address','/D_DISABLE_VECTOR_ANNOTATION','/D_DISABLE_STRING_ANNOTATION'); Copy-Item (Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/clang_rt.asan_dynamic-i386.dll') -Destination $out }
+if($Sanitizer -eq 'Address') { $flags+=@('/fsanitize=address','/D_DISABLE_VECTOR_ANNOTATION','/D_DISABLE_STRING_ANNOTATION'); Copy-Item (Join-Path $env:VCToolsInstallDir "bin/HostX64/$targetArch/clang_rt.asan_dynamic-$runtimeArch.dll") -Destination $out }
 $savedDump=$env:ASAN_SAVE_DUMPS; $savedOptions=$env:ASAN_OPTIONS
 $results=@(); $status='FAIL'
 try {

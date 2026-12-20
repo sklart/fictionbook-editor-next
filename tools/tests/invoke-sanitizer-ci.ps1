@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Address','Undefined')][string]$Sanitizer,
+    [ValidateSet('Win32','x64')][string]$Platform='Win32',
     [switch]$Focused,
     [switch]$AllowUserComRegistration
 )
@@ -12,7 +13,7 @@ $ids = @(
     'release.fbe-editor-view-lifecycle-runtime', 'release.fbe-table-attributes-runtime',
     'release.issue64-runtime'
 )
-$arguments = @{ Sanitizer = $Sanitizer; Contour = if ($Focused) { 'Fast' } else { 'Full' } }
+$arguments = @{ Sanitizer = $Sanitizer; Platform = $Platform; Contour = if ($Focused) { 'Fast' } else { 'Full' } }
 if ($Focused) { $arguments.Id = $ids }
 if ($AllowUserComRegistration) { $arguments.AllowUserComRegistration = $true }
 $watch = [Diagnostics.Stopwatch]::StartNew()

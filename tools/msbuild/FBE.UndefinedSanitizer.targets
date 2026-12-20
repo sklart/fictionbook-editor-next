@@ -11,7 +11,7 @@
     <EnableUpx>false</EnableUpx>
     <LinkIncremental>false</LinkIncremental>
     <WholeProgramOptimization>false</WholeProgramOptimization>
-    <FbeClangTypeLibraries Condition="'$(FbeClangTypeLibraries)' == ''">$(FbeRepoRoot)\build\ubsan\generated\type-libraries</FbeClangTypeLibraries>
+    <FbeClangTypeLibraries Condition="'$(FbeClangTypeLibraries)' == ''">$(FbeRepoRoot)\build\ubsan\generated\$(FbeSanitizerPlatformDirectory)type-libraries</FbeClangTypeLibraries>
     <!-- clang-cl does not provide MSVC /MP scheduling. Keep per-file failure
          tracking and bounded parallelism within this diagnostic mode only. -->
     <UseMultiToolTask>true</UseMultiToolTask>
@@ -38,12 +38,12 @@
       <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ProgramDatabaseFile>$(OutDir)$(TargetName).pdb</ProgramDatabaseFile>
-      <AdditionalLibraryDirectories>$(FbeLlvmRuntimeDirectory);$(FbeRepoRoot)\build\ubsan\dependencies\hunspell\lib\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(FbeLlvmRuntimeDirectory);$(FbeRepoRoot)\build\ubsan\dependencies\hunspell\lib\$(FbeSanitizerPlatformDirectory)$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
   <Target Name="ValidateFbeUndefinedSanitizer" BeforeTargets="PrepareForBuild" Condition="'$(FbeSanitizer)' == 'Undefined'">
-    <Error Condition="'$(Configuration)|$(Platform)|$(PlatformToolset)' != 'Release|Win32|v143'" Text="Undefined sanitizer requires Release Win32 and the v143 SDK/CRT environment." />
-    <Error Condition="!Exists('$(FbeClangCl)') or !Exists('$(FbeLldLink)') or !Exists('$(FbeLlvmRuntimeDirectory)\clang_rt.ubsan_standalone-i386.lib')" Text="Native clang-cl, lld-link and i386 UBSan runtime required; no MSVC fallback." />
+    <Error Condition="'$(Configuration)' != 'Release' or ('$(Platform)' != 'Win32' and '$(Platform)' != 'x64') or '$(PlatformToolset)' != 'v143'" Text="Undefined sanitizer requires Release Win32/x64 and the v143 SDK/CRT environment." />
+    <Error Condition="!Exists('$(FbeClangCl)') or !Exists('$(FbeLldLink)') or !Exists('$(FbeLlvmRuntimeDirectory)\clang_rt.ubsan_standalone-$(FbeSanitizerRuntimeArch).lib')" Text="Native clang-cl, lld-link and target UBSan runtime required; no MSVC fallback." />
     <Error Condition="'$(FbeLanguageStandard)' != 'stdcpp17'" Text="Undefined sanitizer retains C++17." />
   </Target>
 </Project>

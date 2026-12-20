@@ -27,7 +27,7 @@ foreach ($id in $ids) {
 }
 foreach ($sanitizer in @('asan','ubsan')) {
     $text = Get-Content -Raw -LiteralPath (Join-Path $root ".github/workflows/$sanitizer.yml")
-    foreach ($part in @('workflow_call:', 'inputs.full_validation', 'inputs.diagnostic_cases', '-Focused', 'write-sanitizer-ci-summary.ps1')) {
+    foreach ($part in @('workflow_call:', 'platform: [Win32, x64]', '-Platform '+('$'+'{{ matrix.platform }}'), 'inputs.full_validation', 'inputs.diagnostic_cases', '-Focused', 'write-sanitizer-ci-summary.ps1')) {
         if (-not $text.Contains($part)) { throw "$sanitizer is missing $part" }
     }
     if ($text -notmatch '(?s)name: Run (?:sanitizer|UBSan) FULL.*?invoke-sanitizer-ci\.ps1 -Sanitizer (?:Address|Undefined) -AllowUserComRegistration') { throw "$sanitizer FULL must explicitly opt into COM registration on its hosted runner." }

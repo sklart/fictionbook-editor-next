@@ -2,6 +2,7 @@
 param(
     [ValidateSet('Address','Undefined')][string]$Sanitizer='Address',
     [ValidateSet('Fast','Full')][string]$Contour='Fast',
+    [ValidateSet('Win32','x64')][string]$Platform='Win32',
     [string]$OutputDirectory,
     [string[]]$Id=@(),
     [string]$AdditionalCases,
@@ -15,7 +16,9 @@ $ErrorActionPreference='Stop'
 if([Environment]::OSVersion.Version.Major -lt 10) { throw 'AddressSanitizer diagnostics require Windows 10/11.' }
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $folder=if($Sanitizer -eq 'Address') {'asan'} else {'ubsan'}
-if(-not $OutputDirectory) { $OutputDirectory=Join-Path $root "out/$folder/Release" }
+$targetArch=if($Platform -eq 'x64') {'x64'} else {'x86'}
+$platformDirectory=if($Platform -eq 'x64') {'x64/'} else {''}
+if(-not $OutputDirectory) { $OutputDirectory=Join-Path $root ("out/$folder/{0}Release" -f $platformDirectory) }
 $OutputDirectory=(Resolve-Path -LiteralPath $OutputDirectory).Path
 . (Join-Path $PSScriptRoot 'SanitizerCatalog.ps1')
 $catalog=(& (Join-Path $PSScriptRoot 'get-release-test-catalog.ps1') -AsJson -Validate) | ConvertFrom-Json
@@ -29,23 +32,26 @@ if($Id.Count) {
     $selected=@($selected | Where-Object id -in $Id)
 }
 if($List) { $selected | Select-Object id,@{n='sanitizer';e={$_.sanitizer}}; return }
-. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $targetArch -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
 if(-not $selected.Count -and -not $AdditionalCases) { throw 'Sanitizer contour is empty.' }
 $manifest=Get-Content -Raw (Join-Path $OutputDirectory 'fbe-sanitizer.json') | ConvertFrom-Json
-if($manifest.sanitizer -ne $Sanitizer -or $manifest.publishable) { throw 'Expected the selected diagnostic sanitizer output.' }
+if($manifest.sanitizer -ne $Sanitizer -or $manifest.platform -ne $Platform -or $manifest.publishable) { throw 'Expected the selected diagnostic sanitizer output.' }
 $head=(& git -C $root rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot determine source SHA for sanitizer run.' }
 Assert-FbeSanitizerProvenance -Head $head -BuildCommit $manifest.gitCommit
 & git -C $root -c diff.ignoreSubmodules=all diff --quiet HEAD --
 if ($LASTEXITCODE -ne 0) { throw 'Sanitizer source worktree has tracked changes; use a clean checkout.' }
 if($Sanitizer -eq 'Undefined' -and $manifest.vendorExceptionPolicy.sha256 -ne (Get-FileHash -LiteralPath (Join-Path $root 'tools/msbuild/ubsan.ignorelist')).Hash) { throw 'UBSan binaries were built with another vendor exception policy.' }
+. (Join-Path $root 'tools/build/PeBinaryMetrics.ps1')
+$expectedMachine=if($Platform -eq 'x64') {'0x8664'} else {'0x014c'}
 foreach($module in $manifest.modules) {
+    if ((Get-FbePeMetrics -Path (Join-Path $OutputDirectory $module.path)).machine -ne $expectedMachine) { throw 'Diagnostic module PE architecture mismatch.' }
     if((Get-FileHash (Join-Path $OutputDirectory $module.path)).Hash -ne $module.sha256) { throw "Stale sanitizer module: $($module.path)" }
 }
 . (Join-Path $PSScriptRoot 'SanitizerHarness.ps1')
 $run=Join-Path $root ("out/tests/$folder/"+[DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $run | Out-Null
-$summary=[ordered]@{schemaVersion=1;commit=$head;sanitizer=$Sanitizer;contour=$Contour;selectionComplete=($Id.Count -eq 0);status='RUNNING';outputDirectory=$OutputDirectory;modules=$manifest.modules;uninstrumented=$manifest.uninstrumented;selfTest='NOT RUN';results=@();excluded=@($catalog.tests | Where-Object {-not $_.sanitizer.eligible} | ForEach-Object { @{id=$_.id;reason=$_.sanitizer.reason} })}
+$summary=[ordered]@{schemaVersion=1;commit=$head;sanitizer=$Sanitizer;platform=$Platform;contour=$Contour;selectionComplete=($Id.Count -eq 0);status='RUNNING';outputDirectory=$OutputDirectory;modules=$manifest.modules;uninstrumented=$manifest.uninstrumented;selfTest='NOT RUN';results=@();excluded=@($catalog.tests | Where-Object {-not $_.sanitizer.eligible} | ForEach-Object { @{id=$_.id;reason=$_.sanitizer.reason} })}
 $summaryPath=Join-Path $run 'summary.json'
 $summary | ConvertTo-Json -Depth 12 | Set-Content $summaryPath -Encoding utf8
 $savedPath=$env:PATH; $savedCL=$env:_CL_; $savedSymbolizer=$env:ASAN_SYMBOLIZER_PATH; $savedUbsanSymbolizer=$env:UBSAN_SYMBOLIZER_PATH
@@ -55,7 +61,7 @@ try {
     else { $env:UBSAN_SYMBOLIZER_PATH=Join-Path $OutputDirectory 'llvm-symbolizer.exe' }
     if(-not $SkipInfrastructureSelfTest) {
         $selfTest=if($Sanitizer -eq 'Address') {'test-asan-infrastructure.ps1'} else {'test-ubsan-infrastructure.ps1'}
-        $selfTestArguments=@{}
+        $selfTestArguments=@{Platform=$Platform}
         if($Sanitizer -eq 'Undefined') { $selfTestArguments.LlvmRoot=Split-Path (Split-Path $manifest.toolchain.compilerPath) }
         & (Join-Path $PSScriptRoot $selfTest) @selfTestArguments *> (Join-Path $run 'self-test.log')
         if(-not $? -or $LASTEXITCODE -ne 0) { throw 'Sanitizer infrastructure self-test failed.' }
@@ -87,9 +93,9 @@ try {
         } else {
             # clang-cl appends _CL_ after /link; pass sanitizer switches explicitly.
             $env:_CL_=$savedCL
-            $helperOptions=@(('-fsanitize-ignorelist='+(Join-Path $root 'tools/msbuild/ubsan.ignorelist')),'-fuse-ld=lld','-fsanitize=undefined','-fno-sanitize-recover=undefined','/clang:-fno-omit-frame-pointer','/clang:-fno-sanitize-merge','/Zi','/DFBE_CLANG_TYPELIBS',('/I'+(Join-Path $root 'build/ubsan/generated/type-libraries')),('/Fd'+(Join-Path $directory 'harness.pdb')))
+            $helperOptions=@(('-fsanitize-ignorelist='+(Join-Path $root 'tools/msbuild/ubsan.ignorelist')),'-fuse-ld=lld','-fsanitize=undefined','-fno-sanitize-recover=undefined','/clang:-fno-omit-frame-pointer','/clang:-fno-sanitize-merge','/Zi','/DFBE_CLANG_TYPELIBS',('/I'+(Join-Path $root ("build/ubsan/generated/{0}type-libraries" -f $platformDirectory))),('/Fd'+(Join-Path $directory 'harness.pdb')))
         }
-        @{command=$case.command;outputDirectory=$OutputDirectory;sanitizer=$Sanitizer;clangClPath=$(if($Sanitizer -eq 'Undefined'){$manifest.toolchain.compilerPath}else{$null});helperOptions=$helperOptions} | ConvertTo-Json | Set-Content $caseFile -Encoding utf8
+        @{command=$case.command;outputDirectory=$OutputDirectory;sanitizer=$Sanitizer;platform=$Platform;clangClPath=$(if($Sanitizer -eq 'Undefined'){$manifest.toolchain.compilerPath}else{$null});helperOptions=$helperOptions} | ConvertTo-Json | Set-Content $caseFile -Encoding utf8
         Write-Host "$Sanitizer $Contour $($case.name)"
         $result=Invoke-SanitizerCase -Sanitizer $Sanitizer -Name $case.name -Worker (Join-Path $PSScriptRoot 'SanitizerWorker.ps1') -WorkerArguments @('-CaseFile',$caseFile) -Directory $directory -Executable (Join-Path $OutputDirectory 'FBE.exe') -TimeoutSeconds $CaseTimeoutSeconds -ExpectedChildExitCodes $case.expectedChildExitCodes
         $summary.results+=@($result)
