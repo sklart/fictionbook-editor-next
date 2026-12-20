@@ -18,6 +18,25 @@ if ($Case -ge 0) {
 }
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+. (Join-Path $PSScriptRoot 'SecurityReport.ps1')
+$identityCases = @(
+    @{ Path='third_party/lunasvg'; Version='3.5.0'; Revision='83c58df8103dc7dca423dfd824992af94d49bed6' }
+    @{ Path='third_party/lunasvg/plutovg'; Version='1.3.3'; Revision='bbd91f0d06a71491691b36330f29dffa4af87ccf' }
+    @{ Path='tools/upx'; Version='5.3.1'; Revision='19d7042e774bf70860c266a5770dc2f9b6729dac' }
+)
+foreach ($identity in $identityCases) {
+    $actual = Get-FbeVendoredGitIdentity -Root $root -Path $identity.Path -Version $identity.Version
+    if ($actual.revision -cne $identity.Revision) { throw "Verified vendor identity missing for $($identity.Path)." }
+    if (Get-FbeVendoredGitIdentity -Root $root -Path $identity.Path -Version '0.0.0') { throw 'Unknown version must remain unrecognized.' }
+}
+if (Get-FbeVendoredGitIdentity -Root $root -Path 'third_party/scintilla' -Version '5.7.0') { throw 'Unknown identity must remain unrecognized.' }
+$marker = Join-Path $root "tools/upx/fbe-identity-untracked-$([guid]::NewGuid()).txt"
+try {
+    Set-Content -LiteralPath $marker -Value 'untracked regression fixture' -Encoding utf8
+    if (Get-FbeVendoredGitIdentity -Root $root -Path 'tools/upx' -Version '5.3.1') { throw 'Changed vendor checkout must remain unrecognized.' }
+} finally { Remove-Item -LiteralPath $marker -Force }
+Write-Host 'Vendored OSV identity contract PASS.'
+
 $env:GITHUB_STEP_SUMMARY = $null
 $scratch = (New-Item -ItemType Directory -Force (Join-Path $root "out/tests/security-report/$([guid]::NewGuid())")).FullName
 $wrapper = Join-Path $scratch 'step.ps1'
