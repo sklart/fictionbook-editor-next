@@ -23,6 +23,16 @@ if ($unmonitoredDirectories.Count -ne 1 -or $unmonitoredDirectories[0] -ne 'uac'
     throw "Unexpected unmonitored third_party directories: $($unmonitoredDirectories -join ', ')"
 }
 
+$reviewedCommit = 'd33cbecc148d3affcdf403211fddc2cc5d442379'
+$reviewedRemote = @{ Commit='6c4a29b00211eb0430fa0e5e890f1ce5c80f409f'; Tag='v2.5.4' }
+if (!(Get-ReviewedDependencyPin -Name openjpeg -LocalCommit $reviewedCommit -Remote $reviewedRemote)) { throw 'Expected reviewed pin.' }
+if (Get-ReviewedDependencyPin -Name openjpeg -LocalCommit ('0' * 40) -Remote $reviewedRemote) { throw 'Changed local SHA must reopen review.' }
+$reviewedRemote.Commit = '0' * 40
+if (Get-ReviewedDependencyPin -Name openjpeg -LocalCommit $reviewedCommit -Remote $reviewedRemote) { throw 'Changed upstream SHA must reopen review.' }
+$reviewedRemote.Commit = '6c4a29b00211eb0430fa0e5e890f1ce5c80f409f'
+$reviewedRemote.Tag = 'v2.5.5'
+if (Get-ReviewedDependencyPin -Name openjpeg -LocalCommit $reviewedCommit -Remote $reviewedRemote) { throw 'New upstream tag must reopen review.' }
+
 $pin = Get-DependencyEntry -Name 'fluent-pin'
 $pinFiles = @(foreach ($name in $pin.AssetFiles) {
     [pscustomobject]@{ name=$name; sha=(Get-GitBlobSha1 -Bytes ([IO.File]::ReadAllBytes((Join-Path $pin.LocalPath $name)))) }
@@ -122,6 +132,7 @@ function Get-DependencyUpdateInfo($Dependency) {
     $versionLink = '[5.6.0](https://github.com/ScintillaOrg/lexilla/releases)'
     foreach ($case in @(
         @{ Items='UpToDate,NotInstalled'; Mode='-FailOnUpdate'; Exit=0; Notices=0; Heading=$successHeading; Expected='Optional/not installed: NotInstalled' },
+        @{ Items='UpdateBlocked,ReviewedPin'; Mode='-FailOnUpdate'; Exit=0; Notices=0; Heading='## Third-party updates blocked'; Expected=@('Blocked: **1**','Reviewed pins: **1**') },
         @{ Items='UpdateAvailable'; Mode='-FailOnUpdate'; Exit=2; Notices=1; Heading=$updatesHeading; Expected=$versionLink },
         @{ Items='NeedsReview'; Mode='-FailOnUpdate'; Exit=2; Notices=1; Heading=$reviewHeading; Expected='### Manual review required: **1**' },
         @{ Items='Error'; Mode='-FailOnUpdate'; Exit=1; Notices=0; Heading=$errorHeading; Expected='Synthetic network error &#124; timed out' },

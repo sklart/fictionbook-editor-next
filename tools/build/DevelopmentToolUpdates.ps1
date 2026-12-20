@@ -47,13 +47,24 @@ function ConvertTo-StableDevelopmentVersion {
     }
 }
 
+function Get-WindowsReleaseAssetArchitecture {
+    param([string]$Name)
+
+    if ($Name -notmatch '(?i)windows|(?:^|[-_.])win(?:32|64)?(?:[-_.]|$)|x64-setup|w64' -or
+        $Name -notmatch '(?i)\.(exe|msi|zip|7z|tar\.(gz|xz|zst))$') { return }
+    if ($Name -match '(?i)(?:^|[-_.])(?:arm64|aarch64)(?:[-_.]|$)') { return 'ARM64' }
+    if ($Name -match '(?i)(?:^|[-_.])(?:x86_64|amd64|x64|win64)(?:[-_.]|$)') { return 'x64' }
+    if ($Name -match '(?i)(?:^|[-_.])(?:x86|i[3-6]86|win32)(?:[-_.]|$)') { return 'x86' }
+    return 'Unknown'
+}
+
 function Get-DevelopmentToolUpdateInfo {
     param($Entry, [hashtable]$Cache)
     $result = [ordered]@{
         Name = $Entry.Name; DisplayName = $Entry.DisplayName; Kind = $Entry.Kind
         Repository = $Entry.Repository; LocalVersion = $Entry.LocalVersion
         RemoteVersion = $null; RemoteTag = $null; RemoteSource = $null; ReleaseUrl = $null
-        Status = 'NeedsReview'; CompatibilityStatus = $null; Compatibility = $null; WindowsAssets = @(); Error = $null
+        Status = 'NeedsReview'; CompatibilityStatus = $null; Compatibility = $null; WindowsAssets = @(); WindowsArchitectures = @(); Error = $null
     }
     try {
         if (!(ConvertTo-StableDevelopmentVersion $Entry.LocalVersion)) { throw "Invalid pinned version for $($Entry.Name)." }
@@ -66,7 +77,7 @@ function Get-DevelopmentToolUpdateInfo {
                     $version = ConvertTo-StableDevelopmentVersion $release.tag_name
                     if ($version) {
                         @{ Version = $version; Tag = $release.tag_name; Url = $release.html_url
-                           WindowsAssets = @($release.assets.name | Where-Object { $_ -match '(?i)windows|win(?:32|64)|x64-setup|w64' }) }
+                           WindowsAssets = @($release.assets.name | Where-Object { Get-WindowsReleaseAssetArchitecture $_ }) }
                     }
                 }
             }
@@ -106,7 +117,10 @@ function Get-DevelopmentToolUpdateInfo {
             $local = [version](($Entry.LocalVersion + '.0.0.0').Split('.')[0..3] -join '.')
             $remote = [version](($latest.Version + '.0.0.0').Split('.')[0..3] -join '.')
             $result.Status = if ($local -lt $remote) { 'UpdateAvailable' } elseif ($local -gt $remote) { 'LocalNewer' } else { 'UpToDate' }
-            if ($Entry.Provider -eq 'github') { $result.WindowsAssets = $latest.WindowsAssets }
+            if ($Entry.Provider -eq 'github') {
+                $result.WindowsAssets = $latest.WindowsAssets
+                $result.WindowsArchitectures = @($latest.WindowsAssets | ForEach-Object { Get-WindowsReleaseAssetArchitecture $_ } | Sort-Object -Unique)
+            }
             if ($result.Status -eq 'UpdateAvailable') {
                 $result.CompatibilityStatus = 'CompatibilityNotVerified'
                 $result.Compatibility = "compatibility not verified. Check $($Entry.Compatibility)."
@@ -115,11 +129,16 @@ function Get-DevelopmentToolUpdateInfo {
                     $result.Compatibility += " Windows assets in release metadata: $assets."
                 }
                 if ($Entry.Name -eq 'llvm-runtime' -and $Entry.LocalVersion -eq '21.1.8' -and $latest.Version -eq '23.1.7') {
+                    $result.Status = 'UpdateBlocked'
                     $result.CompatibilityStatus = 'UpdateBlocked'
                     $result.Compatibility = 'The verified Windows x64 archive and MSI lack i386 UBSan and profile libraries. Recheck when matching i386 compiler-rt can be built reproducibly or a new release supplies it.'
+                } elseif ($Entry.Name -in 'llvm-static','llvm-runtime','osv-scanner' -and 'x64' -notin $result.WindowsArchitectures) {
+                    $result.Status = 'UpdateBlocked'
+                    $result.CompatibilityStatus = 'UpdateBlocked'
+                    $result.Compatibility = "No confirmed official Windows x64 package. Published Windows architectures: $($result.WindowsArchitectures -join ', '). Recheck release assets on every run."
                 }
             }
-        } else { $result.Compatibility = 'No stable published release could be determined.' }
+        } else { throw 'No stable published release could be determined.' }
     } catch { $result.Status = 'Error'; $result.Error = $_.Exception.Message }
     [pscustomobject]$result
 }

@@ -77,19 +77,23 @@ function Write-ThirdPartyUpdateSummary {
 
     $updates = $ByStatus['UpdateAvailable']
     $reviews = $ByStatus['NeedsReview']
+    $blocked = $ByStatus['UpdateBlocked']
+    $reviewed = $ByStatus['ReviewedPin']
     $errors = $ByStatus['Error']
     $notInstalled = $ByStatus['NotInstalled']
     $current = $ByStatus['UpToDate'].Count
     $localNewer = $ByStatus['LocalNewer'].Count
-    $total = $updates.Count + $reviews.Count + $errors.Count + $notInstalled.Count + $current + $localNewer
+    $total = $updates.Count + $reviews.Count + $blocked.Count + $reviewed.Count + $errors.Count + $notInstalled.Count + $current + $localNewer
 
     $summary = @(
         if ($errors.Count) { '## {0} Third-party update check failed' -f [char]0x274C }
         elseif ($updates.Count) { '## {0}{1} Third-party updates available' -f [char]0x26A0,[char]0xFE0F }
         elseif ($reviews.Count) { '## {0}{1} Manual review required' -f [char]0x26A0,[char]0xFE0F }
+        elseif ($blocked.Count) { '## Third-party updates blocked' }
+        elseif ($reviewed.Count) { '## Third-party pins reviewed' }
         else { '## {0} All dependencies are up to date' -f [char]0x2705 }
         ''
-        "Processed: **$total** | Up to date: **$current** | Local newer: **$localNewer** | Optional/not installed: **$($notInstalled.Count)**"
+        "Processed: **$total** | Up to date: **$current** | Local newer: **$localNewer** | Blocked: **$($blocked.Count)** | Reviewed pins: **$($reviewed.Count)** | Optional/not installed: **$($notInstalled.Count)**"
         ''
         $items = @($ByStatus.Values | ForEach-Object { $_ } | Sort-Object DisplayName)
         foreach ($section in @(
@@ -111,7 +115,7 @@ function Write-ThirdPartyUpdateSummary {
                 $versionPage = if ($item.ReleaseUrl -match '^https://[^\s()]+$') { $item.ReleaseUrl } else { $page }
                 if ($item.RemoteVersion -and $versionPage) { $latest = "[$latest]($versionPage)" }
                 $source = if ($page) { "[Upstream]($page)" } else { '-' }
-                $status = if ($item.CompatibilityStatus) { "$($item.Status) / $($item.CompatibilityStatus)" } else { $item.Status }
+                $status = if ($item.CompatibilityStatus -and $item.CompatibilityStatus -ne $item.Status) { "$($item.Status) / $($item.CompatibilityStatus)" } else { $item.Status }
                 '| {0} | {1} | {2} | {3} | {4} | {5} |' -f $name,$local,$latest,$status,$source,(ConvertTo-ThirdPartySummaryCell $item.Compatibility)
             }
             ''

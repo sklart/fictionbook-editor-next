@@ -27,7 +27,7 @@ try {
 
     foreach ($relativePath in @('FBE.exe', 'FBV.exe', 'Plugins\ImportEPUB.dll', 'Plugins\ImportFB3.dll', 'Plugins\ExportFB3.dll',
         'FBEConvertCLI.exe', 'FB3Schemas\fb3_body.xsd', 'FB3Schemas\license.txt', 'LICENSE', 'genres.librusec.txt',
-        'Resources\Words.xml', 'Resources\easter_egg.dll', 'THIRD-PARTY-LICENSES\PCRE2.txt', 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt',
+        'Resources\Words.xml', 'Resources\easter_egg.dll', 'THIRD-PARTY-LICENSES\PCRE2.txt', 'THIRD-PARTY-LICENSES\PCRE2-SLJIT.txt', 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt',
         'Utilities\Save Sections As Separate Documents\SaveSectionsAsSeparateDocuments.hta')) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relativePath) -PathType Leaf)) {
             throw "Layout-driven Core stage omitted: $relativePath"

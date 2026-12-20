@@ -1,0 +1,9 @@
+[
+  {
+    "name": "openjpeg",
+    "localCommit": "d33cbecc148d3affcdf403211fddc2cc5d442379",
+    "remoteCommit": "6c4a29b00211eb0430fa0e5e890f1ce5c80f409f",
+    "remoteTag": "v2.5.4",
+    "reason": "Retain the upstream pin containing fix 91d08b11a727 for OSV-2025-219; v2.5.4 predates this fix."
+  }
+]

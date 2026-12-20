@@ -36,9 +36,9 @@ GitHub Actions также включает тесты редактора. `Full`
 | --- | --- | --- |
 | Clang-Tidy 23.1.7 | `tools/quality/toolchain.json` | `out/tests/static-analysis/clang-tidy` |
 | Cppcheck 2.23.0 | `tools/quality/toolchain.json` | `out/tests/static-analysis/cppcheck` |
-| OSV-Scanner 2.7.1 | `tools/quality/toolchain.json` | `out/tests/third-party-security` |
+| OSV-Scanner 2.8.0 | `tools/quality/toolchain.json` | `out/tests/third-party-security` |
 | clang-cl, llvm-profdata, llvm-cov и i386 compiler-rt 21.1.8 | `tools/build/prepare-ubsan-llvm.ps1` | `out/coverage/results/<id>`, Win32-проба в `out/coverage/probe` |
-| Tracy 0.15.0 | `tools/quality/toolchain.json` | `out/tracy/results/<id>` |
+| Tracy 0.15.1 | `tools/quality/toolchain.json` | `out/tracy/results/<id>` |
 
 Для нового выпуска инструмента сверяйте версию, хеш и лицензии с
 официальным источником. Перепроверьте связанный контур и сравните старый и
@@ -128,9 +128,14 @@ runtime покрытия x64. Для Win32-покрытия использует
 | `eslint` | [package-lock.json](../package-lock.json) | Проверить используемую версию Node.js, конфигурацию и штатный запуск линтера. |
 
 Два комплекта LLVM обновляются независимо. Для каждого сохраняются его
-конфигурация и доказательства совместимости. Мониторинг использует только
-метаданные официальных выпусков. `UpdateAvailable` открывает работу по
-оценке обновления. Он не меняет версии или baseline.
+конфигурация и доказательства совместимости. Мониторинг использует метаданные официальных выпусков. `UpdateAvailable`
+открывает проверку совместимости. `UpdateBlocked` фиксирует конкретное препятствие,
+например отсутствие Windows x64-пакета, и проверяется при каждом запуске.
+`ReviewedPin` фиксирует сочетание полного локального SHA, upstream SHA и тега
+в `tools/build/reviewed-dependency-pins.json`. Смена любого из них возобновляет
+ручную проверку. `NeedsReview` и `UpdateAvailable` возвращают 2 при
+`-FailOnUpdate`, ошибки проверки возвращают 1. Блокировки и проверенные pin
+видны в Summary и JSON без повторной аннотации CI. Сканирование OSV независимо.
 [Команды и отчёты](reference/build-tooling.md).
 
 Мониторинг PVS-Studio сравнивает номер выпуска. Официальный `version.xml`

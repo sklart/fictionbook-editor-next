@@ -36,6 +36,7 @@
       { "sourceRoot": "repository", "source": "THIRD-PARTY-LICENSES", "destination": "THIRD-PARTY-LICENSES", "recursive": true, "kind": "maintainedResource", "required": true },
       { "sourceRoot": "thirdParty", "source": "scintilla/License.txt", "destination": "THIRD-PARTY-LICENSES/Scintilla-Lexilla.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "pcre2/LICENCE.md", "destination": "THIRD-PARTY-LICENSES/PCRE2.txt", "kind": "thirdPartyLicense", "required": true },
+      { "sourceRoot": "thirdParty", "source": "pcre2/deps/sljit/LICENSE", "destination": "THIRD-PARTY-LICENSES/PCRE2-SLJIT.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "hunspell/license.hunspell", "destination": "THIRD-PARTY-LICENSES/Hunspell.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "hunspell/license.myspell", "destination": "THIRD-PARTY-LICENSES/Hunspell-MySpell.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "libwebp/COPYING", "destination": "THIRD-PARTY-LICENSES/libwebp.txt", "kind": "thirdPartyLicense", "required": true },
