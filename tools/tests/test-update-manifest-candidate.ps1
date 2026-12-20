@@ -61,4 +61,27 @@ Assert-ValidatorRejects 'portable-hash' { param($xml) $xml.FBE.Artifacts.Portabl
 if (-not (Test-FbeLegacy308MigrationRequired '3.0.8-rc.2') -or -not (Test-FbeLegacy308MigrationRequired '3.0.8') -or (Test-FbeLegacy308MigrationRequired '3.0.9') -or (Test-FbeLegacy308MigrationRequired '3.1.0-rc.1')) {
     throw 'Legacy migration policy must be limited to the 3.0.8 release line.'
 }
+foreach ($suffix in 'setup.exe', 'portable.zip') {
+    $name = "FictionBookEditorNext-$prereleaseAssetVersion-x64-$suffix"
+    Set-Content -LiteralPath (Join-Path $fixture $name) -Value $name -NoNewline
+}
+$prereleaseWithBoth = Join-Path $fixture 'update-both.xml'
+& (Join-Path $root 'tools\build\new-update-manifest-candidate.ps1') -ArtifactsRoot $fixture -OutputPath $prereleaseWithBoth -ReleaseTag "v$version-rc.2" -IncludeX64
+& (Join-Path $root 'tools\build\validate-update-manifest.ps1') -ManifestPath $prereleaseWithBoth -ExpectedReleaseTag "v$version-rc.2" -Feed PrereleaseFeed -RequireX64
+[xml]$dual = Get-Content -Raw -LiteralPath $prereleaseWithBoth
+if ($dual.FBE.Artifacts.SetupUrl -cne $manifest.FBE.Artifacts.SetupUrl) { throw 'X64 metadata changed the Win32 URL.' }
+foreach ($kind in 'Setup','Portable') {
+    $node = $dual.FBE.Artifacts.X64
+    $url = [uri]$node.($kind + 'Url')
+    $actual = (Get-FileHash -LiteralPath (Join-Path $fixture $url.Segments[-1])).Hash
+    if ($actual -cne $node.($kind + 'SHA256')) { throw "Incorrect X64 $kind SHA256." }
+}
+$candidate = $prereleaseWithBoth
+Assert-ValidatorRejects 'x64-wrong-machine-url' { param($xml) $xml.FBE.Artifacts.X64.SetupUrl = $xml.FBE.Artifacts.SetupUrl }
+Assert-ValidatorRejects 'x64-wrong-hash' { param($xml) $xml.FBE.Artifacts.X64.PortableSHA256 = 'invalid' }
+Assert-ValidatorRejects 'x64-duplicate' {
+    param($xml)
+    $node = $xml.FBE.Artifacts.X64
+    $null = $node.AppendChild($node.SelectSingleNode('PortableUrl').CloneNode($true))
+}
 Write-Host 'Update manifest candidate behavior passed.'

@@ -135,7 +135,7 @@ public:
                 (create == ActionCaption() ? 16U : 0U) |
                 (cancel == FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.cancel", L"Cancel") ? 32U : 0U);
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteCopyFontDetail", reinterpret_cast<HANDLE>(detail));
-            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteCopyDialogAudit", reinterpret_cast<HANDLE>(typography ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteCopyDialogAudit", LongToHandle(typography ? 1 : 2));
             SetDlgItemText(IDC_PALETTE_COPY_NAME, L"Моя Solarized");
             const ULONG_PTR testMode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
             ::PostMessageW(GetDlgItem(IDC_PALETTE_COPY_NAME), WM_KEYDOWN, testMode == 6 ? VK_ESCAPE : VK_RETURN, 0);
@@ -1852,7 +1852,7 @@ public:
     }
 #include "ThemeDesignerRuntimeTests.inl"
 
-    LRESULT CloseManager(INT_PTR result)
+    LRESULT CloseManager(int result)
     {
         ClearPreviewHover(false);
         SaveWindowGeometry();

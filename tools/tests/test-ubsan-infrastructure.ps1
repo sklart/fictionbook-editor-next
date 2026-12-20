@@ -95,7 +95,10 @@ exit 0
     $helper=Join-Path $out 'helper-route.exe'
     $helperObject=Join-Path $out 'helper-route.obj'
     $quote={param([string]$value) "'"+$value.Replace("'","''")+"'"}
-    $command='& cl.exe /nologo /EHsc /std:c++17 /MD /GL /guard:cf /O1 /Zi '+(& $quote $source)+' '+(& $quote ("/Fo:"+$helperObject))+' '+(& $quote ("/Fe:"+$helper))+' /link /guard:cf /DEBUG /INCREMENTAL:NO'+"`nif(`$LASTEXITCODE){throw 'Helper compilation failed'}`n& "+(& $quote $helper)+" clean`nif(`$LASTEXITCODE){throw 'Helper clean branch failed'}"
+    $command = 'if ($Platform -cne ''Win32'') { throw ''The worker must bind release cases to Win32.'' }' + "`n"
+    $command += '$expected = Join-Path (Split-Path -Parent $outputDir) ''tests/export-epub-cyrillic/fb2-metadata-cyrillic-smoke.epub''' + "`n"
+    $command += 'if ($epubSmokePath -cne $expected) { throw ''The worker must bind a diagnostic EPUB fixture path.'' }' + "`n"
+    $command += '& cl.exe /nologo /EHsc /std:c++17 /MD /GL /guard:cf /O1 /Zi '+(& $quote $source)+' '+(& $quote ("/Fo:"+$helperObject))+' '+(& $quote ("/Fe:"+$helper))+' /link /guard:cf /DEBUG /INCREMENTAL:NO'+"`nif(`$LASTEXITCODE){throw 'Helper compilation failed'}`n& "+(& $quote $helper)+" clean`nif(`$LASTEXITCODE){throw 'Helper clean branch failed'}"
     $caseFile=Join-Path $out 'helper-case.json'
     @{sanitizer='Undefined';clangClPath=$toolchain.compilerPath;outputDirectory=$out;command=$command;helperOptions=@(('-fsanitize-ignorelist='+$toolchain.ignorelistPath),'-fuse-ld=lld','-fsanitize=undefined','-fno-sanitize-recover=undefined','/clang:-fno-omit-frame-pointer','/clang:-fno-sanitize-merge')} | ConvertTo-Json | Set-Content $caseFile
     $helperResult=Invoke-SanitizerCase -Sanitizer Undefined -Name 'infrastructure.worker-compiler-routing' -Worker (Join-Path $PSScriptRoot 'SanitizerWorker.ps1') -WorkerArguments @('-CaseFile',$caseFile) -Directory (Join-Path $out 'helper-routing') -Executable $helper -NativeNames @('helper-route.exe') -TimeoutSeconds 90

@@ -2,7 +2,7 @@
 param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
-    [ValidateSet('Win32')]
+    [ValidateSet('Win32','x64')]
     [string]$Platform = 'Win32',
     [string]$PlatformToolset = 'v143',
     [ValidateSet('stdcpp17', 'stdcpp20')]
@@ -11,7 +11,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-. (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset $PlatformToolset -VcVarsVersion 14.44
+. (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset $PlatformToolset -VcVarsVersion 14.44
 $msbuild = Join-Path ${env:VSINSTALLDIR} 'MSBuild\Current\Bin\MSBuild.exe'
 if (-not (Test-Path -LiteralPath $msbuild)) { throw "MSBuild not found: $msbuild" }
 
@@ -27,11 +27,13 @@ $releaseFiles = @(
     'Plugins\ImportFB3.dll',
     'Plugins\ExportFB3.dll'
 )
-$releaseDirectory = Join-Path $repoRoot "out\$Configuration"
-$batchDirectory = Join-Path $repoRoot 'out\target-batches'
+$outputPrefix = if ($Platform -eq 'x64') { 'out\x64' } else { 'out' }
+$releaseDirectory = Join-Path $repoRoot "$outputPrefix\$Configuration"
+$batchDirectory = Join-Path $repoRoot "$outputPrefix\target-batches"
+if (-not (Test-Path -LiteralPath $batchDirectory)) { $batchDirectory = $releaseDirectory }
 $batchFiles = @('FBEConvertCLI.exe')
-$strictOutRoot = Join-Path $repoRoot 'out\strict-warnings'
-$strictIntRoot = Join-Path $repoRoot 'build\strict-warnings'
+$strictOutRoot = Join-Path $repoRoot "$outputPrefix\strict-warnings"
+$strictIntRoot = Join-Path $repoRoot "build\strict-warnings\$Platform"
 
 function Get-ArtifactHashes {
     param([string]$Directory, [string[]]$Names, [string]$Kind)

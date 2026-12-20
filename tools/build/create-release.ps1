@@ -3,7 +3,7 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
 
-    [ValidateSet("Win32")]
+    [ValidateSet("Win32", "x64")]
     [string]$Platform = "Win32",
 
     [string]$PlatformToolset = 'v143',
@@ -76,7 +76,7 @@ if ($ReleaseTag) {
     if ($releaseBaseVersion -ne $version) { throw "Тег релиза '$ReleaseTag' не совпадает с базовой версией '$version'." }
     $tagIsPrerelease = Test-FbePrereleaseVersion $releaseVersion
     if ($Prerelease -ne $tagIsPrerelease) { throw 'Параметр Prerelease должен соответствовать ReleaseTag.' }
-    $legacy308MigrationRequired = Test-FbeLegacy308MigrationRequired $releaseVersion
+    $legacy308MigrationRequired = $Platform -eq 'Win32' -and (Test-FbeLegacy308MigrationRequired $releaseVersion)
 }
 elseif ($Prerelease) { throw "Для предварительного выпуска требуется тег с суффиксом, например v$version-rc.1." }
 $architecture = $Platform.ToLowerInvariant()
@@ -99,17 +99,19 @@ if ($PrintArtifactPlan) {
     $releaseArtifactNames.GetEnumerator() | ForEach-Object { "{0}={1}" -f $_.Key, $_.Value }
     return
 }
-$artifactsDir = Join-Path $repoRoot "out\artifacts"
-$portableDir = Join-Path $repoRoot "out\package\FictionBookEditor"
-$coreDir = Join-Path $repoRoot "out\stage\Core"
-$integrationDir = Join-Path $repoRoot "out\stage\Integration"
-$installerInputDir = Join-Path $repoRoot "out\package\InstallerInput"
-$symbolsDir = Join-Path $repoRoot "out\package\symbols"
-$editorRuntimeDirectory = Join-Path $repoRoot "out\editor-runtime"
+$outputPrefix = if ($Platform -eq 'x64') { 'out\x64' } else { 'out' }
+$buildOutputDirectory = Join-Path $repoRoot "$outputPrefix\$Configuration"
+$artifactsDir = Join-Path $repoRoot "$outputPrefix\artifacts"
+$portableDir = Join-Path $repoRoot "$outputPrefix\package\FictionBookEditor"
+$coreDir = Join-Path $repoRoot "$outputPrefix\stage\Core"
+$integrationDir = Join-Path $repoRoot "$outputPrefix\stage\Integration"
+$installerInputDir = Join-Path $repoRoot "$outputPrefix\package\InstallerInput"
+$symbolsDir = Join-Path $repoRoot "$outputPrefix\package\symbols"
+$editorRuntimeDirectory = Join-Path $repoRoot "$outputPrefix\editor-runtime"
 $batchOutputDirectory = if ($BatchOutputDirectory) {
     $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BatchOutputDirectory)
 } else {
-    Join-Path $repoRoot ("out\{0}" -f $Configuration)
+    $buildOutputDirectory
 }
 
 # До упаковки синхронизируется только version.nsh. Проверка update.xml должна
@@ -137,6 +139,7 @@ if (-not $SkipBuild) {
 		$buildArguments.ReleaseVersion = $releaseVersion
 	}
     & (Join-Path $PSScriptRoot "build.ps1") @buildArguments
+    if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE." }
 }
 if ($SkipBuild -and -not $SkipPropertyHandlerBuild) {
     throw "-SkipBuild запрещает native-компиляцию. Подготовьте property handler заранее и укажите -SkipPropertyHandlerBuild."
@@ -194,6 +197,7 @@ else {
 }
 
 $verifyReleaseArguments = @{
+    Platform = $Platform
     Configuration = $Configuration
     SkipUpdateManifest = $true
     BatchOutputDirectory = $batchOutputDirectory
@@ -208,6 +212,8 @@ if (-not $SkipReleaseVerification) {
     & (Join-Path $PSScriptRoot "verify-release.ps1") @verifyReleaseArguments
 }
 $stageCoreArguments = @{
+    Platform = $Platform
+    BuildOutputDirectory = $buildOutputDirectory
     Configuration = $Configuration
     EditorRuntimeDirectory = $editorRuntimeDirectory
     BatchOutputDirectory = $batchOutputDirectory
@@ -274,7 +280,7 @@ Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath $portableZi
 & (Join-Path $repoRoot 'tools\tests\test-portable-package-smoke.ps1') `
     -PackageDirectory $portableDir `
     -PortableZip $portableZip
-& (Join-Path $repoRoot 'tools\tests\test-bundled-plugin-local-activation.ps1') `
+& (Join-Path $repoRoot 'tools\tests\test-bundled-plugin-local-activation.ps1') -Platform $Platform `
     -Configuration $Configuration `
     -RuntimeDirectory $portableDir
 if ($FullValidation) {
@@ -316,13 +322,13 @@ $batchSymbolNames = @(
 
 foreach ($name in $symbolNames) {
     $symbolSourceDirectory = if ($name -in $pluginSymbolNames) {
-        Join-Path $repoRoot "out\$Configuration\Plugins"
+        Join-Path $buildOutputDirectory 'Plugins'
     }
     elseif ($name -in $batchSymbolNames) {
         $batchOutputDirectory
     }
     else {
-        Join-Path $repoRoot "out\$Configuration"
+        $buildOutputDirectory
     }
 
     $symbolSourcePath = Join-Path $symbolSourceDirectory $name
@@ -357,6 +363,7 @@ Compress-Archive -Path (Join-Path $symbolsDir "*") -DestinationPath $symbolsZip 
 
 & (Join-Path $PSScriptRoot 'build-installer.ps1') `
     -CoreDirectory $coreDir `
+    -Platform $Platform `
     -IntegrationDirectory $integrationDir `
     -OutputDirectory $installerInputDir `
     -OutputFile $setupArtifact

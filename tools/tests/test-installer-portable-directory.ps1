@@ -9,7 +9,14 @@ $testRoot = Join-Path $root ('out/tests/installer-portable-' + [guid]::NewGuid()
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 $testSetup = Join-Path $testRoot 'setup.exe'; Copy-Item -LiteralPath $setup -Destination $testSetup
 $target = Join-Path $testRoot 'Portable выбранный каталог'
-$default = Join-Path $testRoot 'FictionBook Editor Next Portable'
+. (Join-Path $root 'tools/build/PeBinaryMetrics.ps1')
+$machine = (Get-FbePeMetrics -Path (Join-Path $inputPath 'FBE.exe')).machine
+$defaultName = switch ($machine) {
+    '0x014c' { 'FictionBook Editor Next Portable' }
+    '0x8664' { 'FictionBook Editor Next x64 Portable' }
+    default { throw "Unsupported portable architecture: $machine" }
+}
+$default = Join-Path $testRoot $defaultName
 $obsoleteConverters = @('ImportEPUBBatch.exe', 'ImportFB3Batch.exe', 'ExportEPUBBatch.exe',
     'ExportFB3Batch.exe', 'ExportDOCXBatch.exe', 'FBEConvert.exe')
 $defaultPlugins = @('ImportEPUB.dll', 'ExportEPUB.dll', 'ExportDOCX.dll', 'ExportHTML.dll')
@@ -68,7 +75,7 @@ New-Item -ItemType Directory -Path $defaultRoot | Out-Null
 $defaultSetup = Join-Path $defaultRoot 'setup.exe'; Copy-Item -LiteralPath $setup -Destination $defaultSetup
 $process = Start-Process -FilePath $defaultSetup -ArgumentList '/S /PORTABLE' -Wait -PassThru -WindowStyle Hidden
 if ($process.ExitCode -ne 0) { throw "Default portable setup exited $($process.ExitCode)" }
-$defaultTarget = Join-Path $defaultRoot 'FictionBook Editor Next Portable'
+$defaultTarget = Join-Path $defaultRoot $defaultName
 if (-not (Test-Path -LiteralPath (Join-Path $defaultTarget 'FBE.exe') -PathType Leaf)) { throw 'Portable setup without /D did not use its default directory' }
 foreach($key in $keys) { if ((Snapshot $key) -cne $before[$key]) { throw "Default portable setup changed $key" } }
 Write-Host "Portable setup respected /D and installed verified assets: $testRoot"

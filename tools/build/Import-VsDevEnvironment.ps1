@@ -5,7 +5,7 @@
 
 [CmdletBinding()]
 param(
-    [ValidateSet("x86")]
+    [ValidateSet("x86", "x64")]
     [string]$Arch = "x86",
 
     [ValidateSet("x64")]
@@ -19,8 +19,10 @@ param(
 $ErrorActionPreference = "Stop"
 
 $sentinelVersion = if ($VcVarsVersion) { $VcVarsVersion } elseif ($PlatformToolset) { $PlatformToolset } else { "latest" }
-$sentinelName = "FBE_VSDEV_${Arch}_${HostArch}_${sentinelVersion}_INITIALIZED"
-if ([Environment]::GetEnvironmentVariable($sentinelName, "Process") -eq "1" -and
+$environmentKey = "$Arch/$HostArch/$PlatformToolset/$sentinelVersion"
+if ($env:FBE_VSDEV_ACTIVE -eq $environmentKey -and
+    $env:VSCMD_ARG_TGT_ARCH -eq $Arch -and
+    $env:VSCMD_ARG_HOST_ARCH -eq $HostArch -and
     (Get-Command nmake.exe -ErrorAction SilentlyContinue)) {
     return
 }
@@ -52,7 +54,7 @@ catch {
 if (-not $installationPath) {
 $installationPath = $installationPaths | Where-Object {
     Get-ChildItem -LiteralPath (Join-Path $_ "VC\Tools\MSVC") -Directory -ErrorAction SilentlyContinue |
-        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "atlmfc\lib\x86\uafxcwd.lib") } |
+        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "atlmfc\lib\$Arch\uafxcwd.lib") } |
         Select-Object -First 1
 } | Select-Object -First 1
 }
@@ -60,7 +62,7 @@ if (-not $installationPath) {
     $installationPath = $installationPaths | Select-Object -First 1
 }
 if (-not $installationPath) {
-    throw "Не найдены инструменты сборки Visual Studio C++ для x86."
+    throw "Не найдены инструменты сборки Visual Studio C++ для $Arch."
 }
 
 $vsDevCmd = Join-Path $installationPath "Common7\Tools\VsDevCmd.bat"
@@ -75,6 +77,12 @@ foreach ($name in @(
 )) {
     Remove-Item -LiteralPath ("Env:" + $name) -ErrorAction SilentlyContinue
 }
+# VsDevCmd prepends its headers to EXTERNAL_INCLUDE and records pre-init
+# values. Reusing these across target changes can exceed cmd.exe's expansion
+# limit even when PATH itself is short.
+Get-ChildItem Env: |
+    Where-Object { $_.Name -ieq 'EXTERNAL_INCLUDE' -or $_.Name -like '__VSCMD_PREINIT_*' } |
+    ForEach-Object { Remove-Item -LiteralPath ("Env:" + $_.Name) -ErrorAction SilentlyContinue }
 # GitHub-hosted runners can accumulate a PATH longer than cmd.exe can expand
 # while VsDevCmd appends its own tool directories.  Start the batch file from
 # a minimal system PATH; the resulting VS environment is then imported below.
@@ -91,6 +99,11 @@ if (-not $originalPathEntry) {
         Select-Object -First 1
 }
 $originalPath = if ($originalPathEntry) { $originalPathEntry.Value } else { "" }
+$previousVsPath = $env:FBE_VSDEV_PATH_PREFIX
+if ($previousVsPath -and $originalPath.StartsWith($previousVsPath, [StringComparison]::OrdinalIgnoreCase)) {
+    $originalPath = $originalPath.Substring($previousVsPath.Length)
+}
+Remove-Item Env:FBE_VSDEV_ACTIVE, Env:FBE_VSDEV_PATH_PREFIX -ErrorAction SilentlyContinue
 Get-ChildItem Env: |
     Where-Object { $_.Name -ieq "Path" } |
     ForEach-Object { Remove-Item -LiteralPath ("Env:" + $_.Name) -ErrorAction SilentlyContinue }
@@ -128,11 +141,11 @@ foreach ($line in $environment) {
 # Keep command-line tools provided by the runner (git, pwsh, etc.) available
 # to the build after importing the short VS PATH.  Writing one canonical Path
 # here avoids the duplicate PATH/Path pair that broke the cmd.exe invocation.
+$env:FBE_VSDEV_PATH_PREFIX = $env:Path.TrimEnd(';') + ';'
 if ($originalPath) {
-    [Environment]::SetEnvironmentVariable("Path", ($env:Path + ";" + $originalPath), "Process")
+    $env:Path = $env:FBE_VSDEV_PATH_PREFIX + $originalPath
 }
-
-[Environment]::SetEnvironmentVariable($sentinelName, "1", "Process")
+$env:FBE_VSDEV_ACTIVE = $environmentKey
 
 $clPath = Get-Command cl.exe -ErrorAction Stop | Select-Object -ExpandProperty Source
 Write-Host "VS toolchain: installation=$installationPath; PlatformToolset=$PlatformToolset; cl.exe=$clPath; VCToolsVersion=$env:VCToolsVersion"

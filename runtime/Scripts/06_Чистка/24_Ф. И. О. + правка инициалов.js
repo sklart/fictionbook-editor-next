@@ -524,15 +524,7 @@ function Run() {
                         // ★ edition=2: доделать текущий абзац — записать уже подтверждённые
                         //   замены этого абзаца и выйти, сохранив их в count
                         if (s.search(re_fin1) != -1 || s.search(re_fin2) != -1) {
-                            for (var z = 0; z < k; z++) {
-                                var val = Col[z];
-                                var re = new RegExp((z < 10 ? "col1\u00A6(" : "col2\u00A6(") + z + ")\u00A6", "g");
-                                (function(v) {
-                                    s = s.replace(re, function() {
-                                        return v;
-                                    });
-                                })(val);
-                            }
+                            s = restoreTemp(s);
                             k = 0;
                         }
                         ptr.innerHTML = s;
@@ -565,15 +557,7 @@ function Run() {
         }
 
         if (s.search(re_fin1) != -1 || s.search(re_fin2) != -1) {
-            for (z = 0; z < k; z++) {
-                val = Col[z];
-                re = new RegExp((z < 10 ? "col1\u00A6(" : "col2\u00A6(") + z + ")\u00A6", "g");
-                (function(v) {
-                    s = s.replace(re, function() {
-                        return v;
-                    });
-                })(val);
-            }
+            s = restoreTemp(s);
             k = 0;
         }
 

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
-    <Fb3Archive>$(FbeRepoRoot)\build\libarchive\install\$(Configuration)</Fb3Archive>
-    <Fb3Zlib>$(FbeRepoRoot)\build\zlib\install\$(Configuration)</Fb3Zlib>
+    <Fb3Archive>$(FbeRepoRoot)\build\libarchive\install\$(FbeDependencyPlatformDirectory)$(Configuration)</Fb3Archive>
+    <Fb3Zlib>$(FbeRepoRoot)\build\zlib\install\$(FbeDependencyPlatformDirectory)$(Configuration)</Fb3Zlib>
     <Fb3ZlibLibrary Condition="'$(Configuration)' == 'Debug'">zsd.lib</Fb3ZlibLibrary>
     <Fb3ZlibLibrary Condition="'$(Configuration)' != 'Debug'">zs.lib</Fb3ZlibLibrary>
   </PropertyGroup>

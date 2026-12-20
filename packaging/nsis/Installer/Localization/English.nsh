@@ -112,3 +112,6 @@ LangString ShellMaintenanceFailed ${LANG_ENGLISH} "System integration could not 
 LangString ShellForeignRetained ${LANG_ENGLISH} "System integration belongs to another installation and has been retained."
 
 LangString ShellMaintenancePrepareFailed ${LANG_ENGLISH} "System integration tools could not be prepared. Existing integration state was retained. Close programs using the temporary files and retry. See the installation log."
+
+LangString InstallRequiresX64 ${LANG_ENGLISH} "This installer requires 64-bit Windows."
+LangString InstallArchitectureConflict ${LANG_ENGLISH} "To change the application architecture, back up your settings and uninstall the existing copy before running this setup."

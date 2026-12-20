@@ -519,10 +519,10 @@ void BuildDefaults(std::vector<CHotkeysGroup>& groups, DWORD interfaceLanguageId
 	wchar_t vals[32767 + 1];
 	ZeroMemory(vals, sizeof(vals));
 
-	int valcount = ::GetPrivateProfileSection(L"symbols", vals, 32767, U::GetProgDir() + L"symbols.ini");
+	const size_t valcount = ::GetPrivateProfileSection(L"symbols", vals, 32767, U::GetProgDir() + L"symbols.ini");
 
 	CSimpleMap<CString, CString> mapSymbs;
-	int k = 0;
+	size_t k = 0;
 	while(k < valcount && vals[k] != 0)
 	{
 		CString str = &vals[k];

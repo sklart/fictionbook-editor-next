@@ -16,9 +16,7 @@ foreach ($name in @('FBShell.dll','FBShell64.dll','FBE.Sequence.propdesc','Insta
     if (Test-Path -LiteralPath (Join-Path $package $name)) { throw "Portable payload contains forbidden item: $name" }
 }
 
-$testRoot = Join-Path $root 'out\tests\portable-package-smoke'
-Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
+. (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 function Get-Paths([string]$Directory) {
     $stdout = Join-Path $Directory 'paths.stdout'; $stderr = Join-Path $Directory 'paths.stderr'
     $process = Start-Process -FilePath (Join-Path $Directory 'FBE.exe') -ArgumentList '--print-runtime-paths' -WorkingDirectory $Directory -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
@@ -32,28 +30,36 @@ function Assert-Portable([object]$Paths, [string]$Directory) {
     }
 }
 
-$copyA = Join-Path $testRoot 'Portable A'; $copyB = Join-Path $testRoot 'Portable B'
-Copy-Item -LiteralPath $package -Destination $copyA -Recurse -Force
-Copy-Item -LiteralPath $package -Destination $copyB -Recurse -Force
-$pathsA = Get-Paths $copyA; $pathsB = Get-Paths $copyB
-Assert-Portable $pathsA $copyA; Assert-Portable $pathsB $copyB
-if ($pathsA.dataRoot -eq $pathsB.dataRoot) { throw 'Independent portable copies share Data.' }
-$moved = Join-Path $testRoot 'Тест перенесённый FBE'
-Move-Item -LiteralPath $copyA -Destination $moved
-$movedPaths = Get-Paths $moved; Assert-Portable $movedPaths $moved
-if (-not $movedPaths.dataRoot.EndsWith('\Data\')) { throw 'Relocated package did not retain relative Data root.' }
+$isolation = New-IsolatedFbeScratchDirectory -Name 'portable-package-smoke'
+$testRoot = $isolation.Root
+$passed = $false
+try {
+    $copyA = Join-Path $testRoot 'Portable A'; $copyB = Join-Path $testRoot 'Portable B'
+    Copy-Item -LiteralPath $package -Destination $copyA -Recurse -Force
+    Copy-Item -LiteralPath $package -Destination $copyB -Recurse -Force
+    $pathsA = Get-Paths $copyA; $pathsB = Get-Paths $copyB
+    Assert-Portable $pathsA $copyA; Assert-Portable $pathsB $copyB
+    if ($pathsA.dataRoot -eq $pathsB.dataRoot) { throw 'Independent portable copies share Data.' }
+    $moved = Join-Path $testRoot 'Тест перенесённый FBE'
+    Move-Item -LiteralPath $copyA -Destination $moved
+    $movedPaths = Get-Paths $moved; Assert-Portable $movedPaths $moved
+    if (-not $movedPaths.dataRoot.EndsWith('\Data\')) { throw 'Relocated package did not retain relative Data root.' }
 
-if ($PortableZip) {
-    $zip = (Resolve-Path -LiteralPath $PortableZip).Path
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $archive = [IO.Compression.ZipFile]::OpenRead($zip)
-    try {
-        $entries = @($archive.Entries.FullName)
-        foreach ($required in @('portable.ini','Data/','Data/Settings/','Data/Scripts/','Data/Dictionaries/','Data/Themes/','Data/Logs/','Data/Diagnostics/','Data/Recovery/','Data/Cache/','Data/Temp/')) { if (-not ($entries | Where-Object { $_ -eq $required -or $_.StartsWith($required) })) { throw "ZIP misses $required" } }
-        if ($entries | Where-Object { $_ -match '(^|/)(FBShell(64)?\\.dll|FBE\\.Sequence\\.propdesc|uninst\\.exe)$|(^|/)InstallerTools/' -or $_ -match '\\.(pdb|obj|lib|exp)$' }) { throw 'ZIP contains forbidden integration or build artifacts.' }
-    } finally { $archive.Dispose() }
-    $extracted = Join-Path $testRoot 'ZIP распаковка'
-    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $extracted)
-    Assert-Portable (Get-Paths $extracted) $extracted
+    if ($PortableZip) {
+        $zip = (Resolve-Path -LiteralPath $PortableZip).Path
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+        try {
+            $entries = @($archive.Entries.FullName)
+            foreach ($required in @('portable.ini','Data/','Data/Settings/','Data/Scripts/','Data/Dictionaries/','Data/Themes/','Data/Logs/','Data/Diagnostics/','Data/Recovery/','Data/Cache/','Data/Temp/')) { if (-not ($entries | Where-Object { $_ -eq $required -or $_.StartsWith($required) })) { throw "ZIP misses $required" } }
+            if ($entries | Where-Object { $_ -match '(^|/)(FBShell(64)?\\.dll|FBE\\.Sequence\\.propdesc|uninst\\.exe)$|(^|/)InstallerTools/' -or $_ -match '\\.(pdb|obj|lib|exp)$' }) { throw 'ZIP contains forbidden integration or build artifacts.' }
+        } finally { $archive.Dispose() }
+        $extracted = Join-Path $testRoot 'ZIP распаковка'
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $extracted)
+        Assert-Portable (Get-Paths $extracted) $extracted
+    }
+    Write-Host 'Portable package/ZIP smoke passed.'
+    $passed = $true
+} finally {
+    Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }
-Write-Host 'Portable package/ZIP smoke passed.'

@@ -4,7 +4,7 @@
 
 namespace
 {
-const wchar_t* const kKeyPrefix = L"\x1E" L"archive\t";
+constexpr wchar_t kKeyPrefix[] = L"\x1E" L"archive\t";
 
 bool IsSafeField(const CString& field) { return !field.IsEmpty() && field.FindOneOf(L"\t\r\n") < 0; }
 
@@ -127,8 +127,9 @@ CString Key(const DocumentLocation& location)
 bool ParseKey(const CString& key, DocumentLocation& location)
 {
 	location = DocumentLocation();
-	if (key.Left(wcslen(kKeyPrefix)) != kKeyPrefix) return false;
-	std::vector<CString> fields; SplitFields(key.Mid(wcslen(kKeyPrefix)), fields);
+	constexpr int prefixLength = _countof(kKeyPrefix) - 1;
+	if (key.Left(prefixLength) != kKeyPrefix) return false;
+	std::vector<CString> fields; SplitFields(key.Mid(prefixLength), fields);
 	unsigned int kind = 0, occurrence = 0;
 	if (fields.size() != 4 || !ParseUnsigned(fields[0], kind) || !ParseUnsigned(fields[1], occurrence) || (kind != static_cast<unsigned int>(DocumentContainerKind::Zip) && kind != static_cast<unsigned int>(DocumentContainerKind::Rar))) return false;
 	location.containerKind = static_cast<DocumentContainerKind>(kind); location.entryOccurrence = occurrence;

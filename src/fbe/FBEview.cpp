@@ -6941,6 +6941,13 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 		  static_cast<std::size_t>((std::max)(0, zeroLengthGuardEnd - zeroLengthGuardStart)));
 	  return FindSourceNext(src, fFwdOnly, fBarf, skipCurrentZeroLength && zeroLengthGuardStart >= 0 ? &guard : nullptr);
   }
+  // The legacy regex adapter still accepts signed 32-bit offsets.
+  const auto documentLength = ::SendMessage(src, SCI_GETLENGTH, 0, 0);
+  if (documentLength < 0 || documentLength > INT_MAX)
+  {
+    m_xml_has_last_hit = false;
+    return false;
+  }
   m_search_navigation_notice.Empty();
   m_xml_has_last_hit = false;
   const bool sameSearchPoint = !skipCurrentZeroLength && regexp && src == m_source_search_window &&
@@ -6984,8 +6991,8 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
         ::SendMessage(src, SCI_GETTARGETEND, 0, 0) == previousPosition;
       skipCurrentZeroLength = repeatedPosition;
     }
-    int p1=::SendMessage(src,SCI_GETSELECTIONSTART,0,0);
-    int p2=::SendMessage(src,SCI_GETSELECTIONEND,0,0);
+    int p1=static_cast<int>(::SendMessage(src,SCI_GETSELECTIONSTART,0,0));
+    int p2=static_cast<int>(::SendMessage(src,SCI_GETSELECTIONEND,0,0));
 	const int initialStart = p1, initialEnd = p2;
 	if (p2>p1 && !rev) p1=p2;
 	const int skippedZeroLengthPosition = p1;
@@ -7018,8 +7025,8 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 	}
     else if (rev) p1 = ScintillaPositionBefore(src, p1);
     if (p1<0) p1=0;
-    p2=rev ? 0 : ::SendMessage(src,SCI_GETLENGTH,0,0);
-    int p3=p2==0 ? ::SendMessage(src,SCI_GETLENGTH,0,0) : 0;
+    p2 = rev ? 0 : static_cast<int>(documentLength);
+    const int p3 = p2 == 0 ? static_cast<int>(documentLength) : 0;
     ::SendMessage(src,SCI_SETTARGETSTART,p1,0);
     ::SendMessage(src,SCI_SETTARGETEND,p2,0);
     ::SendMessage(src,SCI_SETSEARCHFLAGS,flags,0);
@@ -7059,7 +7066,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 			::SendMessage(src, SCI_SETTARGETEND, rangeEnd, 0);
 			::SendMessage(src, SCI_SETSEARCHFLAGS, flags, 0);
 			::SendMessage(src, SCI_SETSTATUS, SC_STATUS_OK, 0);
-			ret = ::SendMessage(src, SCI_SEARCHINTARGET, len, (LPARAM)tmp.data());
+			ret = static_cast<int>(::SendMessage(src, SCI_SEARCHINTARGET, len, (LPARAM)tmp.data()));
 			if (ret == -1 && regexp && ::SendMessage(src, SCI_GETSTATUS, 0, 0) != SC_STATUS_OK)
 			{
 				ReportScintillaRegexError(src);
@@ -7078,7 +7085,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
             return false;
         }
     } else if (!exhaustedZeroLengthPosition && (p1 != p2 || (regexp && !rev && p1 != p3)))
-        ret=::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data());
+        ret=static_cast<int>(::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data()));
     else if (regexp && p1 == p2 && p1 == p3)
         // Validate the pattern's status on an empty document while retaining
         // the existing no-match behavior for an empty search range.
@@ -7099,7 +7106,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 			::SendMessage(src,SCI_SETTARGETEND,wrapEnd,0);
 			::SendMessage(src,SCI_SETSEARCHFLAGS,flags,0);
             ::SendMessage(src, SCI_SETSTATUS, SC_STATUS_OK, 0);
-			ret=::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data());
+			ret=static_cast<int>(::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data()));
             if (ret == -1 && regexp && ::SendMessage(src, SCI_GETSTATUS, 0, 0) != SC_STATUS_OK)
             {
                 ReportScintillaRegexError(src);
@@ -7127,8 +7134,8 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 		NotifySearchContinuation(sameSelection, rev != 0);
     }
     m_last_reported_source_error.Empty();
-    p1=::SendMessage(src,SCI_GETTARGETSTART,0,0);
-    p2=::SendMessage(src,SCI_GETTARGETEND,0,0);
+    p1=static_cast<int>(::SendMessage(src,SCI_GETTARGETSTART,0,0));
+    p2=static_cast<int>(::SendMessage(src,SCI_GETTARGETEND,0,0));
     m_xml_last_query = SourceSearchQuery();
     m_xml_last_hit = {static_cast<std::size_t>(p1), static_cast<std::size_t>(p2 - p1)};
     m_xml_has_last_hit = true;

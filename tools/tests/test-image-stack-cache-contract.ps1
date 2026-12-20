@@ -1,4 +1,4 @@
-﻿<# Contract for the prepared image-decoder cache and its safe reuse path. #>
+<# Contract for the prepared image-decoder cache and its safe reuse path. #>
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
@@ -13,8 +13,11 @@ foreach ($required in @('id: image-stack-cache','build/libwebp','build/openjpeg'
 if (-not $workflow.Contains('steps.image-stack-cache.outputs.cache-hit') -or -not $workflow.Contains('ReusePreparedImageStack = $true')) {
     throw 'The build job must pass -ReusePreparedImageStack only after an image-stack cache hit.'
 }
-foreach ($required in @('[switch]$ReusePreparedImageStack','Image-stack cache was reported as reusable','CMake configure/build пропущены.','build\libwebp\install\$Configuration\include','build\openjpeg\install\$Configuration\include','build\aom\install\$Configuration\include','build\libde265\install\$Configuration\include','build\libheif\install\$Configuration\include')) {
+foreach ($required in @('[switch]$ReusePreparedImageStack','Image-stack cache was reported as reusable','CMake configure/build пропущены.','build\libwebp\install\$dependencyPlatformDirectory$Configuration\include','build\openjpeg\install\$dependencyPlatformDirectory$Configuration\include','build\aom\install\$dependencyPlatformDirectory$Configuration\include','build\libde265\install\$dependencyPlatformDirectory$Configuration\include','build\libheif\install\$dependencyPlatformDirectory$Configuration\include')) {
     if (-not $build.Contains($required)) { throw "build.ps1 lacks safe image-stack reuse invariant '$required'." }
+}
+if (-not $build.Contains('$dependencyPlatformDirectory = if ($Platform -eq ''x64'') { ''x64\'' } else { '''' }')) {
+    throw 'The image-stack build must separate x64 dependency paths from Win32.'
 }
 $preparedVerifier = [regex]::Match($build, '(?s)function Assert-PreparedDependencies.*?(?=\nfunction )').Value
 if (-not $preparedVerifier.Contains('Test-Path -LiteralPath $_)')) {

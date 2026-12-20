@@ -8,7 +8,7 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
 
-    [ValidateSet("Win32")]
+    [ValidateSet("Win32", "x64")]
     [string]$Platform = "Win32",
 
     [string]$PlatformToolset = "v143",
@@ -143,22 +143,22 @@ function Invoke-RequiredProjectBuild {
 
 function Assert-PreparedDependencies {
     $requiredPaths = @(
-        (Join-Path $repoRoot "build\pcre2\install\$Configuration\include\pcre2.h"),
-        (Join-Path $repoRoot "build\pcre2\install\$Configuration\lib\pcre2-16-static.lib"),
-        (Join-Path $repoRoot "build\hunspell\lib\$Configuration\libhunspell.lib"),
-        (Join-Path $repoRoot "build\libwebp\install\$Configuration\include"),
-        (Join-Path $repoRoot "build\libwebp\install\$Configuration\lib\libwebp.lib"),
-        (Join-Path $repoRoot "build\openjpeg\install\$Configuration\include"),
-        (Join-Path $repoRoot "build\openjpeg\install\$Configuration\lib\openjp2.lib"),
-        (Join-Path $repoRoot "build\libheif\install\$Configuration\include\libheif\heif.h"),
-        (Join-Path $repoRoot "build\libheif\install\$Configuration\include"),
-        (Join-Path $repoRoot "build\libheif\install\$Configuration\lib\heif.lib"),
-        (Join-Path $repoRoot "build\libde265\install\$Configuration\include"),
-        (Join-Path $repoRoot "build\libde265\install\$Configuration\lib\libde265.lib"),
-        (Join-Path $repoRoot "build\aom\install\$Configuration\include"),
-        (Join-Path $repoRoot "build\aom\install\$Configuration\lib\aom.lib"),
-        (Join-Path $repoRoot "build\libarchive\install\$Configuration\include\archive.h"),
-        (Join-Path $repoRoot "build\libarchive\install\$Configuration\lib\archive.lib")
+        (Join-Path $repoRoot "build\pcre2\install\$dependencyPlatformDirectory$Configuration\include\pcre2.h"),
+        (Join-Path $repoRoot "build\pcre2\install\$dependencyPlatformDirectory$Configuration\lib\pcre2-16-static.lib"),
+        (Join-Path $repoRoot "build\hunspell\lib\$dependencyPlatformDirectory$Configuration\libhunspell.lib"),
+        (Join-Path $repoRoot "build\libwebp\install\$dependencyPlatformDirectory$Configuration\include"),
+        (Join-Path $repoRoot "build\libwebp\install\$dependencyPlatformDirectory$Configuration\lib\libwebp.lib"),
+        (Join-Path $repoRoot "build\openjpeg\install\$dependencyPlatformDirectory$Configuration\include"),
+        (Join-Path $repoRoot "build\openjpeg\install\$dependencyPlatformDirectory$Configuration\lib\openjp2.lib"),
+        (Join-Path $repoRoot "build\libheif\install\$dependencyPlatformDirectory$Configuration\include\libheif\heif.h"),
+        (Join-Path $repoRoot "build\libheif\install\$dependencyPlatformDirectory$Configuration\include"),
+        (Join-Path $repoRoot "build\libheif\install\$dependencyPlatformDirectory$Configuration\lib\heif.lib"),
+        (Join-Path $repoRoot "build\libde265\install\$dependencyPlatformDirectory$Configuration\include"),
+        (Join-Path $repoRoot "build\libde265\install\$dependencyPlatformDirectory$Configuration\lib\libde265.lib"),
+        (Join-Path $repoRoot "build\aom\install\$dependencyPlatformDirectory$Configuration\include"),
+        (Join-Path $repoRoot "build\aom\install\$dependencyPlatformDirectory$Configuration\lib\aom.lib"),
+        (Join-Path $repoRoot "build\libarchive\install\$dependencyPlatformDirectory$Configuration\include\archive.h"),
+        (Join-Path $repoRoot "build\libarchive\install\$dependencyPlatformDirectory$Configuration\lib\archive.lib")
     )
     $missing = @($requiredPaths | Where-Object { -not (Test-Path -LiteralPath $_) })
     if ($missing.Count -gt 0) {
@@ -176,10 +176,10 @@ function Get-FirstPartyToolchainFingerprint {
         sanitizer = $Sanitizer
         compiler = $(if ($clangToolchain) { 'clang-cl' } else { 'MSVC' })
         compilerVersion = $(if ($clangToolchain) { $clangToolchain.compilerVersion } else { $env:VCToolsVersion })
-        compilerPath = $(if ($clangToolchain) { $clangToolchain.compilerPath } else { Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/cl.exe' })
+        compilerPath = $(if ($clangToolchain) { $clangToolchain.compilerPath } else { Join-Path $env:VCToolsInstallDir "bin/HostX64/$targetArch/cl.exe" })
         linker = $(if ($clangToolchain) { $clangToolchain.linker } else { 'MSVC LINK' })
         linkerVersion = $(if ($clangToolchain) { $clangToolchain.linkerVersion } else { $env:VCToolsVersion })
-        linkerPath = $(if ($clangToolchain) { $clangToolchain.linkerPath } else { Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/link.exe' })
+        linkerPath = $(if ($clangToolchain) { $clangToolchain.linkerPath } else { Join-Path $env:VCToolsInstallDir "bin/HostX64/$targetArch/link.exe" })
         configuration = $Configuration
         platform = $Platform
         platformToolset = $PlatformToolset
@@ -221,11 +221,13 @@ function Test-FirstPartyToolchainFingerprint {
     }
 }
 
+$dependencyPlatformDirectory = if ($Platform -eq 'x64') { 'x64\' } else { '' }
+$targetArch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if ($EnableCoverage -and $EnableTracy) { throw 'Select coverage or Tracy separately.' }
 $engineeringMode = if ($EnableCoverage) { 'coverage' } elseif ($EnableTracy) { 'tracy' }
 if ($engineeringMode) {
-    if ($Sanitizer -ne 'None' -or $Configuration -ne 'Release' -or $PlatformToolset -ne 'v143' -or
+    if ($Platform -ne 'Win32' -or $Sanitizer -ne 'None' -or $Configuration -ne 'Release' -or $PlatformToolset -ne 'v143' -or
         $FbeLanguageStandard -ne 'stdcpp17' -or $BatchOutputDirectory -or $StrictFirstPartyWarnings) {
         throw 'Engineering diagnostics require Win32 Release v143 C++17 with isolated output and no sanitizer.'
     }
@@ -236,7 +238,7 @@ if (("$env:CL $env:_CL_") -match '(?i)[/-]fsanitize[=:](address|undefined)') {
     throw 'Use -Sanitizer Address or Undefined instead of injecting sanitizer flags through CL/_CL_; vendor and production outputs must stay isolated.'
 }
 if ($Sanitizer -ne 'None') {
-    if ($Configuration -ne 'Release' -or $PlatformToolset -ne 'v143' -or $FbeLanguageStandard -ne 'stdcpp17' -or $BatchOutputDirectory) {
+    if ($Platform -ne 'Win32' -or $Configuration -ne 'Release' -or $PlatformToolset -ne 'v143' -or $FbeLanguageStandard -ne 'stdcpp17' -or $BatchOutputDirectory) {
         throw 'Sanitizers require Release Win32 v143 C++17 and isolated batch output.'
     }
     if ([Environment]::OSVersion.Version.Major -lt 10) { throw 'ASan diagnostics require Windows 10/11.' }
@@ -256,21 +258,22 @@ if ($EnableCoverage) {
     Write-Host "Coverage compiler $($clangToolchain.compilerVersion); i386 runtime $($clangToolchain.runtimeSha256)"
 }
 $diagnosticFolder = if ($engineeringMode) { $engineeringMode } else { $sanitizerFolder }
-$commonOutput = if ($diagnosticFolder) { Join-Path $repoRoot "out/$diagnosticFolder/$Configuration" } else { Join-Path $repoRoot "out/$Configuration" }
-$provenanceDirectory = if ($diagnosticFolder) { Join-Path $repoRoot "out/$diagnosticFolder/build-provenance" } else { Join-Path $repoRoot 'out/build-provenance' }
+$outputFolder = if ($diagnosticFolder) { "out/$diagnosticFolder" } elseif ($Platform -eq 'x64') { 'out/x64' } else { 'out' }
+$commonOutput = Join-Path $repoRoot "$outputFolder/$Configuration"
+$provenanceDirectory = Join-Path $repoRoot "$outputFolder/build-provenance"
 $trackedEditorRuntimeSnapshot = Get-TrackedEditorRuntimeDllSnapshot -RepositoryRoot $repoRoot
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 
 # Use VS 2022 v143 and VC 14.44: newer CRTs import
 # GetSystemTimePreciseAsFileTime, which is absent from Windows 7.
-$editorRuntimeDirectory = Join-Path $repoRoot "out\editor-runtime"
+$editorRuntimeDirectory = Join-Path $repoRoot ("out\{0}editor-runtime" -f $dependencyPlatformDirectory)
 
 if (-not $SkipVersionSync) {
     & (Join-Path $repoRoot "tools\version\sync-version.ps1")
 }
 
 # Universal release always uses the Win7-compatible VC 14.44 toolset.
-$vsEnvironmentArguments = @{ Arch = "x86"; HostArch = "x64"; PlatformToolset = $PlatformToolset; VcVarsVersion = "14.44" }
+$vsEnvironmentArguments = @{ Arch = $targetArch; HostArch = "x64"; PlatformToolset = $PlatformToolset; VcVarsVersion = "14.44" }
 & (Join-Path $repoRoot "tools\build\Import-VsDevEnvironment.ps1") @vsEnvironmentArguments
 $compilerProvenanceArguments=@{Compiler=$(if($clangToolchain){'clang-cl'}else{'MSVC'});CompilerVersion=$(if($clangToolchain){$clangToolchain.compilerVersion}else{$env:VCToolsVersion})}
 
@@ -291,6 +294,7 @@ $pcre2BuildArgs = @(
     "Bypass",
     "-File",
     $pcre2BuildScript,
+    "-Platform", $Platform,
     "-Configuration",
     $Configuration
 )
@@ -404,8 +408,8 @@ function Remove-ObsoleteRootLanguageDirectories {
 
 if ($ReusePreparedPcre2) {
     $pcreInputs = @(
-        (Join-Path $repoRoot "build\pcre2\install\$Configuration\include\pcre2.h"),
-        (Join-Path $repoRoot "build\pcre2\install\$Configuration\lib\pcre2-16-static.lib")
+        (Join-Path $repoRoot "build\pcre2\install\$dependencyPlatformDirectory$Configuration\include\pcre2.h"),
+        (Join-Path $repoRoot "build\pcre2\install\$dependencyPlatformDirectory$Configuration\lib\pcre2-16-static.lib")
     )
     if (@($pcreInputs | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }).Count -gt 0) {
         throw 'PCRE2 cache was reported as reusable, but its required files are missing.'
@@ -424,7 +428,7 @@ else {
     }
 }
 Write-Host "Подготовка generated Hunspell project/header..."
-& (Join-Path $repoRoot "tools\build\build-hunspell.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset -PrepareOnly
+& (Join-Path $repoRoot "tools\build\build-hunspell.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset -Platform $Platform -PrepareOnly
 if ($clangToolchain) {
     & (Join-Path $repoRoot 'tools\build\build-hunspell.ps1') -Configuration $Configuration -PlatformToolset $PlatformToolset -ForLld
     if ($LASTEXITCODE) { throw 'The Clang diagnostic no-LTCG Hunspell dependency build failed.' }
@@ -438,34 +442,34 @@ if ($ReusePreparedImageStack) {
     foreach ($dependency in @('libwebp', 'openjpeg', 'aom', 'libde265', 'libheif')) {
         $configurationDirectory = if ($dependency -in @('libwebp', 'openjpeg')) { $Configuration } else { "$Configuration$suffix" }
         & (Join-Path $repoRoot 'tools\build\CmakeBuildTree.ps1') -Action Verify -DependencyName $dependency `
-            -BuildDirectory (Join-Path $repoRoot "build\$dependency\$configurationDirectory") `
-            -InstallDirectory (Join-Path $repoRoot "build\$dependency\install\$Configuration") `
-            -Vs $cacheVs -PlatformToolset $PlatformToolset | Out-Null
+            -BuildDirectory (Join-Path $repoRoot "build\$dependency\$dependencyPlatformDirectory$configurationDirectory") `
+            -InstallDirectory (Join-Path $repoRoot "build\$dependency\install\$dependencyPlatformDirectory$Configuration") `
+            -Vs $cacheVs -PlatformToolset $PlatformToolset -Platform $Platform | Out-Null
     }
     $imageInputs = @(
-        (Join-Path $repoRoot "build\libwebp\install\$Configuration\include"),
-        (Join-Path $repoRoot "build\libwebp\install\$Configuration\lib\libwebp.lib"),
-        (Join-Path $repoRoot "build\openjpeg\install\$Configuration\include"),
-        (Join-Path $repoRoot "build\openjpeg\install\$Configuration\lib\openjp2.lib"),
-        (Join-Path $repoRoot "build\aom\install\$Configuration\include"),
-        (Join-Path $repoRoot "build\aom\install\$Configuration\lib\aom.lib"),
-        (Join-Path $repoRoot "build\libde265\install\$Configuration\include"),
-        (Join-Path $repoRoot "build\libde265\install\$Configuration\lib\libde265.lib"),
-        (Join-Path $repoRoot "build\libheif\install\$Configuration\lib\heif.lib")
+        (Join-Path $repoRoot "build\libwebp\install\$dependencyPlatformDirectory$Configuration\include"),
+        (Join-Path $repoRoot "build\libwebp\install\$dependencyPlatformDirectory$Configuration\lib\libwebp.lib"),
+        (Join-Path $repoRoot "build\openjpeg\install\$dependencyPlatformDirectory$Configuration\include"),
+        (Join-Path $repoRoot "build\openjpeg\install\$dependencyPlatformDirectory$Configuration\lib\openjp2.lib"),
+        (Join-Path $repoRoot "build\aom\install\$dependencyPlatformDirectory$Configuration\include"),
+        (Join-Path $repoRoot "build\aom\install\$dependencyPlatformDirectory$Configuration\lib\aom.lib"),
+        (Join-Path $repoRoot "build\libde265\install\$dependencyPlatformDirectory$Configuration\include"),
+        (Join-Path $repoRoot "build\libde265\install\$dependencyPlatformDirectory$Configuration\lib\libde265.lib"),
+        (Join-Path $repoRoot "build\libheif\install\$dependencyPlatformDirectory$Configuration\lib\heif.lib")
     )
     $missingImageInputs = @($imageInputs | Where-Object { -not (Test-Path -LiteralPath $_) })
     if ($missingImageInputs.Count) { throw ("Image-stack cache was reported as reusable, but files are missing: {0}" -f ($missingImageInputs -join '; ')) }
     Write-Host 'Используется проверенный cache image stack; CMake configure/build пропущены.'
 }
 else {
-    & (Join-Path $repoRoot "tools\build\build-libwebp.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset
+    & (Join-Path $repoRoot "tools\build\build-libwebp.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset -Platform $Platform
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    & (Join-Path $repoRoot "tools\build\build-openjpeg.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset
+    & (Join-Path $repoRoot "tools\build\build-openjpeg.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset -Platform $Platform
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    & (Join-Path $repoRoot "tools\build\build-libheif.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset
+    & (Join-Path $repoRoot "tools\build\build-libheif.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset -Platform $Platform
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
-& (Join-Path $repoRoot "tools\build\build-libarchive.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset
+& (Join-Path $repoRoot "tools\build\build-libarchive.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset -Platform $Platform
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if (-not (Test-Path -LiteralPath $vswhere)) {
@@ -564,6 +568,18 @@ elseif ($cleanFirstPartyOutputs) {
     }
 }
 
+# The fingerprint describes the intermediate tree after the toolchain clean.
+# Retain valid objects for retries after a compiler or linker error.
+if ($cleanFirstPartyOutputs) {
+    New-Item -ItemType Directory -Path $firstPartyToolchainFingerprintDirectory -Force | Out-Null
+    $firstPartyToolchainFingerprint | ConvertTo-Json | Set-Content -LiteralPath $firstPartyToolchainFingerprintPath -Encoding utf8NoBOM
+}
+
+foreach ($kind in 'CommonCore', 'Runtime') {
+    $oldManifest = Join-Path $provenanceDirectory "$kind-$Configuration.json"
+    if (Test-Path -LiteralPath $oldManifest -PathType Leaf) { Remove-Item -LiteralPath $oldManifest -Force }
+}
+
 if ($WarningsAsErrors) {
     $properties += "/p:TreatWarningAsError=true"
 }
@@ -571,8 +587,9 @@ if ($StrictFirstPartyWarnings) {
     $properties += "/p:FbeStrictWarnings=true"
 }
 
-. (Join-Path $repoRoot "tools\build\build-scintilla.ps1") `
+& (Join-Path $repoRoot "tools\build\build-scintilla.ps1") `
     -PlatformToolset $PlatformToolset `
+    -Platform $Platform `
     -OutputDirectory $editorRuntimeDirectory `
     -ReusePreparedRuntime:$ReuseEditorRuntime
 
@@ -610,10 +627,6 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-if ($cleanFirstPartyOutputs) {
-    New-Item -ItemType Directory -Path $firstPartyToolchainFingerprintDirectory -Force | Out-Null
-    $firstPartyToolchainFingerprint | ConvertTo-Json | Set-Content -LiteralPath $firstPartyToolchainFingerprintPath -Encoding utf8NoBOM
-}
 
 Assert-PreparedDependencies
 
@@ -668,9 +681,20 @@ Remove-ObsoleteReleaseArtifacts -OutputDirectory $commonOutput
 
 Remove-ObsoleteRootLanguageDirectories -OutputDirectory $commonOutput
 
+. (Join-Path $PSScriptRoot 'PeBinaryMetrics.ps1')
+$expectedMachine = if ($Platform -eq 'x64') { '0x8664' } else { '0x014c' }
+$nativeRuntime = @('FBE.exe', 'FBV.exe', 'FBShell.dll', 'FBEConvertCLI.exe',
+    'Scintilla.dll', 'Lexilla.dll', 'Resources\easter_egg.dll') | ForEach-Object { Join-Path $commonOutput $_ }
+$nativeRuntime += $bundledPluginDlls | ForEach-Object { Join-Path $pluginOutput $_ }
+foreach ($path in $nativeRuntime) {
+    if ((Get-FbePeMetrics -Path $path).machine -ne $expectedMachine) {
+        throw "Unexpected PE machine for $Platform at $path."
+    }
+}
+
 if ($true) {
     & (Join-Path $repoRoot 'tools\build\build-provenance.ps1') -Action Write -Kind CommonCore `
-        -Configuration $Configuration -CommonDirectory $commonOutput -PlatformToolset $PlatformToolset -ProvenanceDirectory $provenanceDirectory -Sanitizer $Sanitizer @compilerProvenanceArguments
+        -Configuration $Configuration -CommonDirectory $commonOutput -PlatformToolset $PlatformToolset -ProvenanceDirectory $provenanceDirectory -Platform $Platform -Sanitizer $Sanitizer @compilerProvenanceArguments
 }
 
 Assert-TrackedEditorRuntimeDllSnapshot -RepositoryRoot $repoRoot -Snapshot $trackedEditorRuntimeSnapshot
@@ -680,7 +704,7 @@ Assert-TrackedEditorRuntimeDllSnapshot -RepositoryRoot $repoRoot -Snapshot $trac
 & (Join-Path $repoRoot 'tools\build\build-provenance.ps1') -Action Write -Kind Runtime `
     -Configuration $Configuration -ProfileDirectory $editorRuntimeDirectory `
     -BatchDirectory $(if ($BatchOutputDirectory) { $BatchOutputDirectory } else { $commonOutput }) `
-    -PlatformToolset $PlatformToolset -ProvenanceDirectory $provenanceDirectory -Sanitizer $Sanitizer @compilerProvenanceArguments
+    -PlatformToolset $PlatformToolset -ProvenanceDirectory $provenanceDirectory -Platform $Platform -Sanitizer $Sanitizer @compilerProvenanceArguments
 
 if ($Sanitizer -eq 'Address') {
     & (Join-Path $PSScriptRoot 'complete-sanitizer-build.ps1') -OutputDirectory $commonOutput

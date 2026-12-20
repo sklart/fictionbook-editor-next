@@ -765,7 +765,7 @@ BOOL CColorButton::Picker ()
 	CRect rcButton;
 	GetWindowRect (&rcButton);
 	_Module .AddCreateWndData (&m_wndPicker .m_thunk .cd, &m_wndPicker);
-	m_wndPicker .m_hWnd = ::CreateWindowEx (0, (LPCTSTR) MAKELONG (atom, 0), 
+	m_wndPicker .m_hWnd = ::CreateWindowEx (0, MAKEINTATOM(atom),
 		_T (""),  WS_POPUP, rcButton .left, rcButton .bottom, 100, 100,
 		GetParent (), NULL, _Module .GetModuleInstance(), NULL);
 
@@ -829,7 +829,7 @@ BOOL CColorButton::Picker ()
 			MSG loopMessage;
 			if (!::GetMessage(&loopMessage, NULL, 0, 0))
 			{
-				::PostQuitMessage (loopMessage .wParam);
+				::PostQuitMessage (static_cast<int>(loopMessage.wParam));
 				break;
 			}
 
@@ -920,7 +920,7 @@ BOOL CColorButton::Picker ()
 	// Unregister our class
 	//
 
-	::UnregisterClass ((LPCTSTR) MAKELONG (atom, 0),
+	::UnregisterClass (MAKEINTATOM(atom),
 		_Module .GetModuleInstance());
 	return fOked;
 }
@@ -953,7 +953,7 @@ void CColorButton::SetPickerWindowSize ()
 		if (HasCustomText ())
 		{
 			dc .GetTextExtent (m_pszCustomText, 
-				_tcslen (m_pszCustomText), &szText);
+				static_cast<int>((std::min)(_tcslen(m_pszCustomText), static_cast<size_t>(INT_MAX))), &szText);
 		}
 
 		//
@@ -964,7 +964,7 @@ void CColorButton::SetPickerWindowSize ()
         {
 			SIZE szDefault;
 			dc .GetTextExtent (m_pszDefaultText, 
-				_tcslen (m_pszDefaultText), &szDefault);
+				static_cast<int>((std::min)(_tcslen(m_pszDefaultText), static_cast<size_t>(INT_MAX))), &szDefault);
 			if (szDefault .cx > szText .cx)
 				szText .cx = szDefault .cx;
 			if (szDefault .cy > szText .cy)
@@ -1483,7 +1483,7 @@ void CColorButton::DrawPickerCell (CDC &dc, int nIndex)
 		HFONT hfontOld = dc .SelectFont (m_font);
 		dc .SetTextColor (clrText);
 		dc .SetBkMode (TRANSPARENT);
-		dc .DrawText (pszText, _tcslen (pszText), 
+		dc .DrawText (pszText, -1,
 			&rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 		dc .SelectFont (hfontOld);
     }        
@@ -1540,7 +1540,7 @@ LRESULT CColorButton::OnPickerKeyDown (UINT /* unused: uMsg */,
 	// Get the key data
 	//
 	
-	UINT nChar = wParam;
+	const auto nChar = static_cast<UINT>(wParam);
 
 	//
 	// Get the offset for movement

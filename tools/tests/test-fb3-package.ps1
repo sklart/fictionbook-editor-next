@@ -6,26 +6,29 @@ param(
     [string[]]$ImportReferenceWithBrokenImage = @(),
     [string[]]$RoundTripReference = @(),
     [ValidateSet('None', 'Address', 'Undefined')]
-    [string]$Sanitizer = 'None'
+    [string]$Sanitizer = 'None',
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-& (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143
+$platformPath = if ($Platform -eq 'x64') { 'x64\' } else { '' }
+& (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset v143
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $scratch = New-IsolatedFbeScratchDirectory -Name 'fb3-package'
 $passed = $false
 try {
-    $archive = Join-Path $root 'build/libarchive/install/Release'
-    $zlib = Join-Path $root 'build/zlib/install/Release'
-    $svg = Join-Path $root 'build/lib/lunasvg/Win32/Release'
+    $archive = Join-Path $root "build\libarchive\install\$($platformPath)Release"
+    $zlib = Join-Path $root "build\zlib\install\$($platformPath)Release"
+    $svg = Join-Path $root "build/lib/lunasvg/$Platform/Release"
     $exe = Join-Path $scratch.Root 'fb3-package-test.exe'
     $compiler = 'cl.exe'
     $instrumentation = @()
     $sanitizerLibraries = @()
+    if ($Sanitizer -eq 'Undefined' -and $Platform -eq 'x64') { throw 'The existing UBSan FB3 harness targets Win32.' }
     if ($Sanitizer -eq 'Address') {
         $instrumentation = @('/fsanitize=address', '/Zi', '/D_DISABLE_VECTOR_ANNOTATION', '/D_DISABLE_STRING_ANNOTATION')
-        Copy-Item -LiteralPath (Join-Path (Split-Path (Get-Command cl.exe).Source) 'clang_rt.asan_dynamic-i386.dll') -Destination $scratch.Root
+        Copy-Item -LiteralPath (Join-Path (Split-Path (Get-Command cl.exe).Source) $(if ($Platform -eq "x64") { "clang_rt.asan_dynamic-x86_64.dll" } else { "clang_rt.asan_dynamic-i386.dll" })) -Destination $scratch.Root
     } elseif ($Sanitizer -eq 'Undefined') {
         $toolchain = & (Join-Path $root 'tools/build/Resolve-UbsanToolchain.ps1')
         $compiler = $toolchain.compilerPath
@@ -34,7 +37,7 @@ try {
         $sanitizerLibraries = @($toolchain.runtimeLibrary, $toolchain.cxxRuntimeLibrary)
     }
     & $compiler @instrumentation /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /Zc:wchar_t- /DUNICODE /D_UNICODE /DLUNASVG_BUILD_STATIC `
-        ('/I' + (Join-Path $root 'build/generated/Win32/Release/fbe-api')) ('/I' + (Join-Path $archive 'include')) `
+        ('/I' + (Join-Path $root "build/generated/$Platform/Release/fbe-api")) ('/I' + (Join-Path $archive 'include')) `
         ('/I' + (Join-Path $zlib 'include')) `
         ('/I' + (Join-Path $root 'third_party/lunasvg/include')) `
         "/Fo$($scratch.Root)\\" "/Fe$exe" (Join-Path $PSScriptRoot 'fb3-package-test.cpp') `

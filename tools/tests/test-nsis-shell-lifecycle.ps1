@@ -2,7 +2,23 @@
 [CmdletBinding()]param()
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$work=Join-Path $repo ('build\tests\shell-lifecycle-'+[Guid]::NewGuid().ToString('N'))
+# Windows 7 SP1 includes PowerShell 2.0. Its -File mode can return 0 after a parser error.
+$manifest = Get-Content -Raw -LiteralPath (Join-Path $repo 'packaging/package-manifest.json') | ConvertFrom-Json
+foreach ($relative in $manifest.integration.required | Where-Object { $_ -like 'InstallerTools\*.ps1' }) {
+    $leaf = Split-Path -Leaf $relative
+    $path = Join-Path $repo "tools/build/$leaf"
+    $tokens = $null
+    $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+    if ($errors) { throw "Invalid packaged shell script syntax: $path" }
+    $omittedValue = $ast.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.NamedAttributeArgumentAst] -and $node.ExpressionOmitted
+    }, $true)
+    if ($omittedValue) { throw "PowerShell 2.0 requires an explicit value on $leaf line $($omittedValue.Extent.StartLineNumber)." }
+}
+# The lifecycle deliberately rejects reparse paths, including a linked build tree.
+$work=Join-Path ([IO.Path]::GetTempPath()) ('fbe-shell-lifecycle-'+[Guid]::NewGuid().ToString('N'))
 $null=[IO.Directory]::CreateDirectory($work)
 . (Join-Path $repo 'tools\build\shell-integration-lifecycle.ps1')
 $realShellChild=(Get-Command Invoke-ShellChild).ScriptBlock
@@ -84,6 +100,17 @@ function Assert-Old($Context,[string]$Directory=''){
     Assert ((Get-ShellRegistryValue 'SOFTWARE\Classes\FictionBook.2' 'InfoTip') -eq 'previous metadata') 'Metadata not restored.'
 }
 try {
+    $fixtureTools=Join-Path $work 'ChildOutput'
+    $null=[IO.Directory]::CreateDirectory($fixtureTools)
+    @(
+        'param([string]$StatusFilePath)',
+        "Write-Host 'child host diagnostic'",
+        "Write-Output 'child stdout diagnostic'",
+        '[IO.File]::WriteAllLines($StatusFilePath,[string[]]@(''[Probe]'',''Result=ok''))'
+    ) | Set-Content -LiteralPath (Join-Path $fixtureTools 'probe.ps1') -Encoding UTF8
+    $payload=@(& $realShellChild @{ToolsDirectory=$fixtureTools} 'probe.ps1' @() 'Probe')
+    Assert ($payload.Count -eq 0) 'Child console output escaped into the structured shell result.'
+
     $ctx=New-Case 'receipt [кириллица] space'
     $result=Invoke-ShellLifecycle $ctx 'Update';Assert ($result.Result -eq 'ok') ('Special path update failed: '+($result | Out-String))
     $receipt=Get-ShellReceipt $ctx;Assert ($receipt.Installed -and $receipt.Directory -eq $ctx.Directory) 'Special path receipt did not round-trip.'

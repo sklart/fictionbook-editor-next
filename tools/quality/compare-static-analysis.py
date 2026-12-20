@@ -32,7 +32,8 @@ def compare(clang, cppcheck):
     if any(item["status"] != "PASS" for item in (clang, cppcheck)):
         raise ValueError("Both runs must pass infrastructure verification")
     keys = ("commit", "configuration", "full", "units", "compilationInputs")
-    if any(clang.get(key) != cppcheck.get(key) for key in keys):
+    platform = clang.get("platform", "Win32")
+    if platform != cppcheck.get("platform", "Win32") or any(clang.get(key) != cppcheck.get(key) for key in keys):
         raise ValueError("The two reports do not cover the same revision and compilation inputs")
     clang_locations = loc(clang["findings"])
     cpp_locations = loc(cppcheck["findings"])
@@ -49,7 +50,7 @@ def compare(clang, cppcheck):
                 else:
                     colocated.append(pair)
     return {
-        "commit": clang["commit"], "full": clang["full"], "matched": matched, "colocated": colocated,
+        "commit": clang["commit"], "platform": platform, "full": clang["full"], "matched": matched, "colocated": colocated,
         "clangTidyOnly": [item for item in clang["findings"] if item["id"] not in clang_confirmed],
         "cppcheckOnly": [item for item in cppcheck["findings"] if item["id"] not in cpp_confirmed],
     }

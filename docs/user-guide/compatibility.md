@@ -34,3 +34,5 @@
 - [docs/test-contours.md](https://github.com/sklart/fictionbook-editor-next/blob/1ad7c507d1edcd0ca132589fe5a9f16a5574253d/docs/test-contours.md)
 - [docs/fbelib-typelib-versioning.md](https://github.com/sklart/fictionbook-editor-next/blob/1ad7c507d1edcd0ca132589fe5a9f16a5574253d/docs/fbelib-typelib-versioning.md)
 - [docs/scintilla-directwrite-manual-checklist.md](https://github.com/sklart/fictionbook-editor-next/blob/1ad7c507d1edcd0ca132589fe5a9f16a5574253d/docs/scintilla-directwrite-manual-checklist.md)
+
+Целевые платформы и текущий статус проверки нативной версии приведены в [матрице Win32 и x64](../native-x64-compatibility.ru.md).

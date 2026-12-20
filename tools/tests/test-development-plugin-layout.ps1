@@ -1,6 +1,7 @@
 <# Verifies that the authoritative development output mirrors the packaged plugin layout. #>
 [CmdletBinding()]
 param(
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [string]$Configuration = 'Release',
     [string]$OutputDirectory,
     [string]$BatchOutputDirectory
@@ -8,7 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repoRoot "out\$Configuration" }
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repoRoot $(if ($Platform -eq "x64") { "out\x64\$Configuration" } else { "out\$Configuration" }) }
 $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $BatchOutputDirectory = if ($BatchOutputDirectory) {
     $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BatchOutputDirectory)
@@ -28,9 +29,8 @@ foreach ($name in $pluginDllNames + $pluginSymbolNames) {
     }
 }
 
-# Plugin projects themselves write Release|Win32 artifacts into Plugins.  The
-# final build-script normalization remains a compatibility guard, but must not
-# be the only thing preventing an interrupted build from leaving a flat tree.
+# Evaluate the standalone projects before normalization so an interrupted
+# release build also leaves its plug-ins under Plugins.
 $pluginProjects = @(
     'src\export-html\ExportHTML.vcxproj',
     'src\export-docx\ExportDOCX.vcxproj',
@@ -40,22 +40,24 @@ $pluginProjects = @(
     'src\import-fb3\ImportFB3.vcxproj',
     'src\export-fb3\ExportFB3.vcxproj'
 )
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -version '[17.0,18.0)' -find 'MSBuild\Current\Bin\MSBuild.exe' | Select-Object -First 1
+if ([string]::IsNullOrWhiteSpace($msbuild)) {
+    throw 'Visual Studio 2022 MSBuild was not found.'
+}
+$releasePrefix = if ($Platform -eq 'x64') { 'out\x64' } else { 'out' }
+$expected = Join-Path $repoRoot "$releasePrefix\Release\Plugins"
 foreach ($project in $pluginProjects) {
-    [xml]$content = Get-Content -LiteralPath (Join-Path $repoRoot $project) -Raw
-    $namespace = [Xml.XmlNamespaceManager]::new($content.NameTable)
-    $namespace.AddNamespace('msb', $content.DocumentElement.NamespaceURI)
-    $releaseCondition = '''$(Configuration)|$(Platform)''==''Release|Win32'''
-    $ordinaryCondition = '''$(FbeSanitizer)''==''None'''
-    $outputs = @($content.SelectNodes('/msb:Project/msb:PropertyGroup/msb:OutDir', $namespace) | Where-Object {
-        $groupCondition = $_.ParentNode.GetAttribute('Condition') -replace '\s+', ''
-        $condition = $_.GetAttribute('Condition') -replace '\s+', ''
-        ($groupCondition -eq '' -or $groupCondition -eq $releaseCondition) -and ($condition -eq '' -or $condition -eq $ordinaryCondition) -and
-            $_.InnerText -match 'out\\\$\(Configuration\)\\Plugins\\$'
-    })
-    if ($outputs.Count -ne 1) {
-        throw "Release plugin project does not output directly to Plugins: $project"
+    $outDir = & $msbuild (Join-Path $repoRoot $project) /nologo /p:Configuration=Release "/p:Platform=$Platform" /p:FbeSanitizer=None /getProperty:OutDir
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($outDir)) {
+        throw "MSBuild could not evaluate the $Platform Release output directory: $project"
+    }
+    $effective = [IO.Path]::GetFullPath($outDir).TrimEnd('\')
+    if ($effective -ne $expected) {
+        throw "$Platform Release plug-in project outputs to '$effective', expected '$expected': $project"
     }
 }
+
 
 # FBEConvert runs from the development payload with its sibling Plugins directory.
 foreach ($name in 'FBEConvertCLI.exe', 'FBEConvertCLI.pdb') {

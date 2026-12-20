@@ -3,7 +3,7 @@
 
 WordsItem::WordsItem() : m_count(0), m_percent(0), m_prc_idx(0) {}
 WordsItem::WordsItem(CString word, int count) : m_word(word), m_count(count), m_percent(0), m_prc_idx(0) {}
-int WordsItem::GetProperties(std::vector<CString>& properties) { properties.push_back(L"Value"); properties.push_back(L"Counted"); return properties.size(); }
+int WordsItem::GetProperties(std::vector<CString>& properties) { properties.push_back(L"Value"); properties.push_back(L"Counted"); return static_cast<int>((std::min)(properties.size(), static_cast<size_t>(INT_MAX))); }
 bool WordsItem::GetPropertyValue(const CString& propertyName, CProperty& property)
 {
 	if(propertyName == L"Value") { property = m_word; return true; }

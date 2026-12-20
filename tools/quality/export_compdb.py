@@ -1,4 +1,4 @@
-"""Convert actual Win32 CL tracking logs to a compilation database."""
+"""Convert actual MSVC CL tracking logs to a compilation database."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -89,9 +89,9 @@ def projects(root):
             yield project, tree
 
 
-def evaluate(project, configuration):
+def evaluate(project, configuration, platform):
     command = ["MSBuild.exe", str(project), "-nologo", f"-p:Configuration={configuration}",
-               "-p:Platform=Win32", "-p:PlatformToolset=v143",
+               f"-p:Platform={platform}", "-p:PlatformToolset=v143",
                "-getItem:ClCompile", "-getProperty:TLogLocation,IntDir,FbeBuildstampCompiler,FbeBuildReleaseDefine"]
     result = subprocess.run(command, cwd=project.parent, capture_output=True, encoding="utf-8",
                             errors="replace", timeout=60, check=False)
@@ -100,13 +100,13 @@ def evaluate(project, configuration):
     return json.loads(result.stdout)
 
 
-def tracked_commands(project, tree, configuration, properties, log):
+def tracked_commands(project, tree, configuration, platform, properties, log):
     yield from ((sources, arguments, str(log)) for sources, arguments in read_log(log))
     # FBE compiles its C version stamp in PreLinkEvent, outside the CL tracker.
     # Expand the actual project command with evaluated MSBuild properties.
     for group in tree.findall("m:ItemDefinitionGroup", MSBUILD):
         condition = group.get("Condition", "")
-        if condition and f"{configuration}|Win32" not in condition:
+        if condition and f"{configuration}|{platform}" not in condition:
             continue
         command = group.findtext("m:PreLinkEvent/m:Command", "", MSBUILD)
         if command.strip().endswith(" buildstamp.c"):
@@ -127,10 +127,11 @@ def generate(args):
         raise ValueError(f"Missing MSVC compatibility version: VCToolsVersion={tools}")
     msvc_version = f"19.{version[1]}.{version[2]}"
     if not includes or not any("Windows Kits" in entry for entry in includes):
-        raise ValueError("Initialize the v143 Win32 Visual Studio environment (including Windows SDK INCLUDE)")
+        raise ValueError(f"Initialize the v143 {args.platform} Visual Studio environment (including Windows SDK INCLUDE)")
     if any(not (typedefs / directory / "msxml6.tlh").is_file()
            for directory in ("editor", "shell", "common")):
         raise ValueError("Missing real COM declarations; run prepare-ubsan-type-libraries.ps1")
+    target = "x86_64-pc-windows-msvc" if args.platform == "x64" else "i686-pc-windows-msvc"
     entries, provenance = [], []
     missing = []
     wanted = {name.casefold() for name in args.component}
@@ -140,7 +141,7 @@ def generate(args):
         if wanted and name.casefold() not in wanted:
             continue
         found.add(name.casefold())
-        evaluated = evaluate(project, args.configuration)
+        evaluated = evaluate(project, args.configuration, args.platform)
         properties = evaluated["Properties"]
         log = (project.parent / properties["TLogLocation"] / "CL.command.1.tlog").resolve()
         if not log.is_relative_to(tracking) or not log.is_file():
@@ -150,7 +151,7 @@ def generate(args):
                   if item.get("ExcludedFromBuild", "").lower() != "true" and owns(root, item["FullPath"])}
         translated = {}
         recorded = set()
-        for sources, arguments, command_origin in tracked_commands(project, tree, args.configuration, properties, log):
+        for sources, arguments, command_origin in tracked_commands(project, tree, args.configuration, args.platform, properties, log):
             flags = translate(project.parent, sources, arguments)
             for source in sources:
                 if source.suffix.lower() not in CPP or not owns(root, source):
@@ -166,7 +167,7 @@ def generate(args):
                 if args.msvc:
                     compiler_arguments = [str(args.msvc), "/c", *common, *("/I" + entry for entry in includes), str(source)]
                 else:
-                    compiler_arguments = [str(args.clang), "--driver-mode=cl", "--target=i686-pc-windows-msvc",
+                    compiler_arguments = [str(args.clang), "--driver-mode=cl", f"--target={target}",
                                           f"/clang:-fms-compatibility-version={msvc_version}", *common,
                                           *("/imsvc" + entry for entry in includes), str(source)]
                 entry = dict(directory=str(project.parent), file=str(source), arguments=compiler_arguments)
@@ -174,9 +175,9 @@ def generate(args):
         if not translated and not args.file:
             missing.append(f"{name} (no first-party translation units)")
         if active - recorded:
-            missing.extend(f"{name} ({path} lacks its Win32 command)" for path in sorted(active - recorded))
+            missing.extend(f"{name} ({path} lacks its {args.platform} command)" for path in sorted(active - recorded))
         entries.extend(entry for entry, _ in translated.values())
-        provenance.extend(dict(file=entry["file"], project=name, trackingLog=origin)
+        provenance.extend(dict(file=entry["file"], project=name, platform=args.platform, trackingLog=origin)
                           for entry, origin in translated.values())
     unmatched = [item for item in args.file if not any(
         Path(entry["file"]).relative_to(root).as_posix().casefold().startswith(item.casefold().rstrip("/") + "/")
@@ -201,6 +202,7 @@ def main():
     compiler.add_argument("--clang", type=Path)
     compiler.add_argument("--msvc", type=Path)
     parser.add_argument("--configuration", choices=["Release", "Debug"], default="Release")
+    parser.add_argument("--platform", choices=["Win32", "x64"], default="Win32")
     parser.add_argument("--component", action="append", default=[])
     parser.add_argument("--file", action="append", default=[])
     args = parser.parse_args()

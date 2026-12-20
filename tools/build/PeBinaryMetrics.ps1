@@ -157,6 +157,8 @@ function Get-FbePeMetrics {
         resources = @($resourceTypes.Values | ForEach-Object { [pscustomobject]$_ })
         resourceDirectoryBytes = $resourceDirectory.size
         protection = [pscustomobject]@{
+            largeAddressAware = [bool]($coffCharacteristics -band 0x20)
+            highEntropyVA = [bool]($dllCharacteristics -band 0x20)
             dynamicBase = [bool]($dllCharacteristics -band 0x40)
             nxCompatible = [bool]($dllCharacteristics -band 0x100)
             guardCfFlag = [bool]($dllCharacteristics -band 0x4000)

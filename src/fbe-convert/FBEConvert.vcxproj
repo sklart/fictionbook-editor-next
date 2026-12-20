@@ -2,7 +2,9 @@
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32"><Configuration>Debug</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
     <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{BC569DBF-AB4E-4990-88E4-AB330284975B}</ProjectGuid>
@@ -21,7 +23,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
     <TargetName>FBEConvertCLI</TargetName>
-    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeRepoRoot)\out\$(Configuration)\</OutDir>
+    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeNativeOutputRoot)$(Configuration)\</OutDir>
     <OutDir Condition="('$(BatchOutputDirectory)' != '') and '$(FbeSanitizer)' == 'None'">$(BatchOutputDirectory)</OutDir>
     <IntDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeRepoRoot)\build\obj\FBEConvert\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>

@@ -1,13 +1,18 @@
 ﻿[CmdletBinding()]
-param([string]$PlatformToolset = 'v143')
+param(
+    [string]$PlatformToolset = 'v143',
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
+)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-& (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset $PlatformToolset
-$testDirectory = Join-Path $root 'out\tests\binary-id-differential'
+$arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+$outputPrefix = if ($Platform -eq 'x64') { 'out/x64' } else { 'out' }
+& (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch $arch -HostArch x64 -PlatformToolset $PlatformToolset
+$testDirectory = Join-Path $root "$outputPrefix/tests/binary-id-differential"
 New-Item -ItemType Directory -Force -Path $testDirectory | Out-Null
 $native = Join-Path $testDirectory 'binary-id-differential-smoke.exe'
-& cl.exe /nologo /EHsc /std:c++17 /MT /DUNICODE /D_UNICODE /utf-8 "/I$root\third_party\wtl" "/I$root\src\fbe" `
+& cl.exe /nologo /EHsc /std:c++17 /MT /DUNICODE /D_UNICODE /utf-8 "/Fo:$testDirectory/binary-id-differential-smoke.obj" "/I$root\third_party\wtl" "/I$root\src\fbe" `
     (Join-Path $PSScriptRoot 'binary-id-differential-smoke.cpp') /link /SUBSYSTEM:CONSOLE "/OUT:$native"
 if ($LASTEXITCODE -ne 0) { throw "Could not build binary-ID native validator: $LASTEXITCODE" }
 

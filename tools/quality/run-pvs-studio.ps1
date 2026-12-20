@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [string[]]$Component,
     [string[]]$File,
     [string]$Executable,
@@ -21,7 +22,7 @@ if (!$Executable) {
     }
 }
 if (!(Test-Path -LiteralPath $Executable -PathType Leaf)) {
-    throw 'Install PVS-Studio for Windows or specify -PvsExecutable.'
+    throw 'Install PVS-Studio for Windows or specify -Executable.'
 }
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 $version = (& $Executable --version | Select-Object -First 1).Trim()
@@ -30,23 +31,25 @@ $licenseArguments = @()
 if ($LicenseFile) { $licenseArguments = @('--lic-file', (Resolve-Path -LiteralPath $LicenseFile).Path) }
 
 if (!$UseExistingBuild) {
-    & pwsh -NoLogo -NoProfile -File (Join-Path $root 'tools/build/build.ps1') -Configuration Release -Platform Win32 -SkipVersionSync -SkipUpx
-    if ($LASTEXITCODE) { throw "Win32 Release build failed with exit $LASTEXITCODE." }
+    & pwsh -NoLogo -NoProfile -File (Join-Path $root 'tools/build/build.ps1') -Configuration Release -Platform $Platform -SkipVersionSync -SkipUpx
+    if ($LASTEXITCODE) { throw "$Platform Release build failed with exit $LASTEXITCODE." }
 }
-& (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -PlatformToolset v143 -VcVarsVersion '14.44'
+$arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+& (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $arch -PlatformToolset v143 -VcVarsVersion '14.44'
 $compiler = (Get-Command cl.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 
 $runId = [Guid]::NewGuid().ToString('N')
-$output = (New-Item -ItemType Directory -Force (Join-Path $root "out/tests/static-analysis/pvs-studio/$runId")).FullName
+$outputPrefix = if ($Platform -eq 'x64') { 'out/x64' } else { 'out' }
+$output = (New-Item -ItemType Directory -Force (Join-Path $root "$outputPrefix/tests/static-analysis/pvs-studio/$runId")).FullName
 $database = Join-Path $output 'compilation'
 $typeLibraries = Join-Path $database 'type-libraries'
-& (Join-Path $root 'tools/build/prepare-ubsan-type-libraries.ps1') -OutputDirectory $typeLibraries
+& (Join-Path $root 'tools/build/prepare-ubsan-type-libraries.ps1') -OutputDirectory $typeLibraries -Platform $Platform
 if ($LASTEXITCODE) { throw 'Could not generate the COM headers for static analysis.' }
 $selection = @()
 foreach ($name in $Component) { $selection += @('--component', $name) }
 foreach ($path in $File) { $selection += @('--file', $path.Replace('\', '/')) }
 & python (Join-Path $PSScriptRoot 'export_compdb.py') --root $root --tracking (Join-Path $root 'build/obj') `
-    --output $database --type-libraries $typeLibraries --msvc $compiler @selection
+    --output $database --type-libraries $typeLibraries --msvc $compiler --platform $Platform @selection
 if ($LASTEXITCODE) { throw "Compilation database export failed with exit $LASTEXITCODE." }
 
 . (Join-Path $PSScriptRoot 'PvsStudioChunk.ps1')
@@ -67,7 +70,7 @@ $metadata = [ordered]@{
     tool = 'PVS-Studio'
     version = $version
     installerProductVersion = $env:FBE_PVS_INSTALLER_VERSION
-    platform = 'Win32'
+    platform = $Platform
     configuration = 'Release'
     vcToolsVersion = $env:VCToolsVersion
     components = @($inputs.project | Sort-Object -Unique)

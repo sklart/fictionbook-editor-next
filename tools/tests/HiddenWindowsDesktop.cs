@@ -59,6 +59,7 @@ public sealed class FbeHiddenWindowsDesktop : IDisposable
     }
 
     public string Name { get { return name; } }
+    public IntPtr Handle { get { return desktop; } }
 
     public static string InputDesktopName()
     {

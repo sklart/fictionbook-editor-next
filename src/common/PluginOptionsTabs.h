@@ -87,7 +87,7 @@ public:
         ::SetWindowLongW(window, GWL_STYLE, (::GetWindowLongW(window, GWL_STYLE) | WS_CLIPCHILDREN) & ~(WS_VSCROLL | WS_HSCROLL));
         ::ShowScrollBar(window, SB_BOTH, FALSE);
         tabs = ::CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | TCS_MULTILINE,
-            0, 0, 1, 1, window, reinterpret_cast<HMENU>(TabId), ::GetModuleHandleW(NULL), NULL);
+            0, 0, 1, 1, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(TabId)), ::GetModuleHandleW(NULL), NULL);
         viewport = ::CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_VSCROLL,
             0, 0, 1, 1, window, NULL, ::GetModuleHandleW(NULL), NULL);
         if(!tabs || !viewport || !::SetWindowSubclass(viewport, ViewportProc, 1, reinterpret_cast<DWORD_PTR>(this))) return false;

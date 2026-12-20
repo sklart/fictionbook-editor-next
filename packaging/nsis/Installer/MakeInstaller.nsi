@@ -18,7 +18,15 @@ Unicode true
 !ifndef PRODUCT_VENDOR
 !define PRODUCT_VENDOR "FBE Team"
 !endif
-!define PRODUCT_NAME_VERSION "${PRODUCT_NAME} ${PRODUCT_VERSION}"
+!ifdef FBE_PAYLOAD_X64
+  !define FBE_SETUP_ARCH_SUFFIX " (x64)"
+  !define FBE_DIRECTORY_NAME "${PRODUCT_NAME} x64"
+!else
+  !define FBE_SETUP_ARCH_SUFFIX ""
+  !define FBE_DIRECTORY_NAME "${PRODUCT_NAME}"
+!endif
+!define FBE_INSTALLER_NAME "${PRODUCT_NAME}${FBE_SETUP_ARCH_SUFFIX}"
+!define PRODUCT_NAME_VERSION "${FBE_INSTALLER_NAME} ${PRODUCT_VERSION}"
 !ifndef OUTPUTFILE
 !define OUTPUTFILE "${PRODUCT_NAME_VERSION}.exe"
 !endif
@@ -90,18 +98,40 @@ RequestExecutionLevel user
 !include "LogicLib.nsh"
 !include "Sections.nsh"
 !include "x64.nsh"
+!ifdef FBE_PAYLOAD_X64
+  !define FBE_PROGRAM_FILES "$PROGRAMFILES64"
+  !define FBE_PAYLOAD_ARCHITECTURE "x64"
+!else
+  !define FBE_PROGRAM_FILES "$PROGRAMFILES32"
+  !define FBE_PAYLOAD_ARCHITECTURE "Win32"
+!endif
+!define FBE_DEFAULT_CURRENT_DIRECTORY "$LOCALAPPDATA\Programs\${FBE_DIRECTORY_NAME}"
+!define FBE_DEFAULT_ALLUSERS_DIRECTORY "${FBE_PROGRAM_FILES}\${FBE_DIRECTORY_NAME}"
+!define FBE_DEFAULT_PORTABLE_DIRECTORY "$EXEDIR\${FBE_DIRECTORY_NAME} Portable"
 !include "FileFunc.nsh"
 !include "nsDialogs.nsh"
 
+!ifdef FBE_PAYLOAD_X64
+  !define MUI_LANGDLL_WINDOWTITLE "${FBE_INSTALLER_NAME}"
+!endif
 !define MUI_ABORTWARNING
-!define MUI_ICON "${NSISDIR}\Contrib\Graphics\Icons\modern-install.ico"
-!define MUI_UNICON "${NSISDIR}\Contrib\Graphics\Icons\modern-uninstall.ico"
+!ifdef FBE_PAYLOAD_X64
+  !define MUI_ICON "icons\Setup-x64.ico"
+!else
+  !define MUI_ICON "icons\Setup-x86.ico"
+!endif
+!define MUI_UNICON "icons\Uninstall.ico"
+
+!searchparse /file "..\..\..\src\fbe\DocumentIconResourceIds.h" "#define IDI_DOCUMENT_FB2 " FBE_DOCUMENT_FB2_ICON_ID
+!searchparse /file "..\..\..\src\fbe\DocumentIconResourceIds.h" "#define IDI_DOCUMENT_FBD " FBE_DOCUMENT_FBD_ICON_ID
 !define MUI_CUSTOMFUNCTION_GUIINIT GuiInit
+!include "DocumentAssociations.nsh"
 
 ; Installer pages
 
 ; Welcome page
 !define MUI_WELCOMEPAGE_TITLE_3LINES
+!define MUI_WELCOMEPAGE_TEXT "${PRODUCT_VERSION}$\r$\n$\r$\n$(MUI_TEXT_WELCOME_INFO_TEXT)"
 !insertmacro MUI_PAGE_WELCOME
 
 ; License page
@@ -141,11 +171,10 @@ var ICONS_GROUP
 ; Finish page
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION ExecAppFile
-!define MUI_FINISHPAGE_RUN_TEXT "$(FinishPageRunText)"
-!define MUI_FINISHPAGE_TITLE "$(FinishPageTitle)"
+!define MUI_FINISHPAGE_RUN_TEXT "$(FinishPageRunText)${FBE_SETUP_ARCH_SUFFIX}"
+!define MUI_FINISHPAGE_TITLE "$(FinishPageTitle)${FBE_SETUP_ARCH_SUFFIX}"
 !define MUI_FINISHPAGE_TEXT "$(FinishPageText)"
 !define MUI_FINISHPAGE_TITLE_3LINES
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishPageShow
 !insertmacro MUI_PAGE_FINISH
 
 ; Uninstaller pages
@@ -193,9 +222,9 @@ UninstPage custom un.UserDataPageCreate un.UserDataPageLeave
 !include "Localization\Ukrainian.nsh"
 !include "Generated\EuropeanFallback.generated.nsh"
 
-Name "${PRODUCT_NAME_VERSION}"
+Name "${FBE_INSTALLER_NAME} ${PRODUCT_VER_NUM}"
 OutFile "${OUTPUTFILE}"
-InstallDir "$LOCALAPPDATA\Programs\${PRODUCT_NAME}"
+InstallDir "${FBE_DEFAULT_CURRENT_DIRECTORY}"
 ; InstallDirRegKey accepts only physical hives.  The custom scope page selects
 ; Program Files for All Users; HKCU preserves the current-user default here.
 InstallDirRegKey HKCU "${PRODUCT_DIR_REGKEY}" ""
@@ -291,6 +320,13 @@ Var ShellRecoveryRequested
 !macroend
 
 Function .onInit
+  !ifdef FBE_PAYLOAD_X64
+    ${IfNot} ${RunningX64}
+      MessageBox MB_OK|MB_ICONSTOP "$(InstallRequiresX64)" /SD IDOK
+      SetErrorLevel 1633
+      Quit
+    ${EndIf}
+  !endif
   ClearErrors
   UAC::_ 5
   ${If} ${Errors}
@@ -412,21 +448,27 @@ Function ApplyDeploymentCommandLine
     StrCpy $DeploymentMode "portable"
     StrCpy $InstallScope "current"
     SetShellVarContext current
-    StrCpy $INSTDIR "$EXEDIR\${PRODUCT_NAME} Portable"
+    StrCpy $INSTDIR "${FBE_DEFAULT_PORTABLE_DIRECTORY}"
     Return
   ${EndIf}
   ${If} $CommandLineAllUsers == "1"
     StrCpy $DeploymentMode "installed"
     StrCpy $InstallScope "allusers"
     SetShellVarContext all
-    StrCpy $INSTDIR "$PROGRAMFILES32\${PRODUCT_NAME}"
+    ReadRegStr $INSTDIR HKLM "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ${If} $INSTDIR == ""
+      StrCpy $INSTDIR "${FBE_DEFAULT_ALLUSERS_DIRECTORY}"
+    ${EndIf}
     Return
   ${EndIf}
   ${If} $CommandLineCurrentUser == "1"
     StrCpy $DeploymentMode "installed"
     StrCpy $InstallScope "current"
     SetShellVarContext current
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${PRODUCT_NAME}"
+    ReadRegStr $INSTDIR HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ${If} $INSTDIR == ""
+      StrCpy $INSTDIR "${FBE_DEFAULT_CURRENT_DIRECTORY}"
+    ${EndIf}
   ${EndIf}
 FunctionEnd
 
@@ -478,6 +520,9 @@ Function .OnInstFailed
 FunctionEnd
  
 Function .OnInstSuccess
+  ${If} $DeploymentMode == "installed"
+    !insertmacro FbeNotifyAssociationsChanged
+  ${EndIf}
 FunctionEnd
 
 Function GuiInit
@@ -490,7 +535,7 @@ Function DeploymentModePageCreate
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 20u "$(DeploymentModeTitle)"
+  ${NSD_CreateLabel} 0 0 100% 20u "$(DeploymentModeTitle)${FBE_SETUP_ARCH_SUFFIX}"
   Pop $0
   ${NSD_CreateRadioButton} 10u 28u 100% 12u "$(DeploymentModeInstalled)"
   Pop $DeploymentModeInstallRadio
@@ -515,7 +560,7 @@ Function DeploymentModePageLeave
     StrCpy $DeploymentMode "portable"
     StrCpy $InstallScope "current"
     SetShellVarContext current
-    StrCpy $INSTDIR "$EXEDIR\${PRODUCT_NAME} Portable"
+    StrCpy $INSTDIR "${FBE_DEFAULT_PORTABLE_DIRECTORY}"
     Call DisablePortableIntegration
   ${Else}
     ${If} $DeploymentMode == "portable"
@@ -540,11 +585,16 @@ Function InstallScopePageCreate
   Pop $0
   ${NSD_CreateRadioButton} 10u 28u 100% 12u "$(InstallScopeCurrent)"
   Pop $InstallScopeCurrentRadio
-  ${NSD_CreateLabel} 24u 40u 100% 10u "$LOCALAPPDATA\Programs\${PRODUCT_NAME}"
+  ; Show the per-user path even when All Users is currently selected.
+  SetShellVarContext current
+  ${NSD_CreateLabel} 24u 40u 100% 10u "${FBE_DEFAULT_CURRENT_DIRECTORY}"
   Pop $0
+  ${If} $InstallScope == "allusers"
+    SetShellVarContext all
+  ${EndIf}
   ${NSD_CreateRadioButton} 10u 54u 100% 12u "$(InstallScopeAllUsers)"
   Pop $InstallScopeAllUsersRadio
-  ${NSD_CreateLabel} 24u 66u 100% 10u "$PROGRAMFILES32\${PRODUCT_NAME}"
+  ${NSD_CreateLabel} 24u 66u 100% 10u "${FBE_DEFAULT_ALLUSERS_DIRECTORY}"
   Pop $0
   ${If} $InstallScope == "allusers"
     ${NSD_Check} $InstallScopeAllUsersRadio
@@ -583,7 +633,7 @@ Function ApplyInstallScopeSelection
     ${If} $SessionAllUsersInstallLocation != ""
       StrCpy $INSTDIR "$SessionAllUsersInstallLocation"
     ${Else}
-      StrCpy $INSTDIR "$PROGRAMFILES32\${PRODUCT_NAME}"
+      StrCpy $INSTDIR "${FBE_DEFAULT_ALLUSERS_DIRECTORY}"
     ${EndIf}
   ${Else}
     StrCpy $InstallScope "current"
@@ -591,7 +641,7 @@ Function ApplyInstallScopeSelection
     ${If} $SessionCurrentInstallLocation != ""
       StrCpy $INSTDIR "$SessionCurrentInstallLocation"
     ${Else}
-      StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${PRODUCT_NAME}"
+      StrCpy $INSTDIR "${FBE_DEFAULT_CURRENT_DIRECTORY}"
     ${EndIf}
   ${EndIf}
 FunctionEnd
@@ -604,8 +654,25 @@ Function CheckOtherScopeConflict
   ${EndIf}
   ${If} $InstallScope == "allusers"
     ReadRegStr $0 HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ReadRegStr $1 HKLM "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ReadRegStr $2 HKLM "${PRODUCT_UNINST_KEY}" "PayloadArchitecture"
   ${Else}
     ReadRegStr $0 HKLM "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ReadRegStr $1 HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"
+    ReadRegStr $2 HKCU "${PRODUCT_UNINST_KEY}" "PayloadArchitecture"
+  ${EndIf}
+  ${If} $1 != ""
+    ${If} $2 == ""
+      StrCpy $2 "Win32"
+    ${EndIf}
+    ${If} $2 != "${FBE_PAYLOAD_ARCHITECTURE}"
+      IfSilent architecture_conflict_silent
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(InstallArchitectureConflict)$\r$\n$\r$\n$1"
+      Abort
+architecture_conflict_silent:
+      SetErrorLevel 1638
+      Quit
+    ${EndIf}
   ${EndIf}
   ${If} $0 != ""
     IfSilent conflict_silent
@@ -648,6 +715,16 @@ Function CheckIEVersion
 ok:
 FunctionEnd
 
+!macro FBE_FindValidatorWindow Target
+  FindWindow ${Target} "" "FictionBook Validator"
+  ${If} ${Target} == 0
+    FindWindow ${Target} "" "FictionBook Validator (Win32)"
+  ${EndIf}
+  ${If} ${Target} == 0
+    FindWindow ${Target} "" "FictionBook Validator (x64)"
+  ${EndIf}
+!macroend
+
 Function CheckFBERunning
 check:
   FindWindow $0 "FictionBookEditorFrame"
@@ -655,7 +732,7 @@ check:
   MessageBox MB_OK|MB_ICONSTOP $(ErrCheckFBERunning)
   Goto check
 ok1:
-  FindWindow $0 "" "FictionBook Validator"
+  !insertmacro FBE_FindValidatorWindow $0
   IntCmp $0 0 ok2
   MessageBox MB_OK|MB_ICONSTOP $(ErrCheckFBVRunning)
   Goto check
@@ -785,7 +862,7 @@ check:
   MessageBox MB_OK|MB_ICONSTOP $(ErrCheckFBERunning)
   Goto check
 ok1:
-  FindWindow $0 "" "FictionBook Validator"
+  !insertmacro FBE_FindValidatorWindow $0
   IntCmp $0 0 ok2
   MessageBox MB_OK|MB_ICONSTOP $(ErrCheckFBVRunning)
   Goto check
@@ -814,12 +891,6 @@ FunctionEnd
 
 Function ExecAppFile
   !insertmacro UAC_AsUser_ExecShell "" "$INSTDIR\FBE.exe" "" "$INSTDIR" SW_SHOWNORMAL
-FunctionEnd
-
-Function FinishPageShow
-  ; Финальная страница использует короткие локализованные строки, чтобы
-  ; не подтягивать длинное имя сборки в заголовок и чекбокс запуска.
-  System::Call 'user32::SetWindowPos(p $mui.FinishPage.Run, p 0, i 205, i 241, i 320, i 34, i 0x0004)'
 FunctionEnd
 
 !include "ShellMaintenanceStatus.nsh"
@@ -1184,9 +1255,9 @@ Function WriteDeploymentScopeTestProbe
     FileWrite $0 "ScopeTransitions=$ScopeTransitionResult$\r$\n"
   !endif
   ${If} $InstallScope == "allusers"
-    FileWrite $0 "UninstallRegistryRoot=HKLM$\r$\nProductionPath=$PROGRAMFILES32\${PRODUCT_NAME}$\r$\n"
+    FileWrite $0 "UninstallRegistryRoot=HKLM$\r$\nProductionPath=${FBE_DEFAULT_ALLUSERS_DIRECTORY}$\r$\n"
   ${Else}
-    FileWrite $0 "UninstallRegistryRoot=HKCU$\r$\nProductionPath=$LOCALAPPDATA\Programs\${PRODUCT_NAME}$\r$\n"
+    FileWrite $0 "UninstallRegistryRoot=HKCU$\r$\nProductionPath=${FBE_DEFAULT_CURRENT_DIRECTORY}$\r$\n"
   ${EndIf}
   ${If} $DeploymentMode == "portable"
     FileOpen $1 "$INSTDIR\portable.ini" w
@@ -1445,6 +1516,10 @@ installed_core_state:
     ReadRegDWORD $PreviousAssociationOwned ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "AssociationRegistered"
     ReadRegDWORD $PreviousValidateOwned ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "ValidateVerbInstalled"
   ${EndIf}
+  ${If} $PreviousAssociationOwned == 1
+    !insertmacro FbeUpgradeDocumentIcon ".fb2" "FictionBook.2" ${FBE_DOCUMENT_FB2_ICON_ID}
+    !insertmacro FbeUpgradeDocumentIcon ".fbd" "FictionBook.Description" ${FBE_DOCUMENT_FBD_ICON_ID}
+  ${EndIf}
   ; uninstall info must exist for any successful installation, not only when
   ; optional system integration is selected
   ; Keep the removal command available if later shell maintenance needs a retry.
@@ -1482,40 +1557,12 @@ Section /o $(FB2_File_Association) FB2_File_Association_id
   Push "$INSTDIR\FBE.exe"
   Call RegisterTlb
 
-  ; Создаём FB2 ProgID.
-  WriteRegStr SHCTX "Software\Classes\FictionBook.2" "" "FictionBook"
-  WriteRegStr SHCTX "Software\Classes\FictionBook.2\CurVer" "" "FictionBook.2"
-
-  ; Создаём тип файла FB2.
-  WriteRegStr SHCTX "Software\Classes\.fb2" "" "FictionBook.2"
-  WriteRegStr SHCTX "Software\Classes\.fb2" "PerceivedType" "Text"
-  WriteRegStr SHCTX "Software\Classes\.fb2" "Content Type" "text/xml"
-  WriteRegStr SHCTX "Software\Classes\.fb2\DefaultIcon" "" "$INSTDIR\FBE.exe,0"
-  WriteRegStr SHCTX "Software\Classes\FictionBook.2\DefaultIcon" "" "$INSTDIR\FBE.exe,0"
-  WriteRegStr SHCTX "Software\Classes\FictionBook.2\shell\Edit\Command" "" '"$INSTDIR\FBE.exe" "%1"'
-  WriteRegDWORD ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "AssociationRegistered" 1
+  !insertmacro FbeRegisterDocument ".fb2" "FictionBook.2" "FictionBook" ${FBE_DOCUMENT_FB2_ICON_ID}
 SectionEnd
 
 Section /o $(FBD_File_Association) FBD_File_Association_id
-  ; FBD is metadata-oriented.  Keep it isolated from FB2-only validation and
-  ; Explorer extensions by assigning a dedicated ProgID.
-  ; Remember the original default once, so uninstall can restore it without
-  ; deleting unrelated values from the extension key.
-  ReadRegStr $0 SHCTX "Software\Classes\.fbd" ""
-  StrCmp $0 "FictionBook.Description" fbd_association_backup_done
-  ReadRegStr $1 SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "Captured"
-  StrCmp $1 "1" fbd_association_backup_done
-  WriteRegStr SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "PreviousProgId" "$0"
-  WriteRegStr SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "Captured" "1"
-fbd_association_backup_done:
-  WriteRegStr SHCTX "Software\Classes\FictionBook.Description" "" "FictionBook Description"
-  WriteRegStr SHCTX "Software\Classes\.fbd" "" "FictionBook.Description"
-  WriteRegStr SHCTX "Software\Classes\.fbd" "PerceivedType" "Text"
-  WriteRegStr SHCTX "Software\Classes\.fbd" "Content Type" "text/xml"
-  WriteRegStr SHCTX "Software\Classes\.fbd\DefaultIcon" "" "$INSTDIR\FBE.exe,0"
-  WriteRegStr SHCTX "Software\Classes\FictionBook.Description\DefaultIcon" "" "$INSTDIR\FBE.exe,0"
-  WriteRegStr SHCTX "Software\Classes\FictionBook.Description\shell\Edit\Command" "" '"$INSTDIR\FBE.exe" "%1"'
-  WriteRegDWORD ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "AssociationRegistered" 1
+  ; FBD uses its own ProgID and has no FB2-only shell extensions.
+  !insertmacro FbeRegisterDocument ".fbd" "FictionBook.Description" "FictionBook Description" ${FBE_DOCUMENT_FBD_ICON_ID}
 SectionEnd
 
 Section /o $(FB2_Validate_Command) FB2_Validate_Command_id
@@ -1776,6 +1823,7 @@ SubSectionEnd
 Function WriteUninstallDisplayMetadata
   WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayName" "${PRODUCT_NAME}"
   WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayVersion" "${PRODUCT_VER_NUM}"
+  WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "PayloadArchitecture" "${FBE_PAYLOAD_ARCHITECTURE}"
   WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString" '$\"$INSTDIR\uninst.exe$\"'
   WriteRegStr ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "QuietUninstallString" '$\"$INSTDIR\uninst.exe$\" /S'
   ; GetTime returns zero-padded day/month and the local installation date.
@@ -1997,21 +2045,14 @@ Section Uninstall
   ; Remove only associations and verbs that still belong to this instance.
   ReadRegDWORD $1 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "AssociationRegistered"
   ${If} $1 = 1
-    ReadRegStr $0 SHCTX "Software\Classes\FictionBook.2\shell\Edit\Command" ""
-    StrCmp $0 '"$INSTDIR\FBE.exe" "%1"' 0 +2
-      DeleteRegKey SHCTX "Software\Classes\FictionBook.2\shell\Edit"
-    ReadRegStr $0 SHCTX "Software\Classes\.fb2\DefaultIcon" ""
-    StrCmp $0 "$INSTDIR\FBE.exe,0" 0 integration_cleanup_done
-    DeleteRegKey SHCTX "Software\Classes\.fb2\DefaultIcon"
-    ${If} $ShellRetainUninstaller != 1
-    ${AndIf} $ShellPayloadResult != "skipped"
-      DeleteRegValue SHCTX "Software\Classes\FictionBook.2" "InfoTip"
-      DeleteRegValue SHCTX "Software\Classes\FictionBook.2" "TileInfo"
-      DeleteRegValue SHCTX "Software\Classes\FictionBook.2" "Details"
-      DeleteRegValue SHCTX "Software\Classes\FictionBook.2" "PreviewDetails"
+    !insertmacro FbeUnregisterDocument ".fb2" "FictionBook.2" ${FBE_DOCUMENT_FB2_ICON_ID} ""
+    StrCpy $2 ""
+    ReadRegStr $0 SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "Captured"
+    ${If} $0 == "1"
+      ReadRegStr $2 SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "PreviousProgId"
     ${EndIf}
+    !insertmacro FbeUnregisterDocument ".fbd" "FictionBook.Description" ${FBE_DOCUMENT_FBD_ICON_ID} "$2"
   ${EndIf}
-integration_cleanup_done:
 
   ReadRegDWORD $1 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "ValidateVerbInstalled"
   ${If} $1 = 1
@@ -2023,33 +2064,6 @@ integration_cleanup_done:
       DeleteRegKey SHCTX "${FB2_SYSTEM_ASSOC_KEY}\shell\Validate"
   ${EndIf}
 
-  ReadRegDWORD $1 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "AssociationRegistered"
-  ${If} $1 <> 1
-    Goto fbd_uninstall_done
-  ${EndIf}
-
-  ; Restore the handler selected before FBE, but never remove an extension key
-  ; that was changed after installation.
-  ReadRegStr $0 SHCTX "Software\Classes\.fbd" ""
-  StrCmp $0 "FictionBook.Description" 0 fbd_uninstall_done
-  ReadRegStr $1 SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "Captured"
-  StrCmp $1 "1" 0 fbd_uninstall_clear_default
-  ReadRegStr $1 SHCTX "SOFTWARE\${PRODUCT_VENDOR}\${PRODUCT_NAME}\FbdAssociation" "PreviousProgId"
-  StrCmp $1 "" fbd_uninstall_clear_default
-  WriteRegStr SHCTX "Software\Classes\.fbd" "" "$1"
-  Goto fbd_uninstall_remove_owned
-fbd_uninstall_clear_default:
-  DeleteRegValue SHCTX "Software\Classes\.fbd" ""
-fbd_uninstall_remove_owned:
-  ReadRegStr $0 SHCTX "Software\Classes\.fbd\DefaultIcon" ""
-  StrCmp $0 "$INSTDIR\FBE.exe,0" 0 +2
-    DeleteRegKey SHCTX "Software\Classes\.fbd\DefaultIcon"
-  DeleteRegValue SHCTX "Software\Classes\.fbd" "PerceivedType"
-  DeleteRegValue SHCTX "Software\Classes\.fbd" "Content Type"
-  ; This ProgID is removed only after .fbd no longer points to it.
-  DeleteRegKey SHCTX "Software\Classes\FictionBook.Description"
-fbd_uninstall_done:
-  
   ${If} $ShellRetainUninstaller != 1
     Delete "$INSTDIR\uninst.exe"
   ${EndIf}
@@ -2197,6 +2211,7 @@ fbd_uninstall_done:
   ${EndIf}
 
   Call un.DeleteShortcuts
+  !insertmacro FbeNotifyAssociationsChanged
 
   RMDir "$INSTDIR"
 

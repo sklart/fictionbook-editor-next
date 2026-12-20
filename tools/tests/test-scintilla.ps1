@@ -1,5 +1,6 @@
 ﻿[CmdletBinding()]
 param(
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [string]$EditorRuntimeDirectory = "",
     [switch]$RunDirectBenchmark,
     [switch]$RunLayoutBenchmark,
@@ -12,13 +13,13 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $runtimeDirectory = if ([string]::IsNullOrWhiteSpace($EditorRuntimeDirectory)) {
-    Join-Path $repoRoot "runtime"
+    Join-Path $repoRoot $(if ($Platform -eq "x64") { "out\x64\editor-runtime" } else { "runtime" })
 } else {
     $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EditorRuntimeDirectory)
 }
-& (Join-Path $repoRoot "tools\build\Import-VsDevEnvironment.ps1") -Arch x86 -HostArch x64
+& (Join-Path $repoRoot "tools\build\Import-VsDevEnvironment.ps1") -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64
 
-$testRoot = Join-Path $repoRoot "out\tests"
+$testRoot = Join-Path $repoRoot $(if ($Platform -eq "x64") { "out\x64\tests" } else { "out\tests" })
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 # Fixture records intentionally omit optional fields; retain the pre-existing

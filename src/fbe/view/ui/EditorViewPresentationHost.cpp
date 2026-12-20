@@ -67,7 +67,7 @@ void EditorViewPresentationHost::CompleteEditorViewPresentation(EditorView previ
 		m_context.selection.BodyRange()->select();
 	if (target != SOURCE || !m_context.selection.BodySource().bodyToSourceTransferred) return;
 	m_context.source.SendMessage(SCI_SETSEL, m_context.selection.BodySource().sourceStart, m_context.selection.BodySource().sourceEnd);
-	const int sourceLine = m_context.source.SendMessage(SCI_LINEFROMPOSITION, m_context.selection.BodySource().sourceStart);
+	const auto sourceLine = m_context.source.SendMessage(SCI_LINEFROMPOSITION, m_context.selection.BodySource().sourceStart);
 	// Expanding a folded line can wrap the entire document. For an already
 	// unfolded target, the caret scrolling below is sufficient.
 	if (!m_context.source.SendMessage(SCI_GETLINEVISIBLE, sourceLine))

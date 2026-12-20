@@ -404,7 +404,7 @@ public:
       // This code is almost identical to the CFrameWindowImplBase::CreateSimpleToolBarCtrl
       // code, but it also needs to build it the exact same way...
       HINSTANCE hInst = _Module.GetResourceInstance();
-      HRSRC hRsrc = ::FindResource(hInst, (LPCTSTR) nResource, RT_TOOLBAR);
+      HRSRC hRsrc = ::FindResource(hInst, MAKEINTRESOURCE(nResource), RT_TOOLBAR);
       if (hRsrc == NULL) return FALSE;
       HGLOBAL hGlobal = ::LoadResource(hInst, hRsrc);
       if( hGlobal == NULL ) return FALSE;
