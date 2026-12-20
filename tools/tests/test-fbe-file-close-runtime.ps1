@@ -27,7 +27,13 @@ $old=@{};foreach($name in $names){$old[$name]=[Environment]::GetEnvironmentVaria
 try {
     $fixture=Join-Path $iso.Root 'generated-close-fixture.epub'
     if(!(Test-Path -LiteralPath $fixture)) {
-        & (Join-Path $PSScriptRoot 'test-export-epub-cyrillic.ps1') -DllPath (Join-Path (Split-Path (Resolve-Path -LiteralPath $FbeExe).Path) 'Plugins/ExportEPUB.dll') -OutputPath $fixture
+        . (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
+        $platform = switch ((Get-FbePeMetrics -Path $iso.Exe).machine) {
+            '0x014c' { 'Win32' }
+            '0x8664' { 'x64' }
+            default { throw 'Unsupported editor architecture for the EPUB fixture.' }
+        }
+        & (Join-Path $PSScriptRoot 'test-export-epub-cyrillic.ps1') -Platform $platform -DllPath (Join-Path $iso.Root 'Plugins/ExportEPUB.dll') -OutputPath $fixture
         if($LASTEXITCODE -ne 0){throw 'EPUB fixture generation failed'}
     }
     $epubCopy=Join-Path $iso.Root 'import-source.epub'

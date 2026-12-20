@@ -14,7 +14,10 @@ $ignorelist=Join-Path $root 'tools/msbuild/ubsan.ignorelist'
 $scope=@(Get-Content -LiteralPath $ignorelist | Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith('#') })
 $exact='fun:\?Create@\?$CWindowImplBaseT@VCWindow@ATL@@V\?$CWinTraits@$0FGAAAAAA@$0A@@2@@ATL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBGKKV_U_MENUorID@2@GPAX@Z'
 $exactX64='fun:\?Create@\?$CWindowImplBaseT@VCWindow@ATL@@V\?$CWinTraits@$0FGAAAAAA@$0A@@2@@ATL@@QEAAPEAUHWND__@@PEAU3@V_U_RECT@2@PEBGKKV_U_MENUorID@2@GPEAX@Z'
-if($scope.Count -ne 3 -or $scope[2] -cne $exactX64 -or $scope[0] -cne '[signed-integer-overflow]' -or $scope[1] -cne $exact) { throw 'The vendor exception must remain the two architecture-specific instances of the exact SDK symbol and one check.' }
+if($scope.Count -ne 5 -or $scope[0] -cne '[signed-integer-overflow]' -or $scope[1] -cne $exact -or $scope[2] -cne $exactX64 -or
+    $scope[3] -cne '[alignment]' -or $scope[4] -cne 'fun:wmemcmp') {
+    throw 'The vendor exception must remain the two exact ATL symbols and UCRT wmemcmp under individual checks.'
+}
 foreach($project in Get-ChildItem (Join-Path $root src) -Recurse -Filter '*.vcxproj') {
     $xml=Get-Content $project.FullName -Raw
     if($xml -notmatch 'FBE.Common.props') { continue }

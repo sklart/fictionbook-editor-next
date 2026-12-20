@@ -71,4 +71,9 @@ foreach ($sanitizer in @('asan','ubsan')) {
     if ($workflow -notmatch "(?s)release-${sanitizer}:.*?needs.scope.outputs.mode == 'FULL'.*?uses: ./\.github/workflows/$sanitizer.yml\s*\r?\n\s*with:\s*\r?\n\s*full_validation: .*needs.scope.outputs.mode == 'FULL'") { throw "Manual FULL must explicitly call $sanitizer." }
 }
 if (-not $runner.Contains("if (`$Focused) { `$arguments.Id = `$ids }")) { throw 'Focused coverage must use the existing -Id selector.' }
+$fileClose = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'test-fbe-file-close-runtime.ps1')
+if ($fileClose -notmatch 'Get-FbePeMetrics\s+-Path\s+\$iso\.Exe' -or
+    $fileClose -notmatch 'test-export-epub-cyrillic\.ps1[^\r\n]*-Platform\s+\$platform') {
+    throw 'File Close EPUB fixture must be exported using a host matching the selected editor architecture.'
+}
 Write-Host "CI cache and sanitizer gate contract passed; focused catalog IDs: $($ids.Count)."

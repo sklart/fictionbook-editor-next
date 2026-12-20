@@ -33,6 +33,9 @@ New-Item -ItemType Directory $out | Out-Null
 $source=Join-Path $out 'probe.cpp'; $exe=Join-Path $out 'ubsan-probe.exe'
 @'
 #include <climits>
+#include <string>
+#include <cstdint>
+#include <cstdio>
 #include "__WINDOW_RECTANGLE_HEADER__"
 #include <windows.h>
 volatile int sink;
@@ -43,10 +46,23 @@ __declspec(noinline) int __stdcall WrongCallback(int value) { return value; }
 __declspec(noinline) int Add(int value) { return value + 1; }
 __declspec(noinline) int Shift(unsigned value) { return 1 << value; }
 __declspec(noinline) int Load(int* value) { return *value; }
+__declspec(noinline) int CompareSdkWideString(const std::wstring& left, std::size_t offset, const wchar_t* right) {
+    return left.compare(offset, 4, right);
+}
+bool ValidSdkWideComparison() {
+    const std::wstring left = L"__true_with_more_than_small_string_storage";
+    alignas(8) wchar_t right[8] = {L't',L'r',L'u',L'e',0,0,0,0};
+    const std::size_t offset = 2;
+    const auto address = reinterpret_cast<std::uintptr_t>(left.data() + offset);
+    std::printf("SDK wmemcmp: offset=%zu size=%zu wchar_t alignment=%zu address_mod_8=%zu comparison_length=4\n",
+        offset, left.size(), alignof(wchar_t), address % 8);
+    if (left.size() < offset+4 || address % alignof(wchar_t) != 0 || address % 8 == 0) return false;
+    return CompareSdkWideString(left, offset, right) == 0;
+}
 int main(int argc, char** argv) {
     const char mode=argc>1 ? argv[1][0] : 'c';
     if(mode=='d') { ::Sleep(10000); return 0; }
-    if(mode=='c') { sink=Add(1); return sink==2 && callback(true) && WindowRectangle::Span(0, CW_USEDEFAULT)==CW_USEDEFAULT ? 0 : 2; }
+    if(mode=='c') { sink=Add(1); return sink==2 && callback(true) && WindowRectangle::Span(0, CW_USEDEFAULT)==CW_USEDEFAULT && ValidSdkWideComparison() ? 0 : 2; }
     if(mode=='o') sink=Add(INT_MAX);
     if(mode=='s') sink=Shift(32);
     if(mode=='a') { alignas(8) char bytes[16]={}; sink=Load(reinterpret_cast<int*>(bytes+1)); }
