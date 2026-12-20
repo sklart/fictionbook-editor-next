@@ -30,6 +30,8 @@ jobs:
             cpu = (Get-CimInstance Win32_Processor).Name
             operatingSystem = (Get-CimInstance Win32_OperatingSystem).Version
           } | ConvertTo-Json | Set-Content (Join-Path $evidence.FullName 'environment.json')
+      - name: Verify Win32 Tracy allocation and saved trace
+        run: ./tools/tests/test-tracy-win32-capture.ps1
       - name: Record Tracy workload on a clean checkout
         run: |
           ./tools/quality/run-tracy.ps1 -Repeats 3 *> out/quality-performance/tracy.log
@@ -71,4 +73,7 @@ jobs:
             out/quality-performance/
             out/tracy/results/
             out/tracy/Release/fbe-tracy.json
+            out/tests/tracy-win32/**/*.tracy
+            out/tests/tracy-win32/**/*.csv
+            out/tests/tracy-win32/**/*.log
           if-no-files-found: error

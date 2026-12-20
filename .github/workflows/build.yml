@@ -168,6 +168,13 @@ jobs:
       - name: Test CI contour selection
         shell: pwsh
         run: ./tools/tests/test-ci-contour.ps1
+      - name: Verify dependency monitor contracts
+        shell: pwsh
+        run: |
+          pwsh -NoLogo -NoProfile -File tools/tests/test-development-tool-updates.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pwsh -NoLogo -NoProfile -File tools/tests/test-third-party-update-report.ps1
+          exit $LASTEXITCODE
       - name: Validate EPUB refusal and sanitizer observation
         shell: pwsh
         run: ./tools/tests/test-epub-import-observation.ps1

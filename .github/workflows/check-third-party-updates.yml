@@ -23,6 +23,15 @@ jobs:
           fetch-depth: 1
           submodules: false
 
+      - name: Verify dependency monitor contracts
+        shell: pwsh -NoLogo -NoProfile -File {0}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pwsh -NoLogo -NoProfile -File tools/tests/test-development-tool-updates.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pwsh -NoLogo -NoProfile -File tools/tests/test-third-party-update-report.ps1
+          exit $LASTEXITCODE
+
       - name: Check third-party libraries, dictionaries and tools
         env:
           GH_TOKEN: ${{ github.token }}
