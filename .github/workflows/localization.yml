@@ -11,6 +11,7 @@ on:
       - 'tools/tests/**weblate**'
       - 'tools/tests/test-runtime-lang-export.ps1'
       - 'tools/tests/test-fbe-main-menu-*.ps1'
+      - 'src/fbe/search/SearchPresetCatalog.cpp'
       - 'tools/tests/test-nsis-*.ps1'
       - 'packaging/nsis/Installer/Localization/**'
       - 'packaging/nsis/Installer/Generated/**'
@@ -121,6 +122,9 @@ jobs:
           ./tools/tests/Invoke-LocalizationChecks.ps1 -BaseRef $env:BASE_SHA
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (git status --porcelain) { throw 'Проверки изменили файлы рабочего дерева.' }
+      - name: Verify built-in preset localization after product changes
+        if: steps.route.outputs.category == 'product-code'
+        run: ./tools/tests/test-search-preset-localization.ps1
 
   synchronized-for-master:
     if: always() && github.event_name == 'pull_request' && github.base_ref == 'master'

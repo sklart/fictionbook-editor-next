@@ -20,11 +20,11 @@
   "resource": "IDR_MAINFRAME",
   "resourceType": "MENU",
   "strings": {
-    "fbe.menu.idr_mainframe.popup.profile": {"kind":"POPUP","targetId":"","translations":{"en-US":"&Profile","ru-RU":"&Профиль","uk-UA":"&Профіль","de-DE":"&Profil","fr-FR":"&Profil","es-ES":"&Perfil","it-IT":"&Profilo","pl-PL":"&Profil","pt-PT":"&Perfil","nl-NL":"&Profiel","cs-CZ":"&Profil","bg-BG":"&Профил"}},
-    "fbe.menu.idr_mainframe.profile.export": {"kind":"MENUITEM","targetId":"ID_PROFILE_EXPORT","translations":{"en-US":"Export profile…","ru-RU":"Экспорт профиля…","uk-UA":"Експорт профілю…","de-DE":"Profil exportieren…","fr-FR":"Exporter le profil…","es-ES":"Exportar el perfil…","it-IT":"Esporta profilo…","pl-PL":"Eksportuj profil…","pt-PT":"Exportar o perfil…","nl-NL":"Profiel exporteren…","cs-CZ":"Exportovat profil…","bg-BG":"Експортиране на профил…"}},
-    "fbe.menu.idr_mainframe.profile.import": {"kind":"MENUITEM","targetId":"ID_PROFILE_IMPORT","translations":{"en-US":"Import profile…","ru-RU":"Импорт профиля…","uk-UA":"Імпорт профілю…","de-DE":"Profil importieren…","fr-FR":"Importer le profil…","es-ES":"Importar el perfil…","it-IT":"Importa profilo…","pl-PL":"Importuj profil…","pt-PT":"Importar o perfil…","nl-NL":"Profiel importeren…","cs-CZ":"Importovat profil…","bg-BG":"Импортиране на профил…"}},
-    "fbe.menu.idr_mainframe.profile.open_folder": {"kind":"MENUITEM","targetId":"ID_PROFILE_OPEN_FOLDER","translations":{"en-US":"Open profile folder","ru-RU":"Открыть папку профиля","uk-UA":"Відкрити теку профілю","de-DE":"Profilordner öffnen","fr-FR":"Ouvrir le dossier du profil","es-ES":"Abrir la carpeta del perfil","it-IT":"Apri cartella del profilo","pl-PL":"Otwórz folder profilu","pt-PT":"Abrir a pasta do perfil","nl-NL":"Profielmap openen","cs-CZ":"Otevřít složku profilu","bg-BG":"Отваряне на папката на профила"}},
-    "fbe.menu.idr_mainframe.view.show_text_caret": {
+    "fbe.menu.idr_mainframe.popup.profile": {"sourcePath":"src/fbe/mainfrm.cpp","kind":"POPUP","targetId":"","translations":{"en-US":"&Profile","ru-RU":"&Профиль","uk-UA":"&Профіль","de-DE":"&Profil","fr-FR":"&Profil","es-ES":"&Perfil","it-IT":"&Profilo","pl-PL":"&Profil","pt-PT":"&Perfil","nl-NL":"&Profiel","cs-CZ":"&Profil","bg-BG":"&Профил"}},
+    "fbe.menu.idr_mainframe.profile.export": {"sourcePath":"src/fbe/mainfrm.cpp","kind":"MENUITEM","targetId":"ID_PROFILE_EXPORT","translations":{"en-US":"Export profile…","ru-RU":"Экспорт профиля…","uk-UA":"Експорт профілю…","de-DE":"Profil exportieren…","fr-FR":"Exporter le profil…","es-ES":"Exportar el perfil…","it-IT":"Esporta profilo…","pl-PL":"Eksportuj profil…","pt-PT":"Exportar o perfil…","nl-NL":"Profiel exporteren…","cs-CZ":"Exportovat profil…","bg-BG":"Експортиране на профил…"}},
+    "fbe.menu.idr_mainframe.profile.import": {"sourcePath":"src/fbe/mainfrm.cpp","kind":"MENUITEM","targetId":"ID_PROFILE_IMPORT","translations":{"en-US":"Import profile…","ru-RU":"Импорт профиля…","uk-UA":"Імпорт профілю…","de-DE":"Profil importieren…","fr-FR":"Importer le profil…","es-ES":"Importar el perfil…","it-IT":"Importa profilo…","pl-PL":"Importuj profil…","pt-PT":"Importar o perfil…","nl-NL":"Profiel importeren…","cs-CZ":"Importovat profil…","bg-BG":"Импортиране на профил…"}},
+    "fbe.menu.idr_mainframe.profile.open_folder": {"sourcePath":"src/fbe/mainfrm.cpp","kind":"MENUITEM","targetId":"ID_PROFILE_OPEN_FOLDER","translations":{"en-US":"Open profile folder","ru-RU":"Открыть папку профиля","uk-UA":"Відкрити теку профілю","de-DE":"Profilordner öffnen","fr-FR":"Ouvrir le dossier du profil","es-ES":"Abrir la carpeta del perfil","it-IT":"Apri cartella del profilo","pl-PL":"Otwórz folder profilu","pt-PT":"Abrir a pasta do perfil","nl-NL":"Profielmap openen","cs-CZ":"Otevřít složku profilu","bg-BG":"Отваряне на папката на профила"}},
+    "fbe.menu.idr_mainframe.view.show_text_caret": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_SHOW_TEXT_CARET",
       "translations": {
@@ -42,7 +42,7 @@
         "bg-BG": "Показване на текстовия курсор"
       }
     },
-    "fbe.menu.idr_mainframe.popup.file": {
+    "fbe.menu.idr_mainframe.popup.file": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -60,7 +60,7 @@
         "bg-BG": "&Файл"
       }
     },
-    "fbe.menu.idr_mainframe.file.new": {
+    "fbe.menu.idr_mainframe.file.new": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_NEW",
       "translations": {
@@ -78,7 +78,7 @@
         "bg-BG": "&Нов"
       }
     },
-    "fbe.menu.idr_mainframe.file.open": {
+    "fbe.menu.idr_mainframe.file.open": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_OPEN",
       "translations": {
@@ -96,7 +96,7 @@
         "bg-BG": "&Отвори..."
       }
     },
-    "fbe.menu.idr_mainframe.file.close": {
+    "fbe.menu.idr_mainframe.file.close": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_CLOSE",
       "translations": {
@@ -114,7 +114,7 @@
         "bg-BG": "Зат&вори"
       }
     },
-    "fbe.menu.idr_mainframe.file.save": {
+    "fbe.menu.idr_mainframe.file.save": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_SAVE",
       "translations": {
@@ -132,7 +132,7 @@
         "bg-BG": "&Запази"
       }
     },
-    "fbe.menu.idr_mainframe.file.save_as": {
+    "fbe.menu.idr_mainframe.file.save_as": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_SAVE_AS",
       "translations": {
@@ -150,7 +150,7 @@
         "bg-BG": "Запази &като..."
       }
     },
-    "fbe.menu.idr_mainframe.file.validate": {
+    "fbe.menu.idr_mainframe.file.validate": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_VALIDATE",
       "translations": {
@@ -168,7 +168,7 @@
         "bg-BG": "&Провери"
       }
     },
-    "fbe.menu.idr_mainframe.file.quality_check": {
+    "fbe.menu.idr_mainframe.file.quality_check": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_QUALITY_CHECK",
       "translations": {
@@ -186,7 +186,7 @@
         "bg-BG": "&Разширена проверка на FB2"
       }
     },
-    "fbe.menu.idr_mainframe.file.merge_fb2": {
+    "fbe.menu.idr_mainframe.file.merge_fb2": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_MERGE_FB2",
       "translations": {
@@ -204,7 +204,7 @@
         "bg-BG": "Обединяване на FB2…"
       }
     },
-    "fbe.menu.idr_mainframe.file.split_fb2": {
+    "fbe.menu.idr_mainframe.file.split_fb2": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_SPLIT_FB2",
       "translations": {
@@ -222,7 +222,7 @@
         "bg-BG": "Разделяне на FB2…"
       }
     },
-    "fbe.menu.idr_mainframe.popup.import": {
+    "fbe.menu.idr_mainframe.popup.import": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -240,7 +240,7 @@
         "bg-BG": "&Импорт"
       }
     },
-    "fbe.menu.idr_mainframe.plugins.none.import": {
+    "fbe.menu.idr_mainframe.plugins.none.import": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_IMPORT_PLACEHOLDER",
       "translations": {
@@ -258,7 +258,7 @@
         "bg-BG": "Няма инсталиран плъгин"
       }
     },
-    "fbe.menu.idr_mainframe.popup.export": {
+    "fbe.menu.idr_mainframe.popup.export": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -276,7 +276,7 @@
         "bg-BG": "&Експорт"
       }
     },
-    "fbe.menu.idr_mainframe.plugins.none.export": {
+    "fbe.menu.idr_mainframe.plugins.none.export": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_EXPORT_PLACEHOLDER",
       "translations": {
@@ -294,7 +294,7 @@
         "bg-BG": "Няма инсталиран плъгин"
       }
     },
-    "fbe.menu.idr_mainframe.popup.recent_documents": {
+    "fbe.menu.idr_mainframe.popup.recent_documents": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -312,7 +312,7 @@
         "bg-BG": "По&следни документи"
       }
     },
-    "fbe.menu.idr_mainframe.recent.empty": {
+    "fbe.menu.idr_mainframe.recent.empty": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "VALUE",
       "targetId": "",
       "translations": {
@@ -330,7 +330,7 @@
         "bg-BG": "Празно"
       }
     },
-    "fbe.menu.idr_mainframe.file.exit": {
+    "fbe.menu.idr_mainframe.file.exit": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_APP_EXIT",
       "translations": {
@@ -348,7 +348,7 @@
         "bg-BG": "Из&ход"
       }
     },
-    "fbe.menu.idr_mainframe.file.restart": {
+    "fbe.menu.idr_mainframe.file.restart": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_FILE_RESTART",
       "translations": {
@@ -366,13 +366,13 @@
         "bg-BG": "Рестартирай &FBE"
       }
     },
-    "fbe.menu.idr_mainframe.popup.edit": {
+    "fbe.menu.idr_mainframe.popup.edit": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
         "en-US": "&Edit",
         "ru-RU": "&Правка",
-        "uk-UA": "&Правка",
+        "uk-UA": "&Редагування",
         "de-DE": "&Bearbeiten",
         "fr-FR": "É&dition",
         "es-ES": "&Edición",
@@ -384,7 +384,7 @@
         "bg-BG": "&Редактиране"
       }
     },
-    "fbe.menu.idr_mainframe.edit.undo": {
+    "fbe.menu.idr_mainframe.edit.undo": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_UNDO",
       "translations": {
@@ -402,7 +402,7 @@
         "bg-BG": "&Отмени"
       }
     },
-    "fbe.menu.idr_mainframe.edit.redo": {
+    "fbe.menu.idr_mainframe.edit.redo": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_REDO",
       "translations": {
@@ -420,7 +420,7 @@
         "bg-BG": "&Повтори"
       }
     },
-    "fbe.menu.idr_mainframe.edit.cut": {
+    "fbe.menu.idr_mainframe.edit.cut": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_CUT",
       "translations": {
@@ -438,7 +438,7 @@
         "bg-BG": "Из&режи"
       }
     },
-    "fbe.menu.idr_mainframe.edit.copy": {
+    "fbe.menu.idr_mainframe.edit.copy": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_COPY",
       "translations": {
@@ -456,7 +456,7 @@
         "bg-BG": "&Копирай"
       }
     },
-    "fbe.menu.idr_mainframe.edit.paste": {
+    "fbe.menu.idr_mainframe.edit.paste": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_PASTE",
       "translations": {
@@ -474,8 +474,8 @@
         "bg-BG": "По&стави"
       }
     },
-    "fbe.menu.idr_mainframe.edit.paste_text": { "kind": "MENUITEM", "targetId": "ID_EDIT_PASTE_TEXT", "translations": { "en-US": "Paste as plain text", "ru-RU": "Вставить только текст", "uk-UA": "Вставити лише текст", "de-DE": "Als reinen Text einfügen", "fr-FR": "Coller en texte brut", "es-ES": "Pegar solo texto", "it-IT": "Incolla solo testo", "pl-PL": "Wklej tylko tekst", "pt-PT": "Colar apenas texto", "nl-NL": "Als platte tekst plakken", "cs-CZ": "Vložit pouze text", "bg-BG": "Поставяне само на текст" } },
-    "fbe.menu.idr_mainframe.edit.find": {
+    "fbe.menu.idr_mainframe.edit.paste_text": {"sourcePath":"src/fbe/mainfrm.cpp", "kind": "MENUITEM", "targetId": "ID_EDIT_PASTE_TEXT", "translations": { "en-US": "Paste as plain text", "ru-RU": "Вставить только текст", "uk-UA": "Вставити лише текст", "de-DE": "Als reinen Text einfügen", "fr-FR": "Coller en texte brut", "es-ES": "Pegar solo texto", "it-IT": "Incolla solo testo", "pl-PL": "Wklej tylko tekst", "pt-PT": "Colar apenas texto", "nl-NL": "Als platte tekst plakken", "cs-CZ": "Vložit pouze text", "bg-BG": "Поставяне само на текст" } },
+    "fbe.menu.idr_mainframe.edit.find": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_FIND",
       "translations": {
@@ -493,7 +493,7 @@
         "bg-BG": "&Намери..."
       }
     },
-    "fbe.menu.idr_mainframe.edit.find_next": {
+    "fbe.menu.idr_mainframe.edit.find_next": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_FINDNEXT",
       "translations": {
@@ -511,7 +511,7 @@
         "bg-BG": "Н&амери следващ"
       }
     },
-    "fbe.menu.idr_mainframe.edit.replace": {
+    "fbe.menu.idr_mainframe.edit.replace": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_REPLACE",
       "translations": {
@@ -529,7 +529,7 @@
         "bg-BG": "&Замени..."
       }
     },
-    "fbe.menu.idr_mainframe.edit.goto_footnote": {
+    "fbe.menu.idr_mainframe.edit.goto_footnote": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_GOTO_FOOTNOTE",
       "translations": {
@@ -547,13 +547,13 @@
         "bg-BG": "Отиди на &бележка или връзка"
       }
     },
-    "fbe.menu.idr_mainframe.edit.goto_matching_tag": {
+    "fbe.menu.idr_mainframe.edit.goto_matching_tag": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_GOTO_MATCHTAG",
       "translations": {
         "en-US": "Go to matc&hing tag",
         "ru-RU": "Перейти к парному &тегу",
-        "uk-UA": "Перейти до парного &тегу",
+        "uk-UA": "Перейти до парного &теґу",
         "de-DE": "&Zum passenden Tag gehen",
         "fr-FR": "Aller à la &balise correspondante",
         "es-ES": "&Ir a la etiqueta correspondiente",
@@ -565,13 +565,13 @@
         "bg-BG": "Отиди на съответния &таг"
       }
     },
-    "fbe.menu.idr_mainframe.edit.goto_wrong_tag": {
+    "fbe.menu.idr_mainframe.edit.goto_wrong_tag": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_GOTO_WRONGTAG",
       "translations": {
         "en-US": "Go to &wrong tag",
         "ru-RU": "Перейти к о&шибочному тегу",
-        "uk-UA": "Пе&рейти до помилкового тегу",
+        "uk-UA": "Пе&рейти до помилкового теґу",
         "de-DE": "Zu&m fehlerhaften Tag gehen",
         "fr-FR": "A&ller à la balise erronée",
         "es-ES": "Ir &a la etiqueta errónea",
@@ -583,7 +583,7 @@
         "bg-BG": "Отиди на &грешен таг"
       }
     },
-    "fbe.menu.idr_mainframe.edit.clone": {
+    "fbe.menu.idr_mainframe.edit.clone": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_CLONE",
       "translations": {
@@ -601,7 +601,7 @@
         "bg-BG": "К&лонирай"
       }
     },
-    "fbe.menu.idr_mainframe.edit.split": {
+    "fbe.menu.idr_mainframe.edit.split": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_SPLIT",
       "translations": {
@@ -619,7 +619,7 @@
         "bg-BG": "Раз&дели"
       }
     },
-    "fbe.menu.idr_mainframe.edit.merge": {
+    "fbe.menu.idr_mainframe.edit.merge": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_MERGE",
       "translations": {
@@ -637,7 +637,7 @@
         "bg-BG": "Об&едини"
       }
     },
-    "fbe.menu.idr_mainframe.edit.remove_outer_section": {
+    "fbe.menu.idr_mainframe.edit.remove_outer_section": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_REMOVE_OUTER_SECTION",
       "translations": {
@@ -655,7 +655,7 @@
         "bg-BG": "Премахни &външната секция"
       }
     },
-    "fbe.menu.idr_mainframe.popup.view": {
+    "fbe.menu.idr_mainframe.popup.view": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -673,7 +673,7 @@
         "bg-BG": "&Изглед"
       }
     },
-    "fbe.menu.idr_mainframe.view.toolbar": {
+    "fbe.menu.idr_mainframe.view.toolbar": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "60161",
       "translations": {
@@ -691,21 +691,21 @@
         "bg-BG": "&Лента с инструменти"
       }
     },
-    "fbe.menu.idr_mainframe.view.scripts_bar": {
+    "fbe.menu.idr_mainframe.view.scripts_bar": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "60162",
       "translations": {
         "en-US": "Scripts &bar", "ru-RU": "Панель &скриптов", "uk-UA": "Панель &скриптів", "de-DE": "S&kriptleiste", "fr-FR": "B&arre des scripts", "es-ES": "B&arra de scripts", "it-IT": "B&arra degli script", "pl-PL": "P&asek skryptów", "pt-PT": "B&arra de scripts", "nl-NL": "&Scriptbalk", "cs-CZ": "P&anel skriptů", "bg-BG": "Л&ента със скриптове"
       }
     },
-    "fbe.menu.idr_mainframe.view.script_toolbar_manager": {
+    "fbe.menu.idr_mainframe.view.script_toolbar_manager": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_SCRIPT_TOOLBARS_MANAGE",
       "translations": {
         "en-US": "Manage script toolbars...", "ru-RU": "Настроить панели скриптов...", "uk-UA": "Налаштувати панелі скриптів...", "de-DE": "Skriptleisten verwalten...", "fr-FR": "Gérer les barres d’outils de scripts...", "es-ES": "Administrar barras de herramientas de scripts...", "it-IT": "Gestisci barre degli strumenti degli script...", "pl-PL": "Zarządzaj paskami narzędzi skryptów...", "pt-PT": "Gerir barras de ferramentas de scripts...", "nl-NL": "Scriptwerkbalken beheren...", "cs-CZ": "Spravovat panely nástrojů skriptů...", "bg-BG": "Управление на лентите с инструменти за скриптове..."
       }
     },
-    "fbe.menu.idr_mainframe.view.links_bar": {
+    "fbe.menu.idr_mainframe.view.links_bar": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "60163",
       "translations": {
@@ -723,7 +723,7 @@
         "bg-BG": "Лента с &връзки"
       }
     },
-    "fbe.menu.idr_mainframe.view.tables_bar": {
+    "fbe.menu.idr_mainframe.view.tables_bar": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "60164",
       "translations": {
@@ -741,7 +741,7 @@
         "bg-BG": "Лента с &таблици"
       }
     },
-    "fbe.menu.idr_mainframe.view.status_bar": {
+    "fbe.menu.idr_mainframe.view.status_bar": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_STATUS_BAR",
       "translations": {
@@ -759,12 +759,12 @@
         "bg-BG": "Ле&нта на състоянието"
       }
     },
-    "fbe.menu.idr_mainframe.view.find_results": {
+    "fbe.menu.idr_mainframe.view.find_results": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_FIND_RESULTS",
       "translations": {"en-US":"Find results","ru-RU":"Результаты поиска","uk-UA":"Результати пошуку","de-DE":"Suchergebnisse","fr-FR":"Résultats de recherche","es-ES":"Resultados de búsqueda","it-IT":"Risultati di ricerca","pl-PL":"Wyniki wyszukiwania","pt-PT":"Resultados da pesquisa","nl-NL":"Zoekresultaten","cs-CZ":"Výsledky hledání","bg-BG":"Резултати от търсенето"}
     },
-    "fbe.menu.idr_mainframe.view.tree": {
+    "fbe.menu.idr_mainframe.view.tree": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_TREE",
       "translations": {
@@ -782,7 +782,7 @@
         "bg-BG": "&Структура на книгата"
       }
     },
-    "fbe.menu.idr_mainframe.view.description": {
+    "fbe.menu.idr_mainframe.view.description": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_DESC",
       "translations": {
@@ -800,13 +800,13 @@
         "bg-BG": "&Описание на документа"
       }
     },
-    "fbe.menu.idr_mainframe.view.body": {
+    "fbe.menu.idr_mainframe.view.body": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_BODY",
       "translations": {
         "en-US": "Des&ign",
         "ru-RU": "&Дизайн",
-        "uk-UA": "Т&іло документу",
+        "uk-UA": "Д&изайн",
         "de-DE": "D&esign",
         "fr-FR": "&Mise en page",
         "es-ES": "D&iseño",
@@ -818,7 +818,7 @@
         "bg-BG": "&Дизайн"
       }
     },
-    "fbe.menu.idr_mainframe.view.source": {
+    "fbe.menu.idr_mainframe.view.source": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_SOURCE",
       "translations": {
@@ -836,7 +836,7 @@
         "bg-BG": "&Код"
       }
     },
-    "fbe.menu.idr_mainframe.view.fast_mode": {
+    "fbe.menu.idr_mainframe.view.fast_mode": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_FASTMODE",
       "translations": {
@@ -854,7 +854,7 @@
         "bg-BG": "&Бърз режим"
       }
     },
-    "fbe.menu.idr_mainframe.popup.insert": {
+    "fbe.menu.idr_mainframe.popup.insert": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -872,7 +872,7 @@
         "bg-BG": "&Вмъкване"
       }
     },
-    "fbe.menu.idr_mainframe.insert.body": {
+    "fbe.menu.idr_mainframe.insert.body": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_ADD_BODY",
       "translations": {
@@ -890,7 +890,7 @@
         "bg-BG": "&Тяло"
       }
     },
-    "fbe.menu.idr_mainframe.insert.title": {
+    "fbe.menu.idr_mainframe.insert.title": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_ADD_TITLE",
       "translations": {
@@ -908,7 +908,7 @@
         "bg-BG": "&Заглавие"
       }
     },
-    "fbe.menu.idr_mainframe.insert.epigraph": {
+    "fbe.menu.idr_mainframe.insert.epigraph": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_ADD_EPIGRAPH",
       "translations": {
@@ -926,7 +926,7 @@
         "bg-BG": "&Епиграф"
       }
     },
-    "fbe.menu.idr_mainframe.insert.annotation": {
+    "fbe.menu.idr_mainframe.insert.annotation": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_ADD_ANN",
       "translations": {
@@ -944,7 +944,7 @@
         "bg-BG": "&Анотация"
       }
     },
-    "fbe.menu.idr_mainframe.insert.text_author": {
+    "fbe.menu.idr_mainframe.insert.text_author": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_ADD_TA",
       "translations": {
@@ -962,13 +962,13 @@
         "bg-BG": "А&втор"
       }
     },
-    "fbe.menu.idr_mainframe.insert.image": {
+    "fbe.menu.idr_mainframe.insert.image": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_INS_IMAGE",
       "translations": {
         "en-US": "&Image",
         "ru-RU": "&Рисунок",
-        "uk-UA": "&Малюнок",
+        "uk-UA": "З&ображення",
         "de-DE": "B&ild",
         "fr-FR": "&Image",
         "es-ES": "&Imagen",
@@ -980,13 +980,13 @@
         "bg-BG": "&Изображение"
       }
     },
-    "fbe.menu.idr_mainframe.insert.inline_image": {
+    "fbe.menu.idr_mainframe.insert.inline_image": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_INS_INLINEIMAGE",
       "translations": {
         "en-US": "Image in t&ext",
         "ru-RU": "Рисунок в т&екст",
-        "uk-UA": "Ма&люнок у тексті",
+        "uk-UA": "Зобра&ження у тексті",
         "de-DE": "Bi&ld im Text",
         "fr-FR": "Image dans le t&exte",
         "es-ES": "I&magen en texto",
@@ -998,7 +998,7 @@
         "bg-BG": "Из&ображение в текст"
       }
     },
-    "fbe.menu.idr_mainframe.insert.poem": {
+    "fbe.menu.idr_mainframe.insert.poem": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_INS_POEM",
       "translations": {
@@ -1016,7 +1016,7 @@
         "bg-BG": "&Стихотворение"
       }
     },
-    "fbe.menu.idr_mainframe.insert.cite": {
+    "fbe.menu.idr_mainframe.insert.cite": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_INS_CITE",
       "translations": {
@@ -1034,7 +1034,7 @@
         "bg-BG": "&Цитат"
       }
     },
-    "fbe.menu.idr_mainframe.insert.table": {
+    "fbe.menu.idr_mainframe.insert.table": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_INSERT_TABLE",
       "translations": {
@@ -1052,57 +1052,57 @@
         "bg-BG": "Та&блица"
       }
     },
-    "fbe.menu.idr_mainframe.table.structure": {
+    "fbe.menu.idr_mainframe.table.structure": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "translations": { "en-US": "Table &structure", "ru-RU": "Стр&уктура таблицы", "uk-UA": "&Структура таблиці", "de-DE": "Tabelle&nstruktur", "fr-FR": "&Structure du tableau", "es-ES": "E&structura de tabla", "it-IT": "&Struttura tabella", "pl-PL": "&Struktura tabeli", "pt-PT": "E&strutura da tabela", "nl-NL": "Tabel&structuur", "cs-CZ": "&Struktura tabulky", "bg-BG": "Ст&руктура на таблицата" }
     },
-    "fbe.menu.idr_mainframe.table.insert_row_above": {
+    "fbe.menu.idr_mainframe.table.insert_row_above": {"sourcePath":"src/fbe/FBEview.cpp",
       "kind": "MENUITEM", "targetId": "ID_TABLE_INSERT_ROW_ABOVE",
       "translations": { "en-US": "Insert row &above", "ru-RU": "Добавить строку с&верху", "uk-UA": "Додати рядок з&верху", "de-DE": "&Zeile oben einfügen", "fr-FR": "&Insérer une ligne au-dessus", "es-ES": "&Insertar fila encima", "it-IT": "&Inserisci riga sopra", "pl-PL": "&Wstaw wiersz powyżej", "pt-PT": "&Inserir linha acima", "nl-NL": "&Rij hierboven invoegen", "cs-CZ": "&Vložit řádek nad", "bg-BG": "&Вмъкни ред отгоре" }
     },
-    "fbe.menu.idr_mainframe.table.insert_row_below": {
+    "fbe.menu.idr_mainframe.table.insert_row_below": {"sourcePath":"src/fbe/FBEview.cpp",
       "kind": "MENUITEM", "targetId": "ID_TABLE_INSERT_ROW_BELOW",
       "translations": { "en-US": "Insert row &below", "ru-RU": "Добавить строку с&низу", "uk-UA": "Додати рядок з&низу", "de-DE": "Zeile &unten einfügen", "fr-FR": "Insérer une ligne au-&dessous", "es-ES": "Insertar fila de&bajo", "it-IT": "Inserisci riga &sotto", "pl-PL": "Wstaw wiersz p&oniżej", "pt-PT": "Inserir linha a&baixo", "nl-NL": "Rij &hieronder invoegen", "cs-CZ": "Vložit řádek &pod", "bg-BG": "Вмъкни ред &отдолу" }
     },
-    "fbe.menu.idr_mainframe.table.delete_table": {
+    "fbe.menu.idr_mainframe.table.delete_table": {"sourcePath":"src/fbe/FBEview.cpp",
       "kind": "MENUITEM", "targetId": "ID_TABLE_DELETE_TABLE",
       "translations": { "en-US": "Delete table", "ru-RU": "Удалить таблицу", "uk-UA": "Видалити таблицю", "de-DE": "Tabelle löschen", "fr-FR": "Supprimer le tableau", "es-ES": "Eliminar tabla", "it-IT": "Elimina tabella", "pl-PL": "Usuń tabelę", "pt-PT": "Eliminar tabela", "nl-NL": "Tabel verwijderen", "cs-CZ": "Odstranit tabulku", "bg-BG": "Изтрий таблицата" }
     },
-    "fbe.menu.idr_mainframe.table.delete_row": {
+    "fbe.menu.idr_mainframe.table.delete_row": {"sourcePath":"src/fbe/FBEview.cpp",
       "kind": "MENUITEM", "targetId": "ID_TABLE_DELETE_ROW",
       "translations": { "en-US": "&Delete row", "ru-RU": "&Удалить строку", "uk-UA": "В&идалити рядок", "de-DE": "Zeile &löschen", "fr-FR": "&Supprimer la ligne", "es-ES": "&Eliminar fila", "it-IT": "&Elimina riga", "pl-PL": "&Usuń wiersz", "pt-PT": "&Eliminar linha", "nl-NL": "Rij &verwijderen", "cs-CZ": "&Odstranit řádek", "bg-BG": "&Изтрий ред" }
     },
-    "fbe.menu.idr_mainframe.table.insert_column_left": {
+    "fbe.menu.idr_mainframe.table.insert_column_left": {"sourcePath":"src/fbe/FBEview.cpp",
       "kind": "MENUITEM", "targetId": "ID_TABLE_INSERT_COLUMN_LEFT",
       "translations": { "en-US": "Insert column &left", "ru-RU": "Добавить столбец с&лева", "uk-UA": "Додати стовпець з&ліва", "de-DE": "&Spalte links einfügen", "fr-FR": "Insérer une co&lonne à gauche", "es-ES": "Insertar columna a la i&zquierda", "it-IT": "Inserisci &colonna a sinistra", "pl-PL": "Wstaw ko&lumnę z lewej", "pt-PT": "Inserir co&luna à esquerda", "nl-NL": "&Kolom links invoegen", "cs-CZ": "Vložit s&loupec vlevo", "bg-BG": "Вмъкни &колона вляво" }
     },
-    "fbe.menu.idr_mainframe.table.insert_column_right": {
+    "fbe.menu.idr_mainframe.table.insert_column_right": {"sourcePath":"src/fbe/FBEview.cpp",
       "kind": "MENUITEM", "targetId": "ID_TABLE_INSERT_COLUMN_RIGHT",
-      "translations": { "en-US": "Insert column &right", "ru-RU": "Добавить столбец с&права", "uk-UA": "Додати стовпець з&права", "de-DE": "Spalte &rechts einfügen", "fr-FR": "Insérer une colonne à d&roite", "es-ES": "Insertar columna a la &derecha", "it-IT": "Inserisci colonna a &destra", "pl-PL": "Wstaw kolumnę z p&rawej", "pt-PT": "Inserir coluna à &direita", "nl-NL": "K&olom rechts invoegen", "cs-CZ": "Vlo&žit sloupec vpravo", "bg-BG": "В&мъкни колона вдясно" }
+      "translations": { "en-US": "Insert column &right", "ru-RU": "Добавить столбец с&права", "uk-UA": "Додати стовпець с&права", "de-DE": "Spalte &rechts einfügen", "fr-FR": "Insérer une colonne à d&roite", "es-ES": "Insertar columna a la &derecha", "it-IT": "Inserisci colonna a &destra", "pl-PL": "Wstaw kolumnę z p&rawej", "pt-PT": "Inserir coluna à &direita", "nl-NL": "K&olom rechts invoegen", "cs-CZ": "Vlo&žit sloupec vpravo", "bg-BG": "В&мъкни колона вдясно" }
     },
-    "fbe.menu.idr_mainframe.table.delete_column": {
+    "fbe.menu.idr_mainframe.table.delete_column": {"sourcePath":"src/fbe/FBEview.cpp",
       "kind": "MENUITEM", "targetId": "ID_TABLE_DELETE_COLUMN",
       "translations": { "en-US": "Delete &column", "ru-RU": "У&далить столбец", "uk-UA": "Ви&далити стовпець", "de-DE": "Spalte l&öschen", "fr-FR": "Supprimer la &colonne", "es-ES": "Eliminar &columna", "it-IT": "Elimina co&lonna", "pl-PL": "Usuń &kolumnę", "pt-PT": "Eliminar c&oluna", "nl-NL": "Ko&lom verwijderen", "cs-CZ": "Odstranit &sloupec", "bg-BG": "И&зтрий колона" }
     },
-    "fbe.menu.idr_mainframe.table.toggle_header_cell": {
+    "fbe.menu.idr_mainframe.table.toggle_header_cell": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MENUITEM", "targetId": "ID_TABLE_TOGGLE_HEADER_CELL",
       "translations": { "en-US": "Make &header/data cell", "ru-RU": "Сделать ячейкой &заголовка / данных", "uk-UA": "Зробити коміркою &заголовка / даних", "de-DE": "Als Kopf- oder &Datenzelle festlegen", "fr-FR": "Définir comme cellule d’&en-tête ou de données", "es-ES": "C&onvertir en celda de encabezado o datos", "it-IT": "Imposta come cella di i&ntestazione o dati", "pl-PL": "Ustaw jako komórkę &nagłówka lub danych", "pt-PT": "De&finir como célula de cabeçalho ou dados", "nl-NL": "Instellen als kop- of g&egevenscel", "cs-CZ": "Nastavit jako záhlaví nebo &datovou buňku", "bg-BG": "Задай като заглавна или клетка с &данни" }
     },
-    "fbe.menu.idr_mainframe.table.make_header_cells": {
+    "fbe.menu.idr_mainframe.table.make_header_cells": {"sourcePath":"src/fbe/FBEview.cpp",
       "kind": "MENUITEM", "targetId": "ID_TABLE_MAKE_HEADER_CELLS",
       "translations": { "en-US": "Make h&eader cells", "ru-RU": "Сделать ячейками за&головка", "uk-UA": "Зробити комірками за&головка", "de-DE": "Als Ko&pfzellen festlegen", "fr-FR": "Définir comme cellules d’en&tête", "es-ES": "Convertir en celdas de e&ncabezado", "it-IT": "Imposta co&me celle d’intestazione", "pl-PL": "Ustaw jako komórki nagł&ówka", "pt-PT": "Definir como células de cabeçal&ho", "nl-NL": "Instellen als kop&cellen", "cs-CZ": "Nastavit jako zá&hlaví buněk", "bg-BG": "Задай като заглав&ни клетки" }
     },
-    "fbe.menu.idr_mainframe.table.make_normal_cells": {
+    "fbe.menu.idr_mainframe.table.make_normal_cells": {"sourcePath":"src/fbe/FBEview.cpp",
       "kind": "MENUITEM", "targetId": "ID_TABLE_MAKE_NORMAL_CELLS",
       "translations": { "en-US": "Make &normal cells", "ru-RU": "Сделать &обычными ячейками", "uk-UA": "Зробити звичайними комірка&ми", "de-DE": "Als &normale Zellen festlegen", "fr-FR": "Définir comme cellules &normales", "es-ES": "Convertir en celdas nor&males", "it-IT": "Imposta come celle &normali", "pl-PL": "Ustaw jako &zwykłe komórki", "pt-PT": "Definir como células &normais", "nl-NL": "Instellen als &normale cellen", "cs-CZ": "Nastavit jako &běžné buňky", "bg-BG": "Задай като обикновени к&летки" }
     },
-    "fbe.menu.idr_mainframe.insert.section_image": {
+    "fbe.menu.idr_mainframe.insert.section_image": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_ADD_IMAGE",
       "translations": {
         "en-US": "Section i&mage",
         "ru-RU": "Р&исунок секции",
-        "uk-UA": "Мал&юнок секції",
+        "uk-UA": "Зображе&ння секції",
         "de-DE": "Ab&schnittsbild",
         "fr-FR": "I&mage de section",
         "es-ES": "Ima&gen de sección",
@@ -1114,7 +1114,7 @@
         "bg-BG": "Изобра&жение на секция"
       }
     },
-    "fbe.menu.idr_mainframe.insert.binary": {
+    "fbe.menu.idr_mainframe.insert.binary": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_EDIT_ADDBINARY",
       "translations": {
@@ -1132,7 +1132,7 @@
         "bg-BG": "&Прикачи"
       }
     },
-    "fbe.menu.idr_mainframe.popup.style": {
+    "fbe.menu.idr_mainframe.popup.style": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -1150,7 +1150,7 @@
         "bg-BG": "С&тил"
       }
     },
-    "fbe.menu.idr_mainframe.style.normal": {
+    "fbe.menu.idr_mainframe.style.normal": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_STYLE_NORMAL",
       "translations": {
@@ -1168,7 +1168,7 @@
         "bg-BG": "&Нормален"
       }
     },
-    "fbe.menu.idr_mainframe.style.text_author": {
+    "fbe.menu.idr_mainframe.style.text_author": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_STYLE_TEXTAUTHOR",
       "translations": {
@@ -1186,7 +1186,7 @@
         "bg-BG": "&Автор"
       }
     },
-    "fbe.menu.idr_mainframe.style.subtitle": {
+    "fbe.menu.idr_mainframe.style.subtitle": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_STYLE_SUBTITLE",
       "translations": {
@@ -1204,7 +1204,7 @@
         "bg-BG": "&Подзаглавие"
       }
     },
-    "fbe.menu.idr_mainframe.style.link": {
+    "fbe.menu.idr_mainframe.style.link": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_STYLE_LINK",
       "translations": {
@@ -1222,7 +1222,7 @@
         "bg-BG": "&Връзка..."
       }
     },
-    "fbe.menu.idr_mainframe.style.note": {
+    "fbe.menu.idr_mainframe.style.note": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_STYLE_NOTE",
       "translations": {
@@ -1240,13 +1240,13 @@
         "bg-BG": "&Бележка..."
       }
     },
-    "fbe.menu.idr_mainframe.style.remove_link": {
+    "fbe.menu.idr_mainframe.style.remove_link": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_STYLE_NOLINK",
       "translations": {
         "en-US": "&Remove link",
         "ru-RU": "&Удалить ссылку",
-        "uk-UA": "&Видалити посилання",
+        "uk-UA": "&Вилучити посилання",
         "de-DE": "Link &entfernen",
         "fr-FR": "S&upprimer le lien",
         "es-ES": "&Quitar enlace",
@@ -1258,7 +1258,7 @@
         "bg-BG": "П&ремахни връзката"
       }
     },
-    "fbe.menu.idr_mainframe.popup.tools": {
+    "fbe.menu.idr_mainframe.popup.tools": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -1276,7 +1276,7 @@
         "bg-BG": "И&нструменти"
       }
     },
-    "fbe.menu.idr_mainframe.popup.diagnostics": {
+    "fbe.menu.idr_mainframe.popup.diagnostics": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -1294,7 +1294,7 @@
         "bg-BG": "&Диагностика"
       }
     },
-    "fbe.menu.idr_mainframe.tools.words": {
+    "fbe.menu.idr_mainframe.tools.words": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_WORDS",
       "translations": {
@@ -1312,7 +1312,7 @@
         "bg-BG": "&Думи..."
       }
     },
-    "fbe.menu.idr_mainframe.tools.options": {
+    "fbe.menu.idr_mainframe.tools.options": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_OPTIONS",
       "translations": {
@@ -1330,7 +1330,7 @@
         "bg-BG": "&Настройки..."
       }
     },
-    "fbe.menu.idr_mainframe.tools.refresh_scripts": {
+    "fbe.menu.idr_mainframe.tools.refresh_scripts": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_REFRESH_SCRIPTS",
       "translations": {
@@ -1348,14 +1348,14 @@
         "bg-BG": "Обновяване на &скриптове"
       }
     },
-    "fbe.menu.idr_mainframe.tools.spellcheck": {
+    "fbe.menu.idr_mainframe.tools.spellcheck": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_SPELLCHECK",
       "translations": {
         "en-US": "&Spelling...", "ru-RU": "Ор&фография...", "uk-UA": "Ор&фографія...", "de-DE": "&Rechtschreibung...", "fr-FR": "O&rthographe...", "es-ES": "O&rtografía...", "it-IT": "O&rtografia...", "pl-PL": "&Pisownia...", "pt-PT": "O&rtografia...", "nl-NL": "S&pelling...", "cs-CZ": "&Pravopis...", "bg-BG": "&Правопис..."
       }
     },
-      "fbe.menu.idr_mainframe.tools.diagnostic_trace": {
+      "fbe.menu.idr_mainframe.tools.diagnostic_trace": {"sourcePath":"src/fbe/mainfrm.cpp",
         "kind": "MENUITEM",
         "targetId": "ID_TOOLS_DIAGNOSTIC_TRACE",
         "translations": {
@@ -1373,7 +1373,7 @@
           "bg-BG": "Диагностика FBE Next..."
         }
       },
-    "fbe.menu.idr_mainframe.tools.open_diagnostic_log": {
+    "fbe.menu.idr_mainframe.tools.open_diagnostic_log": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_OPEN_DIAGNOSTIC_LOG",
       "translations": {
@@ -1391,35 +1391,35 @@
         "bg-BG": "Отваряне на текущия диагностичен &журнал"
       }
     },
-    "fbe.menu.idr_mainframe.tools.open_diagnostic_folder": {
+    "fbe.menu.idr_mainframe.tools.open_diagnostic_folder": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_OPEN_DIAGNOSTIC_FOLDER",
       "translations": {
-        "en-US": "Open diagnostic log &folder", "ru-RU": "Открыть &папку диагностических журналов", "uk-UA": "Відкрити &папку діагностичних журналів", "de-DE": "&Ordner mit Diagnoseprotokollen öffnen", "fr-FR": "Ouvrir le &dossier des journaux de diagnostic", "es-ES": "Abrir la &carpeta de registros de diagnóstico", "it-IT": "Apri la &cartella dei registri diagnostici", "pl-PL": "Otwórz &folder dzienników diagnostycznych", "pt-PT": "Abrir a &pasta dos registos de diagnóstico", "nl-NL": "&Map met diagnostische logboeken openen", "cs-CZ": "Otevřít &složku diagnostických protokolů", "bg-BG": "Отваряне на &папката с диагностични журнали"
+        "en-US": "Open diagnostic log &folder", "ru-RU": "Открыть &папку диагностических журналов", "uk-UA": "Відкрити &теку діагностичних журналів", "de-DE": "&Ordner mit Diagnoseprotokollen öffnen", "fr-FR": "Ouvrir le &dossier des journaux de diagnostic", "es-ES": "Abrir la &carpeta de registros de diagnóstico", "it-IT": "Apri la &cartella dei registri diagnostici", "pl-PL": "Otwórz &folder dzienników diagnostycznych", "pt-PT": "Abrir a &pasta dos registos de diagnóstico", "nl-NL": "&Map met diagnostische logboeken openen", "cs-CZ": "Otevřít &složku diagnostických protokolů", "bg-BG": "Отваряне на &папката с диагностични журнали"
       }
     },
-    "fbe.menu.idr_mainframe.tools.copy_diagnostic_log_path": {
+    "fbe.menu.idr_mainframe.tools.copy_diagnostic_log_path": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_COPY_DIAGNOSTIC_LOG_PATH",
       "translations": {
         "en-US": "Copy diagnostic log &path", "ru-RU": "&Копировать путь к диагностическому журналу", "uk-UA": "Копіювати &шлях до діагностичного журналу", "de-DE": "P&fad zum Diagnoseprotokoll kopieren", "fr-FR": "Copier le &chemin du journal de diagnostic", "es-ES": "Copiar la &ruta del registro de diagnóstico", "it-IT": "Copia il &percorso del registro diagnostico", "pl-PL": "&Kopiuj ścieżkę do dziennika diagnostycznego", "pt-PT": "Copiar o &caminho do registo de diagnóstico", "nl-NL": "&Pad naar diagnostisch logboek kopiëren", "cs-CZ": "Kopírovat &cestu k diagnostickému protokolu", "bg-BG": "&Копиране на пътя до диагностичния журнал"
       }
     },
-    "fbe.menu.idr_mainframe.tools.clear_diagnostic_logs": {
+    "fbe.menu.idr_mainframe.tools.clear_diagnostic_logs": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_CLEAR_DIAGNOSTIC_LOGS",
       "translations": {
         "en-US": "&Clear old diagnostic logs", "ru-RU": "О&чистить старые диагностические журналы", "uk-UA": "О&чистити старі діагностичні журнали", "de-DE": "A&lte Diagnoseprotokolle löschen", "fr-FR": "&Effacer les anciens journaux de diagnostic", "es-ES": "&Borrar registros de diagnóstico antiguos", "it-IT": "C&ancella i vecchi registri diagnostici", "pl-PL": "&Wyczyść stare dzienniki diagnostyczne", "pt-PT": "&Limpar registos de diagnóstico antigos", "nl-NL": "&Oude diagnostische logboeken wissen", "cs-CZ": "&Vymazat staré diagnostické protokoly", "bg-BG": "&Изчистване на старите диагностични журнали"
       }
     },
-    "fbe.menu.idr_mainframe.tools.create_diagnostic_package": {
+    "fbe.menu.idr_mainframe.tools.create_diagnostic_package": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_CREATE_DIAGNOSTIC_PACKAGE",
       "translations": {
         "en-US": "Create diagnostic &package", "ru-RU": "Создать диагностический &пакет", "uk-UA": "Створити діагностичний &пакет", "de-DE": "Diagnose&paket erstellen", "fr-FR": "Créer un &package de diagnostic", "es-ES": "Crear &paquete de diagnóstico", "it-IT": "Crea &pacchetto diagnostico", "pl-PL": "Utwórz pakiet &diagnostyczny", "pt-PT": "Criar &pacote de diagnóstico", "nl-NL": "Diagnostisch &pakket maken", "cs-CZ": "Vytvořit diagnostický &balíček", "bg-BG": "Създаване на диагностичен &пакет"
       }
     },
-    "fbe.trace.caption": {
+    "fbe.trace.caption": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1437,21 +1437,21 @@
         "bg-BG": "Диагностично проследяване"
       }
     },
-    "fbe.trace.package_created": {
+    "fbe.trace.package_created": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Diagnostic package created:\n%s", "ru-RU": "Диагностический пакет создан:\n%s", "uk-UA": "Діагностичний пакет створено:\n%s", "de-DE": "Diagnosepaket erstellt:\n%s", "fr-FR": "Package de diagnostic créé :\n%s", "es-ES": "Paquete de diagnóstico creado:\n%s", "it-IT": "Pacchetto diagnostico creato:\n%s", "pl-PL": "Utworzono pakiet diagnostyczny:\n%s", "pt-PT": "Pacote de diagnóstico criado:\n%s", "nl-NL": "Diagnostisch pakket gemaakt:\n%s", "cs-CZ": "Diagnostický balíček vytvořen:\n%s", "bg-BG": "Диагностичният пакет е създаден:\n%s"
       }
     },
-    "fbe.trace.package_failed": {
+    "fbe.trace.package_failed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Could not create the diagnostic package.", "ru-RU": "Не удалось создать диагностический пакет.", "uk-UA": "Не вдалося створити діагностичний пакет.", "de-DE": "Das Diagnosepaket konnte nicht erstellt werden.", "fr-FR": "Impossible de créer le package de diagnostic.", "es-ES": "No se pudo crear el paquete de diagnóstico.", "it-IT": "Impossibile creare il pacchetto diagnostico.", "pl-PL": "Nie można utworzyć pakietu diagnostycznego.", "pt-PT": "Não foi possível criar o pacote de diagnóstico.", "nl-NL": "Het diagnostische pakket kan niet worden gemaakt.", "cs-CZ": "Diagnostický balíček se nepodařilo vytvořit.", "bg-BG": "Неуспешно създаване на диагностичния пакет."
       }
     },
-    "fbe.trace.package_confirmation": {
+    "fbe.trace.package_confirmation": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "Create a diagnostic package?\n\nIt includes selected diagnostic logs, environment and FBELib information, and a matching technical crash report when available.\n\nIt never includes books, book text, XML/HTML, settings, recovery files, user scripts, images, or Base64 data.",
@@ -1468,10 +1468,10 @@
         "bg-BG": "Да се създаде диагностичен пакет?\n\nТой включва журналите на избраната сесия, информация за средата и FBELib, както и съответстващ технически crash report, ако е наличен.\n\nКниги, текст на книга, XML/HTML, настройки, recovery файлове, потребителски скриптове, изображения и Base64 данни никога не се включват."
       }
     },
-    "fbe.trace.package_no_session": { "kind": "MESSAGE", "targetId": "", "translations": { "en-US": "No diagnostic trace session is available.", "ru-RU": "Нет доступного сеанса диагностической трассировки.", "uk-UA": "Немає доступного сеансу діагностичного трасування.", "de-DE": "Keine Diagnosesitzung verfügbar.", "fr-FR": "Aucune session de diagnostic disponible.", "es-ES": "No hay una sesión de diagnóstico disponible.", "it-IT": "Nessuna sessione diagnostica disponibile.", "pl-PL": "Brak dostępnej sesji diagnostycznej.", "pt-PT": "Não existe uma sessão de diagnóstico disponível.", "nl-NL": "Geen diagnostische sessie beschikbaar.", "cs-CZ": "Není k dispozici žádná diagnostická relace.", "bg-BG": "Няма налична диагностична сесия." } },
-    "fbe.trace.package_privacy_rejected": { "kind": "MESSAGE", "targetId": "", "translations": { "en-US": "The diagnostic package was not created because its privacy check rejected diagnostic content.", "ru-RU": "Диагностический пакет не создан: проверка конфиденциальности отклонила диагностические данные.", "uk-UA": "Діагностичний пакет не створено: перевірка конфіденційності відхилила діагностичні дані.", "de-DE": "Das Diagnosepaket wurde nicht erstellt, weil die Datenschutzprüfung Diagnosedaten abgelehnt hat.", "fr-FR": "Le package de diagnostic n’a pas été créé, car le contrôle de confidentialité a rejeté les données.", "es-ES": "El paquete de diagnóstico no se creó porque la comprobación de privacidad rechazó los datos.", "it-IT": "Il pacchetto diagnostico non è stato creato perché il controllo della privacy ha rifiutato i dati.", "pl-PL": "Pakiet diagnostyczny nie został utworzony, ponieważ kontrola prywatności odrzuciła dane.", "pt-PT": "O pacote de diagnóstico não foi criado porque a verificação de privacidade rejeitou os dados.", "nl-NL": "Het diagnostische pakket is niet gemaakt omdat de privacycontrole gegevens heeft afgewezen.", "cs-CZ": "Diagnostický balíček nebyl vytvořen, protože kontrola soukromí odmítla data.", "bg-BG": "Диагностичният пакет не е създаден, защото проверката за поверителност отхвърли данните." } },
-    "fbe.trace.package_write_failed": { "kind": "MESSAGE", "targetId": "", "translations": { "en-US": "Could not write the diagnostic package.", "ru-RU": "Не удалось записать диагностический пакет.", "uk-UA": "Не вдалося записати діагностичний пакет.", "de-DE": "Das Diagnosepaket konnte nicht geschrieben werden.", "fr-FR": "Impossible d’écrire le package de diagnostic.", "es-ES": "No se pudo escribir el paquete de diagnóstico.", "it-IT": "Impossibile scrivere il pacchetto diagnostico.", "pl-PL": "Nie można zapisać pakietu diagnostycznego.", "pt-PT": "Não foi possível gravar o pacote de diagnóstico.", "nl-NL": "Het diagnostische pakket kan niet worden geschreven.", "cs-CZ": "Diagnostický balíček se nepodařilo zapsat.", "bg-BG": "Диагностичният пакет не можа да бъде записан." } },
-    "fbe.trace.enable.question": {
+    "fbe.trace.package_no_session": {"sourcePath":"src/fbe/FBE.rc", "kind": "MESSAGE", "targetId": "", "translations": { "en-US": "No diagnostic trace session is available.", "ru-RU": "Нет доступного сеанса диагностической трассировки.", "uk-UA": "Немає доступного сеансу діагностичного трасування.", "de-DE": "Keine Diagnosesitzung verfügbar.", "fr-FR": "Aucune session de diagnostic disponible.", "es-ES": "No hay una sesión de diagnóstico disponible.", "it-IT": "Nessuna sessione diagnostica disponibile.", "pl-PL": "Brak dostępnej sesji diagnostycznej.", "pt-PT": "Não existe uma sessão de diagnóstico disponível.", "nl-NL": "Geen diagnostische sessie beschikbaar.", "cs-CZ": "Není k dispozici žádná diagnostická relace.", "bg-BG": "Няма налична диагностична сесия." } },
+    "fbe.trace.package_privacy_rejected": {"sourcePath":"src/fbe/FBE.rc", "kind": "MESSAGE", "targetId": "", "translations": { "en-US": "The diagnostic package was not created because its privacy check rejected diagnostic content.", "ru-RU": "Диагностический пакет не создан: проверка конфиденциальности отклонила диагностические данные.", "uk-UA": "Діагностичний пакет не створено: перевірка конфіденційності відхилила діагностичні дані.", "de-DE": "Das Diagnosepaket wurde nicht erstellt, weil die Datenschutzprüfung Diagnosedaten abgelehnt hat.", "fr-FR": "Le package de diagnostic n’a pas été créé, car le contrôle de confidentialité a rejeté les données.", "es-ES": "El paquete de diagnóstico no se creó porque la comprobación de privacidad rechazó los datos.", "it-IT": "Il pacchetto diagnostico non è stato creato perché il controllo della privacy ha rifiutato i dati.", "pl-PL": "Pakiet diagnostyczny nie został utworzony, ponieważ kontrola prywatności odrzuciła dane.", "pt-PT": "O pacote de diagnóstico não foi criado porque a verificação de privacidade rejeitou os dados.", "nl-NL": "Het diagnostische pakket is niet gemaakt omdat de privacycontrole gegevens heeft afgewezen.", "cs-CZ": "Diagnostický balíček nebyl vytvořen, protože kontrola soukromí odmítla data.", "bg-BG": "Диагностичният пакет не е създаден, защото проверката за поверителност отхвърли данните." } },
+    "fbe.trace.package_write_failed": {"sourcePath":"src/fbe/FBE.rc", "kind": "MESSAGE", "targetId": "", "translations": { "en-US": "Could not write the diagnostic package.", "ru-RU": "Не удалось записать диагностический пакет.", "uk-UA": "Не вдалося записати діагностичний пакет.", "de-DE": "Das Diagnosepaket konnte nicht geschrieben werden.", "fr-FR": "Impossible d’écrire le package de diagnostic.", "es-ES": "No se pudo escribir el paquete de diagnóstico.", "it-IT": "Impossibile scrivere il pacchetto diagnostico.", "pl-PL": "Nie można zapisać pakietu diagnostycznego.", "pt-PT": "Não foi possível gravar o pacote de diagnóstico.", "nl-NL": "Het diagnostische pakket kan niet worden geschreven.", "cs-CZ": "Diagnostický balíček se nepodařilo zapsat.", "bg-BG": "Диагностичният пакет не можа да бъде записан." } },
+    "fbe.trace.enable.question": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1489,7 +1489,7 @@
         "bg-BG": "Диагностичното проследяване записва технически сведения за стартирането, командите и COM грешките. Текстът на книгата, XML, HTML, Base64 и съдържанието на потребителски скриптове не се записват; пътищата се обезличават.\n\nДа се включи за следващото стартиране на FBE Next? Рестартирайте програмата, за да започне записът."
       }
     },
-    "fbe.trace.enable.completed": {
+    "fbe.trace.enable.completed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1507,7 +1507,7 @@
         "bg-BG": "Диагностичното проследяване е включено. Рестартирайте FBE Next, за да започне запис."
       }
     },
-    "fbe.trace.disable.completed": {
+    "fbe.trace.disable.completed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1525,7 +1525,7 @@
         "bg-BG": "Диагностичното проследяване ще бъде изключено след рестартиране на FBE Next."
       }
     },
-    "fbe.trace.warning": {
+    "fbe.trace.warning": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1543,7 +1543,7 @@
         "bg-BG": "FBE Next работи в диагностичен режим. Записването на диагностичния журнал може да забави програмата и съдържа сведения за действията с книги.\n\nДа се изключи диагностичният режим за следващи стартирания? Рестартирайте програмата, за да се приложи промяната."
       }
     },
-    "fbe.trace.already_enabled": {
+    "fbe.trace.already_enabled": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1561,7 +1561,7 @@
         "bg-BG": "Диагностичното проследяване вече е включено за следващи стартирания на FBE Next. След рестартиране програмата ще предупреди за диагностичния режим и ще предложи да го изключи."
       }
     },
-    "fbe.trace.title_suffix": {
+    "fbe.trace.title_suffix": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1579,7 +1579,7 @@
         "bg-BG": " [Диагностика]"
       }
     },
-    "fbe.trace.change_failed": {
+    "fbe.trace.change_failed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1597,7 +1597,7 @@
         "bg-BG": "Настройката на диагностичното проследяване не можа да бъде променена."
       }
     },
-    "fbe.trace.open_failed": {
+    "fbe.trace.open_failed": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1615,59 +1615,59 @@
         "bg-BG": "Диагностичният журнал не можа да бъде отворен."
       }
     },
-    "fbe.trace.open_folder_failed": {
+    "fbe.trace.open_folder_failed": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "Could not open the diagnostic trace folder.", "ru-RU": "Не удалось открыть папку диагностических журналов.", "uk-UA": "Не вдалося відкрити папку діагностичних журналів.", "de-DE": "Der Ordner für Diagnoseprotokolle konnte nicht geöffnet werden.", "fr-FR": "Impossible d’ouvrir le dossier des journaux de diagnostic.", "es-ES": "No se pudo abrir la carpeta de registros de diagnóstico.", "it-IT": "Impossibile aprire la cartella dei registri diagnostici.", "pl-PL": "Nie udało się otworzyć folderu dzienników diagnostycznych.", "pt-PT": "Não foi possível abrir a pasta dos registos de diagnóstico.", "nl-NL": "De map met diagnostische logboeken kon niet worden geopend.", "cs-CZ": "Složku diagnostických protokolů se nepodařilo otevřít.", "bg-BG": "Папката с диагностичните журнали не можа да бъде отворена."
       }
     },
-    "fbe.trace.copy_path_failed": {
+    "fbe.trace.copy_path_failed": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "Could not copy the diagnostic trace path.", "ru-RU": "Не удалось скопировать путь к диагностическому журналу.", "uk-UA": "Не вдалося скопіювати шлях до діагностичного журналу.", "de-DE": "Der Pfad zum Diagnoseprotokoll konnte nicht kopiert werden.", "fr-FR": "Impossible de copier le chemin du journal de diagnostic.", "es-ES": "No se pudo copiar la ruta del registro de diagnóstico.", "it-IT": "Impossibile copiare il percorso del registro diagnostico.", "pl-PL": "Nie udało się skopiować ścieżki do dziennika diagnostycznego.", "pt-PT": "Não foi possível copiar o caminho do registo de diagnóstico.", "nl-NL": "Het pad naar het diagnostische logboek kon niet worden gekopieerd.", "cs-CZ": "Cestu k diagnostickému protokolu se nepodařilo zkopírovat.", "bg-BG": "Пътят до диагностичния журнал не можа да бъде копиран."
       }
     },
-    "fbe.trace.clear_completed_details": {
+    "fbe.trace.clear_completed_details": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "Deleted %u diagnostic sessions (%u files).", "ru-RU": "Удалено диагностических сеансов: %u (файлов: %u).", "uk-UA": "Видалено діагностичних сеансів: %u (файлів: %u).", "de-DE": "%u Diagnosesitzungen (%u Dateien) wurden gelöscht.", "fr-FR": "%u sessions de diagnostic (%u fichiers) ont été supprimées.", "es-ES": "Se eliminaron %u sesiones de diagnóstico (%u archivos).", "it-IT": "Eliminate %u sessioni diagnostiche (%u file).", "pl-PL": "Usunięto %u sesji diagnostycznych (%u plików).", "pt-PT": "Foram eliminadas %u sessões de diagnóstico (%u ficheiros).", "nl-NL": "%u diagnostische sessies (%u bestanden) zijn verwijderd.", "cs-CZ": "Bylo odstraněno %u diagnostických relací (%u souborů).", "bg-BG": "Изтрити са %u диагностични сесии (%u файла)."
       }
     },
-    "fbe.trace.clear_partial": {
+    "fbe.trace.clear_partial": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "Fully deleted sessions: %u\nPartially deleted sessions: %u\nFailed sessions: %u\nDeleted files: %u\nFailed files: %u.", "ru-RU": "Полностью удалено сеансов: %u\nЧастично удалено сеансов: %u\nНе удалено сеансов: %u\nУдалено файлов: %u\nНе удалено файлов: %u.", "uk-UA": "Повністю видалено сеансів: %u\nЧастково видалено сеансів: %u\nНе видалено сеансів: %u\nВидалено файлів: %u\nНе видалено файлів: %u.", "de-DE": "Vollständig gelöschte Sitzungen: %u\nTeilweise gelöschte Sitzungen: %u\nFehlgeschlagene Sitzungen: %u\nGelöschte Dateien: %u\nNicht gelöschte Dateien: %u.", "fr-FR": "Sessions entièrement supprimées : %u\nSessions partiellement supprimées : %u\nSessions en échec : %u\nFichiers supprimés : %u\nFichiers non supprimés : %u.", "es-ES": "Sesiones eliminadas por completo: %u\nSesiones eliminadas parcialmente: %u\nSesiones fallidas: %u\nArchivos eliminados: %u\nArchivos no eliminados: %u.", "it-IT": "Sessioni eliminate completamente: %u\nSessioni eliminate parzialmente: %u\nSessioni non eliminate: %u\nFile eliminati: %u\nFile non eliminati: %u.", "pl-PL": "W pełni usunięte sesje: %u\nCzęściowo usunięte sesje: %u\nSesje nieudane: %u\nUsunięte pliki: %u\nNieusunięte pliki: %u.", "pt-PT": "Sessões totalmente eliminadas: %u\nSessões parcialmente eliminadas: %u\nSessões com falha: %u\nFicheiros eliminados: %u\nFicheiros não eliminados: %u.", "nl-NL": "Volledig verwijderde sessies: %u\nGedeeltelijk verwijderde sessies: %u\nMislukte sessies: %u\nVerwijderde bestanden: %u\nNiet verwijderde bestanden: %u.", "cs-CZ": "Zcela odstraněné relace: %u\nČástečně odstraněné relace: %u\nNeúspěšné relace: %u\nOdstraněné soubory: %u\nNeodstraněné soubory: %u.", "bg-BG": "Напълно изтрити сесии: %u\nЧастично изтрити сесии: %u\nНеуспешни сесии: %u\nИзтрити файлове: %u\nНеизтрити файлове: %u."
       }
     },
-    "fbe.trace.clear_empty": {
+    "fbe.trace.clear_empty": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "No old diagnostic logs were found.", "ru-RU": "Старые диагностические журналы не найдены.", "uk-UA": "Старих діагностичних журналів не знайдено.", "de-DE": "Es wurden keine alten Diagnoseprotokolle gefunden.", "fr-FR": "Aucun ancien journal de diagnostic n’a été trouvé.", "es-ES": "No se encontraron registros de diagnóstico antiguos.", "it-IT": "Non sono stati trovati vecchi registri diagnostici.", "pl-PL": "Nie znaleziono starych dzienników diagnostycznych.", "pt-PT": "Não foram encontrados registos de diagnóstico antigos.", "nl-NL": "Er zijn geen oude diagnostische logboeken gevonden.", "cs-CZ": "Nebyly nalezeny žádné staré diagnostické protokoly.", "bg-BG": "Не са намерени стари диагностични журнали."
       }
     },
-    "fbe.trace.clear_delete_failed": {
+    "fbe.trace.clear_delete_failed": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "Could not delete %u diagnostic log files; Win32 error %lu.", "ru-RU": "Не удалось удалить файлов диагностического журнала: %u; ошибка Win32: %lu.", "uk-UA": "Не вдалося видалити файлів діагностичного журналу: %u; помилка Win32: %lu.", "de-DE": "%u Diagnoseprotokolldateien konnten nicht gelöscht werden; Win32-Fehler %lu.", "fr-FR": "Impossible de supprimer %u fichiers de journal de diagnostic ; erreur Win32 %lu.", "es-ES": "No se pudieron eliminar %u archivos de registro de diagnóstico; error Win32 %lu.", "it-IT": "Impossibile eliminare %u file di registro diagnostico; errore Win32 %lu.", "pl-PL": "Nie udało się usunąć %u plików dziennika diagnostycznego; błąd Win32 %lu.", "pt-PT": "Não foi possível eliminar %u ficheiros de registo de diagnóstico; erro Win32 %lu.", "nl-NL": "%u diagnostische logbestanden konden niet worden verwijderd; Win32-fout %lu.", "cs-CZ": "Nepodařilo se odstranit %u souborů diagnostického protokolu; chyba Win32 %lu.", "bg-BG": "Неуспешно изтриване на %u файла от диагностичния журнал; грешка Win32 %lu."
       }
-    },    "fbe.trace.clear_confirmation": {
+    },    "fbe.trace.clear_confirmation": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "Clear old diagnostic traces? The current trace will be preserved.", "ru-RU": "Очистить старые диагностические журналы? Текущий журнал будет сохранён.", "uk-UA": "Очистити старі діагностичні журнали? Поточний журнал буде збережено.", "de-DE": "Alte Diagnoseprotokolle löschen? Das aktuelle Protokoll bleibt erhalten.", "fr-FR": "Effacer les anciens journaux de diagnostic ? Le journal actuel sera conservé.", "es-ES": "¿Borrar registros de diagnóstico antiguos? Se conservará el registro actual.", "it-IT": "Cancellare i vecchi registri diagnostici? Il registro corrente verrà conservato.", "pl-PL": "Wyczyścić stare dzienniki diagnostyczne? Bieżący dziennik zostanie zachowany.", "pt-PT": "Limpar registos de diagnóstico antigos? O registo atual será preservado.", "nl-NL": "Oude diagnostische logboeken wissen? Het huidige logboek blijft bewaard.", "cs-CZ": "Vymazat staré diagnostické protokoly? Aktuální protokol zůstane zachován.", "bg-BG": "Да се изчистят старите диагностични журнали? Текущият журнал ще бъде запазен."
       }
     },
-    "fbe.trace.clear_completed": {
+    "fbe.trace.clear_completed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "Old diagnostic traces were cleared.", "ru-RU": "Старые диагностические журналы очищены.", "uk-UA": "Старі діагностичні журнали очищено.", "de-DE": "Alte Diagnoseprotokolle wurden gelöscht.", "fr-FR": "Les anciens journaux de diagnostic ont été effacés.", "es-ES": "Se borraron los registros de diagnóstico antiguos.", "it-IT": "I vecchi registri diagnostici sono stati cancellati.", "pl-PL": "Stare dzienniki diagnostyczne zostały wyczyszczone.", "pt-PT": "Os registos de diagnóstico antigos foram limpos.", "nl-NL": "Oude diagnostische logboeken zijn gewist.", "cs-CZ": "Staré diagnostické protokoly byly vymazány.", "bg-BG": "Старите диагностични журнали бяха изчистени."
       }
     },
-    "fbe.trace.clear_failed": {
+    "fbe.trace.clear_failed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
         "en-US": "Could not clear old diagnostic traces.", "ru-RU": "Не удалось очистить старые диагностические журналы.", "uk-UA": "Не вдалося очистити старі діагностичні журнали.", "de-DE": "Alte Diagnoseprotokolle konnten nicht gelöscht werden.", "fr-FR": "Impossible d’effacer les anciens journaux de diagnostic.", "es-ES": "No se pudieron borrar los registros de diagnóstico antiguos.", "it-IT": "Impossibile cancellare i vecchi registri diagnostici.", "pl-PL": "Nie udało się wyczyścić starych dzienników diagnostycznych.", "pt-PT": "Não foi possível limpar os registos de diagnóstico antigos.", "nl-NL": "Oude diagnostische logboeken konden niet worden gewist.", "cs-CZ": "Staré diagnostické protokoly se nepodařilo vymazat.", "bg-BG": "Старите диагностични журнали не можаха да бъдат изчистени."
       }
-    },    "fbe.menu.idr_mainframe.popup.scripts": {
+    },    "fbe.menu.idr_mainframe.popup.scripts": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -1685,7 +1685,7 @@
         "bg-BG": "С&криптове"
       }
     },
-    "fbe.menu.idr_mainframe.scripts.empty": {
+    "fbe.menu.idr_mainframe.scripts.empty": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "IDCANCEL",
       "translations": {
@@ -1703,7 +1703,7 @@
         "bg-BG": "Празно"
       }
     },
-    "fbe.menu.idr_mainframe.popup.help": {
+    "fbe.menu.idr_mainframe.popup.help": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "POPUP",
       "targetId": "",
       "translations": {
@@ -1721,7 +1721,7 @@
         "bg-BG": "&Помощ"
       }
     },
-    "fbe.menu.idr_mainframe.help.scripting_api": {
+    "fbe.menu.idr_mainframe.help.scripting_api": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_HELP_SCRIPTING_API",
       "translations": {
@@ -1739,7 +1739,7 @@
         "bg-BG": "Справочник за &API на потребителските скриптове"
       }
     },
-    "fbe.scripting_help.open_failed": {
+    "fbe.scripting_help.open_failed": {"sourcePath":"src/fbe/search/ui/RegexHelpLauncher.cpp",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1757,7 +1757,7 @@
         "bg-BG": "Локалният справочник за API на потребителските скриптове липсва или не може да се отвори. Да се отвори ли онлайн справочникът?"
       }
     },
-    "fbe.menu.idr_mainframe.help.about": {
+    "fbe.menu.idr_mainframe.help.about": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MENUITEM",
       "targetId": "ID_APP_ABOUT",
       "translations": {
@@ -1775,7 +1775,7 @@
         "bg-BG": "&Относно..."
       }
     },
-    "fbe.diagnostics.title": {
+    "fbe.diagnostics.title": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1793,7 +1793,7 @@
         "bg-BG": "Диагностика FBE Next"
       }
     },
-    "fbe.diagnostics.toggle": {
+    "fbe.diagnostics.toggle": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1811,13 +1811,13 @@
         "bg-BG": "Вкл./изкл. проследяване"
       }
     },
-    "fbe.diagnostics.open": {
+    "fbe.diagnostics.open": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Open selected file",
         "ru-RU": "Открыть файл сеанса",
-        "uk-UA": "Відкрити файл сеансу",
+        "uk-UA": "Відкрити вибраний файл",
         "de-DE": "Sitzungsdatei öffnen",
         "fr-FR": "Ouvrir le fichier choisi",
         "es-ES": "Abrir archivo elegido",
@@ -1829,7 +1829,7 @@
         "bg-BG": "Отваряне на избрания файл"
       }
     },
-    "fbe.diagnostics.folder": {
+    "fbe.diagnostics.folder": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1847,7 +1847,7 @@
         "bg-BG": "Отваряне на папка"
       }
     },
-    "fbe.diagnostics.cleanup": {
+    "fbe.diagnostics.cleanup": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1865,13 +1865,13 @@
         "bg-BG": "Изчистване на стари дневници"
       }
     },
-    "fbe.diagnostics.preview": {
+    "fbe.diagnostics.preview": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Preview / refresh",
         "ru-RU": "Предпросмотр / обновить",
-        "uk-UA": "Перегляд / оновити",
+        "uk-UA": "Передперегляд / оновити",
         "de-DE": "Vorschau / aktualisieren",
         "fr-FR": "Aperçu / actualiser",
         "es-ES": "Vista previa / actualizar",
@@ -1883,7 +1883,7 @@
         "bg-BG": "Преглед / обновяване"
       }
     },
-    "fbe.diagnostics.save": {
+    "fbe.diagnostics.save": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1901,7 +1901,7 @@
         "bg-BG": "Запис на пакета"
       }
     },
-    "fbe.diagnostics.close": {
+    "fbe.diagnostics.close": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1919,7 +1919,7 @@
         "bg-BG": "Затваряне"
       }
     },
-    "fbe.diagnostics.sessions": {
+    "fbe.diagnostics.sessions": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1937,7 +1937,7 @@
         "bg-BG": "Диагностични сесии (* срив)"
       }
     },
-    "fbe.diagnostics.components": {
+    "fbe.diagnostics.components": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1955,7 +1955,7 @@
         "bg-BG": "Компоненти (байтове); двукратно щракване за изключване/включване"
       }
     },
-    "fbe.diagnostics.included": {
+    "fbe.diagnostics.included": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1973,7 +1973,7 @@
         "bg-BG": "Включен"
       }
     },
-    "fbe.diagnostics.excluded-by-user": {
+    "fbe.diagnostics.excluded-by-user": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -1991,7 +1991,7 @@
         "bg-BG": "Изключен от потребителя"
       }
     },
-    "fbe.diagnostics.privacy-rejected": {
+    "fbe.diagnostics.privacy-rejected": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2009,7 +2009,7 @@
         "bg-BG": "Неуспешна проверка за поверителност"
       }
     },
-    "fbe.diagnostics.read-failed": {
+    "fbe.diagnostics.read-failed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2027,7 +2027,7 @@
         "bg-BG": "Грешка при четене"
       }
     },
-    "fbe.diagnostics.session-mismatch": {
+    "fbe.diagnostics.session-mismatch": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2045,7 +2045,7 @@
         "bg-BG": "Друга сесия"
       }
     },
-    "fbe.diagnostics.legacy-untrusted-text": {
+    "fbe.diagnostics.legacy-untrusted-text": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2063,7 +2063,7 @@
         "bg-BG": "Старият текст не е проверим"
       }
     },
-    "fbe.diagnostics.normal": {
+    "fbe.diagnostics.normal": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2081,7 +2081,7 @@
         "bg-BG": "Нормално приключване"
       }
     },
-    "fbe.diagnostics.unknown": {
+    "fbe.diagnostics.unknown": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2099,13 +2099,13 @@
         "bg-BG": "Неизвестно"
       }
     },
-    "fbe.diagnostics.crash": {
+    "fbe.diagnostics.crash": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Crash report available",
         "ru-RU": "Есть аварийный отчёт",
-        "uk-UA": "Є аварійний звіт",
+        "uk-UA": "Доступний аварійний звіт",
         "de-DE": "Absturzbericht vorhanden",
         "fr-FR": "Rapport de plantage disponible",
         "es-ES": "Informe de fallo disponible",
@@ -2117,13 +2117,13 @@
         "bg-BG": "Има отчет за срив"
       }
     },
-    "fbe.diagnostics.has_log": {
+    "fbe.diagnostics.has_log": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Trace available",
         "ru-RU": "Есть журнал",
-        "uk-UA": "Є журнал",
+        "uk-UA": "Доступний журнал",
         "de-DE": "Protokoll vorhanden",
         "fr-FR": "Journal disponible",
         "es-ES": "Registro disponible",
@@ -2135,7 +2135,7 @@
         "bg-BG": "Има дневник"
       }
     },
-    "fbe.diagnostics.no_log": {
+    "fbe.diagnostics.no_log": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2153,13 +2153,13 @@
         "bg-BG": "Няма дневник"
       }
     },
-    "fbe.diagnostics.legacy": {
+    "fbe.diagnostics.legacy": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Legacy: incomplete matching",
         "ru-RU": "Старый формат: сопоставление неточное",
-        "uk-UA": "Старий формат: неточне зіставлення",
+        "uk-UA": "Старий формат: неточне співпадіння",
         "de-DE": "Altformat: ungenaue Zuordnung",
         "fr-FR": "Ancien format : association incertaine",
         "es-ES": "Formato antiguo: asociación incierta",
@@ -2171,7 +2171,7 @@
         "bg-BG": "Стар формат: неточно съпоставяне"
       }
     },
-    "fbe.diagnostics.extended": {
+    "fbe.diagnostics.extended": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2189,7 +2189,7 @@
         "bg-BG": "Разширено проследяване"
       }
     },
-    "fbe.diagnostics.normal_mode": {
+    "fbe.diagnostics.normal_mode": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2207,7 +2207,7 @@
         "bg-BG": "Обикновен"
       }
     },
-    "fbe.diagnostics.saved": {
+    "fbe.diagnostics.saved": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2225,7 +2225,7 @@
         "bg-BG": "Пакетът е записан."
       }
     },
-    "fbe.diagnostics.review_failed": {
+    "fbe.diagnostics.review_failed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2243,7 +2243,7 @@
         "bg-BG": "Отчетът е променен или не може да бъде отбелязан като прочетен. Обновете диагностиката."
       }
     },
-    "fbe.diagnostics.blocked": {
+    "fbe.diagnostics.blocked": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2261,7 +2261,7 @@
         "bg-BG": "Записът е блокиран: поверителност или размер."
       }
     },
-    "fbe.diagnostics.restart": {
+    "fbe.diagnostics.restart": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2279,7 +2279,7 @@
         "bg-BG": "Настройката е променена; рестартирайте. FBE_NEXT_TRACE може да включи проследяването."
       }
     },
-    "fbe.diagnostics.write_failed": {
+    "fbe.diagnostics.write_failed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2297,13 +2297,13 @@
         "bg-BG": "Записът е неуспешен. Изберете ново име; проверете мястото и правата."
       }
     },
-    "fbe.diagnostics.component_unavailable": {
+    "fbe.diagnostics.component_unavailable": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Component omitted or unavailable; see manifest.",
         "ru-RU": "Компонент исключён или недоступен; см. манифест.",
-        "uk-UA": "Компонент виключено або недоступний; див. маніфест.",
+        "uk-UA": "Компонент пропущений або недоступний; див. маніфест.",
         "de-DE": "Komponente ausgelassen oder nicht verfügbar; siehe Manifest.",
         "fr-FR": "Composant exclu ou indisponible ; voir le manifeste.",
         "es-ES": "Componente excluido o no disponible; vea el manifiesto.",
@@ -2315,13 +2315,13 @@
         "bg-BG": "Компонентът е изключен или недостъпен; вижте манифеста."
       }
     },
-    "fbe.diagnostics.open_failed": {
+    "fbe.diagnostics.open_failed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Could not open selected file.",
         "ru-RU": "Не удалось открыть файл сеанса.",
-        "uk-UA": "Не вдалося відкрити файл сеансу.",
+        "uk-UA": "Не вдалося відкрити вибраний файл.",
         "de-DE": "Sitzungsdatei nicht geöffnet.",
         "fr-FR": "Impossible d’ouvrir le fichier choisi.",
         "es-ES": "No se pudo abrir el archivo.",
@@ -2333,7 +2333,7 @@
         "bg-BG": "Файлът не може да се отвори."
       }
     },
-    "fbe.diagnostics.watchdog_state": {
+    "fbe.diagnostics.watchdog_state": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2351,13 +2351,13 @@
         "bg-BG": "Watchdog работи: %u; последна грешка Win32: %lu"
       }
     },
-    "fbe.diagnostics.state": {
+    "fbe.diagnostics.state": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Mode: %s; %s; Win32=%lu\nSession ID: %s\n%s",
         "ru-RU": "Режим: %s; %s; Win32=%lu\nSession ID: %s\n%s",
-        "uk-UA": "Режим: %s; %s; Win32=%lu\nSession ID: %s\n%s",
+        "uk-UA": "Режим: %s; %s; Win32=%lu\nID сеансу: %s\n%s",
         "de-DE": "Modus: %s; %s; Win32=%lu\nSession ID: %s\n%s",
         "fr-FR": "Mode: %s; %s; Win32=%lu\nSession ID: %s\n%s",
         "es-ES": "Modo: %s; %s; Win32=%lu\nSession ID: %s\n%s",
@@ -2369,7 +2369,7 @@
         "bg-BG": "Режим: %s; %s; Win32=%lu\nSession ID: %s\n%s"
       }
     },
-    "fbe.diagnostics.summary": {
+    "fbe.diagnostics.summary": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2387,7 +2387,7 @@
         "bg-BG": "Проверени байтове / изключени: %llu / %u"
       }
     },
-    "fbe.diagnostics.cleaned": {
+    "fbe.diagnostics.cleaned": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2405,13 +2405,13 @@
         "bg-BG": "Изтрити файлове / грешки / освободени байтове: %u / %u / %llu"
       }
     },
-    "fbe.diagnostics.cleanup_confirm": {
+    "fbe.diagnostics.cleanup_confirm": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Files / bytes to delete: %u / %llu. Click cleanup again to confirm.",
         "ru-RU": "К удалению файлов / байт: %u / %llu. Нажмите очистку ещё раз для подтверждения.",
-        "uk-UA": "До видалення файлів / байтів: %u / %llu. Натисніть очищення ще раз.",
+        "uk-UA": "До видалення файлів / байт: %u / %llu. Щоб підтвердити, натисніть «Очистити» ще раз.",
         "de-DE": "Zu löschen: %u Dateien / %llu Bytes. Zum Bestätigen erneut klicken.",
         "fr-FR": "À supprimer : %u fichiers / %llu octets. Recliquez pour confirmer.",
         "es-ES": "A borrar: %u archivos / %llu bytes. Pulse de nuevo para confirmar.",
@@ -2423,7 +2423,7 @@
         "bg-BG": "За изтриване: %u файла / %llu байта. Натиснете отново за потвърждение."
       }
     },
-    "fbe.diagnostics.ambiguous-crash-match": {
+    "fbe.diagnostics.ambiguous-crash-match": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2441,7 +2441,7 @@
         "bg-BG": "Няколко съответстващи отчета"
       }
     },
-    "fbe.diagnostics.crash_notice": {
+    "fbe.diagnostics.crash_notice": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2459,13 +2459,13 @@
         "bg-BG": " [Нов отчет за срив: Помощ → Диагностика]"
       }
     },
-    "fbe.diagnostics.duration": {
+    "fbe.diagnostics.duration": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "%llu s",
         "ru-RU": "%llu с",
-        "uk-UA": "%llu с",
+        "uk-UA": "%llu сек",
         "de-DE": "%llu s",
         "fr-FR": "%llu s",
         "es-ES": "%llu s",
@@ -2477,7 +2477,7 @@
         "bg-BG": "%llu с"
       }
     },
-    "fbe.diagnostics.damaged-crash-report": {
+    "fbe.diagnostics.damaged-crash-report": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2495,7 +2495,7 @@
         "bg-BG": "Повреден отчет за срив"
       }
     },
-    "fbe.diagnostics.setting": {
+    "fbe.diagnostics.setting": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2513,7 +2513,7 @@
         "bg-BG": "Настройка"
       }
     },
-    "fbe.diagnostics.source_none": {
+    "fbe.diagnostics.source_none": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2531,7 +2531,7 @@
         "bg-BG": "Няма"
       }
     },
-    "fbe.diagnostics.size-limit": {
+    "fbe.diagnostics.size-limit": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2549,7 +2549,7 @@
         "bg-BG": "Ограничение на размера"
       }
     },
-    "fbe.diagnostics.working": {
+    "fbe.diagnostics.working": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2567,7 +2567,7 @@
         "bg-BG": "Подготовка на диагностиката..."
       }
     },
-    "fbe.diagnostics.saving": {
+    "fbe.diagnostics.saving": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2585,7 +2585,7 @@
         "bg-BG": "Запис на проверения пакет..."
       }
     },
-    "fbe.diagnostics.cancel": {
+    "fbe.diagnostics.cancel": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2603,7 +2603,7 @@
         "bg-BG": "Отказ"
       }
     },
-    "fbe.diagnostics.cancelled": {
+    "fbe.diagnostics.cancelled": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2621,7 +2621,7 @@
         "bg-BG": "Операцията е отменена."
       }
     },
-    "fbe.diagnostics.cancelling": {
+    "fbe.diagnostics.cancelling": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2639,7 +2639,7 @@
         "bg-BG": "Отмяна на диагностиката..."
       }
     },
-    "fbe.diagnostics.ready": {
+    "fbe.diagnostics.ready": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2657,7 +2657,7 @@
         "bg-BG": "Проверената снимка е готова."
       }
     },
-    "fbe.diagnostics.preview_page": {
+    "fbe.diagnostics.preview_page": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2675,7 +2675,7 @@
         "bg-BG": "Страница %u / %u; ZIP съдържа всички проверени данни."
       }
     },
-    "fbe.diagnostics.previous_page": {
+    "fbe.diagnostics.previous_page": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2693,7 +2693,7 @@
         "bg-BG": "< Назад"
       }
     },
-    "fbe.diagnostics.next_page": {
+    "fbe.diagnostics.next_page": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2711,13 +2711,13 @@
         "bg-BG": "Напред >"
       }
     },
-    "fbe.diagnostics.crash_reports": {
+    "fbe.diagnostics.crash_reports": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Crash reports (including damaged reports)",
         "ru-RU": "Аварийные отчёты (включая повреждённые)",
-        "uk-UA": "Аварійні звіти (зокрема пошкоджені)",
+        "uk-UA": "Аварійні звіти (включаючи пошкоджені)",
         "de-DE": "Absturzberichte (auch beschädigte)",
         "fr-FR": "Rapports de plantage (y compris endommagés)",
         "es-ES": "Informes de fallos (incluidos los dañados)",
@@ -2729,7 +2729,7 @@
         "bg-BG": "Отчети за срив (включително повредени)"
       }
     },
-    "fbe.diagnostics.review_crash": {
+    "fbe.diagnostics.review_crash": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2747,7 +2747,7 @@
         "bg-BG": "Отбележи като прочетен"
       }
     },
-    "fbe.diagnostics.clear_hangs": {
+    "fbe.diagnostics.clear_hangs": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2765,13 +2765,13 @@
         "bg-BG": "Изчисти старите зависвания"
       }
     },
-    "fbe.diagnostics.hang_cleanup_confirm": {
+    "fbe.diagnostics.hang_cleanup_confirm": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Hangs older than 30 days: %u files / %llu bytes. Click Clear old hangs again to delete.",
         "ru-RU": "Зависания старше 30 дней: %u файлов / %llu байт. Нажмите «Очистить старые зависания» ещё раз для удаления.",
-        "uk-UA": "Зависання старші за 30 днів: %u файлів / %llu байт. Натисніть «Очистити старі зависання» ще раз для видалення.",
+        "uk-UA": "Зависання старші за 30 днів: %u файлів / %llu байт. Натисніть «Очистити старі зависання» ще раз, щоб видалити.",
         "de-DE": "Hänger älter als 30 Tage: %u Dateien / %llu Bytes. Zum Löschen erneut Alte Hänger löschen anklicken.",
         "fr-FR": "Blocages de plus de 30 jours : %u fichiers / %llu octets. Cliquez à nouveau sur Effacer les anciens blocages pour supprimer.",
         "es-ES": "Bloqueos de más de 30 días: %u archivos / %llu bytes. Pulse de nuevo Borrar bloqueos antiguos para eliminar.",
@@ -2783,7 +2783,7 @@
         "bg-BG": "Зависвания над 30 дни: %u файла / %llu байта. Натиснете отново Изчисти старите зависвания за изтриване."
       }
     },
-    "fbe.diagnostics.clear_crashes": {
+    "fbe.diagnostics.clear_crashes": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2801,7 +2801,7 @@
         "bg-BG": "Изчисти старите сривове"
       }
     },
-    "fbe.diagnostics.reviewed": {
+    "fbe.diagnostics.reviewed": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2819,7 +2819,7 @@
         "bg-BG": "Прочетен"
       }
     },
-    "fbe.diagnostics.unread": {
+    "fbe.diagnostics.unread": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2837,7 +2837,7 @@
         "bg-BG": "Нов"
       }
     },
-    "fbe.diagnostics.review_confirm": {
+    "fbe.diagnostics.review_confirm": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2855,7 +2855,7 @@
         "bg-BG": "Натиснете отново Отбележи като прочетен за потвърждение, дори без преглед. Съдържанието няма да се експортира."
       }
     },
-    "fbe.diagnostics.review_done": {
+    "fbe.diagnostics.review_done": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
@@ -2873,13 +2873,13 @@
         "bg-BG": "Отбелязан като прочетен. Отчетът е запазен без промени."
       }
     },
-    "fbe.diagnostics.crash_cleanup_confirm": {
+    "fbe.diagnostics.crash_cleanup_confirm": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {
         "en-US": "Reviewed crashes older than 30 days: %u files / %llu bytes. Click Clear old crashes again to delete.",
         "ru-RU": "Просмотренные аварии старше 30 дней: %u файлов / %llu байт. Повторите очистку старых аварий для удаления.",
-        "uk-UA": "Переглянуті аварії старші за 30 днів: %u файлів / %llu байтів. Повторіть очищення для видалення.",
+        "uk-UA": "Переглянуті аварії старші за 30 днів: %u файлів / %llu байт. Натисніть «Очистити» знову, щоб видалити.",
         "de-DE": "Gelesene Abstürze älter als 30 Tage: %u Dateien / %llu Bytes. Zum Löschen erneut klicken.",
         "fr-FR": "Plantages lus de plus de 30 jours : %u fichiers / %llu octets. Cliquez à nouveau pour supprimer.",
         "es-ES": "Fallos revisados de más de 30 días: %u archivos / %llu bytes. Pulse de nuevo para borrar.",
@@ -2891,7 +2891,7 @@
         "bg-BG": "Прочетени сривове на повече от 30 дни: %u файла / %llu байта. Натиснете отново за изтриване."
       }
     },
-    "fbe.diagnostics.hang_reports": {
+    "fbe.diagnostics.hang_reports": {"sourcePath":"src/fbe/FBE.rc",
       "kind": "MESSAGE",
       "targetId": "",
       "translations": {

@@ -9,14 +9,19 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from weblate_quality import checks, mnemonic_conflicts, validate_translation
+from weblate_quality import (ENCODED_AMPERSAND, checks, mnemonic_conflicts, preset_placeholder,
+                             validate_translation)
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = "localization/catalog-registry.json"
 PROJECTION = "localization/weblate"
 README = "README.md"
 IDENTIFIER = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", re.ASCII)
+CONTEXT_START = "<!-- FBE translator context -->"
+CONTEXT_END = "<!-- /FBE translator context -->"
 
 
 def unique(pairs):
@@ -61,6 +66,166 @@ def leaves(value, path=()):
 
 def pointer(*parts):
     return "/" + "/".join(part.replace("~", "~0").replace("/", "~1") for part in parts)
+
+
+def context_explanation(key, detail, source):
+    context = detail.get("translatorContext", {})
+    policy = detail["checks"]
+    repository = "https://github.com/sklart/fictionbook-editor-next/blob/master/"
+    component = detail.get("component", key.split(".", 1)[0])
+    location = detail.get("resource") or detail.get("resourceId") or component
+    kind = detail.get("kind")
+    if kind is None:
+        parts = re.split(r"[._]", key)
+        kind = next((name for name in ("tooltip", "button", "menu", "message", "error", "dialog")
+                     if name in parts), "Localized string")
+    module = component.split(".", 1)[0]
+    resource_files = {"fbe": "src/fbe/FBE.rc", "fbv": "src/fbv/FBV.rc",
+                      "export-html": "src/export-html/ExportHTML.rc", "export-docx": "src/export-docx/ExportDOCX.rc",
+                      "export-epub": "src/export-epub/ExportEPUB.rc", "import-epub": "src/import-epub/ImportEPUB.rc"}
+    if detail.get("sourcePath"):
+        code = detail["sourcePath"]
+    elif detail.get("nsisName"):
+        code = "packaging/nsis/Installer/MakeInstaller.nsi"
+    elif kind != "VALUE" and (detail.get("resource") or detail.get("resourceId")) and module in resource_files:
+        code = resource_files[module]
+    else:
+        code = detail["catalog"]
+    restrictions = ["Keep technical XML/HTML names and entities, Unicode characters and literal ampersands."]
+    if policy["mnemonicsInSource"] or policy.get("mnemonicGroup"):
+        restrictions.append("Use & for the mnemonic and && for a literal ampersand. Avoid duplicate menu mnemonics.")
+    if policy["shortcutSuffix"]:
+        restrictions.append("Keep the tab-separated shortcut suffix.")
+    if policy["format"] == "printf-and-positional":
+        restrictions.append("Preserve printf and positional placeholders, including their types.")
+    elif policy["format"] == "nsis":
+        restrictions.append("Preserve NSIS variables and escape sequences.")
+    lines = [f"Key: {key}", f"Purpose: {context.get('purpose', source)}",
+             f"Location: {context.get('location', location)}",
+             f"Element: {context.get('element', kind)}",
+             f"Source: {context.get('source', repository + code)}"]
+    if detail.get("sourceAreaOnly"):
+        lines.append("Related source area. The historical catalog key has no direct source reference identified.")
+    if context.get("definition"):
+        lines.append(f"Definition: `{context['definition']}`")
+    if detail.get("comment"):
+        lines.append(f"Catalog note: {detail['comment']}")
+    if context.get("notes"):
+        lines.append(f"Note: {context['notes']}")
+    lines.append(" ".join(restrictions))
+    return "\n\n".join(lines)
+
+
+def merge_explanation(previous, generated):
+    block = f"{CONTEXT_START}\n{generated}\n{CONTEXT_END}"
+    if CONTEXT_START not in previous and CONTEXT_END not in previous:
+        return previous + ("\n\n" if previous else "") + block
+    if previous.count(CONTEXT_START) != 1 or previous.count(CONTEXT_END) != 1:
+        raise ValueError("Повреждены границы управляемого контекста Weblate.")
+    start, end = previous.index(CONTEXT_START), previous.index(CONTEXT_END)
+    if end < start:
+        raise ValueError("Повреждены границы управляемого контекста Weblate.")
+    return previous[:start] + block + previous[end + len(CONTEXT_END):]
+
+
+HOSTED_API = "https://hosted.weblate.org/api/"
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError(f"Неожиданное перенаправление Hosted Weblate: {code}")
+
+
+def hosted_request(path, payload=None):
+    from urllib.error import URLError
+
+    token = os.environ.get("WEBLATE_API_TOKEN")
+    if not token:
+        raise ValueError("WEBLATE_API_TOKEN отсутствует.")
+    url = path if path.startswith(HOSTED_API) else HOSTED_API + path
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.netloc != "hosted.weblate.org" or not parsed.path.startswith("/api/"):
+        raise ValueError("Недопустимый адрес Hosted Weblate API.")
+    request = Request(url, data=encode(payload) if payload is not None else None,
+                      headers={"Authorization": f"Token {token}", "Content-Type": "application/json"},
+                      method="PATCH" if payload is not None else "GET")
+    try:
+        with build_opener(NoRedirect()).open(request, timeout=60) as response:
+            return parse(response.read(), parsed.path)
+    except URLError as error:
+        raise ValueError(f"Hosted Weblate API {parsed.path}: {error}") from error
+
+
+def hosted_units(path):
+    result = []
+    while path:
+        page = hosted_request(path)
+        result.extend(page["results"])
+        path = page["next"]
+        if path and not path.startswith(HOSTED_API):
+            raise ValueError("Недопустимый адрес следующей страницы Hosted Weblate.")
+    return result
+
+
+def hosted_snapshot(model, project):
+    snapshot = {"project": project, "settings": hosted_request(f"projects/{project}/"), "components": {}}
+    for component in sorted(model.components):
+        path = f"components/{project}/{component}/"
+        snapshot["components"][component] = {
+            "settings": hosted_request(path), "repository": hosted_request(path + "repository/"),
+            "units": {locale: hosted_units(f"translations/{project}/{component}/{code}/units/?page_size=1000")
+                      for locale, code in model.languages.items()},
+        }
+    return snapshot
+
+
+def hosted_context_plan(model, snapshot):
+    updates = []
+    project = snapshot["project"]
+    if not IDENTIFIER.fullmatch(project):
+        raise ValueError("Недопустимый slug проекта Weblate в снимке.")
+    if set(snapshot["components"]) != model.components:
+        raise ValueError("Снимок Hosted Weblate не содержит все компоненты.")
+    for component, saved in sorted(snapshot["components"].items()):
+        if set(saved["units"]) != model.languages.keys():
+            raise ValueError(f"{component}: снимок содержит не все языки.")
+        expected = {key for key, detail in model.origins.items() if detail["weblateComponent"] == component}
+        translation = HOSTED_API + f"translations/{project}/{component}/{model.languages[model.source]}/"
+        seen = set()
+        for unit in saved["units"][model.source]:
+            key = unit["context"]
+            if (key not in expected or key in seen or unit.get("translation") != translation
+                    or not isinstance(unit["id"], int) or unit["id"] <= 0):
+                raise ValueError(f"{component}/{key}: неизвестный или повторный ключ Hosted Weblate.")
+            seen.add(key)
+            source = model.entries[key][model.source]
+            if unit["source"] != [source]:
+                raise ValueError(f"{component}/{key}: исходная строка Hosted Weblate расходится с Git.")
+            previous = unit.get("explanation") or ""
+            explanation = merge_explanation(previous, context_explanation(key, model.origins[key], source))
+            if previous != explanation:
+                updates.append({"key": key, "component": component, "unit": unit["id"],
+                                "before": previous, "explanation": explanation, "source": [source],
+                                "target": unit["target"], "state": unit["state"], "translation": translation})
+        if expected != seen:
+            raise ValueError(f"{component}: отсутствующие исходные ключи Hosted Weblate: {sorted(expected - seen)}")
+    return updates
+
+
+def apply_hosted_context(updates):
+    for update in updates:
+        path = f'units/{update["unit"]}/'
+        current = hosted_request(path)
+        if (current["context"] != update["key"] or current["translation"] != update["translation"] or
+                current["source"] != update["source"] or
+                current["target"] != update["target"] or current["state"] != update["state"]):
+            raise ValueError(f'{update["key"]}: исходная строка Hosted Weblate изменилась после снимка.')
+        previous = current.get("explanation") or ""
+        if previous == update["explanation"]:
+            continue
+        if previous != update["before"]:
+            raise ValueError(f'{update["key"]}: пояснение изменилось после снимка.')
+        hosted_request(path, {"explanation": update["explanation"]})
 
 
 def git(root, *args):
@@ -186,14 +351,33 @@ class Catalogs:
         self.folded_keys[key.casefold()] = key
         detail = {field: entry.get(field, catalog.get(field)) for field in
                   ("resource", "resourceId", "targetId", "kind", "component", "comment", "nsisName",
-                   "control_id", "property", "screenshots") if entry.get(field, catalog.get(field)) is not None}
+                   "control_id", "property", "screenshots", "sourcePath", "sourceAreaOnly")
+                  if entry.get(field, catalog.get(field)) is not None}
         detail.update(catalog=spec["path"], weblateComponent=spec["component"],
                       valuePath=pointer(spec["entries"], key, "translations", "{locale}"),
-                      checks=checks(spec, key, detail, entry["translations"][self.source]))
+                      checks=checks(spec, key, detail, entry["translations"][self.source],
+                                    resource_mnemonics=self.registry.get("translatorContextVersion") == 1))
         if key in self.registry["menuGroups"]:
             detail["checks"]["mnemonicGroup"] = self.registry["menuGroups"][key]
         if key in self.registry["owners"]:
             detail["legacyRc2Catalog"] = self.registry["owners"][key]["legacyRc2"]
+        if (self.registry.get("translatorContextVersion") == 1 and
+                key.startswith("fbe.search_preset.") and key.endswith((".name", ".description"))):
+            name = key.endswith(".name")
+            preset = entry.get("presetContext", {})
+            if not all(preset.get(field) for field in ("id", "category", "view", "safety")):
+                raise ValueError(f"{key}: отсутствует контекст встроенного шаблона.")
+            detail["presetContext"] = preset
+            search = "Ctrl+F / Ctrl+H" if preset["safety"] == "SafeReplace" else "Ctrl+F"
+            detail["translatorContext"] = {
+                "purpose": "Built-in search preset name" if name else "Built-in search preset description",
+                "location": f'{preset["view"]} → {search} → Presets → Built-in → {preset["category"]}',
+                "element": "Preset list item" if name else "Preset description",
+                "source": "https://github.com/sklart/fictionbook-editor-next/blob/master/src/fbe/search/SearchPresetCatalog.cpp",
+                "definition": f'PRESET({preset["id"]},',
+                "notes": "Use a concise action name without a Search template prefix." if name else
+                         "Describe the actual search or replacement. Preserve XML literals and special characters.",
+            }
         self.origins[key] = detail
         self.entries[key] = dict(entry["translations"])
 
@@ -236,6 +420,9 @@ class Catalogs:
                 for component in self.components
             }
         }
+        if self.registry.get("translatorContextVersion") == 1:
+            for name, component in manifest["components"].items():
+                component["weblateFlags"] = ["discard:auto-safe-html"] if name == "editor" else []
         files = {"manifest.json": encode(manifest), "key-map.json": encode(self.origins)}
         for component in self.components:
             keys = [key for key, origin in self.origins.items() if origin["weblateComponent"] == component]
@@ -272,6 +459,18 @@ class Catalogs:
         return problems, warnings
 
     def inventory(self):
+        escaped_ampersands = [
+            {"key": key, "locale": locale, "component": self.origins[key]["weblateComponent"]}
+            for key, values in sorted(self.entries.items())
+            for locale, value in sorted(values.items())
+            if Counter(ENCODED_AMPERSAND.findall(value)) - Counter(ENCODED_AMPERSAND.findall(values[self.source]))
+        ]
+        preset_placeholders = [
+            {"key": key, "locale": locale}
+            for key, values in sorted(self.entries.items()) if self.origins[key].get("presetContext")
+            for locale, value in sorted(values.items()) if locale != self.source
+            if preset_placeholder(values[self.source], value)
+        ]
         help_counts = {}
         for name, mode in self.registry["excluded"].items():
             if mode != "deferred-translations":
@@ -306,6 +505,12 @@ class Catalogs:
         return {"sources": self.source_counts, "components": components, "deferred": help_counts,
                 "pluginSource": differences,
                 "humanReview": "unknown", "shadowedKeys": self.shadows,
+                "escapedAmpersands": escaped_ampersands,
+                "presetPlaceholders": preset_placeholders,
+                "contextCoverage": {"keys": len(self.origins),
+                                    "sourceReferences": sum(bool(d.get("sourcePath") or d.get("translatorContext"))
+                                                            for d in self.origins.values()),
+                                    "sourceAreasOnly": sum(bool(d.get("sourceAreaOnly")) for d in self.origins.values())},
                 "inventoryOnly": self.registry["inventoryOnly"],
                 "excludedKeys": self.registry["excludedKeys"]}
 
@@ -722,6 +927,12 @@ def arguments():
     export.add_argument("--check", action="store_true")
     inventory = commands.add_parser("inventory")
     inventory.add_argument("--baseline-ref")
+    snapshot = commands.add_parser("hosted-snapshot")
+    snapshot.add_argument("--project", default="fictionbook-editor-next")
+    snapshot.add_argument("--output", type=Path, required=True)
+    context = commands.add_parser("hosted-context")
+    context.add_argument("--snapshot", type=Path, required=True)
+    context.add_argument("--apply", action="store_true")
     nsis = commands.add_parser("installer")
     nsis.add_argument("--check", action="store_true")
     importer = commands.add_parser("import")
@@ -743,7 +954,20 @@ def run(args, report):
     component = getattr(args, "component", None)
     if component and component not in current.components:
         raise ValueError(f"Неизвестный компонент: {component}")
-    if args.command == "inventory":
+    if args.command == "hosted-snapshot":
+        if not IDENTIFIER.fullmatch(args.project):
+            raise ValueError("Недопустимый slug проекта Weblate.")
+        snapshot = hosted_snapshot(current, args.project)
+        with args.output.open("xb") as output:
+            output.write(encode(snapshot))
+        report["snapshot"] = str(args.output)
+    elif args.command == "hosted-context":
+        snapshot = parse(args.snapshot.read_bytes(), args.snapshot)
+        updates = hosted_context_plan(current, snapshot)
+        if args.apply:
+            apply_hosted_context(updates)
+        report["contextUpdates"] = updates
+    elif args.command == "inventory":
         if args.baseline_ref:
             base_sha = revision(root, args.baseline_ref)
             previous = Catalogs(lambda name: git(root, "show", f"{base_sha}:{name}"))
@@ -755,6 +979,9 @@ def run(args, report):
             collisions = mnemonic_conflicts(current) - mnemonic_conflicts(previous)
             report["errors"].extend(f"Новый конфликт мнемоник: {item}" for item in sorted(collisions))
         report["inventory"] = current.inventory()
+        for field in ("escapedAmpersands", "presetPlaceholders"):
+            for issue in report["inventory"][field]:
+                report["errors"].append(f'{issue["key"]}/{issue["locale"]}: {field}')
     elif args.command == "export":
         registered = {name for name in current.raw}
         candidates = {path.relative_to(root).as_posix() for path in (root / "localization").rglob("*.json")

@@ -1,5 +1,6 @@
 """Адресные проверки моста на отдельном Git-каталоге."""
 from pathlib import Path
+from types import SimpleNamespace
 import re
 import shutil
 import sys
@@ -9,10 +10,12 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/localization"))
-from weblate_bridge import (Catalogs, NSIS_DIRECTORY, NSIS_FALLBACK, PROJECTION, RC2_FILES,
-                            commit_files, encode, git, installer_files, main, parse, replace_values)
+from weblate_bridge import (Catalogs, HOSTED_API, NSIS_DIRECTORY, NSIS_FALLBACK, PROJECTION, RC2_FILES,
+                            apply_hosted_context, hosted_context_plan,
+                            commit_files, context_explanation, encode, git, installer_files, main,
+                            merge_explanation, parse, replace_values)
 from classify_localization_ci import classify
-from weblate_quality import format_signature, mnemonic_error, mnemonic_chars
+from weblate_quality import format_signature, mnemonic_error, mnemonic_chars, validate_translation
 
 
 APP = "localization/app-ui/catalog.json"
@@ -102,6 +105,8 @@ class WeblateBridgeTests(unittest.TestCase):
         report = self.cli("inventory")["inventory"]
         self.assertEqual(len(report["sources"]), 7)
         self.assertEqual(len(report["deferred"]), 2)
+        self.assertEqual(report["escapedAmpersands"], [])
+        self.assertEqual(report["presetPlaceholders"], [])
         original = self.model()
         self.assertEqual(len(original.languages), 12)
         for locale in original.languages:
@@ -303,6 +308,21 @@ class WeblateBridgeTests(unittest.TestCase):
         source = catalog.entries[key]["en-US"]
         self.assertEqual(mnemonic_chars("A&&B &C"), ["c"])
         self.assertFalse(mnemonic_error(detail["checks"], "Ф&айл", "&Файл"))
+        self.assertFalse(mnemonic_error(detail["checks"], "&Файл", "&Файл"))
+        for escaped in ("&amp;Файл", "&#38;Файл", "&#x26;Файл", "Файл&"):
+            self.assertTrue(mnemonic_error(detail["checks"], escaped, "&Файл"))
+            self.assertTrue(validate_translation(detail, source, escaped, "&Файл")[0])
+        plain = catalog.origins[KEY]
+        self.assertFalse(validate_translation(plain, "A && B", "A && B")[0])
+        self.assertTrue(validate_translation(plain, "A && B", "A & B")[0])
+        self.assertTrue(validate_translation(plain, "A & B", "A &amp; B")[0])
+        self.assertTrue(validate_translation(plain, "A & B", "A B")[0])
+        self.assertFalse(validate_translation(plain, "XML &nbsp;", "XML &nbsp;")[0])
+        self.assertTrue(validate_translation(plain, "XML &nbsp;", "XML")[0])
+        preset_key = "fbe.search_preset.design_ellipsis_three_dots.name"
+        self.assertEqual(catalog.origins[preset_key]["presetContext"]["category"], "Typography")
+        self.assertTrue(validate_translation(catalog.origins[preset_key], catalog.entries[preset_key]["en-US"],
+                                             "Шаблон пошуку: Three dots to ellipsis")[0])
         self.assertTrue(mnemonic_error(detail["checks"], "Ф&&айл", "&Файл"))
         self.assertTrue(mnemonic_error(detail["checks"], "&Ф&айл", "&Файл"))
         group = detail["checks"]["mnemonicGroup"]
@@ -325,6 +345,60 @@ class WeblateBridgeTests(unittest.TestCase):
         report = self.import_report(directory, "--apply", status="FAIL")
         self.assertTrue(any("защищённое название" in issue for issue in report["errors"]))
         self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+    def test_context_preserves_existing_explanation(self):
+        catalog = self.model()
+        key = "fbe.search_preset.design_ellipsis_three_dots.name"
+        generated = context_explanation(key, catalog.origins[key], catalog.entries[key]["en-US"])
+        self.assertIn("Typography", generated)
+        self.assertIn("PRESET(design_ellipsis_three_dots,", generated)
+        original = "Existing reviewer note."
+        current = merge_explanation(original, generated)
+        self.assertTrue(current.startswith(original))
+        self.assertEqual(merge_explanation(current, generated), current)
+        changed = merge_explanation(current + "\n\nAnother note.", generated + "\nUpdated.")
+        self.assertTrue(changed.endswith("Another note."))
+        self.assertIn("Updated.", changed)
+        with self.assertRaises(ValueError):
+            merge_explanation(current + current, generated)
+
+        model = SimpleNamespace(components={EDITOR}, languages={"en-US": "en", "uk-UA": "uk"},
+                                source="en-US", entries={key: catalog.entries[key]},
+                                origins={key: catalog.origins[key]})
+        url = HOSTED_API + "translations/test/editor/en/"
+        unit = {"id": 123, "context": key, "translation": url,
+                "source": [model.entries[key]["en-US"]], "target": [model.entries[key]["en-US"]],
+                "state": 100, "explanation": original}
+        snapshot = {"project": "test", "components": {EDITOR: {"units": {"en-US": [unit], "uk-UA": []}}}}
+        plan = hosted_context_plan(model, snapshot)
+        self.assertEqual(len(plan), 1)
+        with patch("weblate_bridge.hosted_request", return_value=unit) as request:
+            apply_hosted_context(plan)
+            self.assertEqual(request.call_args_list[1].args,
+                             ("units/123/", {"explanation": current}))
+        unit["explanation"] = current
+        self.assertEqual(hosted_context_plan(model, snapshot), [])
+        unit["source"] = ["Changed English source"]
+        with self.assertRaises(ValueError):
+            hosted_context_plan(model, snapshot)
+
+    def test_literal_ampersand_git_round_trip(self):
+        self.edit_production(KEY, "en-US", "A && B & C")
+        self.edit_production(KEY, "uk-UA", "А && Б & В")
+        self.cli("export")
+        git(self.root, "add", ".")
+        git(self.root, "-c", "commit.gpgsign=false", "commit", "-qm", "Literal ampersand fixture")
+        base = git(self.root, "rev-parse", "HEAD").decode().strip()
+        self.assertIn(b"A && B & C", (self.projection / EDITOR / "en-US.json").read_bytes())
+        invalid = self.incoming((EDITOR, "uk-UA", KEY, "Б & А & В"))
+        self.cli("import", "--base-ref", base, "--input-directory", str(invalid), "--check", status="FAIL")
+        value = "Б && А & В"
+        directory = self.incoming((EDITOR, "uk-UA", KEY, value))
+        self.cli("import", "--base-ref", base, "--input-directory", str(directory), "--apply")
+        self.assertEqual(self.model().entries[KEY]["uk-UA"], value)
+        self.assertIn(value.encode(), (self.projection / EDITOR / "uk-UA.json").read_bytes())
+        self.assertEqual(self.cli("import", "--base-ref", base, "--input-directory", str(directory),
+                                  "--apply")["changes"], [])
 
     def test_import_preserves_new_keys_and_local_edits(self):
         directory = self.incoming((EDITOR, "uk-UA", KEY, "Нове створення"))
