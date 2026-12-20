@@ -75,7 +75,9 @@ EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 		// The cached serialization describes the old source. Release it
 		// before reading the edited buffer and building the candidate DOM.
 		m_serializedSourceCache = SourceSerializedTextCache();
-		if (largeEditedSource) m_savedXml = nullptr;
+		// An edited buffer cannot reuse the old DOM. Free it before parsing
+		// at every size; undoing an unsuccessful edit reparses when needed.
+		m_savedXml = nullptr;
 	}
 	SourceDocumentText sourceDocument;
 	const auto format = sourceChanged || !m_savedXml ? SourceTextFormat::XmlInput : SourceTextFormat::Text;

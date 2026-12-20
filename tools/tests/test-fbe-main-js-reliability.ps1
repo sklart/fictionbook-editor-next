@@ -148,6 +148,18 @@ TransformBodyPreservingSpaces(whitespaceProc, originalInput, chunkProbe, functio
 assert(stages.body===chunkProbe && stages.spaceMarker.length===1 && stagedRelease===1 && deferredRestoreCalls===0,
   "Chunked loading releases owned XML and defers native whitespace restoration");
 
+// A Source transition must release the XSL processor output but keep the input
+// DOM and reverse-selection mapping available after chunked body insertion.
+inserted.length=0; childGroups.length=0;
+var resetCalls=0, sourceInput={value:"source survives"};
+var sourceProc={input:sourceInput,output:annotation+'<div class="body">'+sectionA+sectionB+'</div>',
+  setStartMode:function(){},transform:function(){},reset:function(){resetCalls++;this.output="";this.input=null;}};
+TransformBodyPreservingSpaces(sourceProc, sourceInput, chunkProbe, null, true);
+assert(resetCalls==1 && sourceInput.value=="source survives" && inserted[0]==annotation &&
+  childGroups[0][0]==sectionA && childGroups[0][1]==sectionB && deferredRestoreCalls==1,
+  "Large Source transition preserves the XML snapshot, complete sections and native spaces");
+deferredRestoreCalls=0;
+
 var smallFileBody=element("small file"), smallFileStages={};
 var smallFileText={nodeType:3,nodeValue:"x\uE000\uE000y",previousSibling:null};
 smallFileBody.lastChild=smallFileText;

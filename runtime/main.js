@@ -1839,7 +1839,8 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 	var tagTail = /(?:[^"'>]+|"[^"]*"|'[^']*')*(?:>|["'][\s\S]*$|$)/g;
 	// Parsing the entire large HTML string can exhaust Win32 address space.
 	// Cut only between complete block children of a generated body wrapper.
-	var chunks = releaseInput && html.length >= 64 * 1024 * 1024 ? [] : null;
+	var chunks = (releaseInput && html.length >= 64 * 1024 * 1024) ||
+		(sourceTransition && largeHtml) ? [] : null;
 	var divDepth = 0, inBody = false, chunkStart = 0, cuts = 0, canInsertChunks = true;
 	function flushChunk(kind) {
 		if(parts.length) chunks.push({kind: kind, html: parts.join("")});
@@ -1935,7 +1936,8 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 	}
 	else {
 		html = parts = chars = text = tag = match = null;
-		releaseInput(proc);
+		// During a Source transition, retain the input DOM for selection mapping.
+		if(releaseInput) releaseInput(proc);
 		if(typeof CollectGarbage == "function") CollectGarbage();
 	}
 	TraceScript("J590", "operation=body.innerHTML");
