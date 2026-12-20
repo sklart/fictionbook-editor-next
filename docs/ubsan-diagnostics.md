@@ -359,3 +359,12 @@ conversion groups, vptr/fuzzing и C++20 по-прежнему являются 
 области работ. UBSan не заменяет ASan. Состав release workflow не менялся;
 отдельный UBSan build/self-test/FAST остаётся blocking на уровне job, FULL —
 для tag/manual, удалённый CI без push не запускался.
+
+## Нативный x64-контур (#87)
+
+    ./tools/build/prepare-ubsan-llvm.ps1 -Platform x64
+    ./tools/tests/test-ubsan-infrastructure.ps1 -Platform x64
+    ./tools/build/build.ps1 -Configuration Release -Platform x64 -Sanitizer Undefined
+    ./tools/tests/run-sanitizers.ps1 -Sanitizer Undefined -Platform x64 -Contour Fast
+
+Используется целевой triple x86_64-pc-windows-msvc и одноимённый pinned compiler-rt. Выход x64 находится в out/ubsan/x64/Release, вспомогательные библиотеки типов в build/ubsan/generated/x64/type-libraries. Win32 пути сохраняются. Узкое исключение SDK ATL для signed-integer-overflow охватывает два точных декорированных символа одной функции, по одному для каждой архитектуры. Проверка инфраструктуры отдельно подтверждает сохранение детектирования собственного переполнения. Выпускной workflow поддерживает FAST и FULL для каждой архитектуры; полная x64-выборка подлежит последующей релизной приёмке.

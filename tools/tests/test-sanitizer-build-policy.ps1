@@ -1,9 +1,12 @@
 [CmdletBinding()]
-param([string]$SanitizerDirectory)
+param([string]$SanitizerDirectory, [ValidateSet('Win32','x64')][string]$Platform='Win32')
 $ErrorActionPreference='Stop'
+$targetArch=if($Platform -eq 'x64') {'x64'} else {'x86'}
+$runtimeArch=if($Platform -eq 'x64') {'x86_64'} else {'i386'}
+$platformDirectory=if($Platform -eq 'x64') {'x64/'} else {''}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-if(-not $SanitizerDirectory) { $SanitizerDirectory=Join-Path $root 'out/asan/Release' }
-. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+if(-not $SanitizerDirectory) { $SanitizerDirectory=Join-Path $root ("out/asan/{0}Release" -f $platformDirectory) }
+. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $targetArch -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
 $msbuild=Join-Path $env:VSINSTALLDIR 'MSBuild/Current/Bin/MSBuild.exe'
 $checks=0
 foreach($project in Get-ChildItem (Join-Path $root 'src') -Recurse -Filter '*.vcxproj') {
@@ -11,13 +14,13 @@ foreach($project in Get-ChildItem (Join-Path $root 'src') -Recurse -Filter '*.vc
     if($xml -notmatch 'FBE.Common.props') { continue }
     if($xml -match 'ProjectConfiguration Include="ASan') { throw 'Sanitizer must remain a mode of Release, not a configuration.' }
     foreach($mode in @('None','Address')) {
-        $json=& $msbuild $project.FullName /nologo /p:Configuration=Release /p:Platform=Win32 "/p:FbeSanitizer=$mode" '/getProperty:OutDir;IntDir;LinkIncremental;PlatformToolset;VCToolsVersion;FbeLanguageStandard;FbeSanitizerCompileOptions' /getItem:ClCompile
+        $json=& $msbuild $project.FullName /nologo /p:Configuration=Release "/p:Platform=$Platform" "/p:FbeSanitizer=$mode" '/getProperty:OutDir;IntDir;LinkIncremental;PlatformToolset;VCToolsVersion;FbeLanguageStandard;FbeSanitizerCompileOptions' /getItem:ClCompile
         if($LASTEXITCODE -ne 0) { throw "Policy evaluation failed: $($project.Name)/$mode" }
         $data=($json -join "`n") | ConvertFrom-Json
         if($data.Properties.PlatformToolset -ne 'v143' -or $data.Properties.VCToolsVersion -notlike '14.44*' -or $data.Properties.FbeLanguageStandard -ne 'stdcpp17') { throw 'Sanitizer changed the supported toolchain.' }
         $asan=$mode -eq 'Address'
         if($asan) {
-            if(-not $data.Properties.OutDir.StartsWith((Join-Path $root 'out\asan\'),[StringComparison]::OrdinalIgnoreCase) -or -not $data.Properties.IntDir.StartsWith((Join-Path $root 'build\asan\'),[StringComparison]::OrdinalIgnoreCase)) { throw 'ASan and normal build directories overlap.' }
+            if(-not $data.Properties.OutDir.StartsWith((Join-Path $root ('out\asan\{0}Release' -f $platformDirectory.Replace('/','\'))),[StringComparison]::OrdinalIgnoreCase) -or -not $data.Properties.IntDir.StartsWith((Join-Path $root 'build\asan\'),[StringComparison]::OrdinalIgnoreCase)) { throw 'ASan and normal build directories overlap.' }
             if($data.Properties.LinkIncremental -ne 'false') { throw 'ASan incremental linking must be disabled.' }
         } elseif($data.Properties.OutDir -match '[/\\]asan[/\\]' -or $data.Properties.IntDir -match '[/\\]asan[/\\]') { throw 'Ordinary Release points into sanitizer output.' }
         foreach($item in @($data.Items.ClCompile)) {
@@ -30,7 +33,7 @@ foreach($project in Get-ChildItem (Join-Path $root 'src') -Recurse -Filter '*.vc
     }
 }
 $diagnostic=Get-Content -Raw (Join-Path $SanitizerDirectory 'fbe-sanitizer.json') | ConvertFrom-Json
-if(-not $diagnostic.translationUnits.Count -or @($diagnostic.translationUnits | Where-Object {-not $_.asan}).Count) { throw 'Actual compiler command evidence is incomplete.' }
+if($diagnostic.platform -ne $Platform -or -not $diagnostic.translationUnits.Count -or @($diagnostic.translationUnits | Where-Object {-not $_.asan}).Count) { throw 'Actual compiler command evidence is incomplete.' }
 $fixture=Join-Path $root ('out/tests/asan/policy-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $fixture | Out-Null
 $guard=Join-Path $root 'tools/build/assert-production-payload.ps1'
@@ -41,7 +44,7 @@ function Require-Rejection([string]$Expected) {
 }
 $marker=Join-Path $fixture 'fbe-sanitizer.json'; Set-Content $marker '{}'
 Require-Rejection 'Sanitizer artifact'; Remove-Item -LiteralPath $marker
-$runtime=Join-Path $fixture 'clang_rt.asan_dynamic-i386.dll'; Set-Content $runtime 'fixture'
+$runtime=Join-Path $fixture "clang_rt.asan_dynamic-$runtimeArch.dll"; Set-Content $runtime 'fixture'
 Require-Rejection 'Sanitizer artifact'; Remove-Item -LiteralPath $runtime
 $probe=Join-Path $fixture 'FBE.exe'; Copy-Item -LiteralPath (Join-Path $SanitizerDirectory 'FBE.exe') -Destination $probe
 Require-Rejection 'Instrumented binary'; Remove-Item -LiteralPath $probe

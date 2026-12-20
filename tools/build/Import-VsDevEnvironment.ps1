@@ -6,7 +6,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet("x86", "x64")]
-    [string]$Arch = "x86",
+    [string]$Arch = $(if ($env:FBE_SANITIZER_TARGET_ARCH -eq "x64") { "x64" } else { "x86" }),
 
     [ValidateSet("x64")]
     [string]$HostArch = "x64",
@@ -20,6 +20,14 @@ $ErrorActionPreference = "Stop"
 
 $sentinelVersion = if ($VcVarsVersion) { $VcVarsVersion } elseif ($PlatformToolset) { $PlatformToolset } else { "latest" }
 $environmentKey = "$Arch/$HostArch/$PlatformToolset/$sentinelVersion"
+# The monitored sanitizer worker pins the environment before launching child probes.
+# Avoid spawning a second VsDevCmd for equivalent v143/14.44 requests.
+if ($env:FBE_SANITIZER_TARGET_ARCH -eq $Arch -and
+    $env:VSCMD_ARG_TGT_ARCH -eq $Arch -and $env:VSCMD_ARG_HOST_ARCH -eq $HostArch -and
+    $env:VCToolsVersion -like '14.44*' -and $PlatformToolset -in @('','v143') -and
+    $VcVarsVersion -in @('','14.44') -and (Get-Command nmake.exe -ErrorAction SilentlyContinue)) {
+    return
+}
 if ($env:FBE_VSDEV_ACTIVE -eq $environmentKey -and
     $env:VSCMD_ARG_TGT_ARCH -eq $Arch -and
     $env:VSCMD_ARG_HOST_ARCH -eq $HostArch -and

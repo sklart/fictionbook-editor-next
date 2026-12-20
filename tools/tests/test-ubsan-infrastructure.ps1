@@ -1,6 +1,9 @@
 [CmdletBinding()]
-param([string]$LlvmRoot)
+param([string]$LlvmRoot, [ValidateSet('Win32','x64')][string]$Platform='Win32')
 $ErrorActionPreference='Stop'
+$targetArch=if($Platform -eq 'x64') {'x64'} else {'x86'}
+$runtimeArch=if($Platform -eq 'x64') {'x86_64'} else {'i386'}
+$platformDirectory=if($Platform -eq 'x64') {'x64/'} else {''}
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -22,8 +25,8 @@ function Get-FinalFilePath([string]$Path) {
     try { return [FbeFinalPath]::Get($file.SafeFileHandle) } finally { $file.Dispose() }
 }
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$toolchain=& (Join-Path $root 'tools/build/Resolve-UbsanToolchain.ps1') -LlvmRoot $LlvmRoot
-. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+$toolchain=& (Join-Path $root 'tools/build/Resolve-UbsanToolchain.ps1') -LlvmRoot $LlvmRoot -Platform $Platform
+. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $targetArch -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
 . (Join-Path $PSScriptRoot 'SanitizerHarness.ps1')
 $out=Join-Path $root ('out/tests/ubsan/self-test-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $out | Out-Null
@@ -62,8 +65,11 @@ $toolchain | ConvertTo-Json | Set-Content (Join-Path $out 'toolchain.json')
 $worker=Join-Path $out 'worker.ps1'
 @'
 $ErrorActionPreference='Stop'
+$targetArch=if($Platform -eq 'x64') {'x64'} else {'x86'}
+$runtimeArch=if($Platform -eq 'x64') {'x86_64'} else {'i386'}
+$platformDirectory=if($Platform -eq 'x64') {'x64/'} else {''}
 $config=Get-Content (Join-Path $PSScriptRoot 'toolchain.json') -Raw|ConvertFrom-Json
-& $config.compilerPath --target=i686-pc-windows-msvc -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O1 /Zi ("-fsanitize-ignorelist="+$config.ignorelistPath) -fsanitize=undefined -fno-sanitize-recover=undefined /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge (Join-Path $PSScriptRoot 'probe.cpp') ("/Fo"+$PSScriptRoot+'/probe.obj') ("/Fe"+$PSScriptRoot+'/ubsan-probe.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO
+& $config.compilerPath ("--target="+$config.target) -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O1 /Zi ("-fsanitize-ignorelist="+$config.ignorelistPath) -fsanitize=undefined -fno-sanitize-recover=undefined /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge (Join-Path $PSScriptRoot 'probe.cpp') ("/Fo"+$PSScriptRoot+'/probe.obj') ("/Fe"+$PSScriptRoot+'/ubsan-probe.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO
 if($LASTEXITCODE){exit $LASTEXITCODE}
 & (Join-Path $PSScriptRoot 'ubsan-probe.exe') clean
 exit $LASTEXITCODE
@@ -72,6 +78,8 @@ $oldSymbolizer=$env:UBSAN_SYMBOLIZER_PATH
 try {
     $env:UBSAN_SYMBOLIZER_PATH=$toolchain.symbolizerPath
     $clean=Invoke-SanitizerCase -Sanitizer Undefined -Name 'infrastructure.clean' -Worker $worker -Directory (Join-Path $out clean) -Executable $exe -TimeoutSeconds 90
+. (Join-Path $root 'tools/build/PeBinaryMetrics.ps1')
+if ((Get-FbePeMetrics -Path $exe).machine -ne $(if($Platform -eq 'x64') {'0x8664'} else {'0x014c'})) { throw 'Diagnostic probe PE architecture mismatch.' }
     if($clean.status -ne 'PASS' -or -not @($clean.allProcesses|Where-Object Name -eq 'clang-cl.exe').Count -or -not @($clean.processes|Where-Object Instrumented).Count) { throw 'Clean freshly compiled clang-cl UBSan probe or instrumentation observation failed.' }
     $findings=@()
     foreach($case in @(@{name='overflow';pattern='signed integer overflow'},@{name='shift';pattern='shift exponent'},@{name='alignment';pattern='misaligned address'},@{name='null';pattern='null pointer'},@{name='function';pattern='incorrect function type'})) {
@@ -84,7 +92,7 @@ try {
     # A recovering UB exits zero; diagnostics must independently reject it.
     @'
 $config=Get-Content (Join-Path $PSScriptRoot 'toolchain.json') -Raw|ConvertFrom-Json
-& $config.compilerPath --target=i686-pc-windows-msvc -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O1 /Zi ("-fsanitize-ignorelist="+$config.ignorelistPath) -fsanitize=undefined /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge (Join-Path $PSScriptRoot 'probe.cpp') ("/Fo"+$PSScriptRoot+'/recover.obj') ("/Fe"+$PSScriptRoot+'/recover.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO
+& $config.compilerPath ("--target="+$config.target) -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O1 /Zi ("-fsanitize-ignorelist="+$config.ignorelistPath) -fsanitize=undefined /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge (Join-Path $PSScriptRoot 'probe.cpp') ("/Fo"+$PSScriptRoot+'/recover.obj') ("/Fe"+$PSScriptRoot+'/recover.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO
 if($LASTEXITCODE){exit $LASTEXITCODE}
 $env:UBSAN_OPTIONS=$env:UBSAN_OPTIONS.Replace('halt_on_error=1','halt_on_error=0')
 & (Join-Path $PSScriptRoot 'recover.exe') overflow
@@ -95,12 +103,12 @@ exit 0
     $helper=Join-Path $out 'helper-route.exe'
     $helperObject=Join-Path $out 'helper-route.obj'
     $quote={param([string]$value) "'"+$value.Replace("'","''")+"'"}
-    $command = 'if ($Platform -cne ''Win32'') { throw ''The worker must bind release cases to Win32.'' }' + "`n"
+    $command = 'if ($Platform -cne '+(& $quote $Platform)+') { throw ''The worker must bind release cases to the selected platform.'' }' + "`n"
     $command += '$expected = Join-Path (Split-Path -Parent $outputDir) ''tests/export-epub-cyrillic/fb2-metadata-cyrillic-smoke.epub''' + "`n"
     $command += 'if ($epubSmokePath -cne $expected) { throw ''The worker must bind a diagnostic EPUB fixture path.'' }' + "`n"
     $command += '& cl.exe /nologo /EHsc /std:c++17 /MD /GL /guard:cf /O1 /Zi '+(& $quote $source)+' '+(& $quote ("/Fo:"+$helperObject))+' '+(& $quote ("/Fe:"+$helper))+' /link /guard:cf /DEBUG /INCREMENTAL:NO'+"`nif(`$LASTEXITCODE){throw 'Helper compilation failed'}`n& "+(& $quote $helper)+" clean`nif(`$LASTEXITCODE){throw 'Helper clean branch failed'}"
     $caseFile=Join-Path $out 'helper-case.json'
-    @{sanitizer='Undefined';clangClPath=$toolchain.compilerPath;outputDirectory=$out;command=$command;helperOptions=@(('-fsanitize-ignorelist='+$toolchain.ignorelistPath),'-fuse-ld=lld','-fsanitize=undefined','-fno-sanitize-recover=undefined','/clang:-fno-omit-frame-pointer','/clang:-fno-sanitize-merge')} | ConvertTo-Json | Set-Content $caseFile
+    @{sanitizer='Undefined';platform=$Platform;clangClPath=$toolchain.compilerPath;outputDirectory=$out;command=$command;helperOptions=@(('-fsanitize-ignorelist='+$toolchain.ignorelistPath),'-fuse-ld=lld','-fsanitize=undefined','-fno-sanitize-recover=undefined','/clang:-fno-omit-frame-pointer','/clang:-fno-sanitize-merge')} | ConvertTo-Json | Set-Content $caseFile
     $helperResult=Invoke-SanitizerCase -Sanitizer Undefined -Name 'infrastructure.worker-compiler-routing' -Worker (Join-Path $PSScriptRoot 'SanitizerWorker.ps1') -WorkerArguments @('-CaseFile',$caseFile) -Directory (Join-Path $out 'helper-routing') -Executable $helper -NativeNames @('helper-route.exe') -TimeoutSeconds 90
     $compilerFinalPath=Get-FinalFilePath $toolchain.compilerPath
     if($helperResult.status -ne 'PASS' -or -not @($helperResult.processes|Where-Object { $_.Name -eq 'helper-route.exe' -and $_.Instrumented }).Count -or -not @($helperResult.allProcesses|Where-Object { $_.Name -eq 'clang-cl.exe' -and $_.Executable -and (Get-FinalFilePath $_.Executable) -eq $compilerFinalPath }).Count) { throw 'Explicit compiler options through the actual sanitizer worker were not instrumented.' }
@@ -108,19 +116,19 @@ exit 0
     $atlExe=Join-Path $out 'atl-default.exe'
     @'
 $config=Get-Content (Join-Path $PSScriptRoot 'toolchain.json') -Raw|ConvertFrom-Json
-& $config.compilerPath --target=i686-pc-windows-msvc -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O2 /Zi /DUNICODE /D_UNICODE /Zc:wchar_t- -fsanitize=undefined -fno-sanitize-recover=undefined ("-fsanitize-ignorelist="+$config.ignorelistPath) /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge $config.atlProbeSource ("/Fo"+$PSScriptRoot+'/atl-default.obj') ("/Fe"+$PSScriptRoot+'/atl-default.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO ole32.lib oleaut32.lib user32.lib gdi32.lib comctl32.lib uuid.lib
+& $config.compilerPath ("--target="+$config.target) -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O2 /Zi /DUNICODE /D_UNICODE /Zc:wchar_t- -fsanitize=undefined -fno-sanitize-recover=undefined ("-fsanitize-ignorelist="+$config.ignorelistPath) /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge $config.atlProbeSource ("/Fo"+$PSScriptRoot+'/atl-default.obj') ("/Fe"+$PSScriptRoot+'/atl-default.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO ole32.lib oleaut32.lib user32.lib gdi32.lib comctl32.lib uuid.lib
 if($LASTEXITCODE){exit $LASTEXITCODE}
 & (Join-Path $PSScriptRoot 'atl-default.exe')
 if($LASTEXITCODE){exit $LASTEXITCODE}
-& $config.compilerPath --target=i686-pc-windows-msvc -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O2 /Zi /DUNICODE /D_UNICODE /Zc:wchar_t- -fsanitize=undefined -fno-sanitize-recover=undefined ("-fsanitize-ignorelist="+$config.ignorelistPath) /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge ("/I"+$config.wtlIncludeDirectory) $config.paneProbeSource ("/Fo"+$PSScriptRoot+'/pane-close-button.obj') ("/Fe"+$PSScriptRoot+'/pane-close-button.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO ole32.lib oleaut32.lib user32.lib gdi32.lib comctl32.lib uuid.lib
+& $config.compilerPath ("--target="+$config.target) -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O2 /Zi /DUNICODE /D_UNICODE /Zc:wchar_t- -fsanitize=undefined -fno-sanitize-recover=undefined ("-fsanitize-ignorelist="+$config.ignorelistPath) /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge ("/I"+$config.wtlIncludeDirectory) $config.paneProbeSource ("/Fo"+$PSScriptRoot+'/pane-close-button.obj') ("/Fe"+$PSScriptRoot+'/pane-close-button.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO ole32.lib oleaut32.lib user32.lib gdi32.lib comctl32.lib uuid.lib
 if($LASTEXITCODE){exit $LASTEXITCODE}
 & (Join-Path $PSScriptRoot 'pane-close-button.exe')
 if($LASTEXITCODE){exit $LASTEXITCODE}
-& $config.compilerPath --target=i686-pc-windows-msvc -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O2 /Zi -fsanitize=undefined -fno-sanitize-recover=undefined ("-fsanitize-ignorelist="+$config.ignorelistPath) /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge $config.virtualAddressProbeSource ("/Fo"+$PSScriptRoot+'/virtual-address-range.obj') ("/Fe"+$PSScriptRoot+'/virtual-address-range.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO
+& $config.compilerPath ("--target="+$config.target) -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O2 /Zi -fsanitize=undefined -fno-sanitize-recover=undefined ("-fsanitize-ignorelist="+$config.ignorelistPath) /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge $config.virtualAddressProbeSource ("/Fo"+$PSScriptRoot+'/virtual-address-range.obj') ("/Fe"+$PSScriptRoot+'/virtual-address-range.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO
 if($LASTEXITCODE){exit $LASTEXITCODE}
 & (Join-Path $PSScriptRoot 'virtual-address-range.exe')
 if($LASTEXITCODE){exit $LASTEXITCODE}
-& $config.compilerPath --target=i686-pc-windows-msvc -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O2 /Zi -fsanitize=undefined -fno-sanitize-recover=undefined ("-fsanitize-ignorelist="+$config.ignorelistPath) /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge $config.borrowedVariantProbeSource ("/Fo"+$PSScriptRoot+'/borrowed-variant.obj') ("/Fe"+$PSScriptRoot+'/borrowed-variant.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO oleaut32.lib
+& $config.compilerPath ("--target="+$config.target) -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O2 /Zi -fsanitize=undefined -fno-sanitize-recover=undefined ("-fsanitize-ignorelist="+$config.ignorelistPath) /clang:-fno-omit-frame-pointer /clang:-fno-sanitize-merge $config.borrowedVariantProbeSource ("/Fo"+$PSScriptRoot+'/borrowed-variant.obj') ("/Fe"+$PSScriptRoot+'/borrowed-variant.exe') /link /guard:cf /DEBUG /INCREMENTAL:NO oleaut32.lib
 if($LASTEXITCODE){exit $LASTEXITCODE}
 & (Join-Path $PSScriptRoot 'borrowed-variant.exe')
 exit $LASTEXITCODE
@@ -138,7 +146,7 @@ exit $LASTEXITCODE
     # never treated as a cleanup candidate, even when its parent compiled code.
     $lookalike=Join-Path $out 'mspdbsrv.exe'
     # Deliberately uninstrumented negative fixture, never a product output.
-    $negativeCompile='& '+(& $quote $toolchain.compilerPath)+' --target=i686-pc-windows-msvc -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O1 '+(& $quote $source)+' '+(& $quote ("/Fo"+(Join-Path $out 'lookalike.obj')))+' '+(& $quote ("/Fe"+$lookalike))+' /link /INCREMENTAL:NO'
+    $negativeCompile='& '+(& $quote $toolchain.compilerPath)+' --target='+$toolchain.target+' -fuse-ld=lld /guard:cf /nologo /EHsc /std:c++17 /MT /O1 '+(& $quote $source)+' '+(& $quote ("/Fo"+(Join-Path $out 'lookalike.obj')))+' '+(& $quote ("/Fe"+$lookalike))+' /link /INCREMENTAL:NO'
     ($negativeCompile+"`nif(`$LASTEXITCODE){exit `$LASTEXITCODE}`nStart-Process -FilePath "+(& $quote $lookalike)+" -ArgumentList daemon | Out-Null`nexit 0") | Set-Content $worker
     $lookalikeResult=Invoke-SanitizerCase -Sanitizer Undefined -Name 'infrastructure.unrelated-daemon' -Worker $worker -Directory (Join-Path $out 'unrelated-daemon') -Executable $lookalike -TimeoutSeconds 10
     $lookalikeFinalPath=Get-FinalFilePath $lookalike
@@ -149,10 +157,10 @@ exit $LASTEXITCODE
     if($lookalikeResult.status -ne 'FAIL' -or -not $lookalikeResult.timedOut -or $lookalikeResult.infrastructureCleanup.Count -or -not $observedLookalike.Count) { throw 'Unrelated daemon was incorrectly accepted or cleaned as compiler infrastructure.' }
     # Simulate the exact Hostx86 linker/telemetry pair without touching the real toolchain.
     $fakeTools=Join-Path $out 'fake-vc-tools'
-    $fakeBin=Join-Path $fakeTools 'bin/HostX86/x86'
+    $fakeBin=Join-Path $fakeTools "bin/HostX86/$targetArch"
     New-Item -ItemType Directory -Force $fakeBin | Out-Null
     $fakeLink=Join-Path $fakeBin 'link.exe'; $fakeTelemetry=Join-Path $fakeBin 'vctip.exe'
-    & $toolchain.compilerPath --target=i686-pc-windows-msvc -fuse-ld=lld /nologo /EHsc /std:c++17 /MT /O1 $source ("/Fo"+(Join-Path $out 'telemetry-fixture.obj')) ("/Fe"+$fakeLink) /link /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup
+    & $toolchain.compilerPath ("--target="+$toolchain.target) -fuse-ld=lld /nologo /EHsc /std:c++17 /MT /O1 $source ("/Fo"+(Join-Path $out 'telemetry-fixture.obj')) ("/Fe"+$fakeLink) /link /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup
     if($LASTEXITCODE -ne 0) { throw 'Telemetry fixture compilation failed.' }
     Copy-Item -LiteralPath $fakeLink -Destination $fakeTelemetry
     $oldTools=$env:VCToolsInstallDir
@@ -169,5 +177,5 @@ exit $LASTEXITCODE
         if($mixedResult.status -ne 'FAIL' -or -not $mixedResult.timedOut -or $mixedResult.infrastructureCleanup.Count) { throw 'Telemetry cleanup concealed another active process.' }
     } finally { $env:VCToolsInstallDir=$oldTools }
     @{status='PASS';toolchain=$toolchain;clean=$clean;intentionalFindings=$findings;zeroExitDiagnostic=$recover;helperRouting=$helperResult;atlExceptionClean=$atlClean;atlExceptionOwnOverflow=$atlOwn;ignorelistSha256=(Get-FileHash -LiteralPath $toolchain.ignorelistPath).Hash;unrelatedDaemon=$lookalikeResult;extraChecks=$false} | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $out summary.json) -Encoding utf8
-    Write-Host "PASS: clang-cl Win32, clean probe, overflow/shift/alignment/null source stacks and zero-exit diagnostic classification. $out"
+    Write-Host "PASS: clang-cl $Platform, clean probe, overflow/shift/alignment/null source stacks and zero-exit diagnostic classification. $out"
 } finally { $env:UBSAN_SYMBOLIZER_PATH=$oldSymbolizer }
