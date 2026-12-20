@@ -819,7 +819,7 @@ LRESULT CSettingsGeneralPage::OnDrawThemeItem(UINT, WPARAM, LPARAM parameter, BO
 				int x = bounds.left + padding;
 				const wchar_t* keys[] = { L"fbe.menu.idr_mainframe.popup.file", L"fbe.menu.idr_mainframe.popup.edit",
 					L"fbe.menu.idr_mainframe.popup.view", L"fbe.menu.idr_mainframe.popup.insert", L"fbe.menu.idr_mainframe.popup.style",
-					L"fbe.menu.idr_mainframe.popup.tools", L"fbe.menu.idr_mainframe.popup.scripts", L"fbe.menu.idr_mainframe.popup.help" };
+					L"fbe.menu.idr_mainframe.popup.tools", L"fbe.menu.idr_mainframe.popup.scripts", L"fbe.menu.idr_mainframe.popup.profile", L"fbe.menu.idr_mainframe.popup.help" };
 				for(int index = 0; index < ::GetMenuItemCount(resourceMenu) && x < bounds.right - padding; ++index) {
 					wchar_t fallback[128] = {}; ::GetMenuStringW(resourceMenu, index, fallback, _countof(fallback), MF_BYPOSITION);
 					const CString caption = index < static_cast<int>(_countof(keys)) ? FbeLoadRuntimeStringByKey(keys[index], fallback) : CString(fallback);
