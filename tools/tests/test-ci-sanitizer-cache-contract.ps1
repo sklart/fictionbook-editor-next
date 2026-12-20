@@ -76,4 +76,6 @@ if ($fileClose -notmatch 'Get-FbePeMetrics\s+-Path\s+\$iso\.Exe' -or
     $fileClose -notmatch 'test-export-epub-cyrillic\.ps1[^\r\n]*-Platform\s+\$platform') {
     throw 'File Close EPUB fixture must be exported using a host matching the selected editor architecture.'
 }
+$epubFixture = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'test-export-epub-cyrillic.ps1')
+if ($epubFixture -notmatch '(?m)^exit 0\s*\z') { throw 'In-process EPUB fixture generation must return an explicit success exit status.' }
 Write-Host "CI cache and sanitizer gate contract passed; focused catalog IDs: $($ids.Count)."
