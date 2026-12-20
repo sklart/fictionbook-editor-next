@@ -25,13 +25,13 @@ foreach($required in @('BodySourceSelectionState', 'bodyToSourceTransferred', 's
 foreach($required in @('enum class SourceTransitionResult', 'ReadSourceText', 'PrepareSerializedSource', 'ApplySourceDocument', 'SourceDocumentApplyResult')) {
     if($transferHeader -notmatch $required) { throw "SourceDocumentTransfer boundary is incomplete: $required" }
 }
-foreach($required in @('PrepareSerializedSource', 'ApplySourceDocument', 'TextToXML', 'XmlFromText', 'LoadFromDOM')) {
+foreach($required in @('PrepareSerializedSource', 'ApplySourceDocument', 'TextToXML', 'XmlFromText', 'apiApplySourceBody')) {
     if($transferSource -notmatch $required) { throw "SourceDocumentTransfer production conversion is missing: $required" }
 }
 $sourceToBody = [regex]::Match($mainSource, '(?s)EditorSourceOperationResult\s+CMainFrame::CommitSourceDocument\(\).*?(?=bool\s+CMainFrame::SourceToHTML\()').Value
 $bodyToSource = [regex]::Match($mainSource, '(?s)EditorSourceOperationResult\s+CMainFrame::PrepareSourceDocument\(.*?\).*?(?=EditorView\s+CMainFrame::NextEditorView\()').Value
 if([string]::IsNullOrEmpty($sourceToBody) -or [string]::IsNullOrEmpty($bodyToSource)) { throw 'Unable to locate BODY/SOURCE transition coordinators.' }
-foreach($productionCall in @('TextToXML', 'XmlFromText', 'LoadFromDOM')) {
+foreach($productionCall in @('TextToXML', 'XmlFromText', 'apiApplySourceBody')) {
     if($sourceToBody -match $productionCall) { throw "CMainFrame retains SOURCE-to-BODY conversion call: $productionCall" }
 }
 if($bodyToSource -match 'CreateDOM') { throw 'CMainFrame retains BODY-to-SOURCE DOM serialization.' }
