@@ -11,6 +11,8 @@
 
 #include "resource.h"
 #include "../common/BuildArchitecture.h"
+#include "../common/win32/DialogWorkAreaFit.h"
+#include "../common/win32/WindowIcons.h"
 #include "..\common\RuntimeLocalizationCommon.h"
 
 CAppModule _Module;
@@ -92,6 +94,8 @@ public:
 	LRESULT OnLvnGetdispinfoFilelist(int /*idCtrl*/, LPNMHDR pNMHDR, BOOL& /*bHandled*/);
 	LRESULT OnLvnItemchangedFilelist(int /*idCtrl*/, LPNMHDR pNMHDR, BOOL& /*bHandled*/);
 
+	FbeWin32::DialogWorkAreaFit m_workAreaFit;
+	FbeWin32::WindowIcons m_captionIcons;
 	CPath m_pathSchema;
 	UINT_PTR m_timer;
 	bool m_stop;
@@ -727,6 +731,8 @@ LRESULT CMainDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bH
 	SetDlgItemText(IDCANCEL, LoadFbString(IDS_BUTTON_EXIT));
 	SendDlgItemMessage(IDC_STATUS, SB_SETTEXT, 0, (LPARAM)(LPCTSTR)LoadFbString(IDS_STATUS_SCANNING));
 
+	m_workAreaFit.Fit(m_hWnd);
+
 	RECT	      rcmsg, rcstatus;
 
 	// adjust the edit control height to avoid overlapping the status line
@@ -742,6 +748,7 @@ LRESULT CMainDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bH
 	SizeInit(*this, g_controls, NCONTROLS);
 	::SendMessage(*this, WM_SETICON, ICON_BIG,
 		(LPARAM)AtlLoadIcon(MAKEINTRESOURCE(IDI_MAIN)));
+	m_captionIcons.Attach(m_hWnd, _Module.GetResourceInstance(), IDI_MAIN);
 	// set list view imagelist
 	SendDlgItemMessage(IDC_FILELIST, LVM_SETIMAGELIST, LVSIL_SMALL,
 		(LPARAM)::ImageList_LoadBitmap(_Module.GetResourceInstance(), MAKEINTRESOURCE(IDB_VICONS),
@@ -772,8 +779,8 @@ void CMainDlg::FitActionButtons()
 	int width = 0;
 	HDC dc = ::GetDC(m_hWnd);
 	const int dpi = dc ? ::GetDeviceCaps(dc, LOGPIXELSX) : 96;
-	const int padding = ::MulDiv(32, dpi, 96);
-	const int gap = ::MulDiv(6, dpi, 96);
+	const int padding = m_workAreaFit.ScaleMetric(::MulDiv(32, dpi, 96));
+	const int gap = m_workAreaFit.ScaleMetric(::MulDiv(6, dpi, 96));
 	for (size_t index = 0; index < _countof(ids); ++index)
 	{
 		HWND button = GetDlgItem(ids[index]);

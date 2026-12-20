@@ -17,3 +17,10 @@ if ($LASTEXITCODE) { throw "zlib configuration failed with exit code $LASTEXITCO
 & (Join-Path $PSScriptRoot 'CmakeBuildTree.ps1') -Action Write @tree
 & $vs.CMake --build $build --config $Configuration --target INSTALL
 if ($LASTEXITCODE) { throw "zlib build failed with exit code $LASTEXITCODE." }
+
+# zlib 1.4 adds the lib prefix on Windows. Keep the existing FBE static
+# dependency layout for MSBuild, libarchive and standalone test consumers.
+$library = if ($Configuration -eq 'Debug') { 'zsd.lib' } else { 'zs.lib' }
+$installedLibrary = Join-Path $install "lib\lib$library"
+if (-not (Test-Path -LiteralPath $installedLibrary -PathType Leaf)) { throw "Missing zlib 1.4 static library: $installedLibrary" }
+Copy-Item -LiteralPath $installedLibrary -Destination (Join-Path $install "lib\$library") -Force

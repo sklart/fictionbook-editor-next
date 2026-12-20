@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "stdafx.h"
 #include "resource.h"
 #include <iostream>
@@ -10,6 +10,8 @@
 #include "extras/http_download.h"
 #include "extras/SHA256.h"
 #include "GLLogo.h"
+#include "../common/win32/DialogWorkAreaFit.h"
+#include "../common/win32/WindowIcons.h"
 
 extern "C"
 {
@@ -90,6 +92,8 @@ public:
 		MESSAGE_HANDLER(WM_CTLCOLORSTATIC, OnCtlColor)
 		MESSAGE_HANDLER(WM_GETMINMAXINFO, OnGetMinMaxInfo)
 		MESSAGE_HANDLER(WM_SIZE, OnSize)
+		MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
+		MESSAGE_HANDLER(WM_APP + 0x104, OnRefreshAppIcon)
 		MESSAGE_HANDLER(WM_TIMER, OnSceneFpsTimer)
 		MESSAGE_HANDLER(UIS_WM_UPDATE_PROGRESS_UI, OnUpdateProgressUI)
 		MESSAGE_HANDLER(WM_RESIZE_OPENGL_WINDOW, OnResizeOpenGLWindow)
@@ -105,6 +109,10 @@ private:
 	RECT m_SaveRect, m_LogoRect;
 	HMONITOR m_savedMonitor = nullptr;
 	UINT m_savedDpi = 96;
+	FbeWin32::DialogWorkAreaFit m_workAreaFit;
+	FbeWin32::WindowIcons m_captionIcons;
+	CIcon m_appIcon;
+	int m_appIconSize = 0;
 	CGLLogoView m_glLogo;
 	unique_ptr<CDownloadMonitor> m_monitor;
 	stringstream m_file;
@@ -140,6 +148,7 @@ private:
 	bool SaveVerifiedUpdate(const std::string& data, CString& filename);
 	void RunUpdate(const CString& filename);
 	void ShowStaticBanner();
+	void UpdateAppIcon();
 	void RestoreAboutLayout();
 	void SetFpsTracking(bool active);
 	void RefreshSceneCaption();
@@ -150,6 +159,8 @@ private:
 	LRESULT OnCloseCmd(WORD, WORD wID, HWND, BOOL&);
 	LRESULT OnGetMinMaxInfo(UINT, WPARAM, LPARAM lParam, BOOL&);
 	LRESULT OnSize(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnDpiChanged(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnRefreshAppIcon(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnSceneFpsTimer(UINT, WPARAM timer, LPARAM, BOOL& handled);
 	LRESULT OnCtlColor(UINT, WPARAM wParam, LPARAM lParam, BOOL& bHandled);
 	LRESULT OnNMClickSyslinkAbLinks(int /*idCtrl*/, LPNMHDR pNMHDR, BOOL&);

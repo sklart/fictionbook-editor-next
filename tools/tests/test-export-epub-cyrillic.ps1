@@ -202,3 +202,6 @@ Write-Host "Smoke-тест ExportEPUB для кириллицы прошёл у�
 Write-Host "  DLL: $DllPath"
 Write-Host "  FB2: $FixturePath"
 Write-Host "  EPUB: $OutputPath"
+
+# This script is also invoked in-process by the x64 test harness. Return an explicit exit status.
+exit 0

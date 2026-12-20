@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Собирает статическую библиотеку Hunspell из локального проекта libhunspell.vcxproj.
 #>
@@ -26,7 +26,6 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer
 $projectPath = Join-Path $repoRoot "build\hunspell\libhunspell.vcxproj"
 $includeDir = Join-Path $repoRoot "build\hunspell\include"
 if ($ForLld) {
-    if ($Platform -ne 'Win32') { throw 'The existing Clang diagnostic Hunspell build requires Win32.' }
     $projectPath = Join-Path $repoRoot 'build\ubsan\dependencies\hunspell\libhunspell.vcxproj'
     $includeDir = Join-Path $repoRoot 'build\ubsan\dependencies\hunspell\include'
 }
@@ -195,7 +194,7 @@ if (-not (Test-Path -LiteralPath $vswhere)) {
 
 $vswhereArguments = @('-latest', '-products', '*', '-requires', 'Microsoft.Component.MSBuild')
 if ($ForLld) {
-    . (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+    . (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
 }
 if ($ForLld -or $PlatformToolset -eq 'v143') {
     $vswhereArguments += @('-version', '[17.0,18.0)')

@@ -123,7 +123,7 @@ bool RecoveryService::SaveSourceSnapshot(const CString& filename, const char* so
 		if (sourceTextLength > 0 && (!::WriteFile(file, sourceText, static_cast<DWORD>(sourceTextLength), &written, NULL) || written != static_cast<DWORD>(sourceTextLength))) throw ::GetLastError();
 		if (!::FlushFileBuffers(file)) throw ::GetLastError();
 		::CloseHandle(file); file = INVALID_HANDLE_VALUE;
-		if (!::MoveFileEx(temporaryFile, filename, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) throw ::GetLastError();
+		if (!m_store.ReplacePreparedSnapshot(temporaryFile, filename)) throw E_FAIL;
 		StartupTrace::Event(L"recovery", L"R110", L"source recovery completed");
 		return true;
 	}
@@ -168,8 +168,13 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
 	if (!document || !documentChanged) return false;
 	// A forced save wins over any pending automatic write. The worker's
 	// private output can never be committed after this synchronous save.
-	if (m_background && !m_background->worker.joinable()) return false;
-	m_background.reset();
+	if (m_background) {
+        if (!m_background->worker.joinable()) return false;
+        m_background->cancelled = true;
+        // A running worker owns its private file. Do not join it on the UI
+        // thread before the replacement snapshot is even prepared.
+        if (m_background->finished.load(std::memory_order_acquire)) m_background.reset();
+    }
 	const CString snapshotPath(m_store.SnapshotPath());
 	if (!m_written && ::GetFileAttributes(snapshotPath) != INVALID_FILE_ATTRIBUTES) return false;
     // Never replace a confirmed recovery copy with malformed source text.
@@ -180,10 +185,12 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
 		sourceText = reinterpret_cast<const char*>(encoded.data());
 		sourceTextLength = encoded.size();
 	}
-	// Invalidate the old identity before replacing its snapshot. A failed
-	// deletion leaves the previous pair intact, including for identical books.
-	if (!m_store.InvalidateArchiveLocation()) return false;
-	const bool saved = sourceActive ? SaveSourceSnapshot(snapshotPath, sourceText, sourceTextLength) : (!sourceXmlInvalid && document->SaveRecoveryCopy(snapshotPath));
+	// The store moves the old identity only at the actual commit boundary
+    // and restores it if replacing the snapshot fails.
+	const bool saved = sourceActive ? SaveSourceSnapshot(snapshotPath, sourceText, sourceTextLength) :
+        (!sourceXmlInvalid && document->SaveRecoveryCopy(snapshotPath, [this](const CString& temporary, const CString& destination) {
+            return m_store.ReplacePreparedSnapshot(temporary, destination);
+        }));
 	if (!saved && sourceXmlInvalid) StartupTrace::Warning(L"recovery", L"R130", L"source recovery skipped because source XML is invalid");
 	if (!saved) return false;
 	return FinishWrittenSnapshot(location);

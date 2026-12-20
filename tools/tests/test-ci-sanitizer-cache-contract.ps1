@@ -27,7 +27,7 @@ foreach ($id in $ids) {
 }
 foreach ($sanitizer in @('asan','ubsan')) {
     $text = Get-Content -Raw -LiteralPath (Join-Path $root ".github/workflows/$sanitizer.yml")
-    foreach ($part in @('workflow_call:', 'inputs.full_validation', 'inputs.diagnostic_cases', '-Focused', 'write-sanitizer-ci-summary.ps1')) {
+    foreach ($part in @('workflow_call:', 'platform: [Win32, x64]', '-Platform '+('$'+'{{ matrix.platform }}'), 'inputs.full_validation', 'inputs.diagnostic_cases', '-Focused', 'write-sanitizer-ci-summary.ps1')) {
         if (-not $text.Contains($part)) { throw "$sanitizer is missing $part" }
     }
     if ($text -notmatch '(?s)name: Run (?:sanitizer|UBSan) FULL.*?invoke-sanitizer-ci\.ps1 -Sanitizer (?:Address|Undefined) -AllowUserComRegistration') { throw "$sanitizer FULL must explicitly opt into COM registration on its hosted runner." }
@@ -71,4 +71,16 @@ foreach ($sanitizer in @('asan','ubsan')) {
     if ($workflow -notmatch "(?s)release-${sanitizer}:.*?needs.scope.outputs.mode == 'FULL'.*?uses: ./\.github/workflows/$sanitizer.yml\s*\r?\n\s*with:\s*\r?\n\s*full_validation: .*needs.scope.outputs.mode == 'FULL'") { throw "Manual FULL must explicitly call $sanitizer." }
 }
 if (-not $runner.Contains("if (`$Focused) { `$arguments.Id = `$ids }")) { throw 'Focused coverage must use the existing -Id selector.' }
+$fileClose = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'test-fbe-file-close-runtime.ps1')
+if ($fileClose -notmatch 'Get-FbePeMetrics\s+-Path\s+\$iso\.Exe' -or
+    $fileClose -notmatch 'test-export-epub-cyrillic\.ps1[^\r\n]*-Platform\s+\$platform') {
+    throw 'File Close EPUB fixture must be exported using a host matching the selected editor architecture.'
+}
+$epubFixturePath = Join-Path $PSScriptRoot 'test-export-epub-cyrillic.ps1'
+$epubBytes = [IO.File]::ReadAllBytes($epubFixturePath)
+if ($epubBytes.Count -lt 3 -or $epubBytes[0] -ne 0xef -or $epubBytes[1] -ne 0xbb -or $epubBytes[2] -ne 0xbf) {
+    throw 'Keep UTF-8 BOM on the Cyrillic fixture script for Windows PowerShell 5.1 (Win32).'
+}
+$epubFixture = Get-Content -Raw -LiteralPath $epubFixturePath
+if ($epubFixture -notmatch '(?m)^exit 0\s*\z') { throw 'In-process EPUB fixture generation must return an explicit success exit status.' }
 Write-Host "CI cache and sanitizer gate contract passed; focused catalog IDs: $($ids.Count)."

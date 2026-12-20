@@ -105,6 +105,30 @@ foreach ($line in $links) {
     } else { $gitchecks.Add($record) }
 }
 
+foreach ($component in $catalog | Where-Object Kind -ne 'GitSubmodule') {
+    try {
+        $version = if ($component.VersionReader) { & $component.VersionReader $component } else { $null }
+    } catch { $version = $null; $errors.Add($_.Exception.Message) }
+    $path = $component.RelativePath.Replace('\','/')
+    $pin = Get-FbeVendoredGitIdentity -Root $root -Path $path -Version $version
+    $record = [ordered]@{
+        component=$component.DisplayName; installedVersion=$version; revision=$component.PinnedCommit
+        origin=$component.RelativePath; method='Vendored inventory'; required=$component.Kind -ne 'AssetSet'
+        status='unrecognized'; issues=@()
+        reason='No verified Git revision or matching OSV package identity for this vendored snapshot.'
+    }
+    if ($pin) {
+        $record.revision = $pin.revision
+        $record.method = 'OSV API exact upstream Git revision (verified vendor tree)'
+        $record.status = 'not checked'
+        $record.reason = $null
+        $record.upstream = $pin.upstream
+        $record.vendorTree = $pin.tree
+        $gitchecks.Add($record)
+    }
+    $components.Add($record)
+}
+
 $apiOptions = @{Headers=@{'User-Agent'='FBE-Next-Engineering-Quality'}; TimeoutSec=60; MaximumRetryCount=2}
 if ($gitchecks.Count) {
     try {
@@ -134,17 +158,6 @@ if ($gitchecks.Count) {
             $record.status = if ($issues.Count) { 'vulnerable' } else { 'checked' }
         }
     } catch { $errors.Add($_.Exception.Message) }
-}
-foreach ($component in $catalog | Where-Object Kind -ne 'GitSubmodule') {
-    try {
-        $version = if ($component.VersionReader) { & $component.VersionReader $component } else { $null }
-    } catch { $version = $null; $errors.Add($_.Exception.Message) }
-    $components.Add([ordered]@{
-        component=$component.DisplayName; installedVersion=$version; revision=$component.PinnedCommit
-        origin=$component.RelativePath; method='Vendored inventory'; required=$component.Kind -ne 'AssetSet'
-        status='unrecognized'; issues=@()
-        reason='No verified Git revision or matching OSV package identity for this vendored snapshot.'
-    })
 }
 $components.Add([ordered]@{
     component='NSIS UAC (FBE fork)'; installedVersion='0.2.4c (upstream baseline)'

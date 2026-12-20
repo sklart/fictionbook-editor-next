@@ -5,3 +5,11 @@
 # Evidence and a live own-overflow negative control: test-ubsan-infrastructure.
 [signed-integer-overflow]
 fun:\?Create@\?$CWindowImplBaseT@VCWindow@ATL@@V\?$CWinTraits@$0FGAAAAAA@$0A@@2@@ATL@@QAEPAUHWND__@@PAU3@V_U_RECT@2@PBGKKV_U_MENUorID@2@GPAX@Z
+fun:\?Create@\?$CWindowImplBaseT@VCWindow@ATL@@V\?$CWinTraits@$0FGAAAAAA@$0A@@2@@ATL@@QEAAPEAUHWND__@@PEAU3@V_U_RECT@2@PEBGKKV_U_MENUorID@2@GPEAX@Z
+
+# Windows SDK 10.0.26100.0 UCRT wchar.h:458 uses an unaligned uint64
+# load on _M_X64 for four valid wchar_t units. The x86 branch uses loadu.
+# Limit the exception to the SDK C symbol and alignment only.
+# test-ubsan-infrastructure exercises the valid range and own misaligned load.
+[alignment]
+fun:wmemcmp

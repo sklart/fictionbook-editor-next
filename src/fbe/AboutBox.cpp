@@ -331,6 +331,13 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	SetDlgItemText(IDC_STATIC_BUILD, FbeLoadRuntimeString(IDS_ABOUT_BUILD_LABEL));
 
 	SetIcon(LoadIcon(_Module.GetResourceInstance(),MAKEINTRESOURCE(IDR_MAINFRAME)));
+	m_captionIcons.Attach(m_hWnd, _Module.GetResourceInstance(), IDR_MAINFRAME);
+	// WM_GETMINMAXINFO otherwise locks the original DPI-scaled size before
+	// the work-area fit has an opportunity to adjust it.
+	m_bAllowResize = true;
+	m_workAreaFit.Fit(m_hWnd);
+	m_bAllowResize = false;
+	UpdateAppIcon();
 
 	CString stamp(build_timestamp);
 	stamp += IsX64UpdateClient() ? L" (x64)" : L" (Win32)";
@@ -404,6 +411,39 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	// check FBE update
 	CheckUpdate();
 
+	return 0;
+}
+
+void CAboutDlg::UpdateAppIcon()
+{
+	const HWND control = GetDlgItem(IDC_STATIC_AB_APPICON);
+	RECT bounds{};
+	if (!control || !::GetClientRect(control, &bounds)) return;
+	const int size = (std::min)(bounds.right, bounds.bottom);
+	if (size <= 0 || size == m_appIconSize) return;
+	const HICON icon = static_cast<HICON>(::LoadImageW(_Module.GetResourceInstance(),
+		MAKEINTRESOURCEW(IDR_MAINFRAME), IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
+	if (!icon) return;
+	// Keep the control dimensions when assigning the selected-size icon.
+	const LONG_PTR style = ::GetWindowLongPtrW(control, GWL_STYLE);
+	::SetWindowLongPtrW(control, GWL_STYLE, style | SS_CENTERIMAGE);
+	::SendMessageW(control, STM_SETICON, reinterpret_cast<WPARAM>(icon), 0);
+	if (m_appIcon) m_appIcon.DestroyIcon();
+	m_appIcon.Attach(icon);
+	m_appIconSize = size;
+}
+
+LRESULT CAboutDlg::OnDpiChanged(UINT, WPARAM, LPARAM, BOOL& handled)
+{
+	// The dialog manager first applies its PerMonitorV2 child layout.
+	PostMessage(WM_APP + 0x104);
+	handled = FALSE;
+	return 0;
+}
+
+LRESULT CAboutDlg::OnRefreshAppIcon(UINT, WPARAM, LPARAM, BOOL&)
+{
+	UpdateAppIcon();
 	return 0;
 }
 

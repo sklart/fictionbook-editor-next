@@ -1,7 +1,10 @@
 [CmdletBinding()]
-param([switch]$Legacy)
+param([switch]$Legacy, [ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 $ErrorActionPreference = 'Stop'
+$runtimeArch = if ($Platform -eq 'x64') { 'x86_64' } else { 'i386' }
+$target = if ($Platform -eq 'x64') { 'x86_64-pc-windows-msvc' } else { 'i686-pc-windows-msvc' }
 if ($Legacy -or -not [Environment]::Is64BitOperatingSystem) {
+    if ($Platform -ne 'Win32') { throw 'Legacy LLVM preparation currently supports Win32 only.' }
     return (& (Join-Path $PSScriptRoot 'prepare-ubsan-llvm-21.1.8.ps1'))
 }
 
@@ -19,19 +22,20 @@ try {
     $resource = ((& $clang -print-resource-dir) -join '').Trim()
     if ($LASTEXITCODE -or -not $resource) { throw 'Cannot locate the pinned Clang resource directory.' }
     $libraries = @(
-        'clang_rt.ubsan_standalone-i386.lib'
-        'clang_rt.ubsan_standalone_cxx-i386.lib'
-        'clang_rt.profile-i386.lib'
+        "clang_rt.ubsan_standalone-$runtimeArch.lib"
+        "clang_rt.ubsan_standalone_cxx-$runtimeArch.lib"
+        "clang_rt.profile-$runtimeArch.lib"
     )
     $destination = (New-Item -ItemType Directory -Force (Join-Path $resource 'lib/windows')).FullName
-    $receiptPath = Join-Path $destination '.fbe-i386-runtime.json'
+    $receiptPath = Join-Path $destination ".fbe-$runtimeArch-runtime.json"
 
-    . (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+    . (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
     Write-Host 'Identifying the Visual Studio CMake and Ninja tools.'
     $vs = & (Join-Path $PSScriptRoot 'Resolve-VsCmake.ps1') -PlatformToolset v143
     $ninja = Join-Path $vs.GeneratorInstance 'Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe'
     if (-not (Test-Path -LiteralPath $ninja -PathType Leaf)) { throw 'The VC 14.44 compiler-rt build requires Ninja from Visual Studio.' }
     $identity = [ordered]@{
+        platform = $Platform
         llvm = $pin.version
         llvmSha256 = $pin.sha256
         sourcesSha256 = $sourcePin.sha256
@@ -104,7 +108,6 @@ try {
 
         $compilerRt = Join-Path $source 'compiler-rt'
         $output = Join-Path $work 'obj'
-        $target = 'i686-pc-windows-msvc'
         $archiver = Join-Path $bin 'llvm-lib.exe'
         $options = @(
             '-G','Ninja',"-DCMAKE_MAKE_PROGRAM=$ninja",
@@ -122,7 +125,7 @@ try {
         & $vs.CMake -S $compilerRt -B $output @options *> (Join-Path $work 'configure.log')
         if ($LASTEXITCODE) { Get-Content (Join-Path $work 'configure.log') -Tail 40 | Out-Host; throw "compiler-rt configuration failed: $work" }
         $targets = $libraries | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) }
-        Write-Host "Building i386 UBSan and profile libraries with Ninja $($identity.ninja)."
+        Write-Host "Building $runtimeArch UBSan and profile libraries with Ninja $($identity.ninja)."
         & $vs.CMake --build $output --parallel 4 --target @targets *> (Join-Path $work 'build.log')
         if ($LASTEXITCODE) { Get-Content (Join-Path $work 'build.log') -Tail 40 | Out-Host; throw "compiler-rt build failed: $work" }
 
@@ -136,7 +139,7 @@ try {
         @{ key=$key; identity=$identity; libraries=$hashes } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
         Write-Host "Built compiler-rt $($pin.version) for $target with VC $($identity.vcTools)."
     }
-    & (Join-Path $PSScriptRoot 'Resolve-UbsanToolchain.ps1') -LlvmRoot $hostRoot
+    & (Join-Path $PSScriptRoot 'Resolve-UbsanToolchain.ps1') -LlvmRoot $hostRoot -Platform $Platform
 } finally {
     $lock.Dispose()
 }

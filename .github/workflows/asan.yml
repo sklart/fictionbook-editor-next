@@ -16,6 +16,10 @@ permissions:
 jobs:
   asan:
     runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [Win32, x64]
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,22 +37,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect source status before build.' }
           [IO.File]::WriteAllLines((Join-Path (Get-Location) 'out/tests/asan/source-before.log'), [string[]]$status)
           if ($status.Count) { throw 'Source is dirty before build.' }
-      - name: Build isolated Release Win32 AddressSanitizer
+      - name: Build isolated Release ${{ matrix.platform }} AddressSanitizer
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           New-Item -ItemType Directory -Force out/tests/asan | Out-Null
           $watch = [Diagnostics.Stopwatch]::StartNew()
           try {
-            ./tools/build/build.ps1 -Configuration Release -Platform Win32 -PlatformToolset v143 -Sanitizer Address *> out/tests/asan/build.log
+            ./tools/build/build.ps1 -Configuration Release -Platform ${{ matrix.platform }} -PlatformToolset v143 -Sanitizer Address *> out/tests/asan/build.log
             if (-not $? -or $LASTEXITCODE -ne 0) { throw 'ASan build failed; see build.log' }
           } finally { $watch.Stop(); "ASan build: $([math]::Round($watch.Elapsed.TotalSeconds, 1)) s." >> $env:GITHUB_STEP_SUMMARY }
       - name: Validate sanitizer policy and production package rejection
         shell: pwsh
-        run: ./tools/tests/test-sanitizer-build-policy.ps1 *> out/tests/asan/build-policy.log
+        run: ./tools/tests/test-sanitizer-build-policy.ps1 -Platform ${{ matrix.platform }} *> out/tests/asan/build-policy.log
       - name: Run native regressions for confirmed memory defects
         shell: pwsh
-        run: ./tools/tests/test-asan-regressions-native.ps1 -Sanitizer Address
+        run: ./tools/tests/test-asan-regressions-native.ps1 -Sanitizer Address -Platform ${{ matrix.platform }}
       - name: Record and reconcile verified MIDL output
         shell: pwsh
         run: |
@@ -62,7 +66,7 @@ jobs:
       - name: Run focused sanitizer checks
         if: ${{ !inputs.full_validation && inputs.diagnostic_cases == '' }}
         shell: pwsh
-        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Address -Focused
+        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Address -Focused -Platform ${{ matrix.platform }}
       - name: Run selected diagnostic cases
         if: inputs.diagnostic_cases != ''
         shell: pwsh
@@ -72,11 +76,11 @@ jobs:
           $ids = @($env:ASAN_DIAGNOSTIC_CASES.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
           if (-not $ids.Count) { throw 'Diagnostic selection is empty.' }
           'Partial ASan selection.' >> $env:GITHUB_STEP_SUMMARY
-          ./tools/tests/run-sanitizers.ps1 -Sanitizer Address -Contour Full -Id $ids
+          ./tools/tests/run-sanitizers.ps1 -Sanitizer Address -Contour Full -Id $ids -Platform ${{ matrix.platform }}
       - name: Run sanitizer FULL
         if: inputs.full_validation && inputs.diagnostic_cases == ''
         shell: pwsh
-        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Address -AllowUserComRegistration
+        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Address -AllowUserComRegistration -Platform ${{ matrix.platform }}
       - name: Ensure build failures also have a summary
         if: always()
         shell: pwsh
@@ -97,7 +101,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: asan-summary
+          name: asan-summary${{ matrix.platform == 'x64' && '-x64' || '' }}
           path: |
             out/tests/asan/ci-summary.json
             out/tests/asan/**/summary.json
@@ -106,14 +110,14 @@ jobs:
             out/tests/asan/source-after.log
             out/tests/asan/source-after.patch
             out/tests/asan/midl-reconciliation.json
-            out/asan/Release/fbe-sanitizer.json
+            out/asan/${{ matrix.platform == 'x64' && 'x64/' || '' }}Release/fbe-sanitizer.json
           if-no-files-found: error
           retention-days: 14
       - name: Upload sanitizer failure logs and dumps
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: asan-diagnostics
+          name: asan-diagnostics${{ matrix.platform == 'x64' && '-x64' || '' }}
           path: |
             out/tests/asan/**/*.log
             out/tests/asan/**/asan.*

@@ -80,6 +80,20 @@ int wmain(int argc, wchar_t** argv) {
     Check(locked != INVALID_HANDLE_VALUE && !store.InvalidateArchiveLocation(), "locked sidecar cannot be invalidated");
     if (locked != INVALID_HANDLE_VALUE) ::CloseHandle(locked);
     Check(store.ReadArchiveLocation(parsed), "locked sidecar remains usable after failed invalidation");
+    // The synchronous and background paths share the prepared-file commit.
+    // A replacement failure must leave the preceding snapshot and identity usable.
+    CString prepared = store.SnapshotPath() + L".prepared";
+    HANDLE staged = ::CreateFileW(prepared, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DWORD stagedWritten = 0;
+    Check(staged != INVALID_HANDLE_VALUE && ::WriteFile(staged, "abc", 3, &stagedWritten, nullptr) && stagedWritten == 3, "prepare recovery replacement");
+    if (staged != INVALID_HANDLE_VALUE) ::CloseHandle(staged);
+    HANDLE lockedSnapshot = ::CreateFileW(store.SnapshotPath(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    Check(lockedSnapshot != INVALID_HANDLE_VALUE && !store.ReplacePreparedSnapshot(prepared, store.SnapshotPath()), "locked snapshot rejects prepared replacement");
+    if (lockedSnapshot != INVALID_HANDLE_VALUE) ::CloseHandle(lockedSnapshot);
+    Check(store.ReadArchiveLocation(parsed), "failed replacement preserves previous snapshot identity");
+    Check(store.ReplacePreparedSnapshot(prepared, store.SnapshotPath()), "prepared recovery replacement succeeds after unlocking");
+    Check(!store.ReadArchiveLocation(parsed), "successful replacement invalidates preceding identity even with identical bytes");
+    Check(store.WriteArchiveLocation(original), "write identity after successful replacement");
     Check(store.InvalidateArchiveLocation(), "invalidate old identity before writing");
     HANDLE blockedTemp = ::CreateFileW(store.ArchiveSidecarPath() + L".tmp", GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
     Check(blockedTemp != INVALID_HANDLE_VALUE && !store.WriteArchiveLocation(original), "sidecar temporary file failure is reported");

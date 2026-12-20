@@ -286,3 +286,12 @@ tracked Scintilla/Lexilla DLL. Установка через реальный in
 CI workflow добавлен; удалённый CI **NOT RUN**. Продуктовые vendor-библиотеки
 остаются неинструментированными; ограничения смешанного контура и STL container
 annotations описаны выше. UBSan не включён.
+
+## Нативный x64-контур (#87)
+
+Выберите ту же Release-конфигурацию, добавив -Platform x64.
+
+    pwsh ./tools/build/build.ps1 -Configuration Release -Platform x64 -Sanitizer Address
+    pwsh ./tools/tests/run-sanitizers.ps1 -Sanitizer Address -Platform x64 -Contour Fast
+
+Артефакты x64 изолированы в out/asan/x64/Release, Win32 сохраняет прежний путь. Для x64 копируется VC 14.44 runtime clang_rt.asan_dynamic-x86_64.dll. Проверка PE-машины выполняется перед запуском. Reusable ASan workflow запускает обе архитектуры в отдельных jobs, сохраняет выборки FAST и FULL, а x64 отчёты публикуются с суффиксом -x64.

@@ -2678,13 +2678,6 @@ static void FlushRecoveryFile(const CString& temporaryFile)
 
 }
 
-static void CommitRecoveryFile(const CString& temporaryFile, const CString& destinationFile)
-{
-	FlushRecoveryFile(temporaryFile);
-	if (!::MoveFileEx(temporaryFile, destinationFile,
-		MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-		throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
-}
 static void CommitSavedFile(const CString& temporaryFile, const CString& destinationFile, bool createBackupFile, bool* preserveTemporaryFileOnFailure)
 {
 	const bool existed = ::GetFileAttributes(destinationFile) != INVALID_FILE_ATTRIBUTES;
@@ -2962,60 +2955,118 @@ MSXML2::IXMLDOMDocument2Ptr Doc::PrepareBackgroundRecovery(const CString& filena
     m_recoverySnapshotInProgress = true;
     if (!CheckVisualNestingForConversion()) return nullptr;
     type = ResolveFictionBookTargetType(filename, m_filename);
-    const auto snapshot = CaptureRecoveryDocument(type, true);
-    if (!RecoveryDocumentMatches(snapshot)) return nullptr;
-    return snapshot.document;
+    try {
+        const auto snapshot = CaptureRecoveryDocument(type, true);
+        if (!RecoveryDocumentMatches(snapshot)) {
+            StartupTrace::HResult(L"recovery", L"R113", E_FAIL, L"background-verify-live-state");
+            return nullptr;
+        }
+        return snapshot.document;
+    } catch (const _com_error& error) {
+        StartupTrace::HResult(L"recovery", L"R113", error.Error(), L"background-capture");
+        throw;
+    }
 }
 
 bool Doc::WriteBackgroundRecovery(MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType type,
     const CString& schemaPath, const CString& destination, CString& temporaryFile)
 {
+    const wchar_t* stage = L"background-validate-dom";
     try {
         if (type == FictionBookFileType::Fb2 &&
             (SaveUnderMemoryPressure() || RuntimeTests::IsScenario(L"archive-recovery-create"))) {
+            stage = L"background-serialize";
             SerializeRecoveryDocument(document, destination, temporaryFile);
             document.Release();
+            stage = L"background-validate-file";
             ValidateRecoveryDocument(document, type, &schemaPath, &temporaryFile);
         } else {
             ValidateRecoveryDocument(document, type, &schemaPath);
+            stage = L"background-serialize";
             SerializeRecoveryDocument(document, destination, temporaryFile);
         }
+        stage = L"background-flush";
         FlushRecoveryFile(temporaryFile);
         return true;
+    } catch (const _com_error& error) {
+        StartupTrace::HResult(L"recovery", L"R113", error.Error(), stage);
+    } catch (const CAtlException& error) {
+        StartupTrace::HResult(L"recovery", L"R113", error.m_hr, stage);
+    } catch (const std::bad_alloc&) {
+        StartupTrace::HResult(L"recovery", L"R113", E_OUTOFMEMORY, stage);
     } catch (...) {
-        return false;
+        StartupTrace::HResult(L"recovery", L"R113", E_FAIL, stage);
     }
+    return false;
 }
 
 bool Doc::SaveRecoveryCopy(const CString& filename)
+{
+    // Standalone snapshots (including the diagnostic workload) have no
+    // archive sidecar. Retain the original atomic publication semantics.
+    return SaveRecoveryCopy(filename, [](const CString& temporary, const CString& destination) {
+        return ::MoveFileExW(temporary, destination,
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+    });
+}
+
+bool Doc::SaveRecoveryCopy(const CString& filename,
+    const std::function<bool(const CString&, const CString&)>& commit)
 {
 	if (m_recoverySnapshotInProgress) return false;
     struct SnapshotGuard { bool& active; explicit SnapshotGuard(bool& value) : active(value) { active = true; } ~SnapshotGuard() { active = false; } } guard(m_recoverySnapshotInProgress);
 	CString temporaryFile;
 	TraceRecoveryEvent(L"R110", L"Автосохранение начато", filename);
+    const wchar_t* stage = L"capture";
 	try
 	{
         if (!CheckVisualNestingForConversion()) return false;
         const FictionBookFileType targetType = ResolveFictionBookTargetType(filename, m_filename);
-        const auto snapshot = CaptureRecoveryDocument(targetType, false);
-        const auto& document = snapshot.document;
-        ValidateRecoveryDocument(document, targetType);
-
-        SerializeRecoveryDocument(document, filename, temporaryFile);
-
+        auto snapshot = CaptureRecoveryDocument(targetType, false);
+        if (targetType == FictionBookFileType::Fb2 && SaveUnderMemoryPressure()) {
+            // Validate the private file after releasing the DOM. Keep the
+            // live-state guard and previous recovery snapshot until commit.
+            stage = L"serialize";
+            SerializeRecoveryDocument(snapshot.document, filename, temporaryFile);
+            snapshot.document.Release();
+            stage = L"validate-file";
+            ValidateRecoveryDocument(snapshot.document, targetType, nullptr, &temporaryFile);
+        } else {
+            stage = L"validate-dom";
+            ValidateRecoveryDocument(snapshot.document, targetType);
+            stage = L"serialize";
+            SerializeRecoveryDocument(snapshot.document, filename, temporaryFile);
+            snapshot.document.Release();
+        }
+        stage = L"verify-live-state";
         if (!RecoveryDocumentMatches(snapshot))
             _com_issue_error(E_FAIL);
-		CommitRecoveryFile(temporaryFile, filename);
+        stage = L"flush";
+        FlushRecoveryFile(temporaryFile);
+        stage = L"commit";
+        if (!commit(temporaryFile, filename)) _com_issue_error(E_FAIL);
 		TraceRecoveryEvent(L"R111", L"Автосохранение завершено", filename);
 		return true;
 	}
+	catch (const _com_error& error)
+	{
+        StartupTrace::HResult(L"recovery", L"R113", error.Error(), stage);
+	}
+	catch (const CAtlException& error)
+	{
+        StartupTrace::HResult(L"recovery", L"R113", error.m_hr, stage);
+	}
+	catch (const std::bad_alloc&)
+	{
+        StartupTrace::HResult(L"recovery", L"R113", E_OUTOFMEMORY, stage);
+	}
 	catch (...)
 	{
-		if (!temporaryFile.IsEmpty())
-			::DeleteFile(temporaryFile);
-		TraceRecoveryEvent(L"R112", L"Автосохранение завершилось ошибкой", filename);
-		return false;
+        StartupTrace::HResult(L"recovery", L"R113", E_FAIL, stage);
 	}
+    if (!temporaryFile.IsEmpty()) ::DeleteFile(temporaryFile);
+	TraceRecoveryEvent(L"R112", L"Автосохранение завершилось ошибкой", filename);
+	return false;
 }
 
 struct BodyEditorColors

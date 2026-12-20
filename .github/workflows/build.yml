@@ -328,6 +328,9 @@ jobs:
             if ('${{ steps.image-stack-cache.outputs.cache-hit }}' -eq 'true') { $arguments.ReusePreparedImageStack = $true }
             ./tools/build/build.ps1 @arguments
           } finally { $watch.Stop(); "seconds=$([math]::Round($watch.Elapsed.TotalSeconds, 1))" >> $env:GITHUB_OUTPUT }
+      - name: Verify fitted dialog geometry (Win32)
+        shell: pwsh
+        run: ./tools/tests/test-bounded-dialog-layout.ps1 -Platform Win32
       - name: Require shell import Drag & Drop and compatibility
         id: shell-drop-verification
         shell: pwsh
@@ -841,6 +844,22 @@ jobs:
           ./tools/tests/test-export-docx-v2-runtime.ps1 -Platform x64 -IncludeBatch
           ./tools/tests/test-xml-source-cache-runtime.ps1 -Platform x64
           ./tools/tests/test-mode-aware-updater-behavior.ps1 -Platform x64
+      - name: Verify x64 P0 and DPI behavior
+        if: needs.scope.outputs.mode != 'FULL'
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ./tools/tests/invoke-prerelease-p0.ps1 -FbeExe out/x64/Release/FBE.exe -OutputDirectory out/x64/tests/prerelease-p0
+          ./tools/tests/test-bounded-dialog-layout.ps1 -Platform x64
+          ./tools/tests/test-fbe-about-dialog-layout-runtime.ps1 -FbeExe out/x64/Release/FBE.exe
+          ./tools/tests/test-fbv-layout-runtime.ps1 -FbvExe out/x64/Release/FBV.exe
+          ./tools/tests/test-fbe-toolbar-alpha-scale.ps1 -FbeExe out/x64/Release/FBE.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && needs.scope.outputs.mode != 'FULL'
+        with:
+          name: prerelease-p0-x64-${{ github.sha }}
+          path: out/x64/tests/prerelease-p0/**
+          if-no-files-found: ignore
       - name: Verify and package x64
         if: needs.scope.outputs.mode == 'FULL'
         shell: pwsh
