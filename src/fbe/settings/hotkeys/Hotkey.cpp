@@ -28,7 +28,7 @@ CHotkey::CHotkey(CString reg_name, CString cmdName, WORD fVirt, WORD cmd, WORD k
 	m_def_accel.fVirt = DefaultVirt(fVirt); m_def_accel.cmd = cmd; m_def_accel.key = key; m_accel = m_def_accel;
 }
 bool CHotkey::operator < (const CHotkey& other) const { return m_name.CompareNoCase(other.m_name) < 0; }
-int CHotkey::GetProperties(std::vector<CString>& properties) { properties.push_back(L"Name"); properties.push_back(L"Accel"); return properties.size(); }
+int CHotkey::GetProperties(std::vector<CString>& properties) { properties.push_back(L"Name"); properties.push_back(L"Accel"); return static_cast<int>((std::min)(properties.size(), static_cast<size_t>(INT_MAX))); }
 bool CHotkey::GetPropertyValue(const CString& propertyName, CProperty& property)
 {
 	if(propertyName == L"Name") { property = m_reg_name; return true; }

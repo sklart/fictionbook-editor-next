@@ -520,8 +520,8 @@ CTreeItem CTreeWithToolBar::GetSelectedItem()
 
 LRESULT CTreeWithToolBar::ForwardWMCommand(WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL& /* unused: bHandled */)
 {
-	DWORD wParam = MAKELONG(wID, wNotifyCode);
-	DWORD lParam = (LPARAM)hWndCtl;
+	const WPARAM wParam = MAKEWPARAM(wID, wNotifyCode);
+	const LPARAM lParam = reinterpret_cast<LPARAM>(hWndCtl);
 	return ::SendMessage(m_tree, WM_COMMAND, wParam, lParam);
 }
 
@@ -541,8 +541,8 @@ void CTreeWithToolBar::FillViewBar()
 	FbeLoadString(_Module.GetResourceInstance(), IDS_DOCTREE_MENU_ELEMENTS, elsMenuItem, MAX_LOAD_STRING);
 	FbeLoadString(_Module.GetResourceInstance(), IDS_DOCTREE_MENU_SCRIPTS, scriptsMenuItem, MAX_LOAD_STRING);
 
-	::AppendMenu(bar, MF_POPUP|MF_STRING, (UINT)(HMENU)m_st_menu, elsMenuItem);
-	::AppendMenu(bar, MF_POPUP|MF_STRING, (UINT)(HMENU)m_script_menu, scriptsMenuItem);
+	::AppendMenu(bar, MF_POPUP|MF_STRING, reinterpret_cast<UINT_PTR>(static_cast<HMENU>(m_st_menu)), elsMenuItem);
+	::AppendMenu(bar, MF_POPUP|MF_STRING, reinterpret_cast<UINT_PTR>(static_cast<HMENU>(m_script_menu)), scriptsMenuItem);
 
 	int picType = 0;
 	HANDLE picHandle = 0;

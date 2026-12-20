@@ -7,6 +7,7 @@
 #include "../ThemeManager.h"
 #include "../UiMetrics.h"
 #include "../settings/EditorBackgrounds.h"
+#include "../../common/BuildArchitecture.h"
 #include "../../common/ModernFileDialog.h"
 #include "../../common/PluginSettingsStore.h"
 #include "../../common/conversion/ConversionReport.h"
@@ -384,8 +385,9 @@ private:
 
     LRESULT Init(UINT, WPARAM, LPARAM, BOOL&)
     {
-        const CString title = m_direction == Direction::Import
+        CString title = m_direction == Direction::Import
             ? Text(L"import", L"Batch import") : Text(L"export", L"Batch export");
+        title.AppendFormat(L" (%s)", FbeBuild::Architecture);
         SetWindowText(title);
         SetDlgItemText(IDC_CONVERT_ADD_FILES, Text(L"add_files", L"Add files..."));
         SetDlgItemText(IDC_CONVERT_ADD_FOLDER, Text(L"add_folder", L"Add folder..."));

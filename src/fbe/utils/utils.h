@@ -211,7 +211,7 @@ namespace U // place all utilities into their own namespace
 	bool tGetFirstXMLNodeParams(const wchar_t* xml, wchar_t** open_tag_begin, wchar_t** open_tag_end, wchar_t** close_tag_begin, wchar_t** close_tag_end);
 	bool tFindCloseTag(wchar_t* start, wchar_t* tag_name, wchar_t** close_tag);
 	MSHTML::IHTMLDOMNodePtr GetNodeFromPos(MSHTML::IHTMLElementPtr elem, int pos);	
-	int CountTextNodeChars(wchar_t* NodeBegin, wchar_t* NodeEnd);
+	ptrdiff_t CountTextNodeChars(wchar_t* NodeBegin, wchar_t* NodeEnd);
 
 	bool IsParentElement(MSHTML::IHTMLDOMNodePtr elem, MSHTML::IHTMLDOMNodePtr parent);
 	bool IsParentElement(MSXML2::IXMLDOMNodePtr elem, MSXML2::IXMLDOMNodePtr parent);

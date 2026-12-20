@@ -1,8 +1,9 @@
 [CmdletBinding()]
-param()
+param([ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-& (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143
+$arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+& (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') -Arch $arch -HostArch x64 -PlatformToolset v143
 $directory = Join-Path ([IO.Path]::GetTempPath()) ('fbe-fb2-binary-inspector-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $directory | Out-Null
 try {

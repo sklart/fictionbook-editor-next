@@ -333,15 +333,13 @@ CString	GetWindowText(HWND hWnd) {
 
 CString	GetCBString(HWND hWnd,int idx) {
   LRESULT len=::SendMessage(hWnd,CB_GETLBTEXTLEN,idx,0);
-  if (len==CB_ERR)
+  if (len < 0 || len >= INT_MAX)
     return CString();
   CString ret;
-  TCHAR	  *cp=ret.GetBuffer(static_cast<int>(len) + 1);
+  const int capacity = static_cast<int>(len);
+  TCHAR *cp=ret.GetBuffer(capacity+1);
   len=::SendMessage(hWnd,CB_GETLBTEXT,idx,(LPARAM)cp);
-  if (len==CB_ERR)
-    ret.ReleaseBuffer(0);
-  else
-    ret.ReleaseBuffer(static_cast<int>(len));
+  ret.ReleaseBuffer(len < 0 || len > capacity ? 0 : static_cast<int>(len));
   return ret;
 }
 

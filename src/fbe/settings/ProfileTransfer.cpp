@@ -98,6 +98,16 @@ bool QueryRegularFile(const fs::path& path)
     return !!ProfileFiles::Find(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE);
 }
 
+bool QueryQueuedProfile(const fs::path& path)
+{
+    // A missing archive is a no-op, including when a portable folder was
+    // reached through a junction. Existing archives still require a safe
+    // path walk before they can be opened, changed or removed.
+    if (::GetFileAttributesW(ExtendedProfilePath(path).c_str()) == INVALID_FILE_ATTRIBUTES &&
+        ProfileFiles::Missing(HRESULT_FROM_WIN32(::GetLastError()))) return false;
+    return QueryRegularFile(path);
+}
+
 std::vector<unsigned char> ReadBytes(HANDLE file)
 {
     const auto info = ProfileFiles::Information(file, false);
@@ -1001,7 +1011,7 @@ catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 bool HasQueuedProfile()
 try {
     const Location location;
-    return QueryRegularFile(location.Pending());
+    return QueryQueuedProfile(location.Pending());
 } catch (const _com_error&) { return false; }
 catch (const CAtlException&) { return false; }
 catch (const fs::filesystem_error&) { return false; }
@@ -1010,7 +1020,7 @@ catch (const std::bad_alloc&) { return false; }
 HRESULT CancelQueuedProfile()
 try {
     const Location location;
-    if (!QueryRegularFile(location.Pending())) return S_FALSE;
+    if (!QueryQueuedProfile(location.Pending())) return S_FALSE;
     const ProfileLock lock(location);
     RetireQueuedProfile(location);
     return S_OK;
@@ -1024,7 +1034,7 @@ try {
     rollback.clear();
     const Location location;
     const auto pending = location.Pending();
-    if (!QueryRegularFile(pending)) return S_FALSE;
+    if (!QueryQueuedProfile(pending)) return S_FALSE;
     const ProfileLock lock(location);
     if (!QueryRegularFile(pending)) return S_FALSE;
     const HRESULT result = [&]() -> HRESULT {

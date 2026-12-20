@@ -1,9 +1,11 @@
 [CmdletBinding()]
-param()
+param([ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-. (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+$arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+$outputPrefix = if ($Platform -eq 'x64') { 'out/x64' } else { 'out' }
+. (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch $arch -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
 $out = Join-Path $root ('out\tests\conversion-plan\' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 $exe = Join-Path $out 'conversion-plan-test.exe'

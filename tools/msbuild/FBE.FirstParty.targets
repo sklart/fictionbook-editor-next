@@ -21,6 +21,12 @@
     </ClCompile>
   </ItemGroup>
 
+  <ItemGroup Condition="'$(Platform)' == 'x64' and ('$(MSBuildProjectName)' == 'FBE' or '$(MSBuildProjectName)' == 'FBV' or '$(MSBuildProjectName)' == 'FBEConvert')">
+    <ResourceCompile Update="@(ResourceCompile)">
+      <PreprocessorDefinitions>FBE_TARGET_X64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
+  </ItemGroup>
+
   <Import Project="$(MSBuildThisFileDirectory)FirstPartyWarnings.props"
           Condition="'$(FbeStrictWarnings)' == 'true'" />
   <Import Project="$(MSBuildThisFileDirectory)FirstPartyWarnings.targets"

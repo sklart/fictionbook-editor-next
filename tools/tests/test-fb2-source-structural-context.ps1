@@ -1,12 +1,13 @@
 [CmdletBinding()]
-param()
+param([ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('Fb2StructuralContext.' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temporary -Force | Out-Null
 try {
-    $toolchainArguments = @{ Arch = 'x86'; HostArch = 'x64' }
+    $toolchainArguments = @{ Arch = $arch; HostArch = 'x64' }
     $toolchainArguments.VcVarsVersion = '14.44'
     & (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') @toolchainArguments
     $sourcePath = Join-Path $temporary 'structural-context-test.cpp'; $exePath = Join-Path $temporary 'structural-context-test.exe'

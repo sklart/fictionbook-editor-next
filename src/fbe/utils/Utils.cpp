@@ -195,7 +195,7 @@ void  NormalizeInplace(CString& s) {
     }
     ++p;
   }
-  s.ReleaseBuffer(q-r);
+  s.ReleaseBuffer(static_cast<int>(q-r));
 }
 
 void  RemoveSpaces(wchar_t *zstr) {
@@ -645,15 +645,13 @@ CString	GetWindowText(HWND hWnd) {
 
 CString	GetCBString(HWND hWnd,int idx) {
   LRESULT len=::SendMessage(hWnd,CB_GETLBTEXTLEN,idx,0);
-  if (len==CB_ERR)
+  if (len < 0 || len >= INT_MAX)
     return CString();
   CString ret;
-  TCHAR	  *cp=ret.GetBuffer(len+1);
+  const int capacity = static_cast<int>(len);
+  TCHAR *cp=ret.GetBuffer(capacity+1);
   len=::SendMessage(hWnd,CB_GETLBTEXT,idx,(LPARAM)cp);
-  if (len==CB_ERR)
-    ret.ReleaseBuffer(0);
-  else
-    ret.ReleaseBuffer(len);
+  ret.ReleaseBuffer(len < 0 || len > capacity ? 0 : static_cast<int>(len));
   return ret;
 }
 
@@ -1040,8 +1038,8 @@ void InitSettingsHotkeyGroups()
 		}
 		
 		MSHTML::IHTMLDOMNodePtr currentNode = root;
-		int size = m_path.size();
-		for(int i = 0; i < size; ++i)
+		const auto size = m_path.size();
+		for(size_t i = 0; i < size; ++i)
 		{
 			currentNode = currentNode->firstChild;
 			if (currentNode) 
@@ -1092,7 +1090,7 @@ void InitSettingsHotkeyGroups()
 			return false;
 		}
 		const wchar_t* selpos = xml + pos;
-		int virtual_pos = pos;
+		ptrdiff_t virtual_pos = pos;
 
 		int id = 0;
 
@@ -1124,7 +1122,7 @@ void InitSettingsHotkeyGroups()
 			if(selpos >= open_tag_end && selpos <= close_tag_begin)
 			{
 				m_path.push_back(id);
-				return this->CPFT(open_tag_end, selpos - open_tag_end, char_pos);
+				return this->CPFT(open_tag_end, static_cast<int>(selpos - open_tag_end), char_pos);
 			}
 
 
@@ -1135,7 +1133,8 @@ void InitSettingsHotkeyGroups()
 		}
 
 
-		*char_pos = virtual_pos;
+		if (virtual_pos < INT_MIN || virtual_pos > INT_MAX) return false;
+		*char_pos = static_cast<int>(virtual_pos);
 		return true;		
 
 
@@ -1249,7 +1248,7 @@ void InitSettingsHotkeyGroups()
 
 	int DomPath::GetNodeFromText(wchar_t* xml, int char_pos)
 	{
-		int nest_len = m_path.size();
+		const auto nest_len = m_path.size();
 
 		if(!nest_len)
 		{
@@ -1258,7 +1257,7 @@ void InitSettingsHotkeyGroups()
 
 		wchar_t* curpos = 0;
 		wchar_t* nested_node = xml;
-		for(int i = 0; i < nest_len; ++i)
+		for(size_t i = 0; i < nest_len; ++i)
 		{
 			curpos = nested_node;
 			int node_id = m_path[i];				
@@ -1282,19 +1281,16 @@ void InitSettingsHotkeyGroups()
 		wchar_t* open_tag_end = 0;
 		wchar_t* close_tag_begin = 0;
 		wchar_t* close_tag_end = 0;
-		int realcount = char_pos;
-		int virtualcount = 0;
+		ptrdiff_t realcount = char_pos;
+		ptrdiff_t virtualcount = 0;
 		curpos = nested_node;
 
 		bool ok = tGetFirstXMLNodeParams(curpos, &open_tag_begin, &open_tag_end, &close_tag_begin, &close_tag_end);
 
 		while(ok)
 		{
-			int tmp = virtualcount + (open_tag_begin - curpos);
-			if(tmp > char_pos)
-			{
-				return nested_node - xml + realcount; 
-			}
+			const auto tmp = virtualcount + (open_tag_begin - curpos);
+			if (tmp > char_pos) break;
 			virtualcount = tmp;
 			realcount = realcount + (close_tag_end - open_tag_begin);			
 			
@@ -1302,7 +1298,8 @@ void InitSettingsHotkeyGroups()
 			ok = tGetFirstXMLNodeParams(curpos, &open_tag_begin, &open_tag_end, &close_tag_begin, &close_tag_end);			
 		}
 
-		return nested_node - xml + realcount; 
+		const auto offset = nested_node - xml + realcount;
+		return offset >= 0 && offset <= INT_MAX ? static_cast<int>(offset) : 0;
 	}
 
 	bool tGetFirstXMLNodeParams(const wchar_t* xml, wchar_t** open_tag_begin, wchar_t** open_tag_end, wchar_t** close_tag_begin, wchar_t** close_tag_end)
@@ -1484,13 +1481,13 @@ void InitSettingsHotkeyGroups()
 		return node;
 	}*/
 
-	int CountTextNodeChars(wchar_t* node_begin, wchar_t* node_end)
+	ptrdiff_t CountTextNodeChars(wchar_t* node_begin, wchar_t* node_end)
 	{
 		wchar_t* openb = 0;
 		wchar_t* opene = 0;
 		wchar_t* closeb = 0;
 		wchar_t* closee = 0;
-		int count = 0;
+		ptrdiff_t count = 0;
 
 		bool ok = tGetFirstXMLNodeParams(node_begin, &openb, &opene, &closeb, &closee);
 		if(!ok)

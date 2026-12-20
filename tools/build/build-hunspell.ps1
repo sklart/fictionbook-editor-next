@@ -12,7 +12,9 @@ param(
 
     [switch]$PrepareOnly,
 
-    [switch]$ForLld
+    [switch]$ForLld,
+
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,6 +26,7 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer
 $projectPath = Join-Path $repoRoot "build\hunspell\libhunspell.vcxproj"
 $includeDir = Join-Path $repoRoot "build\hunspell\include"
 if ($ForLld) {
+    if ($Platform -ne 'Win32') { throw 'The existing Clang diagnostic Hunspell build requires Win32.' }
     $projectPath = Join-Path $repoRoot 'build\ubsan\dependencies\hunspell\libhunspell.vcxproj'
     $includeDir = Join-Path $repoRoot 'build\ubsan\dependencies\hunspell\include'
 }
@@ -68,9 +71,17 @@ function New-HunspellBuildProject {
       <Configuration>Debug</Configuration>
       <Platform>Win32</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
     <ProjectConfiguration Include="Release|Win32">
       <Configuration>Release</Configuration>
       <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
@@ -79,12 +90,12 @@ function New-HunspellBuildProject {
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <PlatformToolset>__PLATFORM_TOOLSET__</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <PlatformToolset>__PLATFORM_TOOLSET__</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
@@ -101,10 +112,12 @@ function New-HunspellBuildProject {
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <OutDir>$(SolutionDir)build\hunspell\lib\$(Configuration)\</OutDir>
+    <OutDir Condition="'$(Platform)'=='x64'">$(SolutionDir)build\hunspell\lib\x64\$(Configuration)\</OutDir>
     <IntDir>$(SolutionDir)build\hunspell\obj\$(Configuration)\</IntDir>
+    <IntDir Condition="'$(Platform)'=='x64'">$(SolutionDir)build\hunspell\obj\x64\$(Configuration)\</IntDir>
     <TargetName>libhunspell</TargetName>
   </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <AdditionalIncludeDirectories>$(SolutionDir)build\hunspell\include;$(SolutionDir)third_party\hunspell\src\hunspell;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;HUNSPELL_STATIC;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -113,7 +126,7 @@ function New-HunspellBuildProject {
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
     <ClCompile>
       <AdditionalIncludeDirectories>$(SolutionDir)build\hunspell\include;$(SolutionDir)third_party\hunspell\src\hunspell;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;HUNSPELL_STATIC;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -155,7 +168,8 @@ if (-not (Test-Path -LiteralPath $projectPath)) {
     New-HunspellBuildProject -Path $projectPath -Toolset $PlatformToolset
 }
 elseif (-not (Test-Path -LiteralPath $hunvisapiPath) -or
-    -not (Get-Content -Raw -LiteralPath $projectPath).Contains('hunspelltrace.cxx')) {
+    -not (Get-Content -Raw -LiteralPath $projectPath).Contains('hunspelltrace.cxx') -or
+    -not (Get-Content -Raw -LiteralPath $projectPath).Contains('Release|x64')) {
     Write-Host "Служебный проект Hunspell устарел, обновляю его."
     New-HunspellBuildProject -Path $projectPath -Toolset $PlatformToolset
 }
@@ -182,6 +196,8 @@ if (-not (Test-Path -LiteralPath $vswhere)) {
 $vswhereArguments = @('-latest', '-products', '*', '-requires', 'Microsoft.Component.MSBuild')
 if ($ForLld) {
     . (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+}
+if ($ForLld -or $PlatformToolset -eq 'v143') {
     $vswhereArguments += @('-version', '[17.0,18.0)')
 }
 $msbuild = & $vswhere @vswhereArguments -find "MSBuild\Current\Bin\MSBuild.exe" | Select-Object -First 1
@@ -192,7 +208,7 @@ if (-not $msbuild) {
 
 & $msbuild $projectPath /m /t:Build `
     "/p:Configuration=$Configuration" `
-    "/p:Platform=Win32" `
+    "/p:Platform=$Platform" `
     "/p:PlatformToolset=$PlatformToolset" `
     "/p:SolutionDir=$solutionDir" `
     /v:minimal /nologo

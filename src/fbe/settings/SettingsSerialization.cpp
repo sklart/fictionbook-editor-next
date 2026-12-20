@@ -246,7 +246,7 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.emplace_back(m_tree_items.GetClassName());
 	for(const auto* key : COMPLEX_APPEARANCE_KEYS) properties.emplace_back(key);
 
-	return properties.size();
+	return static_cast<int>((std::min)(properties.size(), static_cast<size_t>(INT_MAX)));
 }
 
 bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
@@ -1226,7 +1226,7 @@ int TREEITEMSHOWINFO::GetProperties(std::vector<CString>& properties)
 		++iter;
 	}
 
-	return properties.size();
+	return static_cast<int>((std::min)(properties.size(), static_cast<size_t>(INT_MAX)));
 }
 
 bool TREEITEMSHOWINFO::GetPropertyValue(const CString& sProperty, CProperty& property)
@@ -1297,7 +1297,7 @@ int DESCSHOWINFO::GetProperties(std::vector<CString>& properties)
 		++iter;
 	}
 
-	return properties.size();
+	return static_cast<int>((std::min)(properties.size(), static_cast<size_t>(INT_MAX)));
 }
 
 bool DESCSHOWINFO::GetPropertyValue(const CString& sProperty, CProperty& property)

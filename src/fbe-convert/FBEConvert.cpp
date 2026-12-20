@@ -146,7 +146,7 @@ void PrintHelp()
     const HelpOption informational[] = {
         {L"--formats", L"List installed import and export formats and their extensions.",
             L"Показать доступные форматы импорта и экспорта и их расширения."},
-        {L"--version", L"Print the product version.", L"Показать версию продукта."},
+        {L"--version", L"Print the product version. Add --detailed to include the architecture.", L"Показать версию продукта. Ключ --detailed добавляет разрядность."},
         {L"--help, -h", L"Show this help. Also works as import --help or export --help.",
             L"Показать справку. Можно также указать import --help или export --help."},
     };
@@ -365,7 +365,18 @@ int Run(int argc, wchar_t** argv)
         PrintHelp();
         return Success;
     }
-    if (command == L"--version") { std::wcout << FBE_VERSION_WSTRING << L'\n'; return Success; }
+    if (command == L"--version") {
+        std::wcout << FBE_VERSION_WSTRING;
+        if (argc == 3 && std::wstring_view(argv[2]) == L"--detailed") {
+#ifdef _WIN64
+            std::wcout << L" x64";
+#else
+            std::wcout << L" Win32";
+#endif
+        }
+        std::wcout << L'\n';
+        return Success;
+    }
 
     const auto program = ProgramPath();
     // Keep missing converters in the plan so their jobs receive a load diagnostic.

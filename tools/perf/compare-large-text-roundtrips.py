@@ -95,7 +95,7 @@ def main():
         outputs = [("recovery.fb2", content_digest)]
     else:
         outputs = [("roundtrip.fb2", content_digest)]
-        if not environment.get("roundtripOnly", False):
+        if not (environment.get("roundtripOnly") or environment.get("acceptanceRoundtrip")):
             outputs.extend((("recovery.fb2", content_digest), ("statistics.txt", statistics_digest)))
     checks = []
     for fixture in dict.fromkeys(fixtures):

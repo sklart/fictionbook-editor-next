@@ -1,12 +1,12 @@
 [CmdletBinding()]
-param()
+param([ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-& (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64
+& (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64
 
-$editorRuntimeDirectory = Join-Path $repoRoot 'out\editor-runtime'
-$outDir = Join-Path $repoRoot 'out\tests\xml-source-cache-runtime'
+$editorRuntimeDirectory = Join-Path $repoRoot $(if ($Platform -eq 'x64') { 'out\x64\editor-runtime' } else { 'out\editor-runtime' })
+$outDir = Join-Path $repoRoot "out\tests\xml-source-cache-runtime\$Platform"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $exe = Join-Path $outDir 'xml-source-cache-runtime-test.exe'
 $common = @('/nologo', '/EHsc', '/std:c++17', '/MT', '/DUNICODE', '/D_UNICODE', '/DFBE_XML_TAG_HIGHLIGHTER_TEST', "/I$repoRoot\src\fbe", "/I$repoRoot\third_party\wtl", "/I$repoRoot\third_party\scintilla\include")

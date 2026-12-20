@@ -93,7 +93,7 @@ LRESULT CMainFrame::RunIssue64Runtime(CAtlFile& output) {
                 if(::GetPropW(window,L"FBE.NativeFileDialog")&&!::GetPropW(window,L"FBE.OwnedWindow")&&::IsWindowVisible(window)) {
                     if(!Started())Started()=::GetTickCount();
                     const DWORD elapsed=::GetTickCount()-Started();
-                    ::SetPropW(window,L"FBE.Issue64.ScopeSeen",reinterpret_cast<HANDLE>(ModernFileDialog::IsShowingOnCurrentThread()?1:2));
+                    ::SetPropW(window,L"FBE.Issue64.ScopeSeen",LongToHandle(ModernFileDialog::IsShowingOnCurrentThread() ? 1 : 2));
                     PluginOptionsProbe::Check(ModernFileDialog::DialogWindowOnThread()==window,__LINE__);
                     ThemeManager::ApplyToWindow(window);ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
                     bool clean=::GetPropW(window,L"FBE.AppliedThemeGeneration")==NULL;

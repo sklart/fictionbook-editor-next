@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "resource.h"
+#include "../common/BuildArchitecture.h"
 #include "..\common\RuntimeLocalizationCommon.h"
 
 CAppModule _Module;
@@ -409,7 +410,7 @@ int WINAPI _tWinMain(HINSTANCE hInstance,HINSTANCE hPrevInstance,
   // BLOCK: Run application
   {
 	  CMainDlg dlgMain;
-	  nRet = dlgMain.DoModal();
+	  nRet = static_cast<int>(dlgMain.DoModal());
   }
 
   _Module.Term();
@@ -716,6 +717,11 @@ LRESULT CMainDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bH
 		EndDialog(FALSE);
 		return FALSE;
 	}
+
+	CString caption;
+	GetWindowText(caption);
+	caption.AppendFormat(L" (%s)", FbeBuild::Architecture);
+	SetWindowText(caption);
 
 	SetDlgItemText(IDC_VALIDATE, LoadFbString(IDS_BUTTON_REVALIDATE));
 	SetDlgItemText(IDCANCEL, LoadFbString(IDS_BUTTON_EXIT));

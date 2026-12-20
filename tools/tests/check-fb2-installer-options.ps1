@@ -19,6 +19,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$documentIconHeader = Join-Path $PSScriptRoot '../../src/fbe/DocumentIconResourceIds.h'
+$fb2IconDefinition = [regex]::Match((Get-Content -Raw -LiteralPath $documentIconHeader), '(?m)^#define IDI_DOCUMENT_FB2 (\d+)\r?$')
+if (-not $fb2IconDefinition.Success) { throw 'Не найден ID ресурса значка FB2.' }
+$fb2IconId = $fb2IconDefinition.Groups[1].Value
 
 $expectedFb2ShellStrings = [ordered]@{
     InfoTip = "prop:System.ItemTypeText;System.Author;System.Title;System.Language;FBE.Sequence;FBE.DocumentVersion;FBE.DocumentDate;System.Size"
@@ -106,7 +110,7 @@ function Get-InstallerOptionState {
     $sharedShell32Path = Join-Path $sharedShellDir "FBShell.dll"
     $sharedShell64Path = Join-Path $sharedShellDir "FBShell64.dll"
 
-    $expectedFbeIcon = "$fbeExePath,0"
+    $expectedFbeIcon = '"{0}",-{1}' -f $fbeExePath, $fb2IconId
     $expectedFbvIcon = '"' + $fbvExePath + '",0'
     $expectedFbvCommand = '"' + $fbvExePath + '" "%1"'
     $expectedFbvMUIVerb = '@' + $fbvVerbResourcesPath + ',-109;v2'

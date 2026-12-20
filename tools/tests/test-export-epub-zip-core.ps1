@@ -1,13 +1,14 @@
 ﻿[CmdletBinding()]
-param([string]$Configuration = 'Release')
+param([string]$Configuration = 'Release', [ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$platformPath = if ($Platform -eq 'x64') { 'x64\' } else { '' }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $scratch = New-IsolatedFbeScratchDirectory -Name 'export-epub-zip'; $passed = $false
 try {
-    & (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143
+    & (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset v143
     $exe = Join-Path $scratch.Root 'zip-core.exe'; $epub = Join-Path $scratch.Root 'zip-core.epub'
-    $zlib = Join-Path $root "build\zlib\install\$Configuration"
+    $zlib = Join-Path $root "build\zlib\install\$platformPath$Configuration"
     $runtimeOption = if($Configuration -eq 'Debug') { '/MTd' } else { '/MT' }
     $zlibName = if($Configuration -eq 'Debug') { 'zsd.lib' } else { 'zs.lib' }
     $objects = Join-Path $scratch.Root 'obj'; New-Item -ItemType Directory -Path $objects | Out-Null

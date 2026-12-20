@@ -74,25 +74,23 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(MSBuildProjectDirectory)\..\..\out\$(Configuration)\</OutDir>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeNativeOutputRoot)$(Configuration)\</OutDir>
+    <OutDir Condition="'$(FbeSanitizer)' == 'None' and '$(Platform)' == 'x64'">$(FbeNativeOutputRoot)$(Configuration)\Plugins\</OutDir>
     <IntDir Condition="'$(FbeSanitizer)' == 'None'">$(MSBuildProjectDirectory)\..\..\build\obj\export-docx\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(MSBuildProjectDirectory)\..\..\out\$(Configuration)\Plugins\</OutDir>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeNativeOutputRoot)$(Configuration)\Plugins\</OutDir>
     <IntDir Condition="'$(FbeSanitizer)' == 'None'">$(MSBuildProjectDirectory)\..\..\build\obj\export-docx\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Platform)'=='x64'">
-    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(MSBuildProjectDirectory)\..\..\out\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir Condition="'$(FbeSanitizer)' == 'None'">$(MSBuildProjectDirectory)\..\..\build\obj\export-docx\$(Platform)\$(Configuration)\</IntDir>
-  </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;EXPORTDOCX_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
       <WarningLevel>Level4</WarningLevel>
       <DisableSpecificWarnings>4458;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <DebugInformationFormat>EditAndContinue</DebugInformationFormat>
+      <DebugInformationFormat Condition="'$(Platform)'=='Win32'">EditAndContinue</DebugInformationFormat>
+      <DebugInformationFormat Condition="'$(Platform)'=='x64'">ProgramDatabase</DebugInformationFormat>
       <Optimization>Disabled</Optimization>
       <AdditionalIncludeDirectories>$(FbeApiOutputDirectory);$(MSBuildProjectDirectory)\..\..\third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 /Zc:threadSafeInit-</AdditionalOptions>
@@ -100,7 +98,8 @@
       <SDLCheck>true</SDLCheck>
     </ClCompile>
     <Link>
-      <TargetMachine>MachineX86</TargetMachine>
+      <TargetMachine Condition="'$(Platform)'=='Win32'">MachineX86</TargetMachine>
+      <TargetMachine Condition="'$(Platform)'=='x64'">MachineX64</TargetMachine>
       <RandomizedBaseAddress>true</RandomizedBaseAddress>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <GenerateDebugInformation>DebugFull</GenerateDebugInformation>
@@ -121,7 +120,7 @@
       <ValidateAllParameters>true</ValidateAllParameters>
     </Midl>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
     <ClCompile>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;EXPORTDOCX_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
@@ -135,7 +134,8 @@
       <ControlFlowGuard>Guard</ControlFlowGuard>
     </ClCompile>
     <Link>
-      <TargetMachine>MachineX86</TargetMachine>
+      <TargetMachine Condition="'$(Platform)'=='Win32'">MachineX86</TargetMachine>
+      <TargetMachine Condition="'$(Platform)'=='x64'">MachineX64</TargetMachine>
       <RandomizedBaseAddress>true</RandomizedBaseAddress>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <GenerateDebugInformation>DebugFull</GenerateDebugInformation>
@@ -143,7 +143,7 @@
       <ModuleDefinitionFile>ExportDOCX.def</ModuleDefinitionFile>
       <ImportLibrary />
       <ControlFlowGuard>Guard</ControlFlowGuard>
-      <ImageHasSafeExceptionHandlers>true</ImageHasSafeExceptionHandlers>
+      <ImageHasSafeExceptionHandlers Condition="'$(Platform)'=='Win32'">true</ImageHasSafeExceptionHandlers>
     </Link>
     <Midl>
       <MkTypLibCompatible>false</MkTypLibCompatible>
@@ -155,37 +155,6 @@
       <ProxyFileName>%(Filename)_p.c</ProxyFileName>
       <ValidateAllParameters>true</ValidateAllParameters>
     </Midl>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <Link>
-      <ModuleDefinitionFile>ExportDOCX.def</ModuleDefinitionFile>
-    </Link>
-    <ClCompile>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <AdditionalOptions>/utf-8 /Zc:threadSafeInit-</AdditionalOptions>
-      <PrecompiledHeader>Use</PrecompiledHeader>
-      <WarningLevel>Level4</WarningLevel>
-      <DisableSpecificWarnings>4458;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <SDLCheck>true</SDLCheck>
-    </ClCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <Link>
-      <ModuleDefinitionFile>ExportDOCX.def</ModuleDefinitionFile>
-      <OptimizeReferences>true</OptimizeReferences>
-      <EnableCOMDATFolding>true</EnableCOMDATFolding>
-    </Link>
-    <ClCompile>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <AdditionalOptions>/utf-8 /Zc:threadSafeInit-</AdditionalOptions>
-      <PrecompiledHeader>Use</PrecompiledHeader>
-      <WarningLevel>Level3</WarningLevel>
-      <DisableSpecificWarnings>4458;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <IntrinsicFunctions>true</IntrinsicFunctions>
-      <FunctionLevelLinking>true</FunctionLevelLinking>
-    </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp" />
@@ -203,7 +172,8 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
-    </ClCompile>    <ClCompile Include="StdAfx.cpp">
+    </ClCompile>
+    <ClCompile Include="StdAfx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
@@ -237,12 +207,12 @@
     <Image Include="res\ExportDOCX.ico" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\contracts\FBEContracts.vcxproj" Condition="'$(Platform)'=='Win32'">
+    <ProjectReference Include="..\contracts\FBEContracts.vcxproj">
       <Project>{A6F27D46-6116-4A85-A1E5-8C68E79E5B4D}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
     <Midl Include="ExportDOCX.idl">
-      <OutputDirectory Condition="'$(FbeEngineeringMode)' != ''">$(IntDir)</OutputDirectory>
+      <OutputDirectory>$(IntDir)</OutputDirectory>
     </Midl>
   </ItemGroup>
   <ItemDefinitionGroup>
@@ -251,7 +221,4 @@
     </PreBuildEvent>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <Target Name="RejectUnsupportedExportPluginPlatform" BeforeTargets="PrepareForBuild" Condition="'$(Platform)' != 'Win32'">
-    <Error Text="ExportDOCX supports only Win32: the FBE host, contract producer and release package are Win32." />
-  </Target>
 </Project>

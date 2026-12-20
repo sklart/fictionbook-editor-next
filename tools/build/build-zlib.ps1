@@ -10,7 +10,7 @@ $suffix = if ($PlatformToolset) { "-$PlatformToolset" } else { '-default' }
 $platformDirectory = if ($Platform -eq 'x64') { 'x64\' } else { '' }
 $build = Join-Path $root "build\zlib\$platformDirectory$Configuration$suffix"
 $install = Join-Path $root "build\zlib\install\$platformDirectory$Configuration"
-$tree = @{ DependencyName = 'zlib'; BuildDirectory = $build; InstallDirectory = $install; Vs = $vs; PlatformToolset = $PlatformToolset }
+$tree = @{ DependencyName = 'zlib'; BuildDirectory = $build; InstallDirectory = $install; Vs = $vs; PlatformToolset = $PlatformToolset; Platform = $Platform }
 & (Join-Path $PSScriptRoot 'CmakeBuildTree.ps1') -Action Prepare @tree
 & $vs.CMake -S $source -B $build -G $vs.Generator -A $Platform -T $vs.GeneratorToolset "-DCMAKE_GENERATOR_INSTANCE=$($vs.GeneratorInstance)" "-DCMAKE_INSTALL_PREFIX=$install" '-DCMAKE_SYSTEM_VERSION=6.1' '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>' -DBUILD_SHARED_LIBS=OFF -DZLIB_BUILD_SHARED=OFF -DZLIB_BUILD_STATIC=ON -DZLIB_BUILD_TESTING=OFF
 if ($LASTEXITCODE) { throw "zlib configuration failed with exit code $LASTEXITCODE." }

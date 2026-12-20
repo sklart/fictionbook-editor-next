@@ -190,7 +190,7 @@ function Get-IsolatedRuntimeProcesses {
         foreach ($process in @(Get-Process -ErrorAction Stop | Where-Object { $names.ContainsKey($_.ProcessName) })) {
             try {
                 if ($process.HasExited) { continue }
-                $path = $process.MainModule.FileName
+                $path = Get-IsolatedProcessImagePath $process
                 if (-not $path) { throw 'Executable path unavailable' }
                 $ticks = $process.StartTime.ToUniversalTime().Ticks
                 if ($path.StartsWith($ownedRoot, [StringComparison]::OrdinalIgnoreCase) -or $process.ProcessName -in $helpers) {
@@ -307,7 +307,7 @@ function Confirm-IsolatedRuntimeProcess {
             if ($process.WaitForExit(0)) { $after = 'exited'; return }
             $before = 'running'
             $checkExternalImage = $Snapshot.PSObject.Properties['CheckExternalImage'] -and $Snapshot.CheckExternalImage
-            $path = if ($checkExternalImage) { Get-IsolatedProcessImagePath $process } else { $process.MainModule.FileName }
+            $path = Get-IsolatedProcessImagePath $process
             $ticks = $process.StartTime.ToUniversalTime().Ticks
             $detail = "live_path=$path; live_start_ticks=$ticks"
             $ownedRoot = [IO.Path]::GetFullPath($Isolation.Root).TrimEnd('\') + '\'
@@ -388,7 +388,8 @@ function Complete-IsolatedFbeRuntime {
     if ($linked.Count) { throw "Refusing to clean a runtime containing a reparse point: $($linked[0].FullName)" }
     $marker = Join-Path $root '.fbe-runtime-owner.json'
     if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { throw "Refusing to clean an unowned runtime: $root" }
-    $owner = Get-Content -LiteralPath $marker -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    $ownerText = Get-Content -LiteralPath $marker -Raw -ErrorAction Stop
+    $owner = $ownerText | ConvertFrom-Json -ErrorAction Stop
     if ($owner.version -ne 1 -or $owner.pid -le 0 -or $owner.startTicks -le 0 -or $owner.dataName -notmatch '^[^\\/:*?"<>|]+-[0-9a-f]{32}$') {
         throw "Refusing to clean a runtime with an invalid owner marker: $root"
     }
@@ -501,6 +502,24 @@ function Complete-IsolatedFbeRuntime {
         }
     }
     if ($processFailures.Count) { throw "Could not verify disposable runtime process cleanup: $($processFailures -join ' ') Runtime retained: $root" }
-    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop
+    # A locked payload file can make recursive cleanup partial. Leave the
+    # validated owner marker available so the caller can retry safely.
+    Get-ChildItem -LiteralPath $root -Force -ErrorAction Stop |
+        Where-Object { $_.FullName -ine $marker } |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop }
+    Remove-Item -LiteralPath $marker -Force -ErrorAction Stop
+    try {
+        [IO.Directory]::Delete($root)
+    } catch {
+        $remaining = Get-Item -LiteralPath $root -Force -ErrorAction SilentlyContinue
+        if ($remaining -and $remaining.PSIsContainer -and
+            -not ($remaining.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            $bytes = [Text.Encoding]::UTF8.GetBytes($ownerText)
+            $file = [IO.File]::Open($marker, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
+            try { $file.Write($bytes, 0, $bytes.Length) }
+            finally { $file.Dispose() }
+        }
+        throw
+    }
     if ($terminated.Count) { throw "Disposable runtime leaked process(es): $($terminated -join ', ')." }
 }

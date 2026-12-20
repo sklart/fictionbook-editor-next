@@ -68,6 +68,21 @@ __declspec(noinline) LRESULT CMainFrame::RunLargeTextWorkload(CAtlFile& output)
 			CheckError(E_INVALIDARG);
 		const CString root(directory);
 		const double integratedStarted = clock();
+		auto saveAndClose = [&] {
+			int line = 0, column = 0;
+			measure("validate", [&] { if (!m_doc->Validate(line, column)) CheckError(E_FAIL); });
+			measure("save", [&] {
+				if (!m_doc->Save(root + L"\\roundtrip.fb2")) {
+					const HRESULT error = m_doc->GetLastSaveError();
+					CheckError(FAILED(error) ? error : E_FAIL);
+				}
+			});
+			if (allStagesCompleted) {
+				record("integrated_begin_qpc", integratedStarted);
+				record("close_requested_qpc", clock());
+				passed = PostMessage(WM_CLOSE) != FALSE;
+			}
+		};
 		measure("open_document", [&] { if (LoadFile(input) != OK) CheckError(E_FAIL); });
 		measure("ready_repaint", repaint);
 		wchar_t snapshotOnly[2] = {};
@@ -394,6 +409,33 @@ __declspec(noinline) LRESULT CMainFrame::RunLargeTextWorkload(CAtlFile& output)
 			::PostQuitMessage(0);
 			return 0;
 		}
+		wchar_t acceptanceRoundtrip[2] = {};
+		if (::GetEnvironmentVariableW(L"FBE_PHASE_D_ACCEPTANCE_ROUNDTRIP",
+			acceptanceRoundtrip, _countof(acceptanceRoundtrip)) == 1 && acceptanceRoundtrip[0] == L'1') {
+			switchViews();
+			operation = "prepare_body_undo_redo";
+			html = view.Document();
+			document = html;
+			body = html->body;
+			target = document->getElementById(L"perf-last");
+			if (!target) CheckError(E_FAIL);
+			select(0);
+			const CString before(static_cast<LPCWSTR>(_bstr_t(target->innerText)));
+			measure("type_after_source", sendTypeCharacter);
+			CString expected(before);
+			expected.Insert(5, L'Z');
+			if (expected != static_cast<LPCWSTR>(_bstr_t(target->innerText))) CheckError(E_FAIL);
+			BOOL handled = FALSE;
+			measure("undo_after_source", [&] { CheckError(static_cast<HRESULT>(view.OnUndo(0, 0, nullptr, handled))); });
+			if (before != static_cast<LPCWSTR>(_bstr_t(target->innerText))) CheckError(E_FAIL);
+			measure("redo_after_source", [&] { CheckError(static_cast<HRESULT>(view.OnRedo(0, 0, nullptr, handled))); });
+			if (expected != static_cast<LPCWSTR>(_bstr_t(target->innerText))) CheckError(E_FAIL);
+			saveAndClose();
+			write();
+			output.Close();
+			if (!passed) ::PostQuitMessage(1);
+			return 0;
+		}
 		measure("caret", [&] { select(0); });
 		measure("selection", [&] { select(7); });
 		select(0);
@@ -539,15 +581,7 @@ __declspec(noinline) LRESULT CMainFrame::RunLargeTextWorkload(CAtlFile& output)
 		statisticsFile.Close();
 		scriptWindow = nullptr;
 		runRecovery();
-		int line = 0, column = 0;
-		measure("validate", [&] { if (!m_doc->Validate(line, column)) CheckError(E_FAIL); });
-		measure("save", [&] { if (!m_doc->Save(root + L"\\roundtrip.fb2")) CheckError(E_FAIL); });
-		if (allStagesCompleted)
-		{
-			record("integrated_begin_qpc", integratedStarted);
-			record("close_requested_qpc", clock());
-			passed = PostMessage(WM_CLOSE) != FALSE;
-		}
+		saveAndClose();
 	}
 	catch (const _com_error& error)
 	{

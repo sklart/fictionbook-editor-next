@@ -73,8 +73,8 @@ if ($ConvertExecutable) {
         throw 'FBEConvert did not reject the conversion when ImportEPUB.dll was missing.'
     }
     $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
-    if ($report.jobs.Count -ne 1 -or $report.jobs[0].message -notmatch 'Could not load the conversion plug-in') {
-        throw 'FBEConvert did not report the missing conversion plug-in.'
+    if ($report.jobs.Count -ne 1 -or $report.jobs[0].message -notmatch '^The conversion plug-in is missing \(HRESULT -2147024770\)$') {
+        throw "FBEConvert did not report ERROR_MOD_NOT_FOUND for the missing plug-in: $reportPath"
     }
 }
 

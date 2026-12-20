@@ -237,18 +237,18 @@ public:
 int	InputBox(CString& result, const wchar_t *title, const wchar_t *prompt) {
   CInputBox   dlg(title,prompt);
   dlg.m_text=result;
-  int dlgResult = dlg.DoModal();
+  const auto dlgResult = dlg.DoModal();
   if (dlgResult == IDYES) result=dlg.m_text;
-  return dlgResult;
+  return static_cast<int>(dlgResult);
 }
 
 int InputBoxOwned(CString& result, const wchar_t* title, const wchar_t* prompt, HWND owner) {
   CInputBox dlg(title, prompt);
   dlg.m_extended = true;
   dlg.m_text = result;
-  const int response = dlg.DoModal(owner);
+  const auto response = dlg.DoModal(owner);
   if (response == IDYES) result = dlg.m_text;
-  return response;
+  return static_cast<int>(response);
 }
 
 // html

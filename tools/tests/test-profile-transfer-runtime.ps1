@@ -283,11 +283,30 @@ function Run() {
             }
             return $result -join ','
         }
-        function Invoke-QueuedResult([string]$scenario = 'profile-apply-result') {
+        function Invoke-QueuedResult([string]$scenario = 'profile-apply-result', [string]$Executable = $runtime.Exe) {
             $probeOptions = $options.Clone()
             $probeOptions.FBE_NEXT_TEST_SCENARIO = $scenario
-            $child = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode"), $probeOptions)
+            $child = $desktop.Start($Executable, $runtime.Root, [string[]]@("--$mode"), $probeOptions)
             return Wait-IsolatedFbeProcess -Process $child -Isolation $runtime -Scenario "$scenario-$mode" -Report $report -TimeoutSeconds 60
+        }
+        if ($mode -eq 'portable' -and !$Baseline) {
+            $junction = Join-Path (Split-Path -Parent $runtime.Root) ('fp-' + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Junction -Path $junction -Target $runtime.Root | Out-Null
+            try {
+                $linkedEditor = Join-Path $junction 'FBE.exe'
+                if ((Invoke-QueuedResult -Executable $linkedEditor) -ne 1) {
+                    throw 'A portable startup through a junction reported an error while the queue was empty.'
+                }
+                [IO.File]::WriteAllText($pending, 'This fixture must not be accessed through a junction.')
+                try {
+                    $pendingHash = (Get-FileHash -LiteralPath $pending).Hash
+                    if ((Invoke-QueuedResult -Executable $linkedEditor) -ne [int]0x8007000D -or
+                        !(Test-Path -LiteralPath $pending) -or
+                        (Get-FileHash -LiteralPath $pending).Hash -ne $pendingHash) {
+                        throw 'An existing queued profile was not protected against access through a junction.'
+                    }
+                } finally { Remove-Item -LiteralPath $pending -Force }
+            } finally { [IO.Directory]::Delete($junction) }
         }
         $deletion = Join-Path $scripts 'migration-check.js'
         $addition = Join-Path $scripts 'new-after-confirm.js'

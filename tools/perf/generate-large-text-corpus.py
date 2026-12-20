@@ -1,4 +1,4 @@
-"""Generate deterministic, binary-free FB2 fixtures for Performance Phase D."""
+"""Generate deterministic FB2 fixtures for large-text performance and acceptance."""
 
 import argparse
 import hashlib
@@ -159,6 +159,20 @@ def measure(path):
     return result
 
 
+def write_acceptance_fixture(source, destination):
+    anchor = b'<section><p id="perf-last">'
+    image = b'<image l:href="#acceptance.png"/>'
+    closing = b"</FictionBook>"
+    binary = (b'<binary id="acceptance.png" content-type="image/png">'
+              b"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQ92z4DwADOwHgdcP0NQAAAABJRU5ErkJggg=="
+              b"</binary>")
+    book = source.read_bytes()
+    if book.count(anchor) != 1 or book.count(closing) != 1:
+        raise ValueError(f"{source}: expected one acceptance anchor and closing FictionBook tag")
+    book = book.replace(anchor, b"<section>" + image + b'<p id="perf-last">')
+    destination.write_bytes(book.replace(closing, binary + closing))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -167,7 +181,11 @@ def main():
     parser.add_argument("--existing-only", action="store_true")
     parser.add_argument("--sizes", nargs="+", type=int, choices=(1, 5, 10, 25, 50, 100),
                         help="Generate only the requested MiB synthetic text fixtures")
+    parser.add_argument("--with-acceptance-image", action="store_true",
+                        help="Also generate the synthetic 50 MiB FB2 with one referenced image")
     args = parser.parse_args()
+    if args.with_acceptance_image and (args.existing_only or (args.sizes and 50 not in args.sizes)):
+        parser.error("--with-acceptance-image requires the generated 50 MiB fixture")
     if args.existing_only and not (args.existing or args.gutenberg_text):
         parser.error("--existing-only requires at least one input file")
     args.output.mkdir(parents=True, exist_ok=False)
@@ -184,6 +202,10 @@ def main():
         path = args.output / f"{name}.fb2"
         write_fixture(path, **options)
         manifest.append(measure(path))
+    if args.with_acceptance_image:
+        acceptance = args.output / "text-50mib-with-image.fb2"
+        write_acceptance_fixture(args.output / "text-50mib.fb2", acceptance)
+        manifest.append(measure(acceptance))
     for source in args.existing:
         if source.suffix.lower() != ".fb2":
             parser.error(f"Expected an FB2 input: {source}")

@@ -1,12 +1,12 @@
-﻿[CmdletBinding()] param([string]$Configuration = 'Release', [string]$RuntimeDirectory, [string]$ConvertExecutable, [ValidateRange(1,20)][int]$RepeatCount = 1)
+﻿[CmdletBinding()] param([ValidateSet('Win32','x64')][string]$Platform = 'Win32', [string]$Configuration = 'Release', [string]$RuntimeDirectory, [string]$ConvertExecutable, [ValidateRange(1,20)][int]$RepeatCount = 1)
 $ErrorActionPreference = 'Stop'; $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $root "out\$Configuration" }
+if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $root $(if ($Platform -eq "x64") { "out\x64\$Configuration" } else { "out\$Configuration" }) }
 if (-not $ConvertExecutable) { $ConvertExecutable = Join-Path $RuntimeDirectory "FBEConvertCLI.exe" }
 $batch = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ConvertExecutable)
 if (-not (Test-Path -LiteralPath $batch -PathType Leaf)) { throw "Missing FBEConvertCLI.exe: $batch" }
 $dll = Join-Path $RuntimeDirectory "Plugins\ExportEPUB.dll"; if (-not (Test-Path -LiteralPath $dll)) { throw "Missing ExportEPUB.dll: $dll" }
-& (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143
-$apiDirectory = & (Join-Path $PSScriptRoot 'ensure-fbe-api.ps1') -Configuration $Configuration
+& (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset v143
+$apiDirectory = & (Join-Path $PSScriptRoot 'ensure-fbe-api.ps1') -Configuration $Configuration -Platform $Platform
 function Test-V2EpubContent([string]$Path, [int]$Version) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf) -or (Get-Item -LiteralPath $Path).Length -eq 0) { throw "v2 EPUB $Version is missing or empty: $Path" }
     Add-Type -AssemblyName System.IO.Compression.FileSystem

@@ -1,8 +1,8 @@
 [CmdletBinding()]
-param()
+param([ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 $ErrorActionPreference = 'Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-& (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64
+& (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $scratch=New-IsolatedFbeScratchDirectory -Name 'win7-import-input' -RuntimePayload
 $fixture=$scratch.Root

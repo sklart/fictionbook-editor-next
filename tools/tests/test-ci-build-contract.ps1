@@ -49,6 +49,14 @@ foreach ($project in @('src/fbe-convert/FBEConvert.vcxproj')) {
     }
 }
 
+$nativeX64Block = [regex]::Match($workflow, '(?ms)^  native-x64:\r?\n.*?(?=^  [a-z][a-z0-9-]*:|\z)').Value
+$nativeX64Verifier = [regex]::Match($nativeX64Block, '(?m)^\s*\./tools/build/verify-release\.ps1[^\r\n]*').Value
+foreach ($option in @('-Platform x64', '-FullValidation', '-AllowUserComRegistration')) {
+    if ($nativeX64Verifier -notmatch ([regex]::Escape($option) + '\b')) {
+        throw "The hosted x64 full release verifier must pass $option."
+    }
+}
+
 $packageBlock = [regex]::Match($workflow, '(?s)package:.*?publish:').Value
 if ($packageBlock -match '(?m)^\s*submodules:\s*recursive\s*$' -or
     $packageBlock -notmatch 'git submodule update --init --depth=1 third_party/scintilla third_party/pcre2 third_party/hunspell third_party/libwebp third_party/openjpeg third_party/libheif third_party/libde265 third_party/aom third_party/lunasvg third_party/uac' -or
@@ -76,7 +84,7 @@ foreach ($script in @('tools\build\build-libwebp.ps1','tools\build\build-openjpe
     foreach ($required in @('Resolve-VsCmake.ps1','CmakeBuildTree.ps1','-Action Prepare','-Action Write')) { if (-not $scriptText.Contains($required)) { throw "$script must use the shared CMake resolver and fingerprint." } }
 }
 if ($workflow -notmatch '(?m)^\s*build:\s*\r?\n\s*needs:\s*\[scope, validate\]\s*$' -or
-    $workflow -notmatch '(?m)^\s*package:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*\[scope, validate, build\]\s*$' -or
+    $workflow -notmatch '(?m)^\s*package:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*\[scope, validate, build, native-x64\]\s*$' -or
     $workflow -notmatch '(?m)^\s*publish:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*manual-full-gate\s*$') {
     throw 'Publication must depend on the shared FULL gate.'
 }

@@ -2,13 +2,18 @@
 [CmdletBinding()]
 param(
     [string]$FbeExe,
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [ValidateRange(30, 300)][int]$TimeoutSeconds = 120
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-. (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -PlatformToolset v143
-if (-not $FbeExe) { $FbeExe = Join-Path $root 'out\Release\FBE.exe' }
+$arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+. (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch $arch -PlatformToolset v143
+if (-not $FbeExe) {
+    $relative = if ($Platform -eq 'x64') { 'out\x64\Release\FBE.exe' } else { 'out\Release\FBE.exe' }
+    $FbeExe = Join-Path $root $relative
+}
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'xml-declaration'
 $directory = $isolation.Root

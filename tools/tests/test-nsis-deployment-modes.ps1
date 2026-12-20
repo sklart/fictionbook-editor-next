@@ -10,8 +10,15 @@ foreach ($fragment in @(
     '!include "nsDialogs.nsh"',
     'Page custom DeploymentModePageCreate DeploymentModePageLeave',
     'Page custom InstallScopePageCreate InstallScopePageLeave',
-    'StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${PRODUCT_NAME}"',
-    'StrCpy $INSTDIR "$PROGRAMFILES32\${PRODUCT_NAME}"',
+    '!define FBE_DIRECTORY_NAME "${PRODUCT_NAME} x64"',
+    '!define FBE_DEFAULT_CURRENT_DIRECTORY "$LOCALAPPDATA\Programs\${FBE_DIRECTORY_NAME}"',
+    '!define FBE_DEFAULT_ALLUSERS_DIRECTORY "${FBE_PROGRAM_FILES}\${FBE_DIRECTORY_NAME}"',
+    '!define FBE_DEFAULT_PORTABLE_DIRECTORY "$EXEDIR\${FBE_DIRECTORY_NAME} Portable"',
+    'StrCpy $INSTDIR "${FBE_DEFAULT_CURRENT_DIRECTORY}"',
+    'StrCpy $INSTDIR "${FBE_DEFAULT_ALLUSERS_DIRECTORY}"',
+    'StrCpy $INSTDIR "${FBE_DEFAULT_PORTABLE_DIRECTORY}"',
+    'ReadRegStr $INSTDIR HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"',
+    'ReadRegStr $INSTDIR HKLM "${PRODUCT_UNINST_KEY}" "InstallLocation"',
     'SetShellVarContext all',
     'Function ApplyDeploymentCommandLine',
     'Var DetectedInstallScope',
@@ -61,8 +68,8 @@ foreach ($fragment in @(
     'ReadRegStr $0 HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"',
     'ReadRegStr $0 HKLM "${PRODUCT_UNINST_KEY}" "InstallLocation"',
     '$(InstallScopeConflict)',
-    'ReadRegStr $0 SHCTX "Software\Classes\FictionBook.2\shell\Edit\Command" ""',
-    'DeleteRegKey SHCTX "Software\Classes\FictionBook.2\shell\Edit"',
+    '!include "DocumentAssociations.nsh"',
+    '!insertmacro FbeUnregisterDocument ".fb2" "FictionBook.2" ${FBE_DOCUMENT_FB2_ICON_ID} ""',
     'StrCmp $DeploymentMode "portable" portable_core_done installed_core_state',
     'FileOpen $0 "$INSTDIR\portable.ini" w',
     'CreateDirectory "$INSTDIR\Data\Settings"',
@@ -80,4 +87,11 @@ foreach ($fragment in @(
     'Function ComponentsPagePre',
     'Function StartMenuPagePre'
 )) { Require $fragment }
+$associations = Get-Content -Raw -LiteralPath (Join-Path $root 'packaging\nsis\Installer\DocumentAssociations.nsh')
+$remove = [regex]::Match($associations, '(?ms)^!macro FbeUnregisterDocument .*?^!macroend').Value
+if ($remove -notmatch 'ReadRegStr \$0 SHCTX "Software\\Classes\\\$\{PROGID\}\\shell\\Edit\\Command" ""\s+\$\{If\} \$0 == ''"\$INSTDIR\\FBE\.exe" "%1"''' -or
+    $remove -notmatch 'DeleteRegValue SHCTX "Software\\Classes\\\$\{PROGID\}\\shell\\Edit\\Command" ""' -or
+    $remove -notmatch 'DeleteRegKey /ifempty SHCTX "Software\\Classes\\\$\{PROGID\}\\shell\\Edit"') {
+    throw 'Association removal must check the installed command and keep unrelated registry entries.'
+}
 Write-Host 'NSIS deployment modes contract passed.'

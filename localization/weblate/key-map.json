@@ -44937,6 +44937,38 @@
     "valuePath": "/strings/nsis.ImportPluginsGroup/translations/{locale}",
     "weblateComponent": "installer"
   },
+  "nsis.InstallArchitectureConflict": {
+    "catalog": "localization/installer-ui/catalog.json",
+    "checks": {
+      "format": "nsis",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "installer.nsi",
+    "nsisName": "InstallArchitectureConflict",
+    "overrideCatalog": "localization/installer-ui/european-overrides.json",
+    "overridePath": "/locales/{locale}/InstallArchitectureConflict",
+    "valuePath": "/strings/nsis.InstallArchitectureConflict/translations/{locale}",
+    "weblateComponent": "installer"
+  },
+  "nsis.InstallRequiresX64": {
+    "catalog": "localization/installer-ui/catalog.json",
+    "checks": {
+      "format": "nsis",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "installer.nsi",
+    "nsisName": "InstallRequiresX64",
+    "overrideCatalog": "localization/installer-ui/european-overrides.json",
+    "overridePath": "/locales/{locale}/InstallRequiresX64",
+    "valuePath": "/strings/nsis.InstallRequiresX64/translations/{locale}",
+    "weblateComponent": "installer"
+  },
   "nsis.InstallScopeAllUsers": {
     "catalog": "localization/installer-ui/catalog.json",
     "checks": {

@@ -18,12 +18,16 @@ try {
         $env:FBE_NEXT_TEST_CLEANUP_SCRIPT=Join-Path $iso.Root 'cleanup-probe.js'
         [IO.File]::WriteAllText($env:FBE_NEXT_TEST_CLEANUP_SCRIPT,'function GetClassName(){return "cleanup_context_probe";} function GetTitle(){return "Cleanup probe";}',[Text.UTF8Encoding]::new($false))
     }
-    $fixture=Join-Path $PSScriptRoot '../../out/tests/export-epub-cyrillic/fb2-metadata-cyrillic-smoke.epub'
-    if(!(Test-Path -LiteralPath $fixture)) {
-        & (Join-Path $PSScriptRoot 'test-export-epub-cyrillic.ps1') -OutputPath $fixture
-        if($LASTEXITCODE -ne 0){throw 'EPUB fixture generation failed'}
+    . (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
+    $platform = switch ((Get-FbePeMetrics -Path $iso.Exe).machine) {
+        '0x014c' { 'Win32' }
+        '0x8664' { 'x64' }
+        default { throw 'Unsupported editor architecture for the EPUB fixture.' }
     }
-    $epub=Join-Path $iso.Root 'new-document.epub';Copy-Item -LiteralPath $fixture -Destination $epub
+    $epub=Join-Path $iso.Root 'new-document.epub'
+    $exporter=Join-Path $iso.Root 'Plugins/ExportEPUB.dll'
+    & (Join-Path $PSScriptRoot 'test-export-epub-cyrillic.ps1') -Platform $platform -DllPath $exporter -OutputPath $epub
+    if($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $epub -PathType Leaf)){throw 'EPUB fixture generation failed'}
     $epubHash=(Get-FileHash $epub -Algorithm SHA256).Hash
     $first=Join-Path $iso.Root 'original.fb2';$report=Join-Path $iso.Root 'new-document.txt'
     $xml='<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>NEW_OLD_UNIQUE</book-title><lang>en</lang></title-info><document-info><id>new-safety</id><version>1</version></document-info></description><body><section><title><p>NEW_OLD_UNIQUE</p></title><p>NEW_OLD_UNIQUE</p></section></body></FictionBook>'

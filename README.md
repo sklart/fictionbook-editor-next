@@ -457,7 +457,7 @@ FBE Next предлагает **светлую и тёмную темы прил
 
 ## Совместимость с Windows
 
-FBE Next — **32-разрядное приложение Win32** для Windows. В проекте поддерживается совместимость с Windows 7 SP1 на уровне целевых API и сборки; современная функциональность DPI и оформление применяются с учётом возможностей установленной системы.
+Опубликованные сборки FBE Next используют Win32. Состояние нативного x64 отражено в [отчёте приёмки](docs/native-x64-acceptance.ru.md). В проекте поддерживается совместимость с Windows 7 SP1 на уровне целевых API и сборки; современная функциональность DPI и оформление применяются с учётом возможностей установленной системы.
 
 | Система | Статус |
 | --- | --- |
@@ -495,7 +495,7 @@ git clone --recurse-submodules https://github.com/sklart/fictionbook-editor-next
 cd fictionbook-editor-next
 
 .\tools\build\build.ps1 -Configuration Release -Platform Win32 -SkipUpx
-.\tools\build\verify-release.ps1 -Configuration Release
+.\tools\build\verify-release.ps1 -Configuration Release -Platform Win32
 ```
 
 Для полной проверки перед выпуском применяется отдельный релизный контур; запускать его после каждой небольшой правки не требуется. Собранные бинарники размещаются в `out/Release`, пакетные артефакты — в `out/artifacts` после упаковки.
@@ -503,6 +503,7 @@ cd fictionbook-editor-next
 **Документация для разработчиков:**
 
 - [Сборка и тестирование](docs/building.md)
+- [Нативная сборка x64 и Win32](docs/native-x64-build.ru.md)
 - [Релизный чек-лист](docs/release-checklist.md)
 - [Система версий и обновлений](docs/versioning.md)
 - [Архитектура и документация](docs/README.md)
