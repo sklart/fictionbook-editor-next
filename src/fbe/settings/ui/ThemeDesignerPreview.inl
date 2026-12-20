@@ -367,7 +367,7 @@
                         {L"fbe.menu.idr_mainframe.popup.file", L"File"}, {L"fbe.menu.idr_mainframe.popup.edit", L"Edit"},
                         {L"fbe.menu.idr_mainframe.popup.view", L"View"}, {L"fbe.menu.idr_mainframe.popup.insert", L"Insert"},
                         {L"fbe.menu.idr_mainframe.popup.style", L"Style"}, {L"fbe.menu.idr_mainframe.popup.tools", L"Tools"},
-                        {L"fbe.menu.idr_mainframe.popup.scripts", L"Scripts"}, {L"fbe.menu.idr_mainframe.popup.help", L"Help"}
+                        {L"fbe.menu.idr_mainframe.popup.scripts", L"Scripts"}, {L"fbe.menu.idr_mainframe.popup.profile", L"Profile"}, {L"fbe.menu.idr_mainframe.popup.help", L"Help"}
                     };
                     localized.Empty();
                     for(const auto& item : menus) {

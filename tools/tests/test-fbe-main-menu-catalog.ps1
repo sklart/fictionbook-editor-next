@@ -79,6 +79,7 @@ foreach ($requiredKey in @(
     'fbe.trace.title_suffix',
     'fbe.trace.change_failed',
     'fbe.trace.open_failed',
+    'fbe.menu.idr_mainframe.popup.profile',
     'fbe.menu.idr_mainframe.popup.help'
 )) {
     if (-not $catalog.strings.PSObject.Properties[$requiredKey]) {
@@ -87,6 +88,11 @@ foreach ($requiredKey in @(
 }
 
 $resourceText = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\FBE.rc')
+$mainMenu = [regex]::Match($resourceText, '(?ms)^IDR_MAINFRAME MENU\s+BEGIN\s*.*?^END\s*$')
+$topLevelPopups = @([regex]::Matches($mainMenu.Value, '(?m)^    POPUP "([^"]+)"\s*$') | ForEach-Object { $_.Groups[1].Value })
+if ($topLevelPopups.Count -lt 2 -or $topLevelPopups[-2] -ne '&Profile' -or $topLevelPopups[-1] -ne '&Help') {
+    throw 'The Profile menu must immediately precede the final Help menu.'
+}
 $resourceIds = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\resource.h')
 $frameSource = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\mainfrm.cpp')
 if ($resourceText -notmatch 'POPUP "&Help"\s+BEGIN\s+MENUITEM "[^"]+",\s*ID_APP_ABOUT\s+MENUITEM "[^"]+",\s*ID_HELP_SCRIPTING_API') {

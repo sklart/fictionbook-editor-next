@@ -1197,6 +1197,12 @@ BEGIN
     BEGIN
         MENUITEM "No scripts found",            IDCANCEL, INACTIVE
     END
+    POPUP "&Profile"
+    BEGIN
+        MENUITEM "&Export profile...",         ID_PROFILE_EXPORT
+        MENUITEM "&Import profile...",         ID_PROFILE_IMPORT
+        MENUITEM "Open profile &folder",        ID_PROFILE_OPEN_FOLDER
+    END
     POPUP "&Help"
     BEGIN
         MENUITEM "&About FBE...",               ID_APP_ABOUT
@@ -1210,12 +1216,6 @@ BEGIN
             MENUITEM "Clear old diagnostic logs",       ID_TOOLS_CLEAR_DIAGNOSTIC_LOGS
             MENUITEM "Create diagnostic &package",      ID_TOOLS_CREATE_DIAGNOSTIC_PACKAGE
         END
-    END
-    POPUP "&Profile"
-    BEGIN
-        MENUITEM "&Export profile...",         ID_PROFILE_EXPORT
-        MENUITEM "&Import profile...",         ID_PROFILE_IMPORT
-        MENUITEM "Open profile &folder",        ID_PROFILE_OPEN_FOLDER
     END
 END
 
