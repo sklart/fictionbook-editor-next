@@ -1,4 +1,4 @@
-﻿<# Verifies that CI executes each transferred early suite once. #>
+<# Verifies that CI executes each transferred early suite once. #>
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
@@ -104,9 +104,17 @@ for ($parent = $themeCall.Parent; $parent; $parent = $parent.Parent) {
         throw 'Theme policy runtime must be unconditional, including SkipEarlyRuntimeSuites and FAST.'
     }
 }
-# The P0 contour is owned by verify-release and must not be duplicated in CI.
-if ([regex]::Matches($verify, 'invoke-prerelease-p0\.ps1').Count -ne 1 -or $workflow.Contains('invoke-prerelease-p0.ps1')) { throw 'P0 runner must execute exactly once through verify-release.' }
-if (-not $workflow.Contains('out/tests/prerelease-p0/**') -or -not $workflow.Contains('name: prerelease-p0-${{ github.sha }}')) { throw 'CI must publish SHA-labelled P0 evidence.' }
+# Win32 and x64 FULL run P0 once through verify-release. Standard x64 has no
+# verify-release invocation, so it must run the separate FAST P0 contour once.
+$nativeJob = [regex]::Match($workflow, '(?ms)^  native-x64:\s*\r?\n.*?(?=^  [\w-]+:|\z)').Value
+$nativeFast = [regex]::Match($nativeJob, '(?ms)^      - name: Verify x64 P0 and DPI behavior\s*\r?\n.*?(?=^      - |\z)').Value
+if ([regex]::Matches($verify, 'invoke-prerelease-p0\.ps1').Count -ne 1 -or
+    [regex]::Matches($workflow, 'invoke-prerelease-p0\.ps1').Count -ne 1 -or
+    -not $nativeFast.Contains("if: needs.scope.outputs.mode != 'FULL'") -or
+    -not $nativeFast.Contains('invoke-prerelease-p0.ps1 -FbeExe out/x64/Release/FBE.exe -OutputDirectory out/x64/tests/prerelease-p0') -or
+    $nativeFast.Contains('-Full')) { throw 'P0 must run once per architecture: verify-release for Win32/FULL, separate FAST for standard x64.' }
+if (-not $workflow.Contains('out/tests/prerelease-p0/**') -or -not $workflow.Contains('name: prerelease-p0-${{ github.sha }}') -or
+    -not $nativeJob.Contains('out/x64/tests/prerelease-p0/**') -or -not $nativeJob.Contains('name: prerelease-p0-x64-${{ github.sha }}')) { throw 'CI must publish separate SHA-labelled P0 evidence for both architectures.' }
 if ($verify -notmatch '(?s)if \(\$FullValidation\) \{ throw "FullValidation INCOMPLETE:') { throw 'FULL must fail if the verifier reports skipped mandatory checks.' }
 $runner = Get-Content -Raw -LiteralPath (Join-Path $root 'tools/tests/invoke-prerelease-p0.ps1')
 foreach ($test in @('test-fbe-issue72-runtime.ps1','test-fbe-issue72-save-runtime.ps1','test-fbe-save-timer-runtime.ps1','test-fbe-recovery-history-runtime.ps1','test-fbe-binary-dirty-runtime.ps1','test-fbe-reentrant-close-runtime.ps1','test-fbe-script-form-dirty-runtime.ps1')) {
