@@ -96,17 +96,22 @@ if ($null -eq $byStatus) { $byStatus = @{} }
 $errors = $byStatus['Error']
 $updates = $byStatus['UpdateAvailable']
 $reviews = $byStatus['NeedsReview']
+$blocked = $byStatus['UpdateBlocked']
+$reviewed = $byStatus['ReviewedPin']
 $notInstalled = $byStatus['NotInstalled']
 
 Write-Host ''
 if ($updates.Count -gt 0) { Write-Host ('Updates available: {0}' -f (($updates.DisplayName) -join ', ')) }
-elseif (!$errors.Count -and !$reviews.Count) { Write-Host 'No upstream updates found for installed dependencies.' }
+elseif (!$errors.Count -and !$reviews.Count -and !$blocked.Count) { Write-Host 'No upstream updates found for installed dependencies.' }
 
 if ($reviews.Count -gt 0) {
     $reviewSummary = 'Manual review required: {0}' -f (($reviews.DisplayName) -join ', ')
     if ($WarnOnUpdate -or $FailOnUpdate) { Write-Host $reviewSummary }
     else { Write-Warning $reviewSummary }
 }
+
+foreach ($item in $blocked) { Write-Host ("Update blocked: {0}: {1}" -f $item.DisplayName,$item.Compatibility) }
+foreach ($item in $reviewed) { Write-Host ("Reviewed pin: {0}: {1}" -f $item.DisplayName,$item.Compatibility) }
 
 if ($notInstalled.Count -gt 0) {
     Write-Host ('Optional/not installed: {0}' -f (($notInstalled.DisplayName) -join ', '))

@@ -42,6 +42,7 @@ $fbvMui = Text 'tools\build\build-fbv-verb-mui.ps1'
 $pluginUpgradeSmoke = Text 'tools\tests\test-bundled-plugin-upgrade-uninstall.ps1'
 
 foreach ($needle in @('validate:', 'build:', 'package:', 'publish:', 'Restore universal editor runtime cache', 'Build Release Win32', 'Write Runtime build provenance', 'Verify universal release binaries', 'Create release artifacts without compiling', 'Verify release archives')) { Require $workflow $needle 'workflow' }
+Require $workflow 'git -C third_party/pcre2 submodule update --init --depth=1 deps/sljit' 'package license checkout'
 Require $workflow 'Smoke bundled plugin upgrade and uninstall' 'workflow installer smoke'
 Require $workflow 'test-bundled-plugin-upgrade-uninstall.ps1' 'workflow installer smoke invocation'
 $releaseVerification = [regex]::Match($workflow, '(?ms)^      - name: Verify universal release binaries[^\r\n]*\r?\n(?<step>.*?)(?=^      - name:)').Groups['step'].Value

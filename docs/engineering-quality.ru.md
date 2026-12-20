@@ -36,17 +36,18 @@ GitHub Actions также включает тесты редактора. `Full`
 | --- | --- | --- |
 | Clang-Tidy 23.1.7 | `tools/quality/toolchain.json` | `out/tests/static-analysis/clang-tidy` |
 | Cppcheck 2.23.0 | `tools/quality/toolchain.json` | `out/tests/static-analysis/cppcheck` |
-| OSV-Scanner 2.7.1 | `tools/quality/toolchain.json` | `out/tests/third-party-security` |
-| clang-cl, llvm-profdata, llvm-cov и i386 compiler-rt 21.1.8 | `tools/build/prepare-ubsan-llvm.ps1` | `out/coverage/results/<id>`, Win32-проба в `out/coverage/probe` |
-| Tracy 0.15.0 | `tools/quality/toolchain.json` | `out/tracy/results/<id>` |
+| OSV-Scanner 2.8.0 | `tools/quality/toolchain.json` | `out/tests/third-party-security` |
+| clang-cl, llvm-profdata, llvm-cov и i386 compiler-rt 23.1.7 | `tools/build/prepare-ubsan-llvm.ps1` | `out/coverage/results/<id>`, Win32-проба в `out/coverage/probe` |
+| Tracy 0.15.1 | `tools/quality/toolchain.json` | `out/tracy/results/<id>` |
 
 Для нового выпуска инструмента сверяйте версию, хеш и лицензии с
 официальным источником. Перепроверьте связанный контур и сравните старый и
 новый отчёты до обновления эталона. Win32-покрытие использует согласованные
-версии LLVM. В закреплённой версии Clang-Tidy 23.1.7 пакет Windows x64 содержит
-runtime покрытия x64. Для Win32-покрытия используется 64-битный LLVM 21.1.8
-и i386 compiler-rt из пакета LLVM той же версии. После замены этих компонентов
-сначала повторите `test-coverage-compiler.ps1`.
+версии LLVM. Пакет Windows x64 23.1.7 не содержит необходимых i386-библиотек.
+`prepare-ubsan-llvm.ps1` готовит их из закреплённого архива исходников той же
+версии и проверяет receipt. LLVM 21.1.8 сохраняется для явного Legacy-сравнения
+и 32-битного хоста. После смены инструментов сначала повторите
+`test-coverage-compiler.ps1`.
 
 ## Как читать результаты
 
@@ -128,9 +129,14 @@ runtime покрытия x64. Для Win32-покрытия использует
 | `eslint` | [package-lock.json](../package-lock.json) | Проверить используемую версию Node.js, конфигурацию и штатный запуск линтера. |
 
 Два комплекта LLVM обновляются независимо. Для каждого сохраняются его
-конфигурация и доказательства совместимости. Мониторинг использует только
-метаданные официальных выпусков. `UpdateAvailable` открывает работу по
-оценке обновления. Он не меняет версии или baseline.
+конфигурация и доказательства совместимости. Мониторинг использует метаданные официальных выпусков. `UpdateAvailable`
+открывает проверку совместимости. `UpdateBlocked` фиксирует конкретное препятствие,
+например отсутствие Windows x64-пакета, и проверяется при каждом запуске.
+`ReviewedPin` фиксирует сочетание полного локального SHA, upstream SHA и тега
+в `tools/build/reviewed-dependency-pins.json`. Смена любого из них возобновляет
+ручную проверку. `NeedsReview` и `UpdateAvailable` возвращают 2 при
+`-FailOnUpdate`, ошибки проверки возвращают 1. Блокировки и проверенные pin
+видны в Summary и JSON без повторной аннотации CI. Сканирование OSV независимо.
 [Команды и отчёты](reference/build-tooling.md).
 
 Мониторинг PVS-Studio сравнивает номер выпуска. Официальный `version.xml`
@@ -185,6 +191,10 @@ runtime покрытия x64. Для Win32-покрытия использует
 Сырые профили отдельных процессов остаются в рабочем каталоге запуска.
 
 ### Tracy
+
+`tools/tests/test-tracy-win32-capture.ps1` проверяет согласованность клиента и
+анализатора, локальную запись трассы, точный размер Win32-аллокации и освобождение
+памяти по выгруженным событиям.
 
 `build.ps1 -EnableTracy` собирает Win32-версию в `out/tracy/Release` и общий
 клиент на процесс для редактора и подключаемых DLL. Диагностический клиент

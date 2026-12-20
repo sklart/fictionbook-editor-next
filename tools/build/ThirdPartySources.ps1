@@ -42,6 +42,8 @@ function Get-DependencyStatusDisplay {
         'UpdateAvailable' { return 'Доступно обновление' }
         'UpToDate'        { return 'Актуально' }
         'LocalNewer'      { return 'Локальная версия новее' }
+        'ReviewedPin'    { return 'Проверенное закрепление' }
+        'UpdateBlocked'  { return 'Обновление заблокировано' }
         'NeedsReview'     { return 'Требует проверки' }
         'NotInstalled'    { return 'Не установлен' }
         'Error'           { return 'Ошибка' }
@@ -596,6 +598,22 @@ function Get-RemoteDependencyRelease {
     return & $Dependency.RemoteInfoReader $Dependency
 }
 
+function Get-ReviewedDependencyPin {
+    param([string]$Name, [string]$LocalCommit, $Remote)
+
+    $pins = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'reviewed-dependency-pins.json') | ConvertFrom-Json
+    foreach ($pin in $pins) {
+        if ($pin.localCommit -notmatch '^[0-9a-f]{40}$' -or $pin.remoteCommit -notmatch '^[0-9a-f]{40}$' -or
+            !$pin.name -or !$pin.remoteTag -or !$pin.reason) {
+            throw 'Invalid reviewed dependency pin.'
+        }
+        if ($pin.name -eq $Name -and $pin.localCommit -ceq $LocalCommit -and
+            $pin.remoteCommit -ceq $Remote.Commit -and $pin.remoteTag -ceq $Remote.Tag) {
+            return $pin
+        }
+    }
+}
+
 function Get-DependencyUpdateInfo {
     param([Parameter(Mandatory)]$Dependency)
 
@@ -630,7 +648,13 @@ function Get-DependencyUpdateInfo {
             $status = 'NeedsReview'
         }
 
+        $review = $null
+        if ($status -eq 'NeedsReview') {
+            $review = Get-ReviewedDependencyPin -Name $Dependency.Name -LocalCommit $localCommit -Remote $remote
+            if ($review) { $status = 'ReviewedPin' }
+        }
         return [pscustomobject]@{
+            Compatibility=if ($review) { $review.reason } else { $null }
             Name=$Dependency.Name; DisplayName=$Dependency.DisplayName; Repository=$Dependency.Repository; LocalPath=$Dependency.LocalPath
             LocalVersion=$localVersion; LocalCommit=$localCommit; RemoteVersion=$remote.Version; RemoteTag=$remote.Tag; RemoteCommit=$remote.Commit
             RemoteZipUrl=$remote.ZipUrl; RemoteSource=$remote.Source; Status=$status; Kind=$Dependency.Kind; UpdateMode=$Dependency.UpdateMode

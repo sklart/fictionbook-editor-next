@@ -13,6 +13,7 @@ if (@(Get-DependencyCatalog | Where-Object Name -in $catalog.Name).Count) { thro
 $requests = @{}
 $networkFailure = $false
 $llvmCandidate = '23.1.7'
+$llvmAssets = @(@{name='clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.zst'})
 $pinnedEslint = ($catalog | Where-Object Name -eq eslint).LocalVersion
 function Invoke-WebRequest {
     param($Uri, $Headers, $TimeoutSec)
@@ -23,8 +24,8 @@ function Invoke-WebRequest {
             ConvertTo-Json -InputObject @(
                 @{ tag_name='llvmorg-24.0.0-rc1'; prerelease=$true; published_at='2026-01-01' },
                 @{ tag_name='llvmorg-23.1.9'; draft=$true; published_at='2026-01-01' },
-                @{ tag_name="llvmorg-$llvmCandidate"; published_at='2026-01-01'; html_url="https://github.com/llvm/llvm-project/releases/tag/llvmorg-$llvmCandidate" }
-            ) -Compress
+                @{ tag_name="llvmorg-$llvmCandidate"; published_at='2026-01-01'; assets=$llvmAssets; html_url="https://github.com/llvm/llvm-project/releases/tag/llvmorg-$llvmCandidate" }
+            ) -Compress -Depth 6
         }
         'https://pypi.org/pypi/Pillow/json' { '{"releases":{"13.0.0":[{"yanked":true}],"12.5.0":[{"yanked":false}],"14.0.0rc1":[{"yanked":false}]}}' }
         'https://pvs-studio.com/*' { '<h1 class="heading-2">What&#x27;s new in PVS-Studio 8.10</h1>' }
@@ -60,10 +61,17 @@ try {
     if ($markdown -notmatch 'Development and diagnostic tools' -or $markdown -notmatch 'Resource generation tools' -or $markdown -notmatch 'compatibility not verified') { throw 'Section or compatibility note missing from Summary.' }
 
     $llvmCandidate = '23.1.8'
+    $llvmAssets = @(@{name='clang+llvm-23.1.8-aarch64-pc-windows-msvc.tar.zst'}, @{name='LLVM-23.1.8-Linux-X64.tar.zst'})
     & $check -Dependency llvm-runtime -FailOnUpdate -ReportPath $report | Out-Null
     $compatibilityExit = $LASTEXITCODE
     $llvm = (Get-Content -Raw -LiteralPath $report | ConvertFrom-Json).results[0]
-    if ($compatibilityExit -ne 2 -or $llvm.CompatibilityStatus -ne 'CompatibilityNotVerified') { throw 'A later LLVM release must be evaluated independently.' }
+    if ($compatibilityExit -ne 0 -or $llvm.Status -ne 'UpdateBlocked' -or ($llvm.WindowsArchitectures -join ',') -ne 'ARM64') { throw 'ARM64 cannot satisfy the Windows x64 requirement.' }
+    $llvmAssets += @{name='clang+llvm-23.1.8-x86_64-pc-windows-msvc.tar.zst'}
+    $llvm = Get-DevelopmentToolUpdateInfo ($catalog | Where-Object Name -eq llvm-static) @{}
+    if ($llvm.Status -ne 'UpdateAvailable' -or 'x64' -notin $llvm.WindowsArchitectures) { throw 'An added x64 asset must reopen the update.' }
+    foreach ($case in @(@('osv-scanner_windows_amd64.exe','x64'), @('LLVM-win32.exe','x86'), @('tool-i686-w64-mingw32.zip','x86'), @('LLVM-aarch64-pc-windows-msvc.tar.xz','ARM64'), @('clang+llvm-x86_64-pc-windows-msvc.tar.zst.jsonl',$null))) {
+        if ((Get-WindowsReleaseAssetArchitecture $case[0]) -ne $case[1]) { throw "Wrong architecture for $($case[0])." }
+    }
 
     & $check -Dependency pvs-studio -ReportPath $report | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Report-only mode must return 0 for an available update.' }
