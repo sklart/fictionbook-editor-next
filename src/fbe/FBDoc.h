@@ -13,6 +13,7 @@
 #include "document\\DocumentEditorHost.h"
 #include "FictionBookFileType.h"
 #include <vector>
+#include <functional>
 #include "binary/BinaryStore.h"
 
 namespace FbeScripts { struct BatchScriptInvocation; }
@@ -104,7 +105,8 @@ public:
 	void SetDocumentFileType(FictionBookFileType type) { m_file_type = type; }
 
   HRESULT GetLastSaveError() const { return m_last_save_error; }
-  bool    SaveRecoveryCopy(const CString& filename);
+  bool    SaveRecoveryCopy(const CString& filename,
+      const std::function<bool(const CString&, const CString&)>& commit);
   MSXML2::IXMLDOMDocument2Ptr PrepareBackgroundRecovery(const CString& filename, FictionBookFileType& type);
   static bool WriteBackgroundRecovery(MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType type,
                                      const CString& schemaPath, const CString& destination, CString& temporaryFile);
