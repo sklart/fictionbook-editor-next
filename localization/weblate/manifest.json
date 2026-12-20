@@ -3,17 +3,22 @@
     "editor": {
       "baseFile": "localization/weblate/editor/en-US.json",
       "fileMask": "localization/weblate/editor/*.json",
-      "format": "json"
+      "format": "json",
+      "weblateFlags": [
+        "discard:auto-safe-html"
+      ]
     },
     "installer": {
       "baseFile": "localization/weblate/installer/en-US.json",
       "fileMask": "localization/weblate/installer/*.json",
-      "format": "json"
+      "format": "json",
+      "weblateFlags": []
     },
     "plugins": {
       "baseFile": "localization/weblate/plugins/en-US.json",
       "fileMask": "localization/weblate/plugins/*.json",
-      "format": "json"
+      "format": "json",
+      "weblateFlags": []
     }
   },
   "formatVersion": 1,

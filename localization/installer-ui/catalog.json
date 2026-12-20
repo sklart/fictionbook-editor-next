@@ -16,7 +16,7 @@
     "bg-BG"
   ],
   "strings": {
-    "nsis.Main": {
+    "nsis.Main": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Program files",
       "component": "installer.nsi",
       "nsisName": "Main",
@@ -26,7 +26,7 @@
         "uk-UA": "Файли програми"
       }
     },
-    "nsis.System_Integration": {
+    "nsis.System_Integration": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "System integration",
       "component": "installer.nsi",
       "nsisName": "System_Integration",
@@ -36,7 +36,7 @@
         "uk-UA": "Системна інтеграція"
       }
     },
-    "nsis.FB2_File_Association": {
+    "nsis.FB2_File_Association": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Use FBE Next for .fb2 files",
       "component": "installer.nsi",
       "nsisName": "FB2_File_Association",
@@ -46,7 +46,7 @@
         "uk-UA": "Використовувати FBE Next для .fb2"
       }
     },
-    "nsis.FBD_File_Association": {
+    "nsis.FBD_File_Association": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Use FBE Next for .fbd description files",
       "component": "installer.nsi",
       "nsisName": "FBD_File_Association",
@@ -56,7 +56,7 @@
         "uk-UA": "Використовувати FBE Next для файлів опису .fbd"
       }
     },
-    "nsis.FB2_Validate_Command": {
+    "nsis.FB2_Validate_Command": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Add “Check FB2 for errors” command",
       "component": "installer.nsi",
       "nsisName": "FB2_Validate_Command",
@@ -66,7 +66,7 @@
         "uk-UA": "Команда «Перевірити FB2 на помилки»"
       }
     },
-    "nsis.FB2_Explorer_Properties": {
+    "nsis.FB2_Explorer_Properties": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": ".fb2 properties and thumbnails in Explorer",
       "component": "installer.nsi",
       "nsisName": "FB2_Explorer_Properties",
@@ -76,7 +76,7 @@
         "uk-UA": "Властивості та мініатюри .fb2 у Провіднику"
       }
     },
-    "nsis.ShCutGroup": {
+    "nsis.ShCutGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Shortcuts",
       "component": "installer.nsi",
       "nsisName": "ShCutGroup",
@@ -86,7 +86,7 @@
         "uk-UA": "Ярлики"
       }
     },
-    "nsis.Desktop_ShortCut": {
+    "nsis.Desktop_ShortCut": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Desktop",
       "component": "installer.nsi",
       "nsisName": "Desktop_ShortCut",
@@ -96,7 +96,7 @@
         "uk-UA": "Стільниця"
       }
     },
-    "nsis.Start_Menu_ShortCuts": {
+    "nsis.Start_Menu_ShortCuts": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Start menu",
       "component": "installer.nsi",
       "nsisName": "Start_Menu_ShortCuts",
@@ -106,7 +106,7 @@
         "uk-UA": "Меню «Пуск»"
       }
     },
-    "nsis.PluginsGroup": {
+    "nsis.PluginsGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Plugins",
       "component": "installer.nsi",
       "nsisName": "PluginsGroup",
@@ -116,7 +116,7 @@
         "uk-UA": "Модулі"
       }
     },
-    "nsis.ImportPluginsGroup": {
+    "nsis.ImportPluginsGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Import plugins",
       "component": "installer.nsi",
       "nsisName": "ImportPluginsGroup",
@@ -126,7 +126,7 @@
         "uk-UA": "Плагіни імпорту"
       }
     },
-    "nsis.ExportPluginsGroup": {
+    "nsis.ExportPluginsGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Export plugins",
       "component": "installer.nsi",
       "nsisName": "ExportPluginsGroup",
@@ -136,7 +136,7 @@
         "uk-UA": "Плагіни експорту"
       }
     },
-    "nsis.Plugin_ImportEPUB": {
+    "nsis.Plugin_ImportEPUB": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Import EPUB",
       "component": "installer.nsi",
       "nsisName": "Plugin_ImportEPUB",
@@ -146,7 +146,7 @@
         "uk-UA": "Імпорт EPUB"
       }
     },
-    "nsis.Plugin_ImportEPUB_SVG": {
+    "nsis.Plugin_ImportEPUB_SVG": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "SVG covers for ImportEPUB",
       "component": "installer.nsi",
       "nsisName": "Plugin_ImportEPUB_SVG",
@@ -156,7 +156,7 @@
         "uk-UA": "SVG-обкладинки для ImportEPUB"
       }
     },
-    "nsis.Plugin_ExportHTML": {
+    "nsis.Plugin_ExportHTML": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Export HTML",
       "component": "installer.nsi",
       "nsisName": "Plugin_ExportHTML",
@@ -166,7 +166,7 @@
         "uk-UA": "Експорт HTML"
       }
     },
-    "nsis.Plugin_ExportDOCX": {
+    "nsis.Plugin_ExportDOCX": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Export DOCX",
       "component": "installer.nsi",
       "nsisName": "Plugin_ExportDOCX",
@@ -176,7 +176,7 @@
         "uk-UA": "Експорт DOCX"
       }
     },
-    "nsis.Plugin_ExportEPUB": {
+    "nsis.Plugin_ExportEPUB": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Export EPUB",
       "component": "installer.nsi",
       "nsisName": "Plugin_ExportEPUB",
@@ -186,7 +186,7 @@
         "uk-UA": "Експорт EPUB"
       }
     },
-    "nsis.Plugin_BatchConverters": {
+    "nsis.Plugin_BatchConverters": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Batch converters",
       "component": "installer.nsi",
       "nsisName": "Plugin_BatchConverters",
@@ -196,7 +196,7 @@
         "uk-UA": "Batch-конвертери"
       }
     },
-    "nsis.Scripts": {
+    "nsis.Scripts": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Scripts",
       "component": "installer.nsi",
       "nsisName": "Scripts",
@@ -206,7 +206,7 @@
         "uk-UA": "Скрипти"
       }
     },
-    "nsis.Dictionaries": {
+    "nsis.Dictionaries": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Dictionaries",
       "component": "installer.nsi",
       "nsisName": "Dictionaries",
@@ -216,7 +216,7 @@
         "uk-UA": "Словники"
       }
     },
-    "nsis.LanguagePacksGroup": {
+    "nsis.LanguagePacksGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Interface languages",
       "component": "installer.nsi",
       "nsisName": "LanguagePacksGroup",
@@ -226,7 +226,7 @@
         "uk-UA": "Мови інтерфейсу"
       }
     },
-    "nsis.EnglishDict": {
+    "nsis.EnglishDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "English",
       "component": "installer.nsi",
       "nsisName": "EnglishDict",
@@ -236,7 +236,7 @@
         "uk-UA": "англійський"
       }
     },
-    "nsis.RussianDict": {
+    "nsis.RussianDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Russian",
       "component": "installer.nsi",
       "nsisName": "RussianDict",
@@ -246,7 +246,7 @@
         "uk-UA": "російський"
       }
     },
-    "nsis.UkrainianDict": {
+    "nsis.UkrainianDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Ukrainian",
       "component": "installer.nsi",
       "nsisName": "UkrainianDict",
@@ -256,7 +256,7 @@
         "uk-UA": "український"
       }
     },
-    "nsis.ByelorussianDict": {
+    "nsis.ByelorussianDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Byelorussian",
       "component": "installer.nsi",
       "nsisName": "ByelorussianDict",
@@ -266,7 +266,7 @@
         "uk-UA": "білоруський"
       }
     },
-    "nsis.BulgarianDict": {
+    "nsis.BulgarianDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Bulgarian",
       "component": "installer.nsi",
       "nsisName": "BulgarianDict",
@@ -276,7 +276,7 @@
         "uk-UA": "болгарський"
       }
     },
-    "nsis.CzechDict": {
+    "nsis.CzechDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Czech",
       "component": "installer.nsi",
       "nsisName": "CzechDict",
@@ -286,7 +286,7 @@
         "uk-UA": "чеський"
       }
     },
-    "nsis.PolishDict": {
+    "nsis.PolishDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Polish",
       "component": "installer.nsi",
       "nsisName": "PolishDict",
@@ -296,7 +296,7 @@
         "uk-UA": "польський"
       }
     },
-    "nsis.GermanDict": {
+    "nsis.GermanDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "German",
       "component": "installer.nsi",
       "nsisName": "GermanDict",
@@ -306,7 +306,7 @@
         "uk-UA": "німецький"
       }
     },
-    "nsis.FrenchDict": {
+    "nsis.FrenchDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "French",
       "component": "installer.nsi",
       "nsisName": "FrenchDict",
@@ -316,7 +316,7 @@
         "uk-UA": "французький"
       }
     },
-    "nsis.SpanishDict": {
+    "nsis.SpanishDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Spanish",
       "component": "installer.nsi",
       "nsisName": "SpanishDict",
@@ -326,7 +326,7 @@
         "uk-UA": "іспанський"
       }
     },
-    "nsis.ItalianDict": {
+    "nsis.ItalianDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Italian",
       "component": "installer.nsi",
       "nsisName": "ItalianDict",
@@ -336,7 +336,7 @@
         "uk-UA": "італійський"
       }
     },
-    "nsis.DownloadingDict": {
+    "nsis.DownloadingDict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Downloading ",
       "component": "installer.nsi",
       "nsisName": "DownloadingDict",
@@ -346,7 +346,7 @@
         "uk-UA": "Завантажую "
       }
     },
-    "nsis.Dictionary": {
+    "nsis.Dictionary": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": " dictionary",
       "component": "installer.nsi",
       "nsisName": "Dictionary",
@@ -356,7 +356,7 @@
         "uk-UA": " словник"
       }
     },
-    "nsis.DESC_Main": {
+    "nsis.DESC_Main": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "FBE application files and libraries.",
       "component": "installer.nsi",
       "nsisName": "DESC_Main",
@@ -366,7 +366,7 @@
         "uk-UA": "Файли FBE, бібліотеки та службові дані."
       }
     },
-    "nsis.DESC_System_Integration": {
+    "nsis.DESC_System_Integration": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Optional .fb2 and .fbd integration with Windows.",
       "component": "installer.nsi",
       "nsisName": "DESC_System_Integration",
@@ -376,7 +376,7 @@
         "uk-UA": "Необов'язкова інтеграція .fb2 і .fbd з Windows."
       }
     },
-    "nsis.DESC_FB2_File_Association": {
+    "nsis.DESC_FB2_File_Association": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Opens .fb2 files in FBE Next and changes their icon.",
       "component": "installer.nsi",
       "nsisName": "DESC_FB2_File_Association",
@@ -386,7 +386,7 @@
         "uk-UA": "Відкриває .fb2 у FBE Next і змінює його значок."
       }
     },
-    "nsis.DESC_FBD_File_Association": {
+    "nsis.DESC_FBD_File_Association": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Opens .fbd description files in FBE Next and changes their icon.",
       "component": "installer.nsi",
       "nsisName": "DESC_FBD_File_Association",
@@ -396,7 +396,7 @@
         "uk-UA": "Відкриває файли опису .fbd у FBE Next і змінює їхній значок."
       }
     },
-    "nsis.DESC_FB2_Validate_Command": {
+    "nsis.DESC_FB2_Validate_Command": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Adds a context-menu command to check .fb2 files with FBV.",
       "component": "installer.nsi",
       "nsisName": "DESC_FB2_Validate_Command",
@@ -406,7 +406,7 @@
         "uk-UA": "Додає команду перевірки .fb2 через FBV."
       }
     },
-    "nsis.DESC_FB2_Explorer_Properties": {
+    "nsis.DESC_FB2_Explorer_Properties": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Adds .fb2 properties and cover thumbnails in Explorer. Requires administrator rights.",
       "component": "installer.nsi",
       "nsisName": "DESC_FB2_Explorer_Properties",
@@ -416,7 +416,7 @@
         "uk-UA": "Властивості й мініатюри .fb2 у Провіднику. Потрібні права адміністратора."
       }
     },
-    "nsis.DESC_ShCutGroup": {
+    "nsis.DESC_ShCutGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Install shortcuts.",
       "component": "installer.nsi",
       "nsisName": "DESC_ShCutGroup",
@@ -426,7 +426,7 @@
         "uk-UA": "Встановити ярлики."
       }
     },
-    "nsis.DESC_Desktop_ShortCut": {
+    "nsis.DESC_Desktop_ShortCut": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Desktop shortcut.",
       "component": "installer.nsi",
       "nsisName": "DESC_Desktop_ShortCut",
@@ -436,7 +436,7 @@
         "uk-UA": "Ярлик на Стільниці (Робочому столі)."
       }
     },
-    "nsis.DESC_Start_Menu_ShortCuts": {
+    "nsis.DESC_Start_Menu_ShortCuts": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Start menu shortcuts.",
       "component": "installer.nsi",
       "nsisName": "DESC_Start_Menu_ShortCuts",
@@ -446,7 +446,7 @@
         "uk-UA": "Ярлики в меню «Пуск»."
       }
     },
-    "nsis.DESC_PluginsGroup": {
+    "nsis.DESC_PluginsGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Optional plugins that extend FBE.",
       "component": "installer.nsi",
       "nsisName": "DESC_PluginsGroup",
@@ -456,7 +456,7 @@
         "uk-UA": "Додаткові плагіни для FBE."
       }
     },
-    "nsis.DESC_ImportPluginsGroup": {
+    "nsis.DESC_ImportPluginsGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Plugins for importing external book formats.",
       "component": "installer.nsi",
       "nsisName": "DESC_ImportPluginsGroup",
@@ -466,7 +466,7 @@
         "uk-UA": "Імпорт книг із зовнішніх форматів."
       }
     },
-    "nsis.DESC_ExportPluginsGroup": {
+    "nsis.DESC_ExportPluginsGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Plugins for exporting books and documents.",
       "component": "installer.nsi",
       "nsisName": "DESC_ExportPluginsGroup",
@@ -476,7 +476,7 @@
         "uk-UA": "Експорт у зовнішні книжкові та документні формати."
       }
     },
-    "nsis.DESC_Plugin_ImportEPUB": {
+    "nsis.DESC_Plugin_ImportEPUB": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Imports EPUB books into FBE.",
       "component": "installer.nsi",
       "nsisName": "DESC_Plugin_ImportEPUB",
@@ -486,7 +486,7 @@
         "uk-UA": "Імпортує EPUB-книги у FBE."
       }
     },
-    "nsis.DESC_Plugin_ImportEPUB_SVG": {
+    "nsis.DESC_Plugin_ImportEPUB_SVG": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Converts SVG EPUB covers to PNG/JPEG.",
       "component": "installer.nsi",
       "nsisName": "DESC_Plugin_ImportEPUB_SVG",
@@ -496,7 +496,7 @@
         "uk-UA": "Перетворює SVG-обкладинки EPUB у PNG/JPEG."
       }
     },
-    "nsis.DESC_Plugin_ExportHTML": {
+    "nsis.DESC_Plugin_ExportHTML": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Exports the current book to HTML.",
       "component": "installer.nsi",
       "nsisName": "DESC_Plugin_ExportHTML",
@@ -506,7 +506,7 @@
         "uk-UA": "Експортує поточну книгу в HTML."
       }
     },
-    "nsis.DESC_Plugin_ExportDOCX": {
+    "nsis.DESC_Plugin_ExportDOCX": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Exports the current book to DOCX.",
       "component": "installer.nsi",
       "nsisName": "DESC_Plugin_ExportDOCX",
@@ -516,7 +516,7 @@
         "uk-UA": "Експортує поточну книгу в DOCX."
       }
     },
-    "nsis.DESC_Plugin_ExportEPUB": {
+    "nsis.DESC_Plugin_ExportEPUB": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Exports the current book to EPUB.",
       "component": "installer.nsi",
       "nsisName": "DESC_Plugin_ExportEPUB",
@@ -526,7 +526,7 @@
         "uk-UA": "Експортує поточну книгу в EPUB."
       }
     },
-    "nsis.DESC_Plugin_BatchConverters": {
+    "nsis.DESC_Plugin_BatchConverters": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Installs DOCX/EPUB batch-conversion utilities.",
       "component": "installer.nsi",
       "nsisName": "DESC_Plugin_BatchConverters",
@@ -536,7 +536,7 @@
         "uk-UA": "Утиліти пакетної конвертації DOCX/EPUB."
       }
     },
-    "nsis.DESC_Scripts": {
+    "nsis.DESC_Scripts": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Useful community scripts.",
       "component": "installer.nsi",
       "nsisName": "DESC_Scripts",
@@ -546,7 +546,7 @@
         "uk-UA": "Збірка корисних скриптів спільноти."
       }
     },
-    "nsis.DESC_Dictionaries": {
+    "nsis.DESC_Dictionaries": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Dictionaries for built-in spell-checker.",
       "component": "installer.nsi",
       "nsisName": "DESC_Dictionaries",
@@ -556,7 +556,7 @@
         "uk-UA": "Словники для перевірки орфографії."
       }
     },
-    "nsis.DESC_LanguagePacksGroup": {
+    "nsis.DESC_LanguagePacksGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Interface language resources. English is required; Russian and Ukrainian are selected.",
       "component": "installer.nsi",
       "nsisName": "DESC_LanguagePacksGroup",
@@ -566,7 +566,7 @@
         "uk-UA": "Ресурси мов інтерфейсу. Англійська обов'язкова; російська та українська вибрані."
       }
     },
-    "nsis.DESC_LanguagePack": {
+    "nsis.DESC_LanguagePack": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Installs interface translations and the localized Validate command. Dictionaries are separate.",
       "component": "installer.nsi",
       "nsisName": "DESC_LanguagePack",
@@ -576,7 +576,7 @@
         "uk-UA": "Переклади інтерфейсу й локалізована команда Validate. Словники вибираються окремо."
       }
     },
-    "nsis.ErrCheckMSXMLVersion": {
+    "nsis.ErrCheckMSXMLVersion": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "This application requires Microsoft XML Parser version 4.0 to run.",
       "component": "installer.nsi",
       "nsisName": "ErrCheckMSXMLVersion",
@@ -586,7 +586,7 @@
         "uk-UA": "Для встановлення потрібен Microsoft XML Parser версії 4.0."
       }
     },
-    "nsis.ErrCheckIEVersion": {
+    "nsis.ErrCheckIEVersion": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "This application requires Microsoft Internet Expolorer version 5.5 or newer to run.",
       "component": "installer.nsi",
       "nsisName": "ErrCheckIEVersion",
@@ -596,7 +596,7 @@
         "uk-UA": "Для встановлення потрібен Microsoft Internet Expolorer версії 5.5 або новіший."
       }
     },
-    "nsis.ErrCheckFBERunning": {
+    "nsis.ErrCheckFBERunning": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Please exit FictionBook Editor before continue.",
       "component": "installer.nsi",
       "nsisName": "ErrCheckFBERunning",
@@ -606,7 +606,7 @@
         "uk-UA": "Перед початком встановлення закрийте FictionBook Editor."
       }
     },
-    "nsis.ErrCheckFBVRunning": {
+    "nsis.ErrCheckFBVRunning": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Please exit FictionBook Validator before continue.",
       "component": "installer.nsi",
       "nsisName": "ErrCheckFBVRunning",
@@ -616,7 +616,7 @@
         "uk-UA": "Перед початком встановлення закрийте FictionBook Validator."
       }
     },
-    "nsis.ErrNTCurrentVersion": {
+    "nsis.ErrNTCurrentVersion": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "FictionBook Tools run only on Windows NT and later OS'es.",
       "component": "installer.nsi",
       "nsisName": "ErrNTCurrentVersion",
@@ -626,7 +626,7 @@
         "uk-UA": "FictionBook Tools працює лише у Windows NT, XP, Vista, 7."
       }
     },
-    "nsis.ErrShellIntergation": {
+    "nsis.ErrShellIntergation": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "FB shell intergation dll was in use and could not be overwritten.$\\r$\\n\\\n\tPlease logout and logon again, and restart this installation.",
       "component": "installer.nsi",
       "nsisName": "ErrShellIntergation",
@@ -636,7 +636,7 @@
         "uk-UA": "DLL-бібліотека інтеграції оболонки FB використовується і її неможливо перезаписати.$\\r$\\n\\\n\tБудь ласка, завершіть сеанс, після чого перезапустіть встановлення."
       }
     },
-    "nsis.WarnModernPropertyHandlerInstall": {
+    "nsis.WarnModernPropertyHandlerInstall": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Could not enable modern .fb2 properties in Windows Explorer automatically. The main FBE installation will continue, and the shell integration can be enabled later manually.",
       "component": "installer.nsi",
       "nsisName": "WarnModernPropertyHandlerInstall",
@@ -646,7 +646,7 @@
         "uk-UA": "Не вдалося автоматично ввімкнути сучасні властивості .fb2 у Провіднику Windows. Основне встановлення FBE буде продовжено, а shell-інтеграцію можна буде ввімкнути пізніше вручну."
       }
     },
-    "nsis.UacRetryInstaller": {
+    "nsis.UacRetryInstaller": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Administrator privileges are required to complete system integration. Retry elevation?",
       "component": "installer.nsi",
       "nsisName": "UacRetryInstaller",
@@ -656,7 +656,7 @@
         "uk-UA": "Для встановлення для всіх користувачів або системної інтеграції потрібні права адміністратора. Повторити запит на підвищення прав?"
       }
     },
-    "nsis.UacAbortInstaller": {
+    "nsis.UacAbortInstaller": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "System integration requires administrator privileges. Setup will be aborted.",
       "component": "installer.nsi",
       "nsisName": "UacAbortInstaller",
@@ -666,7 +666,7 @@
         "uk-UA": "Встановлення для всіх користувачів або системна інтеграція потребує прав адміністратора. Встановлення буде перервано."
       }
     },
-    "nsis.UacLogonServiceInstaller": {
+    "nsis.UacLogonServiceInstaller": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Could not request elevation because the logon service is unavailable.",
       "component": "installer.nsi",
       "nsisName": "UacLogonServiceInstaller",
@@ -676,7 +676,7 @@
         "uk-UA": "Не вдалося запросити підвищення прав: служба входу в систему недоступна."
       }
     },
-    "nsis.UacRetryUninstaller": {
+    "nsis.UacRetryUninstaller": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Administrator privileges are required to remove system integration correctly. Retry elevation?",
       "component": "installer.nsi",
       "nsisName": "UacRetryUninstaller",
@@ -686,7 +686,7 @@
         "uk-UA": "Для коректного видалення системної інтеграції потрібні права адміністратора. Повторити запит на підвищення прав?"
       }
     },
-    "nsis.UacAbortUninstaller": {
+    "nsis.UacAbortUninstaller": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Removing system integration requires administrator privileges. Uninstall will be aborted.",
       "component": "installer.nsi",
       "nsisName": "UacAbortUninstaller",
@@ -696,7 +696,7 @@
         "uk-UA": "Видалення системної інтеграції потребує прав адміністратора. Деінсталяцію буде перервано."
       }
     },
-    "nsis.UacLogonServiceUninstaller": {
+    "nsis.UacLogonServiceUninstaller": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Could not request elevation for uninstall because the logon service is unavailable.",
       "component": "installer.nsi",
       "nsisName": "UacLogonServiceUninstaller",
@@ -706,7 +706,7 @@
         "uk-UA": "Не вдалося запросити підвищення прав для деінсталяції: служба входу в систему недоступна."
       }
     },
-    "nsis.UacUnknownError": {
+    "nsis.UacUnknownError": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Could not elevate privileges. Error code:",
       "component": "installer.nsi",
       "nsisName": "UacUnknownError",
@@ -716,7 +716,7 @@
         "uk-UA": "Не вдалося підвищити права. Код помилки:"
       }
     },
-    "nsis.FinishPageTitle": {
+    "nsis.FinishPageTitle": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Installation complete",
       "component": "installer.nsi",
       "nsisName": "FinishPageTitle",
@@ -726,7 +726,7 @@
         "uk-UA": "Встановлення завершено"
       }
     },
-    "nsis.FinishPageText": {
+    "nsis.FinishPageText": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "FictionBook Editor Next has been installed successfully.$\\r$\\n$\\r$\\nClick $\\\"Finish$\\\" to close Setup.",
       "component": "installer.nsi",
       "nsisName": "FinishPageText",
@@ -736,7 +736,7 @@
         "uk-UA": "FictionBook Editor Next успішно встановлено.$\\r$\\n$\\r$\\nНатисніть кнопку $\\\"Готово$\\\", щоб вийти з програми встановлення."
       }
     },
-    "nsis.FinishPageRunText": {
+    "nsis.FinishPageRunText": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Run FictionBook Editor Next",
       "component": "installer.nsi",
       "nsisName": "FinishPageRunText",
@@ -746,7 +746,7 @@
         "uk-UA": "Запустити FictionBook Editor Next"
       }
     },
-    "nsis.UninstAskSettings": {
+    "nsis.UninstAskSettings": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Would you like to delete all application settings?",
       "component": "installer.nsi",
       "nsisName": "UninstAskSettings",
@@ -756,7 +756,7 @@
         "uk-UA": "Бажаєте видалити файли налаштувань програми?"
       }
     },
-    "nsis.DeploymentModeTitle": {
+    "nsis.DeploymentModeTitle": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Deployment type",
       "component": "installer.nsi",
       "nsisName": "DeploymentModeTitle",
@@ -766,7 +766,7 @@
         "uk-UA": "Тип розгортання"
       }
     },
-    "nsis.DeploymentModeInstalled": {
+    "nsis.DeploymentModeInstalled": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Install FictionBook Editor Next",
       "component": "installer.nsi",
       "nsisName": "DeploymentModeInstalled",
@@ -776,7 +776,7 @@
         "uk-UA": "Встановити FictionBook Editor Next"
       }
     },
-    "nsis.DeploymentModePortable": {
+    "nsis.DeploymentModePortable": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Create a portable copy",
       "component": "installer.nsi",
       "nsisName": "DeploymentModePortable",
@@ -786,7 +786,7 @@
         "uk-UA": "Створити портативну копію"
       }
     },
-    "nsis.InstallScopeTitle": {
+    "nsis.InstallScopeTitle": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Installation scope",
       "component": "installer.nsi",
       "nsisName": "InstallScopeTitle",
@@ -796,7 +796,7 @@
         "uk-UA": "Область встановлення"
       }
     },
-    "nsis.InstallScopeCurrent": {
+    "nsis.InstallScopeCurrent": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Only for me (recommended) — no administrator rights required",
       "component": "installer.nsi",
       "nsisName": "InstallScopeCurrent",
@@ -806,7 +806,7 @@
         "uk-UA": "Лише для мене (рекомендовано) — без прав адміністратора"
       }
     },
-    "nsis.InstallScopeAllUsers": {
+    "nsis.InstallScopeAllUsers": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "For all users — administrator rights required",
       "component": "installer.nsi",
       "nsisName": "InstallScopeAllUsers",
@@ -816,7 +816,7 @@
         "uk-UA": "Для всіх користувачів — потрібні права адміністратора"
       }
     },
-    "nsis.InstallScopeConflict": {
+    "nsis.InstallScopeConflict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "To change the installation scope, uninstall the existing FictionBook Editor Next copy first, then run this setup again. Your user settings will be preserved.",
       "component": "installer.nsi",
       "nsisName": "InstallScopeConflict",
@@ -826,7 +826,7 @@
         "uk-UA": "Щоб змінити область встановлення, спочатку видаліть наявну копію FictionBook Editor Next, а потім знову запустіть цей інсталятор. Користувацькі налаштування буде збережено."
       }
     },
-    "nsis.UacIpcInitializationFailed": {
+    "nsis.UacIpcInitializationFailed": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Secure communication with the elevated setup could not be initialized. Setup will stop. Error code:",
       "component": "installer.nsi",
       "nsisName": "UacIpcInitializationFailed",
@@ -836,7 +836,7 @@
         "uk-UA": "Не вдалося встановити захищений зв'язок із підвищеним екземпляром інсталятора. Встановлення буде зупинено. Код помилки:"
       }
     },
-    "nsis.UnsafeShellPayloadLocation": {
+    "nsis.UnsafeShellPayloadLocation": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "The system integration directory cannot be secured. Setup will stop without running administrative helpers.",
       "component": "installer.nsi",
       "nsisName": "UnsafeShellPayloadLocation",
@@ -846,7 +846,7 @@
         "uk-UA": "Не вдалося захистити каталог системної інтеграції. Встановлення буде зупинено без запуску адміністративних компонентів."
       }
     },
-    "nsis.UacDifferentUserInstaller": {
+    "nsis.UacDifferentUserInstaller": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "The administrator account is different from the account installing FBE for the current user. Sign in with the original account and retry.",
       "component": "installer.nsi",
       "nsisName": "UacDifferentUserInstaller",
@@ -856,7 +856,7 @@
         "uk-UA": "Обліковий запис адміністратора відрізняється від облікового запису, для якого встановлюється FBE. Увійдіть під початковим обліковим записом і повторіть встановлення."
       }
     },
-    "nsis.UacDifferentUserUninstaller": {
+    "nsis.UacDifferentUserUninstaller": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "The administrator account is different from the account that owns this per-user installation. Sign in with the original account and retry.",
       "component": "installer.nsi",
       "nsisName": "UacDifferentUserUninstaller",
@@ -866,7 +866,7 @@
         "uk-UA": "Обліковий запис адміністратора відрізняється від власника встановлення для поточного користувача. Увійдіть під початковим обліковим записом і повторіть видалення."
       }
     },
-    "nsis.UacStateRestoreFailed": {
+    "nsis.UacStateRestoreFailed": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Could not restore the installation choices after elevation. Setup will stop before changing files.",
       "component": "installer.nsi",
       "nsisName": "UacStateRestoreFailed",
@@ -876,7 +876,7 @@
         "uk-UA": "Не вдалося відновити вибрані параметри після підвищення прав. Встановлення зупинено до зміни файлів."
       }
     },
-    "nsis.UninstUserDataTitle": {
+    "nsis.UninstUserDataTitle": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "User data",
       "component": "installer.nsi",
       "nsisName": "UninstUserDataTitle",
@@ -886,7 +886,7 @@
         "uk-UA": "Дані користувача"
       }
     },
-    "nsis.UninstUserDataCheckbox": {
+    "nsis.UninstUserDataCheckbox": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Delete settings and user data for the current user",
       "component": "installer.nsi",
       "nsisName": "UninstUserDataCheckbox",
@@ -896,7 +896,7 @@
         "uk-UA": "Видалити налаштування та дані поточного користувача"
       }
     },
-    "nsis.ShellUpdatePending": {
+    "nsis.ShellUpdatePending": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Shell components are in use. Close Explorer or restart Windows, then run this installer again. The previous registration has been retained.",
       "component": "installer.nsi",
       "nsisName": "ShellUpdatePending",
@@ -906,7 +906,7 @@
         "uk-UA": "Компоненти Провідника зайняті. Закрийте Провідник або перезавантажте Windows, потім повторно запустіть інсталятор. Попередню реєстрацію збережено."
       }
     },
-    "nsis.ShellCleanupRetry": {
+    "nsis.ShellCleanupRetry": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "Some system components are still in use. Close applications or restart Windows, then run uninstall again. Ownership information has been retained.",
       "component": "installer.nsi",
       "nsisName": "ShellCleanupRetry",
@@ -916,7 +916,7 @@
         "uk-UA": "Деякі системні компоненти зайняті. Закрийте програми або перезавантажте Windows, потім повторіть видалення. Відомості про власника збережено."
       }
     },
-    "nsis.ShellMaintenanceRetry": {
+    "nsis.ShellMaintenanceRetry": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "System integration needs another attempt. Close Explorer or restart Windows, then run this installer again.",
       "component": "installer.nsi",
       "nsisName": "ShellMaintenanceRetry",
@@ -926,7 +926,7 @@
         "uk-UA": "Для завершення системної інтеграції потрібен повторний запуск. Закрийте Провідник або перезавантажте Windows, потім знову запустіть інсталятор."
       }
     },
-    "nsis.ShellMaintenanceFailed": {
+    "nsis.ShellMaintenanceFailed": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "System integration could not be completed. Recovery information has been retained. See the installation log before retrying.",
       "component": "installer.nsi",
       "nsisName": "ShellMaintenanceFailed",
@@ -936,7 +936,7 @@
         "uk-UA": "Не вдалося завершити зміну системної інтеграції. Дані для відновлення збережено. Перед повторним запуском перевірте журнал встановлення."
       }
     },
-    "nsis.ShellForeignRetained": {
+    "nsis.ShellForeignRetained": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "System integration belongs to another installation and has been retained.",
       "component": "installer.nsi",
       "nsisName": "ShellForeignRetained",
@@ -946,7 +946,7 @@
         "uk-UA": "Системна інтеграція належить іншому встановленню та збережена."
       }
     },
-    "nsis.ShellMaintenancePrepareFailed": {
+    "nsis.ShellMaintenancePrepareFailed": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "System integration tools could not be prepared. Existing integration state was retained. Close programs using the temporary files and retry. See the installation log.",
       "component": "installer.nsi",
       "nsisName": "ShellMaintenancePrepareFailed",
@@ -956,7 +956,7 @@
         "uk-UA": "Не вдалося підготувати засоби обслуговування. Стан системної інтеграції збережено. Закрийте програми, що використовують тимчасові файли, і повторіть запуск. Подробиці — у журналі встановлення."
       }
     },
-    "nsis.InstallRequiresX64": {
+    "nsis.InstallRequiresX64": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "This installer requires 64-bit Windows.",
       "component": "installer.nsi",
       "nsisName": "InstallRequiresX64",
@@ -966,7 +966,7 @@
         "uk-UA": "Для цього інсталятора потрібна 64-розрядна Windows."
       }
     },
-    "nsis.InstallArchitectureConflict": {
+    "nsis.InstallArchitectureConflict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
       "source": "To change the application architecture, back up your settings and uninstall the existing copy before running this setup.",
       "component": "installer.nsi",
       "nsisName": "InstallArchitectureConflict",

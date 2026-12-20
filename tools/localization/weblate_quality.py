@@ -16,6 +16,14 @@ POSITIONAL = re.compile(r"%[1-9]\d*(?:![A-Za-z0-9.]+!)?(?![\w$])")
 NSIS = re.compile(r"""\$\$|\$\\[rnt"'\\]|(?:\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$\([A-Za-z_][A-Za-z0-9_.-]*\)|\$[A-Za-z_0-9][A-Za-z_0-9]*)""")
 TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9:_-]*(?:\s+[^<>]*?)?\s*/?>")
 ENCODED_TAG = re.compile(r"&(?:lt|#0*60|#x0*3c);|<!--|<\?", re.IGNORECASE)
+ENCODED_AMPERSAND = re.compile(r"&(?:amp|#0*38|#x0*26);", re.IGNORECASE)
+ENCODED_TEXT = re.compile(r"&(?:amp|lt|gt|quot|apos|#0*(?:38|60|62|34|39)|#x0*(?:26|3c|3e|22|27));", re.IGNORECASE)
+ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]+|#[0-9]+|#x[0-9a-f]+);", re.IGNORECASE)
+PRESET_PREFIX = re.compile(
+    r"^(?:Search template|Шаблон поиска|Поиск|Шаблон пошуку|Пошук|Suchvorlage|"
+    r"Modèle de recherche|Plantilla de búsqueda|Modello di ricerca|Szablon wyszukiwania|"
+    r"Modelo de pesquisa|Zoeksjabloon|Vyhledávací šablona|Шаблон за търсене)\s*:", re.IGNORECASE
+)
 MOJIBAKE = re.compile(r"(?:[ÐÑ][\u0080-\u00bf]){2,}|(?:[РС][\u0400-\u045f\u00a0-\u00bf]){4,}|Ã[\u0080-\u00bf]|â[€\u0080-\u00bf]")
 
 PROTECTED_NAMES = re.compile(
@@ -36,7 +44,7 @@ def mnemonic_error(policy, value, previous=None):
     if previous is not None:
         # Сохраняем число назначенных клавиш, включая локализованные исключения.
         required = len(mnemonic_chars(previous.partition("\t")[0]))
-    return None in actual or len(actual) != required
+    return bool(ENCODED_AMPERSAND.search(value)) or None in actual or len(actual) != required
 
 
 def format_signature(value):
@@ -61,9 +69,20 @@ def mnemonic_chars(value):
     return chars
 
 
-def checks(spec, key, detail, source):
+def preset_placeholder(source, value):
+    return bool(PRESET_PREFIX.search(value.strip())) or value.strip() == source.strip()
+
+
+def plain_ampersands(value):
+    return ENTITY.sub("", value).replace("&&", "").count("&")
+
+
+def checks(spec, key, detail, source, resource_mnemonics=False):
     kind = detail.get("kind")
-    if kind in {"POPUP", "MENUITEM"} or kind in {"CAPTION", "TEXT", "CONTROL"}:
+    mnemonic_kinds = {"POPUP", "MENUITEM", "CAPTION", "TEXT", "CONTROL"}
+    if resource_mnemonics:
+        mnemonic_kinds.update({"PUSHBUTTON", "DEFPUSHBUTTON", "LTEXT", "GROUPBOX"})
+    if kind in mnemonic_kinds:
         mnemonic = len(mnemonic_chars(source))
     else:
         mnemonic = 0
@@ -102,7 +121,7 @@ def validate_translation(detail, source, value, previous=None, previous_source=N
     missing_names = protected_names(reference) - protected_names(value)
     if missing_names:
         errors.append("изменено защищённое название: " + ", ".join(sorted(missing_names)))
-    if any(unicodedata.category(char) == "Cc" and char not in "\r\n\t" for char in value):
+    if any(unicodedata.category(char) in {"Cc", "Cs"} and char not in "\r\n\t" for char in value):
         errors.append("недопустимый управляющий символ")
     if "\ufffd" in value or MOJIBAKE.search(value):
         errors.append("признаки повреждённой кодировки")
@@ -133,6 +152,20 @@ def validate_translation(detail, source, value, previous=None, previous_source=N
         errors.append("изменены технические теги или атрибуты")
     if ENCODED_TAG.search(value) and not ENCODED_TAG.search(source):
         errors.append("добавлена закодированная разметка")
+    if Counter(ENCODED_AMPERSAND.findall(value)) - Counter(ENCODED_AMPERSAND.findall(source)):
+        errors.append("добавлен HTML-экранированный амперсанд")
+    elif Counter(ENCODED_TEXT.findall(value)) - Counter(ENCODED_TEXT.findall(source)):
+        errors.append("добавлен HTML-экранированный специальный символ")
+    amp_reference = previous if previous is not None and (previous_source is None or previous_source == source) else source
+    if amp_reference.count("&&") != value.count("&&"):
+        errors.append("изменено количество двойных амперсандов")
+    if not (policy["mnemonicsInSource"] or policy.get("mnemonicGroup")) and (
+            plain_ampersands(amp_reference) > plain_ampersands(value)):
+        errors.append("утрачен одиночный амперсанд")
+    if Counter(ENTITY.findall(source)) - Counter(ENTITY.findall(value)):
+        errors.append("утрачена техническая сущность XML")
+    if detail.get("presetContext") and preset_placeholder(source, value):
+        errors.append("заглушка перевода встроенного шаблона поиска")
     if mnemonic_error(policy, value, previous or None):
         errors.append("утрачена, добавлена или повреждена мнемоника")
     if detail.get("kind") == "MENUITEM":

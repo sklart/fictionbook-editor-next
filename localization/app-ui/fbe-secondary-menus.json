@@ -23,7 +23,7 @@
   ],
   "resourceType": "MENU",
   "strings": {
-    "fbe.menu.idr_document_tree.view": {
+    "fbe.menu.idr_document_tree.view": {"sourcePath":"src/fbe/TreeView.cpp",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "MENUITEM",
       "targetId": "ID_DT_VIEW",
@@ -42,7 +42,7 @@
         "bg-BG": "&Отиди на елемент"
       }
     },
-    "fbe.menu.idr_document_tree.view_source": {
+    "fbe.menu.idr_document_tree.view_source": {"sourcePath":"src/fbe/TreeView.cpp",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "MENUITEM",
       "targetId": "ID_DT_VIEWSOURCE",
@@ -61,7 +61,7 @@
         "bg-BG": "Отиди на &кода"
       }
     },
-    "fbe.menu.idr_document_tree.move_right": {
+    "fbe.menu.idr_document_tree.move_right": {"sourcePath":"src/fbe/TreeView.cpp",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "MENUITEM",
       "targetId": "ID_DT_RIGHT_ONE",
@@ -80,7 +80,7 @@
         "bg-BG": "Премести надясно"
       }
     },
-    "fbe.tooltip.document_tree.move_right": {
+    "fbe.tooltip.document_tree.move_right": {"sourcePath":"src/fbe/DocumentTree.h",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "TOOLTIP",
       "targetId": "ID_DT_RIGHT_ONE",
@@ -99,7 +99,7 @@
         "bg-BG": "Премести възела с едно ниво надясно"
       }
     },
-    "fbe.tooltip.document_tree.make_child": {
+    "fbe.tooltip.document_tree.make_child": {"sourcePath":"src/fbe/DocumentTree.h",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "TOOLTIP",
       "targetId": "ID_DT_RIGHT_SMART",
@@ -118,7 +118,7 @@
         "bg-BG": "Премести възела надясно в интелигентен режим"
       }
     },
-    "fbe.tooltip.document_tree.move_left": {
+    "fbe.tooltip.document_tree.move_left": {"sourcePath":"src/fbe/DocumentTree.h",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "TOOLTIP",
       "targetId": "ID_DT_LEFT",
@@ -137,7 +137,7 @@
         "bg-BG": "Премести възела с едно ниво наляво"
       }
     },
-    "fbe.tooltip.document_tree.delete": {
+    "fbe.tooltip.document_tree.delete": {"sourcePath":"src/fbe/DocumentTree.h",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "TOOLTIP",
       "targetId": "ID_DT_DELETE",
@@ -156,7 +156,7 @@
         "bg-BG": "Изтрий избрания възел"
       }
     },
-    "fbe.tooltip.document_tree.merge": {
+    "fbe.tooltip.document_tree.merge": {"sourcePath":"src/fbe/DocumentTree.h",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "TOOLTIP",
       "targetId": "ID_DT_MERGE",
@@ -175,7 +175,7 @@
         "bg-BG": "Обедини контейнерите"
       }
     },
-    "fbe.menu.idr_document_tree.make_child": {
+    "fbe.menu.idr_document_tree.make_child": {"sourcePath":"src/fbe/TreeView.cpp",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "MENUITEM",
       "targetId": "ID_DT_RIGHT_SMART",
@@ -194,7 +194,7 @@
         "bg-BG": "Направи дъщерен елемент"
       }
     },
-    "fbe.menu.idr_document_tree.move_left": {
+    "fbe.menu.idr_document_tree.move_left": {"sourcePath":"src/fbe/TreeView.cpp",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "MENUITEM",
       "targetId": "ID_DT_LEFT",
@@ -213,7 +213,7 @@
         "bg-BG": "Премести наляво"
       }
     },
-    "fbe.menu.idr_document_tree.delete": {
+    "fbe.menu.idr_document_tree.delete": {"sourcePath":"src/fbe/TreeView.cpp",
       "resource": "IDR_DOCUMENT_TREE",
       "kind": "MENUITEM",
       "targetId": "ID_DT_DELETE",
@@ -232,7 +232,7 @@
         "bg-BG": "Изтрий"
       }
     },
-    "fbe.menu.idr_toolbar_menu.customize": {
+    "fbe.menu.idr_toolbar_menu.customize": {"sourcePath":"src/fbe/mainfrm.h",
       "resource": "IDR_TOOLBAR_MENU",
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_CUSTOMIZE",
