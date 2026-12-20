@@ -38,6 +38,6 @@ and, for the matching i386 profile runtime, in
 | Development component | License and source |
 | --- | --- |
 | LLVM, Clang and compiler-rt | [Apache-2.0 with LLVM exceptions](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.7/LICENSE.TXT) |
-| Cppcheck | [GNU GPL v3](https://github.com/cppcheck-opensource/cppcheck/blob/2.22.0/COPYING) |
+| Cppcheck | [GNU GPL v3](https://github.com/cppcheck-opensource/cppcheck/blob/2.23.0/COPYING) |
 | OSV-Scanner | [Apache-2.0](https://github.com/google/osv-scanner/blob/v2.8.0/LICENSE) |
 | Tracy | [BSD-3-Clause](https://github.com/wolfpld/tracy/blob/v0.15.1/LICENSE) |
