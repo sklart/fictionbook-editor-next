@@ -110,8 +110,14 @@ public:
         const int height = m_scale.Apply(client.bottom) + frameHeight;
         const int x = work.left + (workWidth - width) / 2;
         const int y = work.top + (workHeight - height) / 2;
-        if (!::SetWindowPos(dialog, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE))
+        RECT actual{};
+        if (!::SetWindowPos(dialog, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE) ||
+            !::GetWindowRect(dialog, &actual) || actual.right - actual.left != width || actual.bottom - actual.top != height)
         {
+            // Some dialogs impose a minimum/maximum track size even on a
+            // programmatic move. Do not shrink their controls in isolation.
+            ::SetWindowPos(dialog, nullptr, outer.left, outer.top, outer.right - outer.left,
+                outer.bottom - outer.top, SWP_NOZORDER | SWP_NOACTIVATE);
             ClearPreparedFonts();
             m_scale = {};
             return false;

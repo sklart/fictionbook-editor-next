@@ -1,8 +1,51 @@
 #include "common/win32/DialogWorkAreaFit.h"
 #include <cstdio>
+#include <commctrl.h>
 
 namespace
 {
+struct FixedSize { int width, height; bool enabled = true; };
+LRESULT CALLBACK FixedSizeProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
+    UINT_PTR, DWORD_PTR data)
+{
+    const auto& fixed = *reinterpret_cast<FixedSize*>(data);
+    if (message == WM_GETMINMAXINFO && fixed.enabled)
+    {
+        auto& limits = *reinterpret_cast<MINMAXINFO*>(lParam);
+        limits.ptMinTrackSize = {fixed.width, fixed.height};
+        limits.ptMaxTrackSize = limits.ptMinTrackSize;
+        return 0;
+    }
+    return ::DefSubclassProc(window, message, wParam, lParam);
+}
+
+bool ProbeFixedMinimum()
+{
+    HWND dialog = ::CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPEDWINDOW,
+        15, 15, 1000, 700, nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+    if (!dialog) return false;
+    RECT outer{}, client{};
+    ::GetWindowRect(dialog, &outer);
+    ::GetClientRect(dialog, &client);
+    FixedSize fixed{static_cast<int>(outer.right - outer.left), static_cast<int>(outer.bottom - outer.top)};
+    const RECT work{0, 0, 700, 500};
+    FbeWin32::DialogWorkAreaFit fit;
+    bool result = ::SetWindowSubclass(dialog, FixedSizeProc, 1, reinterpret_cast<DWORD_PTR>(&fixed)) != FALSE;
+    if (result)
+    {
+        result = !fit.Fit(dialog, outer, client, work) && fit.ScaleMetric(100) == 100;
+        fixed.enabled = false;
+        result = fit.Fit(dialog, outer, client, work) && result;
+        RECT bounds{};
+        ::GetWindowRect(dialog, &bounds);
+        result = result && bounds.right - bounds.left <= work.right && bounds.bottom - bounds.top <= work.bottom;
+        ::RemoveWindowSubclass(dialog, FixedSizeProc, 1);
+    }
+    ::DestroyWindow(dialog);
+    std::printf("fixed track size released before fit=%s\n", result ? "PASS" : "FAIL");
+    return result;
+}
+
 bool Probe(UINT dpi, int baseWidth, int baseHeight)
 {
     const int width = ::MulDiv(baseWidth, dpi, 96);
@@ -68,6 +111,7 @@ int main()
     const auto unchanged = FbeWin32::CalculateDialogFit(1725, 750, 1900, 1020);
     bool valid = fitWide.Apply(2760) == 1900 && fitWide.Apply(1200) <= 1020 &&
         fitTall.Apply(1340) == 1020 && fitTall.Apply(2100) <= 1900 && unchanged.Apply(750) == 750;
+    valid = ProbeFixedMinimum() && valid;
     for (UINT dpi : {96U, 168U, 240U, 384U})
     {
         valid = Probe(dpi, 690, 300) && valid; // About
