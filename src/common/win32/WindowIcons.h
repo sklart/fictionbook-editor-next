@@ -125,7 +125,9 @@ private:
         UINT_PTR subclass, DWORD_PTR data)
     {
         auto& self = *reinterpret_cast<WindowIcons*>(data);
-        if(message == WM_DPICHANGED) self.Update(LOWORD(wParam));
+        // WM_DPICHANGED is hidden by the Windows 7 SDK target macro, but can be delivered by modern Windows.
+        constexpr UINT dpiChangedMessage = 0x02E0;
+        if(message == dpiChangedMessage) self.Update(LOWORD(wParam));
         if(message == WM_NCDESTROY) {
             self.m_window = nullptr;
             ::RemovePropW(window, Property());
