@@ -189,11 +189,17 @@ int wmain(int argc, wchar_t** argv) {
     Check(activeCommit != INVALID_HANDLE_VALUE && !store.RecoverInterruptedArchiveCommit() &&
         ::GetFileAttributesW(backupSnapshot) != INVALID_FILE_ATTRIBUTES &&
         ::GetFileAttributesW(backupIdentity) != INVALID_FILE_ATTRIBUTES, "active commit is not rolled back by a second opener");
+    store.DeleteFiles();
+    Check(::GetFileAttributesW(backupSnapshot) != INVALID_FILE_ATTRIBUTES &&
+        ::GetFileAttributesW(backupIdentity) != INVALID_FILE_ATTRIBUTES, "active commit is not deleted by a second opener");
     if (activeCommit != INVALID_HANDLE_VALUE) ::CloseHandle(activeCommit); // stale lock pathname must be reusable
     HANDLE lockedNew = ::CreateFileW(store.SnapshotPath(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     Check(lockedNew != INVALID_HANDLE_VALUE && !store.RecoverInterruptedArchiveCommit() &&
         ::GetFileAttributesW(backupSnapshot) != INVALID_FILE_ATTRIBUTES &&
         ::GetFileAttributesW(backupIdentity) != INVALID_FILE_ATTRIBUTES, "locked rollback retains backup pair");
+    store.DeleteFiles();
+    Check(::GetFileAttributesW(backupSnapshot) != INVALID_FILE_ATTRIBUTES &&
+        ::GetFileAttributesW(backupIdentity) != INVALID_FILE_ATTRIBUTES, "failed rollback protects backup on cleanup");
     if (lockedNew != INVALID_HANDLE_VALUE) ::CloseHandle(lockedNew);
     Check(store.RecoverInterruptedArchiveCommit() && previousPair(), "retry interrupted replacement restores old verified pair");
 

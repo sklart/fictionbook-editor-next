@@ -230,8 +230,12 @@ void RecoveryService::DeleteIfWritten()
 bool RecoveryService::GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const
 {
 	if (hasCommandLineArguments) return false;
-	if (!m_store.RecoverInterruptedArchiveCommit())
+	if (!m_store.RecoverInterruptedArchiveCommit()) {
+		// A second instance may still be publishing, or rollback may need
+		// another attempt. Preserve both files and do not offer a racing pair.
 		StartupTrace::Warning(L"recovery", L"R132", L"interrupted archive recovery commit retained for retry");
+		return false;
+	}
 	if (!m_store.HasSnapshot()) return false;
 	candidate.snapshotPath = m_store.SnapshotPath();
 	candidate.archiveBacked = m_store.ReadArchiveLocation(candidate.archiveLocation);

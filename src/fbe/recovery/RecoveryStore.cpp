@@ -127,7 +127,8 @@ bool RecoveryStore::HasSnapshot() const
 void RecoveryStore::DeleteFiles() const
 {
     const RecoveryCommitLock lock(SnapshotPath());
-    if (!lock) return;
+    // Never discard an unresolved rollback's backup files on close/save.
+    if (!lock || !RecoverInterruptedArchiveCommitLocked()) return;
 	::DeleteFile(SnapshotPath());
 	::DeleteFile(ArchiveSidecarPath());
 	::DeleteFileW(SnapshotPath() + L".previous");
@@ -137,6 +138,8 @@ void RecoveryStore::DeleteFiles() const
 
 bool RecoveryStore::InvalidateArchiveLocation() const
 {
+    const RecoveryCommitLock lock(SnapshotPath());
+    if (!lock) return false;
 	if (::DeleteFileW(ArchiveSidecarPath())) return true;
 	const DWORD error = ::GetLastError();
 	return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
@@ -168,6 +171,11 @@ bool RecoveryStore::ReplacePreparedSnapshotLocked(const CString& temporaryFile, 
 
 bool RecoveryStore::WriteArchiveLocation(const DocumentLocation& location, const CString* preparedDigest) const
 {
+    // Low-level metadata helper retained for native contract tests. Actual
+    // recovery commits use ReplacePreparedArchiveSnapshot, which backs up
+    // the preceding pair before publishing any replacement.
+    const RecoveryCommitLock lock(SnapshotPath());
+    if (!lock) return false;
     CString computedDigest;
     if (!preparedDigest && !HashSnapshot(SnapshotPath(), computedDigest)) return false;
     const CString& digest = preparedDigest ? *preparedDigest : computedDigest;
@@ -276,10 +284,6 @@ bool RecoveryStore::ReadArchiveLocation(DocumentLocation& location) const
 bool RecoveryStore::RecoverInterruptedArchiveCommit() const
 {
     const CString destination = SnapshotPath();
-    bool snapshotBackup = false, identityBackup = false;
-    if (!ProbeFile(destination + L".previous", snapshotBackup) ||
-        !ProbeFile(ArchiveSidecarPath() + L".previous", identityBackup)) return false;
-    if (!snapshotBackup && !identityBackup) return true;
     const RecoveryCommitLock lock(destination);
     return lock && RecoverInterruptedArchiveCommitLocked();
 }
