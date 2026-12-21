@@ -1,0 +1,7 @@
+result=PASS
+hresult=0x00000000
+files_to_remove=0
+from_archive=0
+in_target=0
+in_external=0
+unavailable=0

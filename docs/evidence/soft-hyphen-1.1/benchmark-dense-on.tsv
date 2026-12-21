@@ -1,0 +1,29 @@
+operation	ms	private_bytes	working_set	gdi	user
+ready	0.000	1024589824	1087184896	229	174
+scroll20	1203.123	930709504	993468416	226	173
+scroll20	1215.947	976752640	1039212544	226	172
+scroll20	1342.082	937230336	1000280064	226	173
+edit_undo5	56961.438	955527168	1018654720	228	175
+edit_undo5	56634.251	856928256	919871488	228	174
+edit_undo5	56911.540	857751552	919740416	228	173
+marker-count=0,0,456,456
+marker-count=0,1,503,503
+marker-count=0,2,491,491
+marker-count=0,3,494,494
+marker-count=0,4,506,506
+marker-count=0,5,503,503
+marker-count=0,6,503,503
+marker-count=0,7,491,491
+marker-count=0,8,491,491
+marker-count=0,9,503,503
+marker-count=1,0,456,456
+marker-count=1,1,503,503
+marker-count=1,2,491,491
+marker-count=1,3,494,494
+marker-count=1,4,506,506
+marker-count=1,5,503,503
+marker-count=1,6,503,503
+marker-count=1,7,491,491
+marker-count=1,8,491,491
+marker-count=1,9,503,503
+result=PASS
