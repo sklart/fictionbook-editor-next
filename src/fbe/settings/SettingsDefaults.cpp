@@ -87,6 +87,7 @@ void CSettings::SetDefaults()
 	m_custom_dict           = L"custom.dic";
 	m_custom_dict_codepage	= 1251;
 	m_nbsp_char				= L"\u00A0";
+	m_showSoftHyphens = false;
 	m_change_kbd_layout_check = false;
 	m_keyb_layout = 0;
 	m_keyboard_layout_id.Empty();

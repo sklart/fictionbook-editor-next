@@ -3,8 +3,9 @@
 
 #include "../search/SearchDocumentAdapter.h"
 
-// The visible marker occupies the existing space. Measure text nodes in the
-// viewport without inserting markup or changing the MSHTML selection.
+// Measure character positions in the viewport without inserting markup or
+// changing the MSHTML selection. NBSP uses its existing space; SHY uses an
+// exact zero-width range.
 namespace FbeNbsp
 {
 inline bool IsDisplayGlyph(wchar_t character)
@@ -27,7 +28,7 @@ inline MSHTML::IHTMLDOMNodePtr NextNode(MSHTML::IHTMLDOMNodePtr node,
 }
 
 inline std::vector<RECT> MeasureViewport(MSHTML::IHTMLDocument2Ptr document,
-	MSHTML::IHTMLElementPtr root, long width, long height)
+	MSHTML::IHTMLElementPtr root, long width, long height, wchar_t character = L'\u00A0', SearchDocumentAdapter::SoftHyphenRectCache* cache = nullptr)
 {
 	if (width < 2 || height < 2) return {};
 	MSHTML::IHTMLBodyElementPtr body(document->body);
@@ -83,7 +84,7 @@ inline std::vector<RECT> MeasureViewport(MSHTML::IHTMLDocument2Ptr document,
 				const auto bounds = MSHTML::IHTMLElement2Ptr(element)->getBoundingClientRect();
 				if (bounds && bounds->top >= height) break;
 			}
-			SearchDocumentAdapter::AppendVisibleNbspRects(body, probe, element, width, height, rectangles);
+			SearchDocumentAdapter::AppendVisibleCharacterRects(body, probe, element, width, height, rectangles, character, cache);
 		}
 		node = NextNode(node, tree, !block);
 	}

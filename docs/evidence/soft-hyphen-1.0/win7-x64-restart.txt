@@ -1,0 +1,38 @@
+persisted-on=1
+visible=9
+expected-visible=9
+visible-real-shy=1
+edge-alone: range=116,502,126,542 start=116,502,116,542 end=116,502,116,542 text=1 endCmp=-1
+edge-trailing: range=204,548,214,588 start=204,548,204,588 end=204,548,204,588 text=1 endCmp=-1
+edge-leading: range=116,594,116,634 start=116,594,116,634 end=116,594,116,634 text=1 endCmp=-1
+preserve-document=1
+selection-preserved=1
+known-with-shy=1
+unknown-with-shy=1
+leading-shy-and-standalone=1
+known-not-underlined=1
+unknown-underlined-whole=1
+spelling-popup-commands=1
+search-real-symbol=1
+replace-deletes-shy=1
+replace-inserts-shy=1
+dark-theme=1
+light-theme=1
+dpi-layout-96=1
+dpi-layout-120=1
+dpi-layout-144=1
+dpi-layout-192=1
+dpi-restored=1
+wrapped-width=180; native-width=12; expected=6
+native-wrap-no-double-marker=1
+unwrap-restores-marker=1
+resize-markers=1
+resize-restored=1
+script-sees-shy=1
+source-hidden=1
+body-restored=1
+toggle-off=1
+save-roundtrip=1
+new-profile-default-off=1
+reset-default-off=1
+result=PASS

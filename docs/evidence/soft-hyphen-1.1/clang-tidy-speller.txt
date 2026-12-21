@@ -1,0 +1,25 @@
+VS toolchain: installation=C:\Program Files\Microsoft Visual Studio\2022\Enterprise; PlatformToolset=v143; cl.exe=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\bin\HostX64\x86\cl.exe; VCToolsVersion=14.44.35207
+import.cpp
+import.cpp
+import.cpp
+Prepared clang-cl TLB declarations: D:\Download\FBeditor\out\tests\static-analysis\clang-tidy\compilation\type-libraries
+1 compiler commands, 1 components
+### clang-tidy · PASS
+
+- 1 translation units, 103 diagnostics, 0 infrastructure errors
+- 0 new, not evaluated for this scope resolved
+- 5 potential defects with normal confidence, 0 new
+- 0 low confidence
+
+- FBE: 33
+- shared headers: 70
+
+#### Potential defects to review
+
+- `src/common/win32/atlimage.h:1051` · `bugprone-narrowing-conversions`
+- `src/common/win32/atlimage.h:1066` · `bugprone-narrowing-conversions`
+- `src/fbe/Speller.cpp:340` · `bugprone-narrowing-conversions`
+- `src/fbe/Speller.cpp:342` · `bugprone-narrowing-conversions`
+- `src/fbe/Speller.cpp:456` · `bugprone-narrowing-conversions`
+
+See the JSON and SARIF artifacts for full messages and source positions.

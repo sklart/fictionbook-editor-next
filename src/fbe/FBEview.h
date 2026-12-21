@@ -554,6 +554,9 @@ protected:
 	CString m_search_navigation_notice;
 	CSearchHighlightOverlay* m_search_highlight_overlay;
 	CSearchHighlightOverlay* m_nbsp_overlay = nullptr;
+	CSearchHighlightOverlay* m_shy_overlay = nullptr;
+	SearchDocumentAdapter::SoftHyphenRectCache m_shyRectCache;
+	long m_shyCacheWidth = 0, m_shyCacheHeight = 0;
 	bool m_destroying_overlays = false;
 	bool m_nbspRefreshPending = false;
 	bool m_search_highlights_active = false;
@@ -600,8 +603,11 @@ protected:
 	bool HasSavedSearchScope() const { return m_design_search.HasValidScope(m_fo.scope); }
 	void RefreshSearchHighlights();
 	void QueueNbspMarkerRefresh();
+	void InvalidateSoftHyphenGeometry() { m_shyRectCache.Clear(); }
 	LRESULT OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&);
 	std::size_t VisibleNbspMarkerCountForTest() const;
+	std::size_t VisibleSoftHyphenMarkerCountForTest() const;
+	bool CaptureSoftHyphenViewForTest(LPCWSTR file) const;
 	std::vector<RECT> VisibleNbspMarkerRectsForTest() const;
 	void ClearSearchHighlights();
 	void RefreshSourceSearchPoint();

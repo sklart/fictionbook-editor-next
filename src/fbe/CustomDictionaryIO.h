@@ -9,7 +9,12 @@
 
 inline bool FbeCustomDictionaryContains(const CSimpleArray<CString>& words, const CString& word)
 {
-	return words.Find(word) >= 0;
+	const CString key = FbeRemoveSoftHyphens(word);
+	if (key.IsEmpty()) return false;
+	if (words.Find(key) >= 0) return true;
+	for (int i = 0; i < words.GetSize(); ++i)
+		if (words[i].Find(L'\u00AD') >= 0 && FbeRemoveSoftHyphens(words[i]) == key) return true;
+	return false;
 }
 
 inline bool FbeLoadCustomDictionary(const CString& path, UINT codePage, CSimpleArray<CString>& words)
@@ -30,7 +35,7 @@ inline bool FbeLoadCustomDictionary(const CString& path, UINT codePage, CSimpleA
 			return false;
 		while (std::getline(input, buffer))
 		{
-			CString word = FbeDecodeDictionaryWord(buffer.c_str(), codePage);
+			CString word = FbeRemoveSoftHyphens(FbeDecodeDictionaryWord(buffer.c_str(), codePage));
 			if (!word.IsEmpty() && !words.Add(word)) return false;
 		}
 		return input.eof() && !input.bad();
@@ -51,8 +56,8 @@ inline bool FbeSaveCustomDictionary(const CString& path, UINT codePage, const CS
 			return false;
 		for (int i = 0; i < words.GetSize(); ++i)
 		{
-			CString word(words[i]);
-			word.Replace(L"\u00AD", L"");
+			const CString word = FbeRemoveSoftHyphens(words[i]);
+			if (word.IsEmpty()) continue;
 			output << FbeEncodeDictionaryWord(word, codePage) << '\n';
 		}
 		output.flush();

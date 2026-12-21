@@ -1,0 +1,23 @@
+# Проверка результатов статического анализа
+
+Прогон четырёх единиц трансляции на 588bd0d9b показал 20 отличий от исторического baseline. Единственная диагностика в изменённой для задачи строке — performance-unnecessary-value-param в SpellText.h (FbePrepareDictionaryWord). Она устранена в 1cd4c2b07. Адресный повтор Speller.cpp не выявил новых диагностик. Остальные 19 строк проверены через git blame на 588bd0d9b и принадлежат следующим ранее существовавшим коммитам.
+
+src/fbe/document/DocumentXmlBytes.h:18 b6551bca3
+src/fbe/FBEview.cpp:3034 bfaef5025
+src/fbe/testing/RuntimeTestArchiveAndLifecycle.inl:2830 8f3eb5b47
+src/fbe/FBEview.cpp:6131 ef3ebe4fe
+src/fbe/FBDoc.h:89 ef9e24c06
+src/fbe/document/DocumentXmlBytes.h:7 b6551bca3
+src/fbe/testing/RuntimeTestXmlSearch.inl:64 bc0ba534b
+src/common/PluginOptionsTabs.h:90 86bf94fec
+src/fbe/mainfrm.cpp:6319 ef3ebe4fe
+src/fbe/testing/RuntimeTestArchiveAndLifecycle.inl:3129 f7292eaf6
+src/fbe/FBDoc.h:302 3b88d7dd8
+src/fbe/FBEview.cpp:3297 bfaef5025
+src/fbe/settings/ui/SettingsTooltips.h:16 1d545f930
+src/fbe/FBEview.cpp:7072 ef3ebe4fe
+src/fbe/FBDoc.h:309 bfaef5025
+src/fbe/AboutFrost.h:175 9b7ece814
+src/fbe/FBEview.cpp:3933 ef3ebe4fe
+src/fbe/FBEview.cpp:7073 ef3ebe4fe
+src/fbe/SearchReplace.h:1052 ef3ebe4fe

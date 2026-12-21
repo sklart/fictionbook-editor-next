@@ -1,0 +1,7 @@
+clipboard-original-shy=1
+paste-original-shy=1
+undo-shy-paste=0
+redo-shy-paste=1
+body-restored=0
+save-roundtrip=1
+result=FAIL

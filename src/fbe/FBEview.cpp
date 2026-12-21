@@ -5,6 +5,7 @@
 #include "stdafx.h"
 #include "../common/diagnostics/TraceZone.h"
 #include "document/NbspDisplay.h"
+#include "settings/EditorBackgrounds.h"
 #include "CaretFocusDiagnostics.h"
 #include "structure/BodyStructuralEditor.h"
 #include "ReplacementPreflight.h"
@@ -789,6 +790,7 @@ CFBEView::~CFBEView()
 	ResetPendingDrop();
 	DestroySearchHighlightOverlay(m_search_highlight_overlay);
 	DestroySearchHighlightOverlay(m_nbsp_overlay);
+	DestroySearchHighlightOverlay(m_shy_overlay);
 	if(HasDoc())
 	{
 		// Init can fail after acquiring the document but before all event sinks and
@@ -837,6 +839,7 @@ LRESULT CFBEView::OnSize(UINT message, WPARAM wParam, LPARAM lParam, BOOL&)
 	// not a layered child window (unsupported by Windows 7).  Resize events are
 	// enough to reposition it without a permanent UI polling timer.
 	RefreshSearchHighlights();
+	InvalidateSoftHyphenGeometry();
 	QueueNbspMarkerRefresh();
 	return result;
 }
@@ -851,17 +854,27 @@ public:
 
 	BEGIN_MSG_MAP(CSearchHighlightOverlay)
 		MESSAGE_HANDLER(WM_PAINT, OnPaint)
+		MESSAGE_HANDLER(WM_PRINTCLIENT, OnPrintClient)
 		MESSAGE_HANDLER(WM_NCHITTEST, OnHitTest)
 		MESSAGE_HANDLER(WM_MOUSEACTIVATE, OnMouseActivate)
 	END_MSG_MAP()
 
-	void Update(HWND parent, const std::vector<RECT>& clientRects, std::size_t selected, bool active, wchar_t glyph = 0)
+	void Update(HWND parent, const std::vector<RECT>& clientRects, std::size_t selected, bool active, wchar_t glyph = 0,
+		COLORREF shyBackground = CLR_DEFAULT)
 	{
 		const int markerWidth = (std::max)(2, UiMetrics::ScaleForDpi(3, GetSearchWindowDpi(parent)));
 		const bool dark = ThemeManager::IsDark();
 		const bool highContrast = ThemeManager::IsHighContrast();
+		COLORREF shyColor = 0;
+		if (glyph == L'\u00AD') {
+			const COLORREF light = RGB(120, 215, 255), darkInk = RGB(0, 95, 155);
+			if (shyBackground == CLR_DEFAULT) shyBackground = dark ? ThemeManager::WindowColor() : ::GetSysColor(COLOR_WINDOW);
+			shyColor = highContrast ? ::GetSysColor(COLOR_HOTLIGHT) :
+				(EditorBackgrounds::TextContrastRatio(light, shyBackground) >
+				 EditorBackgrounds::TextContrastRatio(darkInk, shyBackground) ? light : darkInk);
+		}
 		const bool repaint = !m_hWnd || m_parent != parent || m_selected != selected || m_markerWidth != markerWidth ||
-			m_dark != dark || m_highContrast != highContrast || m_glyph != glyph ||
+			m_dark != dark || m_highContrast != highContrast || m_glyph != glyph || m_shyColor != shyColor ||
 			!std::equal(m_clientRects.begin(), m_clientRects.end(), clientRects.begin(), clientRects.end(),
 				[](const RECT& a, const RECT& b) { return ::EqualRect(&a, &b) != FALSE; });
 		m_parent = parent;
@@ -869,6 +882,7 @@ public:
 		m_selected = selected;
 		m_markerWidth = markerWidth;
 		m_glyph = glyph;
+		m_shyColor = shyColor;
 		m_dark = dark;
 		m_highContrast = highContrast;
 		if (!m_hWnd)
@@ -940,9 +954,35 @@ public:
 	LRESULT OnPaint(UINT, WPARAM, LPARAM, BOOL&)
 	{
 		CPaintDC dc(m_hWnd);
+		return PaintMarkers(CDCHandle(dc.m_hDC));
+	}
+
+	LRESULT OnPrintClient(UINT, WPARAM wParam, LPARAM, BOOL&)
+	{
+		CDCHandle dc(reinterpret_cast<HDC>(wParam));
+		return PaintMarkers(dc);
+	}
+
+	LRESULT PaintMarkers(CDCHandle dc)
+	{
 		RECT client = {};
 		GetClientRect(&client);
 		dc.FillSolidRect(&client, RGB(0, 0, 0)); // colour-keyed transparent
+		if (m_glyph == L'\u00AD') {
+			const COLORREF color = m_shyColor;
+			CPen pen;
+			pen.CreatePen(PS_SOLID, 1, color ? color : RGB(1, 1, 1));
+			const auto old = dc.SelectPen(pen);
+			for (const RECT& slot : m_clientRects) {
+				const int size = (std::max)(2L, (slot.bottom - slot.top) / 5);
+				// SHY has no advance: draw a compact mark near the top of the line.
+				dc.MoveTo(slot.left - size / 2, slot.top);
+				dc.LineTo(slot.left + size / 2 + 1, slot.top);
+				dc.LineTo(slot.left + size / 2 + 1, slot.top + size);
+			}
+			dc.SelectPen(old);
+			return 0;
+		}
 		if (m_glyph) {
 			const COLORREF color = m_highContrast ? ::GetSysColor(COLOR_WINDOWTEXT) :
 				(m_dark ? RGB(225, 225, 225) : RGB(65, 65, 65));
@@ -999,6 +1039,7 @@ private:
 	std::size_t m_selected = static_cast<std::size_t>(-1);
 	int m_markerWidth = 3;
 	wchar_t m_glyph = 0;
+	COLORREF m_shyColor = 0;
 };
 
 static void DestroySearchHighlightOverlay(CSearchHighlightOverlay*& ownedOverlay)
@@ -3990,6 +4031,7 @@ void CFBEView::RepositionSearchOverlay()
 		m_search_highlight_overlay->Reposition(m_search_overlay_app_active);
 	if (m_nbsp_overlay)
 		m_nbsp_overlay->Reposition(m_search_overlay_app_active);
+	if (m_shy_overlay) m_shy_overlay->Reposition(m_search_overlay_app_active);
 }
 
 void CFBEView::SetSearchOverlayApplicationActive(bool active)
@@ -4002,7 +4044,8 @@ void CFBEView::SetSearchOverlayApplicationActive(bool active)
 void CFBEView::QueueNbspMarkerRefresh()
 {
 	if (m_destroying_overlays || !m_normalize || m_nbspRefreshPending || !IsWindow()) return;
-	if (!m_nbsp_overlay && !FbeNbsp::IsDisplayGlyph(_Settings.GetNBSPChar().GetString()[0])) return;
+	if (!m_nbsp_overlay && !m_shy_overlay && !FbeNbsp::IsDisplayGlyph(_Settings.GetNBSPChar().GetString()[0]) &&
+		!_Settings.ShowSoftHyphens()) return;
 	m_nbspRefreshPending = PostMessage(AU::WM_REFRESH_NBSP_MARKERS) != FALSE;
 }
 
@@ -4010,9 +4053,13 @@ LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 {
 	m_nbspRefreshPending = false;
 	if (m_destroying_overlays) return 0;
+	if (!_Settings.ShowSoftHyphens()) {
+		DestroySearchHighlightOverlay(m_shy_overlay);
+		InvalidateSoftHyphenGeometry();
+	}
 	const auto glyph = _Settings.GetNBSPChar().GetString()[0];
 	try {
-		if (FbeNbsp::IsDisplayGlyph(glyph) && m_search_overlay_app_active && IsWindowVisible() && Document()) {
+		if ((FbeNbsp::IsDisplayGlyph(glyph) || _Settings.ShowSoftHyphens()) && m_search_overlay_app_active && IsWindowVisible() && Document()) {
 			MSHTML::IHTMLDocument3Ptr document(Document());
 			MSHTML::IHTMLElement2Ptr viewport(document->documentElement);
 			MSHTML::IHTMLElementPtr root(document->getElementById(L"fbw_body"));
@@ -4020,8 +4067,15 @@ LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 			auto visible = layout ? layout->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
 			if (root && viewport && visible && visible->bottom > visible->top) {
 				const long width = viewport->clientWidth, height = viewport->clientHeight;
-				auto slots = FbeNbsp::MeasureViewport(Document(), root, width, height);
-				if (!slots.empty()) {
+				if (width != m_shyCacheWidth || height != m_shyCacheHeight) {
+					InvalidateSoftHyphenGeometry();
+					m_shyCacheWidth = width; m_shyCacheHeight = height;
+				}
+				const auto refresh = [&](CSearchHighlightOverlay*& overlay, bool enabled, wchar_t character, wchar_t marker) {
+					if (!enabled) { if (overlay) overlay->Clear(); return; }
+					auto slots = FbeNbsp::MeasureViewport(Document(), root, width, height, character,
+						character == L'\u00AD' ? &m_shyRectCache : nullptr);
+					if (slots.empty()) { if (overlay) overlay->Clear(); return; }
 					RECT client = {};
 					GetClientRect(&client);
 					for (auto& slot : slots) {
@@ -4030,17 +4084,71 @@ LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 						slot.top = FBESearchViewport::ScaleToViewport(slot.top, height, client.bottom);
 						slot.bottom = FBESearchViewport::ScaleToViewport(slot.bottom, height, client.bottom);
 					}
-					if (!m_nbsp_overlay) m_nbsp_overlay = new CSearchHighlightOverlay();
-					m_nbsp_overlay->Update(m_hWnd, slots, 0, true, glyph);
-					return 0;
-				}
+					COLORREF background = CLR_DEFAULT;
+					if (character == L'\u00AD') {
+						// Read the effective CSS colour. In particular, do not reload the
+						// built-in background catalogue on every scroll or edit.
+						background = _Settings.GetColorBG();
+						const auto style = MSHTML::IHTMLElement2Ptr(Document()->body)->currentStyle;
+						const _variant_t color = style ? style->backgroundColor : _variant_t();
+						unsigned red = 0, green = 0, blue = 0;
+						if (color.vt == VT_BSTR && ::SysStringLen(color.bstrVal) == 7 &&
+							swscanf_s(color.bstrVal, L"#%2x%2x%2x", &red, &green, &blue) == 3)
+							background = RGB(red, green, blue);
+					}
+					if (!overlay) overlay = new CSearchHighlightOverlay();
+					overlay->Update(m_hWnd, slots, 0, true, marker, background);
+				};
+				refresh(m_nbsp_overlay, FbeNbsp::IsDisplayGlyph(glyph), L'\u00A0', glyph);
+				refresh(m_shy_overlay, _Settings.ShowSoftHyphens(), L'\u00AD', L'\u00AD');
+				return 0;
 			}
 		}
 	} catch (const _com_error&) {
 		// MSHTML can be between layouts or replacing its document.
 	}
 	if (m_nbsp_overlay) m_nbsp_overlay->Clear();
+	if (m_shy_overlay) m_shy_overlay->Clear();
 	return 0;
+}
+
+bool CFBEView::CaptureSoftHyphenViewForTest(LPCWSTR file) const
+{
+	HWND server = nullptr;
+	::EnumChildWindows(m_hWnd, [](HWND window, LPARAM data) -> BOOL {
+		wchar_t name[64] = {};
+		if (::GetClassNameW(window, name, _countof(name)) && wcscmp(name, L"Internet Explorer_Server") == 0) {
+			*reinterpret_cast<HWND*>(data) = window;
+			return FALSE;
+		}
+		return TRUE;
+	}, reinterpret_cast<LPARAM>(&server));
+	RECT bounds = {};
+	CImage image;
+	if (!server || !::GetWindowRect(server, &bounds) || !image.Create(bounds.right - bounds.left, bounds.bottom - bounds.top, 24)) return false;
+	const HDC screen = image.GetDC();
+	bool captured = ::PrintWindow(server, screen, PW_CLIENTONLY) != FALSE;
+	if (captured && m_shy_overlay && m_shy_overlay->IsWindowVisible()) {
+		RECT overlayBounds = {};
+		m_shy_overlay->GetWindowRect(&overlayBounds);
+		const int width = overlayBounds.right - overlayBounds.left, height = overlayBounds.bottom - overlayBounds.top;
+		CImage overlay;
+		captured = overlay.Create(width, height, 24) != FALSE;
+		if (captured) {
+			const HDC layer = overlay.GetDC();
+			m_shy_overlay->SendMessage(WM_PRINTCLIENT, reinterpret_cast<WPARAM>(layer), PRF_CLIENT);
+			captured = ::TransparentBlt(screen, overlayBounds.left - bounds.left, overlayBounds.top - bounds.top,
+				width, height, layer, 0, 0, width, height, RGB(0, 0, 0)) != FALSE;
+			overlay.ReleaseDC();
+		}
+	}
+	image.ReleaseDC();
+	return captured && SUCCEEDED(image.Save(file, Gdiplus::ImageFormatPNG));
+}
+
+std::size_t CFBEView::VisibleSoftHyphenMarkerCountForTest() const
+{
+	return m_shy_overlay && m_shy_overlay->IsWindowVisible() ? m_shy_overlay->MarkerCount() : 0;
 }
 
 std::size_t CFBEView::VisibleNbspMarkerCountForTest() const
@@ -4093,6 +4201,7 @@ void CFBEView::AdvanceSearchDocumentGeneration(bool refreshFindResultsPane, bool
 	// application's dirty UI notification; it must never preserve stale search
 	// offsets, replacement previews or highlight geometry.
 	m_design_search.Advance(waitForDirtyRange);
+	InvalidateSoftHyphenGeometry();
 	QueueNbspMarkerRefresh();
 	m_find_results_completion_status.Empty();
 	ClearSearchHighlights();

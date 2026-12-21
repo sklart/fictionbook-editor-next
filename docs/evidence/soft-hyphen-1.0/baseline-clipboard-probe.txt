@@ -1,0 +1,67 @@
+if (IsFbeTestScenario(L"shy-clipboard-baseline"))
+{
+	CStringA report;
+	bool passed = true;
+	const auto check = [&](LPCSTR name, bool value) {
+		report.AppendFormat("%s=%d\n", name, value ? 1 : 0);
+		passed = passed && value;
+	};
+	try {
+		ShowWindow(SW_SHOWMAXIMIZED);
+		ShowView(BODY);
+		SendMessage(WM_ACTIVATEAPP, TRUE, 0);
+		auto& body = m_doc->m_body;
+		const auto pump = [] {
+			MSG message{};
+			while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+				::TranslateMessage(&message);
+				::DispatchMessageW(&message);
+			}
+		};
+		pump();
+		const auto xml = [&] { return _bstr_t(m_doc->CreateDOMForAnalysis()->xml); };
+		const auto before = xml();
+		MSHTML::IHTMLDocument2Ptr document(body.Document());
+		MSHTML::IHTMLDocument3Ptr html(document);
+		MSHTML::IHTMLBodyElementPtr documentBody(document->body);
+		auto selection = documentBody->createTextRange();
+		const auto knownElement = html->getElementById(L"word");
+		body.SetFocus();
+		selection->moveToElementText(knownElement);
+		selection->collapse(VARIANT_TRUE);
+		selection->moveEnd(L"character", 10);
+		selection->select();
+		BOOL handled = FALSE;
+		body.OnCopy(0, ID_EDIT_COPY, nullptr, handled);
+		CString plain;
+		check("clipboard-original-shy", FbeClipboard::HtmlPasteSanitizer::ReadPlainText(m_hWnd, plain) && plain == L"пони\u00ADманию");
+		const auto target = html->getElementById(L"paste-target");
+		selection->moveToElementText(target);
+		selection->collapse(VARIANT_TRUE);
+		selection->move(L"character", 3);
+		selection->select();
+		m_doc->MarkSavePoint();
+		m_doc->MarkDocCP();
+		body.OnPaste(0, ID_EDIT_PASTE, nullptr, handled);
+		pump(); OnIdle(); pump();
+		const auto pasted = xml();
+		check("paste-original-shy", CString(static_cast<LPCWSTR>(_bstr_t(target->innerText))).Find(L"пони\u00ADманию") >= 0);
+		CheckError(static_cast<HRESULT>(body.OnUndo(0, ID_EDIT_UNDO, nullptr, handled)));
+		pump(); OnIdle(); pump();
+		check("undo-shy-paste", xml() == before);
+		CheckError(static_cast<HRESULT>(body.ExecCommand(IDM_REDO)));
+		pump();
+		check("redo-shy-paste", xml() == pasted);
+		CheckError(static_cast<HRESULT>(body.OnUndo(0, ID_EDIT_UNDO, nullptr, handled)));
+		pump(); OnIdle(); pump();
+		check("body-restored", xml() == before);
+		wchar_t saved[MAX_PATH] = {};
+		if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SHY_SAVE_FILE", saved, _countof(saved))) check("save-roundtrip", m_doc->Save(saved));
+	} catch (const _com_error& error) { report.AppendFormat("HRESULT=%08lX\n", static_cast<unsigned long>(error.Error())); passed = false; }
+	report.Append(passed ? "result=PASS\n" : "result=FAIL\n");
+	DWORD written = 0;
+	output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+	output.Close();
+	::PostQuitMessage(passed ? 0 : 1);
+	return 0;
+}

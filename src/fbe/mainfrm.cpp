@@ -66,6 +66,7 @@ extern CSettings _Settings;
 #include "SearchReplace.h"
 #include "search/ui/RegexHelpLauncher.h"
 #include "search/SearchViewportPosition.h"
+#include "document/NbspDisplay.h"
 #include "document\\ArchiveRecentDocuments.h"
 #include "document\\recent\\RecentDocumentsStore.h"
 #include "document\\recent\\RecentDocumentsManager.h"
@@ -1375,6 +1376,7 @@ struct EditorConfigurationSnapshot
 	CString sourceFont;
 	CString customDictionary;
 	CString nbsp;
+	bool showSoftHyphens;
 	DWORD fontSize;
 	DWORD sourceFontSize;
 	DWORD foreground;
@@ -1410,6 +1412,7 @@ struct EditorConfigurationSnapshot
 	{
 		return font == other.font && sourceFont == other.sourceFont &&
 			customDictionary == other.customDictionary && nbsp == other.nbsp &&
+			showSoftHyphens == other.showSoftHyphens &&
 			fontSize == other.fontSize && sourceFontSize == other.sourceFontSize && foreground == other.foreground &&
 			background == other.background && editorBackgroundKind == other.editorBackgroundKind &&
 			editorBackgroundId == other.editorBackgroundId && editorBackgroundCustomPath == other.editorBackgroundCustomPath &&
@@ -1439,6 +1442,7 @@ static EditorConfigurationSnapshot CaptureEditorConfigurationSnapshot()
 	snapshot.sourceFont = _Settings.GetSrcFont();
 	snapshot.customDictionary = _Settings.GetCustomDict();
 	snapshot.nbsp = _Settings.GetNBSPChar();
+	snapshot.showSoftHyphens = _Settings.ShowSoftHyphens();
 	snapshot.fontSize = _Settings.GetFontSize();
 	snapshot.sourceFontSize = _Settings.GetSrcFontSize();
 	snapshot.foreground = _Settings.GetColorFG();
@@ -1600,6 +1604,14 @@ static bool HasDocumentStyleConfigurationChanged(const EditorConfigurationSnapsh
 		before.editorBackgroundCustomPath != after.editorBackgroundCustomPath || before.editorBackgroundLayout != after.editorBackgroundLayout ||
 		before.fastMode != after.fastMode || before.descriptionLayout != after.descriptionLayout;
 }
+static bool HasOnlySoftHyphenConfigurationChanged(const EditorConfigurationSnapshot& before,
+	const EditorConfigurationSnapshot& after)
+{
+	if (before.showSoftHyphens == after.showSoftHyphens) return false;
+	auto unchanged = after;
+	unchanged.showSoftHyphens = before.showSoftHyphens;
+	return before == unchanged;
+}
 static bool HasOnlyEditorBackgroundConfigurationChanged(const EditorConfigurationSnapshot& before,
 	const EditorConfigurationSnapshot& after)
 {
@@ -1623,6 +1635,7 @@ static bool HasOnlySourceEditorConfigurationChanged(const EditorConfigurationSna
 		before.editorBackgroundKind == after.editorBackgroundKind && before.editorBackgroundId == after.editorBackgroundId &&
 		before.editorBackgroundCustomPath == after.editorBackgroundCustomPath && before.editorBackgroundLayout == after.editorBackgroundLayout &&
 		before.customDictionary == after.customDictionary && before.nbsp == after.nbsp &&
+		before.showSoftHyphens == after.showSoftHyphens &&
 		before.customDictionaryCodepage == after.customDictionaryCodepage &&
 		before.descriptionLayout == after.descriptionLayout && before.treeInDescription == after.treeInDescription &&
 		before.fastMode == after.fastMode && before.useSpellChecker == after.useSpellChecker &&
@@ -5829,6 +5842,8 @@ LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
 	RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
 	if (m_doc)
 	{
+		m_doc->m_body.InvalidateSoftHyphenGeometry();
+		m_doc->m_body.QueueNbspMarkerRefresh();
 		m_doc->m_body.RefreshSearchHighlights();
 		m_doc->m_body.RefreshSourceSearchPoint();
 	}
@@ -7104,7 +7119,12 @@ LRESULT CMainFrame::OnViewOptions(WORD, WORD, HWND, BOOL&)
 		const EditorConfigurationSnapshot currentConfiguration = CaptureEditorConfigurationSnapshot();
 		if (!(previousConfiguration == currentConfiguration) || _Settings.NeedRestart())
 		{
-			if (HasOnlyEditorBackgroundConfigurationChanged(previousConfiguration, currentConfiguration))
+			if (HasOnlySoftHyphenConfigurationChanged(previousConfiguration, currentConfiguration))
+			{
+				if (m_doc) m_doc->m_body.QueueNbspMarkerRefresh();
+				_Settings.Save();
+			}
+			else if (HasOnlyEditorBackgroundConfigurationChanged(previousConfiguration, currentConfiguration))
 			{
 				ApplyEditorBackgroundChanges();
 			}
@@ -7329,7 +7349,11 @@ LRESULT CMainFrame::OnToolsOptions(WORD, WORD, HWND, BOOL&)
 		const EditorConfigurationSnapshot currentConfiguration = CaptureEditorConfigurationSnapshot();
 		if (!(previousConfiguration == currentConfiguration) || _Settings.NeedRestart())
 		{
-			if (HasOnlyEditorBackgroundConfigurationChanged(previousConfiguration, currentConfiguration))
+			if (HasOnlySoftHyphenConfigurationChanged(previousConfiguration, currentConfiguration))
+			{
+				if (m_doc) m_doc->m_body.QueueNbspMarkerRefresh();
+			}
+			else if (HasOnlyEditorBackgroundConfigurationChanged(previousConfiguration, currentConfiguration))
 			{
 				ApplyEditorBackgroundChanges(false);
 			}
@@ -9479,7 +9503,10 @@ void CMainFrame::ApplyConfChanges(bool applyDocumentStyles, bool saveSettings)
 	}
 
 	_Settings.AcknowledgeNBSPChange();
-	if (m_doc && m_document_session.HasDocument()) m_doc->m_body.QueueNbspMarkerRefresh();
+	if (m_doc && m_document_session.HasDocument()) {
+		m_doc->m_body.InvalidateSoftHyphenGeometry();
+		m_doc->m_body.QueueNbspMarkerRefresh();
+	}
 	if(saveSettings) { _Settings.SaveHotkeyGroups(); _Settings.Save(); _Settings.SaveWords(); }
 	RebuildRuntimeHotkeys();
 	if (!m_document_session.HasDocument()) {

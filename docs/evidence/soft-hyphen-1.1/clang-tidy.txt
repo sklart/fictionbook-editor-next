@@ -1,0 +1,32 @@
+VS toolchain: installation=C:\Program Files\Microsoft Visual Studio\2022\Enterprise; PlatformToolset=v143; cl.exe=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\bin\HostX64\x86\cl.exe; VCToolsVersion=14.44.35207
+import.cpp
+import.cpp
+import.cpp
+Prepared clang-cl TLB declarations: D:\Download\FBeditor\out\tests\static-analysis\clang-tidy\compilation\type-libraries
+4 compiler commands, 1 components
+### clang-tidy · PASS
+
+- 4 translation units, 1878 diagnostics, 0 infrastructure errors
+- 20 new, not evaluated for this scope resolved
+- 143 potential defects with normal confidence, 10 new
+- 0 low confidence
+
+- FBE: 421
+- shared headers: 1457
+
+#### Potential defects to review
+
+- `src/common/ModernFileDialog.h:32` · `bugprone-narrowing-conversions`
+- `src/common/PluginWindowPlacement.h:33` · `bugprone-narrowing-conversions`
+- `src/common/PluginWindowPlacement.h:33` · `bugprone-narrowing-conversions`
+- `src/common/PluginWindowPlacement.h:34` · `bugprone-narrowing-conversions`
+- `src/common/PluginWindowPlacement.h:34` · `bugprone-narrowing-conversions`
+- `src/common/win32/WindowIcons.h:119` · `bugprone-narrowing-conversions`
+- `src/common/win32/WindowIcons.h:120` · `bugprone-narrowing-conversions`
+- `src/common/win32/atlimage.h:1051` · `bugprone-narrowing-conversions`
+- `src/common/win32/atlimage.h:1066` · `bugprone-narrowing-conversions`
+- `src/fbe/AboutFrost.h:175` · `bugprone-narrowing-conversions`
+- `src/fbe/CaretPreferences.h:53` · `bugprone-narrowing-conversions`
+- `src/fbe/CaretPreferences.h:55` · `bugprone-narrowing-conversions`
+
+See the JSON and SARIF artifacts for full messages and source positions.

@@ -7,7 +7,8 @@
 // They deliberately contain no Hunspell or UI state.
 inline LPCWSTR FbeSpellAlphaExceptions()
 {
-	return L"'\x2019\x02BC\u0301";
+	// Retain discretionary hyphens inside tokens so markup offsets stay exact.
+	return L"'\x2019\x02BC\u0301\u00AD";
 }
 
 inline CString FbeNormalizeDictionaryApostrophes(CString word)
@@ -17,14 +18,18 @@ inline CString FbeNormalizeDictionaryApostrophes(CString word)
 	return word;
 }
 
+inline CString FbeRemoveSoftHyphens(CString word)
+{
+	word.Replace(L"\u00AD", L"");
+	return word;
+}
+
 // Transformations shared by spell and suggestion requests before a word is
 // encoded for Hunspell.  Keep language-specific spell-only adjustments at the
 // call site.
-inline CString FbePrepareDictionaryWord(CString word)
+inline CString FbePrepareDictionaryWord(const CString& word)
 {
-	word = FbeNormalizeDictionaryApostrophes(word);
-	word.Replace(L"\u00AD", L"");
-	return word;
+	return FbeRemoveSoftHyphens(FbeNormalizeDictionaryApostrophes(word));
 }
 
 inline CString FbeRestoreSourceApostropheStyle(const CString& source, CString replacement)

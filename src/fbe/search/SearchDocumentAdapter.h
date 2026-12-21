@@ -12,9 +12,18 @@
 class SearchDocumentAdapter
 {
 public:
+	struct SoftHyphenRectCache {
+		struct Block {
+			long width, height;
+			std::vector<RECT> relativeRects;
+		};
+		std::unordered_map<long, Block> blocks;
+		std::size_t rectCount = 0;
+		void Clear() { blocks.clear(); rectCount = 0; }
+	};
 	static CString ReadSelectionText(MSHTML::IHTMLTxtRangePtr selection);
-	static void AppendVisibleNbspRects(MSHTML::IHTMLBodyElementPtr body, MSHTML::IHTMLTxtRangePtr scratch,
-		MSHTML::IHTMLElementPtr block, long width, long height, std::vector<RECT>& rectangles);
+	static void AppendVisibleCharacterRects(const MSHTML::IHTMLBodyElementPtr& body, const MSHTML::IHTMLTxtRangePtr& scratch,
+		const MSHTML::IHTMLElementPtr& block, long width, long height, std::vector<RECT>& rectangles, wchar_t character, SoftHyphenRectCache* cache = nullptr);
 	AU::Search::SearchTextSnapshot BuildSnapshot(
 		MSHTML::IHTMLDocument2Ptr document,
 		std::uint64_t documentGeneration);

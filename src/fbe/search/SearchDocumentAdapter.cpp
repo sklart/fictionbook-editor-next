@@ -299,18 +299,97 @@ CString SearchDocumentAdapter::ReadSelectionText(MSHTML::IHTMLTxtRangePtr select
 	return text.Mid(static_cast<int>(*start), static_cast<int>(*end - *start));
 }
 
-void SearchDocumentAdapter::AppendVisibleNbspRects(MSHTML::IHTMLBodyElementPtr body, MSHTML::IHTMLTxtRangePtr scratch,
-	MSHTML::IHTMLElementPtr block, long width, long height, std::vector<RECT>& rectangles)
+// MSHTML can find U+00AD itself, even when it occupies zero pixels. Use the
+// native bounded search rather than projecting every character of a long block.
+static void AppendVisibleSoftHyphenRects(const MSHTML::IHTMLTxtRangePtr& range,
+	const MSHTML::IHTMLRectPtr& bounds, long width, long height, std::vector<RECT>& rectangles, bool wholeBlock)
+{
+	const auto block = range->duplicate();
+	if (!wholeBlock && bounds->top < 0) {
+		MSHTML::IHTMLTxtRangePtr first;
+		for (const long x : {(std::max)(1L, bounds->left), (std::min)(width - 1, bounds->right)}) {
+			auto point = range->duplicate();
+			point->moveToPoint(x, 1);
+			const auto box = MSHTML::IHTMLTextRangeMetrics2Ptr(point)->getBoundingClientRect();
+			if (box && box->top <= 1 && point->compareEndPoints(L"StartToStart", block) >= 0 &&
+				point->compareEndPoints(L"StartToEnd", block) < 0 &&
+				(!first || point->compareEndPoints(L"StartToStart", first) < 0)) first = point;
+		}
+		if (first) range->setEndPoint(L"StartToStart", first);
+	}
+	while (range->findText(L"\u00AD", 0, 0) == VARIANT_TRUE) {
+		const bool endOfBlock = range->compareEndPoints(L"EndToEnd", block) >= 0;
+		auto slot = MSHTML::IHTMLTextRangeMetrics2Ptr(range)->getBoundingClientRect();
+		if (!wholeBlock && slot && slot->top >= height) break;
+		// MSHTML may include phantom end-of-paragraph space in a SHY range.
+		// Coincident collapsed endpoints prove that the character has no advance.
+		// A rendered discretionary hyphen at a wrap has different endpoints.
+		if (slot && slot->right > slot->left) {
+			auto start = range->duplicate(), finish = range->duplicate();
+			start->collapse(VARIANT_TRUE);
+			finish->collapse(VARIANT_FALSE);
+			const auto first = MSHTML::IHTMLTextRangeMetrics2Ptr(start)->getBoundingClientRect();
+			const auto last = MSHTML::IHTMLTextRangeMetrics2Ptr(finish)->getBoundingClientRect();
+			if (first && last && first->left == first->right && last->left == last->right &&
+				first->left == last->left && first->top == last->top) slot = first;
+		}
+		if (slot) {
+			const RECT rect = {slot->left, slot->top, slot->right, slot->bottom};
+			if (rect.left == rect.right && rect.bottom > rect.top &&
+				(wholeBlock || (rect.left > 0 && rect.left < width && rect.top >= 0)) &&
+				_bstr_t(range->text) == _bstr_t(L"\u00AD")) rectangles.push_back(rect);
+		}
+		if (range->compareEndPoints(L"StartToEnd", range) == 0 || endOfBlock) break;
+		range->collapse(VARIANT_FALSE);
+		range->setEndPoint(L"EndToEnd", block);
+	}
+}
+
+void SearchDocumentAdapter::AppendVisibleCharacterRects(const MSHTML::IHTMLBodyElementPtr& body, const MSHTML::IHTMLTxtRangePtr& scratch,
+	const MSHTML::IHTMLElementPtr& block, long width, long height, std::vector<RECT>& rectangles, wchar_t character, SoftHyphenRectCache* cache)
 {
 	MSHTML::IHTMLElement2Ptr layout(block);
 	const auto bounds = layout ? layout->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
 	if (!bounds || bounds->bottom <= 0 || bounds->top >= height) return;
+	if (character == L'\u00AD') {
+		const RECT box = {bounds->left, bounds->top, bounds->right, bounds->bottom};
+		const long blockWidth = box.right - box.left, blockHeight = box.bottom - box.top;
+		// Cache coordinates relative to the paragraph, so ordinary scrolling only
+		// translates cached rectangles. Very large blocks retain bounded probing.
+		if (cache && blockHeight > 0 && blockHeight <= height * 2 && blockWidth <= width * 2) {
+			const long id = block->sourceIndex;
+			auto found = cache->blocks.find(id);
+			if (found != cache->blocks.end() && (found->second.width != blockWidth || found->second.height != blockHeight)) {
+				cache->rectCount -= found->second.relativeRects.size();
+				cache->blocks.erase(found);
+				found = cache->blocks.end();
+			}
+			if (found == cache->blocks.end()) {
+				scratch->moveToElementText(block);
+				std::vector<RECT> measured;
+				AppendVisibleSoftHyphenRects(scratch, bounds, width, height, measured, true);
+				if (cache->blocks.size() >= 256 || cache->rectCount + measured.size() > 32768) cache->Clear();
+				for (auto& rect : measured) ::OffsetRect(&rect, -box.left, -box.top);
+				cache->rectCount += measured.size();
+				found = cache->blocks.emplace(id, SoftHyphenRectCache::Block{blockWidth, blockHeight, std::move(measured)}).first;
+			}
+			for (auto rect : found->second.relativeRects) {
+				::OffsetRect(&rect, box.left, box.top);
+				if (rect.left > 0 && rect.left < width && rect.top >= 0 && rect.top < height) rectangles.push_back(rect);
+			}
+			if (cache->rectCount > 32768) cache->Clear();
+		} else {
+			scratch->moveToElementText(block);
+			AppendVisibleSoftHyphenRects(scratch, bounds, width, height, rectangles, false);
+		}
+		return;
+	}
 	const auto text = ReadLogicalBlock(block);
-	int first = text.Find(L'\u00A0');
+	int first = text.Find(character);
 	if (first < 0) return;
 	scratch->moveToElementText(block);
 	const auto offsets = ProjectOffsets(std::wstring_view(text.GetString(), text.GetLength()), scratch);
-	for (int index = first; index >= 0; index = text.Find(L'\u00A0', index + 1)) {
+	for (int index = first; index >= 0; index = text.Find(character, index + 1)) {
 		const auto start = NativeOffset(offsets, index), end = NativeOffset(offsets, index + 1);
 		if (!start || !end || *end != *start + 1) continue;
 		MSHTML::IHTMLTxtRangePtr range, finish;
@@ -321,6 +400,7 @@ void SearchDocumentAdapter::AppendVisibleNbspRects(MSHTML::IHTMLBodyElementPtr b
 		const auto slot = metrics ? metrics->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
 		if (!slot) continue;
 		if (slot->top >= height) break;
+
 		if (slot->bottom > 0 && slot->right > 0 && slot->left < width && slot->right > slot->left)
 			rectangles.push_back({slot->left, slot->top, slot->right, slot->bottom});
 	}

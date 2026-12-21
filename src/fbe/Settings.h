@@ -214,6 +214,7 @@ class CSettings : public ISerializable, public IObjectFactory
 	CString		m_custom_dict;
 	DWORD		m_custom_dict_codepage;
 	CString		m_nbsp_char;
+	bool m_showSoftHyphens = false;
 	CString		m_old_nbsp;
 	bool		m_change_kbd_layout_check;
 	DWORD		m_keyb_layout;
@@ -406,6 +407,8 @@ public:
 	CString GetCustomDict()const;
 	DWORD	GetCustomDictCodepage()const;
 	CString GetNBSPChar()const;
+	bool ShowSoftHyphens() const { return m_showSoftHyphens; }
+	void SetShowSoftHyphens(bool show) { m_showSoftHyphens = show; }
 	CString GetOldNBSPChar()const;
 	bool	GetChangeKeybLayout()const;
 	DWORD	GetKeybLayout()const;

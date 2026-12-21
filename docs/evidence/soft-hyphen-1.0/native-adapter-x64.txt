@@ -1,0 +1,18 @@
+VS toolchain: installation=C:\Program Files\Microsoft Visual Studio\2022\Enterprise; PlatformToolset=v143; cl.exe=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\bin\HostX64\x64\cl.exe; VCToolsVersion=14.44.35207
+search-document-adapter-mshtml.cpp
+SearchDocumentAdapter.cpp
+ReplacementPreflight.cpp
+DocumentSearchCoordinator.cpp
+DesignSearchController.cpp
+SearchSession.cpp
+SearchResults.cpp
+SearchTextSnapshot.cpp
+LiteralSearch.cpp
+RegexBackend.cpp
+RegexBackendPcre2.cpp
+Создание кода...
+Find All 800: search=0 ms; SearchResults=0 ms; coordinator=0 ms; visible preview=0 ms; cached=3
+Find All 10000: search=0 ms; SearchResults=16 ms; coordinator=16 ms; visible preview=0 ms; cached=3
+Find All 65000: search=15 ms; SearchResults=47 ms; coordinator=94 ms; visible preview=0 ms; cached=3
+Find All word boundaries: 130000 hits=234 ms; 25 rows x3=0 ms; cached=25
+SearchDocumentAdapter/MSHTML regression test passed.

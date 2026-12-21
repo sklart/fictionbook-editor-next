@@ -123,6 +123,7 @@ LRESULT CSettingsEditorPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_fontSize = GetDlgItem(IDC_FONT_SIZE);
 	m_previewFontSize = static_cast<int>(_Settings.GetStoredFontSize());
 	m_nbspCharacter = GetDlgItem(IDC_NBSP_CHAR);
+	CheckDlgButton(IDC_SHOW_SOFT_HYPHENS, _Settings.ShowSoftHyphens() ? BST_CHECKED : BST_UNCHECKED);
 	m_backgroundImage = GetDlgItem(IDC_EDITOR_BACKGROUND_IMAGE);
 	m_backgroundLayout = GetDlgItem(IDC_EDITOR_BACKGROUND_LAYOUT);
 	m_backgroundPreview.SubclassWindow(GetDlgItem(IDC_EDITOR_BACKGROUND_PREVIEW));
@@ -134,6 +135,7 @@ LRESULT CSettingsEditorPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_tooltips.Add(m_background, L"fbe.settings.tooltip.editor.background", L"Background color in the visual editor.");
 	for(HWND control : {m_nbspCharacter.m_hWnd, GetDlgItem(IDC_SETTINGS_OTHER_NBSP_LABEL).m_hWnd})
 		m_tooltips.Add(control, L"fbe.settings.tooltip.editor.nbsp", L"Changing this with Undo/Redo history can damage history and non-breaking spaces. Save and reopen the book before changing it; history will be cleared.");
+	m_tooltips.Add(GetDlgItem(IDC_SHOW_SOFT_HYPHENS), L"fbe.settings.tooltip.editor.soft_hyphens", L"Show a marker at invisible soft hyphens without changing the book.");
 	m_tooltips.Add(m_backgroundImage, L"fbe.settings.tooltip.editor.background_image", L"An optional local image used behind the editor text.");
 	m_tooltips.Add(m_backgroundLayout, L"fbe.settings.tooltip.editor.background_layout", L"How the selected background image is placed.");
 	m_tooltips.Add(m_backgroundPreview, L"fbe.settings.tooltip.editor.background_preview", L"Preview of the selected editor background.");
@@ -153,6 +155,7 @@ LRESULT CSettingsEditorPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	SetText(m_hWnd, IDC_OPTIONS_FONT_SIZE, L"fbe.dialog.idd_options.font_size", L"Font size:");
 	SetText(m_hWnd, IDC_OPTIONS_FOREGROUND_COLOR, L"fbe.dialog.idd_options.foreground_color", L"Text color:");
 	SetText(m_hWnd, IDC_OPTIONS_BACKGROUND_COLOR, L"fbe.dialog.idd_options.background_color", L"Background:");
+	SetText(m_hWnd, IDC_SHOW_SOFT_HYPHENS, L"fbe.settings.editor.soft_hyphens", L"Show soft hyphens");
 	SetText(m_hWnd, IDC_SETTINGS_OTHER_NBSP_LABEL, L"fbe.settings.editor.nbsp_label", L"Display NBSP as:");
 	SetText(m_hWnd, IDC_EDITOR_BACKGROUND_GROUP, L"fbe.settings.editor_background.group", L"Editor background");
 	SetText(m_hWnd, IDC_EDITOR_BACKGROUND_IMAGE_LABEL, L"fbe.settings.editor_background.image", L"Background image:");
@@ -283,6 +286,7 @@ void CSettingsEditorPage::Commit()
 	_Settings.SetFontSize(size);
 	const CString character = SelectedNbspCharacter();
 	if(!m_nbspDisplayLocked) _Settings.SetNBSPChar(character);
+	_Settings.SetShowSoftHyphens(IsDlgButtonChecked(IDC_SHOW_SOFT_HYPHENS) == BST_CHECKED);
 	const int backgroundIndex = m_backgroundImage.GetCurSel();
 	if(backgroundIndex <= 0 || backgroundIndex > static_cast<int>(m_builtInBackgrounds.size() + 1))
 	{

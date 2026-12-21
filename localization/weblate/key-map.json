@@ -37360,6 +37360,23 @@
     "valuePath": "/strings/fbe.settings.editor.preview/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.settings.editor.soft_hyphens": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "IDD_SETTINGS_EDITOR",
+    "sourcePath": "src/fbe/settings/ui/SettingsEditorPage.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.settings.editor.soft_hyphens/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.settings.editor_background.browse": {
     "catalog": "localization/app-ui/fbe-small-dialogs.json",
     "checks": {
@@ -41367,6 +41384,23 @@
     "sourcePath": "src/fbe/settings/ui/SettingsEditorPage.cpp",
     "targetId": "",
     "valuePath": "/strings/fbe.settings.tooltip.editor.nbsp/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.tooltip.editor.soft_hyphens": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "IDD_SETTINGS_EDITOR",
+    "sourcePath": "src/fbe/settings/ui/SettingsEditorPage.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.settings.tooltip.editor.soft_hyphens/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.settings.tooltip.general.backup": {
