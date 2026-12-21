@@ -1154,7 +1154,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			focused != NULL, edited != before, dirtyAfterEdit, !snapshotBefore.IsEmpty(), snapshotEdited != snapshotBefore, snapshotUndo == snapshotBefore, language && languageBefore != languageAfter, beforeLanguage != afterLanguage, (status.cmdf & OLECMDF_ENABLED) != 0, unitCount, afterUndo == before,
 			dirtyAfterUndo, (redo.cmdf & OLECMDF_ENABLED) != 0, afterRedo == edited, static_cast<unsigned long>(service), static_cast<unsigned long>(enumerated));
 		report.AppendFormat("clean-immediately=%d\nclean-before-description=%d\ninitially-clean=%d\ninitial-form-changed=%d\nsaved=%d\nsaved-clean=%d\nsaved-edit-changed=%d\nsaved-edit-dirty=%d\nsaved-undo-restored=%d\nsaved-undo-dirty=%d\n", cleanImmediately, cleanBeforeDescription, initiallyClean, formInitiallyChanged, saved, cleanAfterSave, editedAfterSave != afterRedo, dirtyAfterSavedEdit, afterSavedUndo == afterRedo, dirtyAfterSavedUndo);
-		report.AppendFormat("initial-saved-version=%ld\ninitial-current-version=%ld\ninitial-body-equal=%d\ninitial-body-snapshot=%d\n", initialSavepoint.savedVersion, initialVersion, initialSavepoint.hasSaved && initialBodyHtml == initialSavepoint.savedHtml, initialSavepoint.hasSaved);
+		report.AppendFormat("initial-saved-version=%ld\ninitial-current-version=%ld\ninitial-body-equal=%d\ninitial-body-snapshot=%d\n", initialSavepoint.savedVersion, initialVersion, initialSavepoint.hasSaved && initialBodyHtml == static_cast<LPCWSTR>(initialSavepoint.savedHtml), initialSavepoint.hasSaved);
 		report.AppendFormat("initial-content-preserved=%d\n", initialContentPreserved);
 		report.AppendFormat("mode-applied=%d\nlayout-applied=%d\nindependent-language-preserved=%d\n", modeApplied, layoutApplied, independentLanguagePreserved);
 		report.AppendFormat("independent-field-preserved=%d\nindependent-binary-preserved=%d\nindependent-body-preserved=%d\n", independentFieldPreserved, independentBinaryPreserved, independentBodyPreserved);
@@ -1675,21 +1675,21 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		const bool editedSourceCurrent = strstr(editedSource.data(), "BODY_SOURCE_EDITED") != NULL;
 		const auto sourceCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool sourceCheckpointCurrent = sourceCheckpoint.hasRecovery && sourceCheckpoint.recoveryClean &&
-			sourceCheckpoint.recoveryHtml.Find(L"BODY_SOURCE_EDITED") >= 0;
+			wcsstr(static_cast<LPCWSTR>(sourceCheckpoint.recoveryHtml), L"BODY_SOURCE_EDITED") != nullptr;
 		m_doc->MarkDocCPIfChanged();
 		const auto unchangedCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool checkpointReused = unchangedCheckpoint.hasRecovery && unchangedCheckpoint.recoveryClean &&
-			unchangedCheckpoint.recoveryHtml.GetString() == sourceCheckpoint.recoveryHtml.GetString();
+			static_cast<LPCWSTR>(unchangedCheckpoint.recoveryHtml) == static_cast<LPCWSTR>(sourceCheckpoint.recoveryHtml);
 		m_doc->MarkDocCPIfChanged(true);
 		const auto forcedCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool checkpointForced = forcedCheckpoint.hasRecovery && forcedCheckpoint.recoveryClean &&
 			forcedCheckpoint.recoveryHtml == unchangedCheckpoint.recoveryHtml &&
-			forcedCheckpoint.recoveryHtml.GetString() != unchangedCheckpoint.recoveryHtml.GetString();
+			static_cast<LPCWSTR>(forcedCheckpoint.recoveryHtml) != static_cast<LPCWSTR>(unchangedCheckpoint.recoveryHtml);
 		m_doc->MarkSavePoint();
 		const auto sharedCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool checkpointShared = sharedCheckpoint.hasSaved && sharedCheckpoint.hasRecovery &&
 			sharedCheckpoint.clean && sharedCheckpoint.recoveryClean &&
-			sharedCheckpoint.savedHtml.GetString() == sharedCheckpoint.recoveryHtml.GetString();
+			static_cast<LPCWSTR>(sharedCheckpoint.savedHtml) == static_cast<LPCWSTR>(sharedCheckpoint.recoveryHtml);
 		bool cycles = true;
 		for(int cycle = 0; cycle < 3; ++cycle) { ShowView(BODY); cycles = cycles && !IsSourceActive(); ShowView(SOURCE); cycles = cycles && IsSourceActive(); }
 		ShowView(BODY);
@@ -1702,7 +1702,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		ShowView(SOURCE);
 		const auto bodyCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool bodyCheckpointCurrent = bodyCheckpoint.hasRecovery && bodyCheckpoint.recoveryClean &&
-			bodyCheckpoint.recoveryHtml.Find(L"checkpoint body edit") >= 0 && bodyCheckpoint.recoveryHtml != unchangedCheckpoint.recoveryHtml;
+			wcsstr(static_cast<LPCWSTR>(bodyCheckpoint.recoveryHtml), L"checkpoint body edit") != nullptr && bodyCheckpoint.recoveryHtml != unchangedCheckpoint.recoveryHtml;
 		const sptr_t preservedSelectionStart = m_source.SendMessage(SCI_GETSELECTIONSTART);
 		const sptr_t preservedSelectionEnd = m_source.SendMessage(SCI_GETSELECTIONEND);
 		m_source.SendMessage(SCI_SELECTALL);
@@ -2183,6 +2183,30 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		::PostQuitMessage(preserved ? 0 : 1);
 		return 0;
 	}
+	if (IsFbeTestScenario(L"save-post-commit-checkpoint-runtime"))
+	{
+		wchar_t destination[MAX_PATH] = {};
+		const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SAVE_PATH", destination, _countof(destination));
+		::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", L"post-save-checkpoint-atl-oom");
+		const bool saved = length && length < _countof(destination) && m_doc->Save(CString(destination));
+		::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", nullptr);
+		const auto checkpoint = m_doc->CaptureUndoSavepoints();
+		const bool committed = saved && ::GetFileAttributesW(destination) != INVALID_FILE_ATTRIBUTES &&
+			m_doc->m_namevalid && m_doc->m_filename == destination;
+		const bool dirty = !checkpoint.clean && !checkpoint.hasSaved && m_doc->ConsumePostSaveChanges();
+		const bool idle = !m_doc->RecoverySnapshotInProgress();
+		::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", L"post-save-install-atl-oom");
+		const bool installed = committed && m_doc->Save();
+		::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", nullptr);
+		const auto failedInstall = m_doc->CaptureUndoSavepoints();
+		const bool dirtyInstall = installed && !failedInstall.clean && !failedInstall.hasSaved && m_doc->ConsumePostSaveChanges() && !m_doc->RecoverySnapshotInProgress();
+		const bool retried = installed && m_doc->Save() && !m_doc->DocChanged(false) && !m_doc->ConsumePostSaveChanges();
+		const bool passed = committed && dirty && idle && dirtyInstall && retried;
+		CStringA report; report.Format("committed=%d\ndirty=%d\nidle=%d\ninstall_dirty=%d\nretried=%d\n", committed, dirty, idle, dirtyInstall, retried);
+		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"save-as-failure-runtime"))
 	{
 		wchar_t destination[MAX_PATH] = {};
@@ -2317,7 +2341,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		const auto saved = m_doc->CaptureUndoSavepoints();
 		MSHTML::IHTMLDocument3Ptr document(m_doc->m_editor.Document());
 		MSHTML::IHTMLElementPtr body = document ? document->getElementById(L"fbw_body") : NULL;
-		const bool bodyMatches = body && saved.hasSaved && CString(static_cast<LPCWSTR>(body->innerHTML)) == saved.savedHtml;
+		const bool bodyMatches = body && saved.hasSaved && _bstr_t(body->innerHTML) == saved.savedHtml;
 		ShowView(SOURCE);
 		m_source.SendMessage(SCI_GOTOPOS, 0);
 		m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(" "));
@@ -2527,7 +2551,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			const bool stale = present && candidate.archiveBacked && candidate.archiveLocation.storagePath.CompareNoCase(firstPath) == 0;
 			CStringA report; report.Format("first=%d loaded=%d second=%d candidate=%d stale=%d consumed=%d\n", firstSaved, loaded, secondSaved, present, stale, consumed);
 			output.Write(report, report.GetLength(), &written); output.Close();
-			::TerminateProcess(::GetCurrentProcess(), firstSaved && loaded && !secondSaved && present && consumed && (lockOld ? stale : !candidate.archiveBacked) ? 0 : 1);
+			::TerminateProcess(::GetCurrentProcess(), firstSaved && loaded && !secondSaved && present && consumed && stale ? 0 : 1);
 		} catch (const _com_error& e) { CStringA report; report.Format("error=0x%08lX\n", static_cast<unsigned long>(e.Error())); output.Write(report, report.GetLength(), &written); output.Close(); ::TerminateProcess(::GetCurrentProcess(), 2); }
 		return 0;
 	}
@@ -2675,9 +2699,12 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			const bool started = keptDeadline && TryAutoRecovery() && m_recovery_typing_deadline == 0 &&
 				g_recoveryDiagnostics.written == writesBefore &&
 				::GetFileAttributesW(m_recovery.SnapshotPath()) == INVALID_FILE_ATTRIBUTES;
+            // Advance both UI-only preparation stages before modelling a
+            // newer edit while the immutable background worker is running.
+            const bool backgroundPrepared = started && TryAutoRecovery() && TryAutoRecovery();
 			MarkRecoveryDirty();
 			const ULONGLONG finishBy = ::GetTickCount64() + 10000;
-			bool polling = started;
+			bool polling = backgroundPrepared;
 			while (polling && g_recoveryDiagnostics.written == writesBefore && ::GetTickCount64() < finishBy) {
 				MSG message = {};
 				::PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
@@ -2701,22 +2728,155 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		::PostQuitMessage(saved ? 0 : 1);
 		return 0;
 	}
+	if (IsFbeTestScenario(L"recovery-normalization-parity"))
+	{
+		DWORD written = 0;
+		bool passed = false;
+		try {
+			const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+			const MSHTML::IHTMLElementPtr root(html->getElementById(L"fbw_body"));
+			const MSHTML::IHTMLElementPtr paragraph(html->getElementById(L"probe-paragraph"));
+			if (!root || !paragraph) _com_issue_error(E_FAIL);
+			auto capture = [&](const wchar_t* suffix, bool legacy) {
+				const _bstr_t before(root->innerHTML);
+				const CString path = CString(AU::_ARGS.source_memory_benchmark_path) + suffix;
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", legacy ? L"legacy" : nullptr);
+				const bool saved = m_doc->SaveRecoveryCopy(path);
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", nullptr);
+				const auto result = FB::Doc::CreateDetachedScriptingXml();
+				if (!saved || before != _bstr_t(root->innerHTML) || result->load(_variant_t(path.GetString())) != VARIANT_TRUE)
+					_com_issue_error(E_FAIL);
+				return _bstr_t(result->xml);
+			};
+			const auto optimized = capture(L".canonical-optimized.fb2", false);
+			const auto legacy = capture(L".canonical-legacy.fb2", true);
+			// B must be converted to STRONG on an orphan clone. The live
+			// document and its existing undo nodes must remain unchanged.
+			paragraph->innerHTML = L"<B>Fallback formatting</B>";
+			const auto fallback = capture(L".fallback.fb2", false);
+			const auto fallbackLegacy = capture(L".fallback-legacy.fb2", true);
+			passed = optimized == legacy && fallback == fallbackLegacy;
+		} catch (...) {
+			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", nullptr);
+		}
+		CStringA report;
+		report.Format("parity=%d\n", passed);
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
+	if (IsFbeTestScenario(L"background-recovery-generation"))
+	{
+        DWORD written = 0;
+        bool passed = false;
+        try {
+            m_doc->MarkSavePoint();
+            if (!m_recovery.BeginBackground(*m_doc, m_document_session.Location())) CheckError(E_FAIL);
+            m_backgroundRecoveryIdentity = m_doc->ClipboardIdentity();
+            m_backgroundRecoveryGeneration = m_recovery_generation;
+            const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+            const MSHTML::IHTMLElementPtr paragraph(html->getElementById(L"probe-paragraph"));
+            if (!paragraph) CheckError(E_FAIL);
+            paragraph->innerText = L"Generation changed";
+            MarkRecoveryDirty();
+            m_recovery_last_edit_tick = 0;
+            // A stale pre-worker capture is discarded, then the one-shot
+            // retry captures the newer revision rather than starving recovery.
+            const auto writes = g_recoveryDiagnostics.written;
+            const auto generation = m_recovery_generation;
+            bool polling = TryAutoRecovery();
+            const ULONGLONG deadline = ::GetTickCount64() + 10000;
+            MSG message = {};
+            while (polling && g_recoveryDiagnostics.written == writes && ::GetTickCount64() < deadline) {
+                ::PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+                ::Sleep(10);
+                polling = TryAutoRecovery();
+            }
+            const auto snapshot = FB::Doc::CreateDetachedScriptingXml();
+            if (!polling || g_recoveryDiagnostics.written != writes + 1 ||
+                snapshot->load(_variant_t(m_recovery.SnapshotPath().GetString())) != VARIANT_TRUE) CheckError(E_FAIL);
+            const MSXML2::IXMLDOMNodePtr saved(snapshot->selectSingleNode(L"//*[@id='probe-paragraph']"));
+            passed = saved && _bstr_t(saved->text) == _bstr_t(L"Generation changed") &&
+                m_recovery_saved_generation == generation;
+        } catch (...) {}
+        CStringA report;
+        report.Format("generation_saved=%d\n", passed);
+        output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+        output.Close();
+        ::PostQuitMessage(passed ? 0 : 1);
+        return 0;
+	}
+	if (IsFbeTestScenario(L"background-recovery-source"))
+	{
+		DWORD written = 0;
+        bool passed = false;
+        try {
+            m_doc->MarkSavePoint();
+            if (!m_recovery.BeginBackground(*m_doc, m_document_session.Location())) CheckError(E_FAIL);
+            m_backgroundRecoveryIdentity = m_doc->ClipboardIdentity();
+            m_backgroundRecoveryGeneration = m_recovery_generation;
+            ShowView(SOURCE);
+            if (!IsSourceActive()) CheckError(E_FAIL);
+            const sptr_t length = m_source.SendMessage(SCI_GETLENGTH);
+            std::vector<char> source(static_cast<size_t>(length) + 1);
+            m_source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(source.data()));
+            const char* title = strstr(source.data(), "<book-title>Original</book-title>");
+            if (!title) CheckError(E_FAIL);
+            const sptr_t offset = static_cast<sptr_t>(title - source.data() + strlen("<book-title>"));
+            m_source.SendMessage(SCI_SETSEL, offset, offset + strlen("Original"));
+            m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>("Source changed"));
+            MarkRecoveryDirty();
+            m_recovery_last_edit_tick = 0;
+            if (!TryAutoRecovery()) CheckError(E_FAIL);
+            const auto snapshot = FB::Doc::CreateDetachedScriptingXml();
+            if (snapshot->load(_variant_t(m_recovery.SnapshotPath().GetString())) != VARIANT_TRUE) CheckError(E_FAIL);
+            const MSXML2::IXMLDOMNodePtr savedTitle(snapshot->selectSingleNode(L"//*[local-name()='book-title']"));
+            passed = savedTitle && _bstr_t(savedTitle->text) == _bstr_t(L"Source changed") &&
+                m_recovery.FinishBackground(true, m_document_session.Location()) == FbeRecovery::BackgroundResult::Idle;
+        } catch (...) {}
+        CStringA report;
+        report.Format("source_saved=%d\n", passed);
+        output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+        output.Close();
+        ::PostQuitMessage(passed ? 0 : 1);
+        return 0;
+	}
 	if (IsFbeTestScenario(L"background-recovery-close") ||
-		IsFbeTestScenario(L"background-recovery-replace"))
+		IsFbeTestScenario(L"background-recovery-replace") || IsFbeTestScenario(L"background-recovery-save") ||
+        IsFbeTestScenario(L"background-recovery-force"))
 	{
 		using FbeRecovery::BackgroundResult;
 		const bool close = IsFbeTestScenario(L"background-recovery-close");
+		const bool save = IsFbeTestScenario(L"background-recovery-save");
+        const bool force = IsFbeTestScenario(L"background-recovery-force");
 		const GUID originalIdentity = m_doc->ClipboardIdentity();
 		const CString snapshot = m_recovery.SnapshotPath();
 		const bool initiallyAbsent = ::GetFileAttributesW(snapshot) == INVALID_FILE_ATTRIBUTES;
 		m_doc->MarkSavePoint();
 		const bool started = initiallyAbsent && m_recovery.BeginBackground(*m_doc, m_document_session.Location());
+        wchar_t phase[16] = {};
+        ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_CANCEL_PHASE", phase, _countof(phase));
+        bool prepared = started;
+        if (prepared && (wcscmp(phase, L"build") == 0 || wcscmp(phase, L"worker") == 0))
+            prepared = m_recovery.FinishBackground(true, m_document_session.Location()) == BackgroundResult::Pending;
+        if (prepared && wcscmp(phase, L"worker") == 0)
+            prepared = m_recovery.FinishBackground(true, m_document_session.Location()) == BackgroundResult::Pending;
 		bool changedDocument = false;
-		if (started && close) {
+        CString forcedDigest;
+		if (prepared && close) {
 			BOOL handled = FALSE;
 			OnFileClose(0, ID_FILE_CLOSE, nullptr, handled);
 			changedDocument = !m_document_session.HasDocument();
-		} else if (started) {
+		} else if (prepared && save) {
+			changedDocument = SaveFile(false) == OK && m_document_session.HasDocument() &&
+				m_doc->ClipboardIdentity() == originalIdentity && !DocChanged();
+        } else if (prepared && force) {
+            FbeRecovery::SnapshotRequest request;
+            request.documentChanged = true;
+            request.location = m_document_session.Location();
+            changedDocument = m_recovery.Save(*m_doc, request) && FbeRecovery::RecoveryStore::HashSnapshot(snapshot, forcedDigest);
+		} else if (prepared) {
 			wchar_t replacement[MAX_PATH] = {};
 			const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_REPLACEMENT", replacement, _countof(replacement));
 			changedDocument = length > 0 && length < _countof(replacement) && LoadFile(replacement) == OK &&
@@ -2736,15 +2896,17 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 				}
 			} while (result == BackgroundResult::Pending && ::GetTickCount64() < deadline);
 		}
-		const bool discarded = result == BackgroundResult::Discarded;
+		const bool discarded = result == BackgroundResult::Discarded || (force && result == BackgroundResult::Idle);
 		const bool absent = ::GetFileAttributesW(snapshot) == INVALID_FILE_ATTRIBUTES;
+        CString finalDigest;
+        const bool preserved = force && !absent && FbeRecovery::RecoveryStore::HashSnapshot(snapshot, finalDigest) && finalDigest == forcedDigest;
 		CStringA report;
-		report.Format("started=%d\ndocument_changed=%d\ndiscarded=%d\nold_snapshot_absent=%d\n",
-			started, changedDocument, discarded, absent);
+		report.Format("started=%d\ndocument_changed=%d\ndiscarded=%d\nold_snapshot_absent=%d\nforced_snapshot_preserved=%d\n",
+			prepared, changedDocument, discarded, absent, preserved);
 		DWORD written = 0;
 		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
 		output.Close();
-		::PostQuitMessage(started && changedDocument && discarded && absent ? 0 : 1);
+		::PostQuitMessage(prepared && changedDocument && discarded && (force ? preserved : absent) ? 0 : 1);
 		return 0;
 	}
 	if (IsFbeTestScenario(L"recovery-binary-crash-create") || IsFbeTestScenario(L"recovery-binary-revision") || IsFbeTestScenario(L"recovery-binary-reverted"))

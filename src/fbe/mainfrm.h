@@ -407,7 +407,7 @@ public:
   bool	  DiscardChanges(HRESULT* reason = nullptr, bool* fileCommitted = nullptr);
 
 	FILE_OP_STATUS	  SaveFile(bool askname);
-	void CommitSuccessfulSave();
+	void CommitSuccessfulSave(bool nativeCheckpointEstablished = false);
   FILE_OP_STATUS	  LoadFile(const wchar_t *initfilename=NULL, const DocumentLocation* preferredArchiveLocation=NULL);
   void RunPortableStateTestScenario();
   void TryRestoreRecovery();

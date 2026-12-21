@@ -58,10 +58,33 @@ try {
         throw 'Failed replacement changed the existing copy or left a staged file behind.'
     }
 
+    $checkpointTarget = Join-Path $targetRoot 'checkpoint.fb2'
+    $checkpointReport = Join-Path $isolation.Root 'post-commit-checkpoint.txt'
+    $checkpointEnvironment = @{
+        FBE_NEXT_TEST_MODE = '1'
+        FBE_NEXT_TEST_SCENARIO = 'save-post-commit-checkpoint-runtime'
+        FBE_NEXT_TEST_SAVE_PATH = $checkpointTarget
+        FBE_NEXT_TRACE = '1'
+    }
+    $checkpointProcess = $desktop.Start($isolation.Exe, $isolation.Root, @('--portable', '-b', $checkpointReport, $source), $checkpointEnvironment)
+    try {
+        $checkpointPid = $checkpointProcess.Id
+        $code = Wait-IsolatedFbeProcess -Process $checkpointProcess -Isolation $isolation -Scenario 'post-commit-checkpoint' -Report $checkpointReport -TimeoutSeconds $TimeoutSeconds
+        $state = Get-Content -LiteralPath $checkpointReport
+        foreach ($marker in @('committed=1', 'dirty=1', 'idle=1', 'install_dirty=1', 'retried=1')) {
+            if ($code -ne 0 -or $state -notcontains $marker) { throw "Post-commit checkpoint regression: $state" }
+        }
+        $trace = (Get-ChildItem -LiteralPath $isolation.DataPath -Recurse -File -Filter "fbe-trace-*-pid$checkpointPid*.log" | Get-Content -Raw) -join "`n"
+        if ($trace -notmatch '(?s)\bD222\b.*?\bD228\b.*?0x8007000E.*?\bD222\b.*?\bD228\b.*?0x8007000E.*?\bD222\b' -or $trace -match '\bD223\b') { throw 'Post-commit allocation fault was not reached between successful saves.' }
+        [xml]$savedXml = Get-Content -LiteralPath $checkpointTarget -Raw
+        $savedBody = $savedXml.SelectSingleNode("/*[local-name()='FictionBook']/*[local-name()='body']/*[local-name()='section']/*[local-name()='p']")
+        if (!$savedBody -or $savedBody.InnerText -ne 'save' -or (Get-FileHash -LiteralPath $source).Hash -cne $sourceHash) { throw 'Post-commit retry changed the input or saved body.' }
+    } finally { $checkpointProcess.Dispose() }
+
     $null = Invoke-SaveScenario 'cancel' 'save-as-cancel-runtime' $null 'cancelled=1'
     $passed = $true
 } finally {
     if ($desktop) { $desktop.Dispose() }
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }
-Write-Host 'Document Save As temporary-file refusal, final replacement refusal and cancellation passed.'
+Write-Host 'Document Save As temporary-file refusal, final replacement refusal, post-commit checkpoint allocation and cancellation passed.'

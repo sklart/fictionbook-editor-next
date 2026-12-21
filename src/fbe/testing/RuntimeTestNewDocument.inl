@@ -242,7 +242,7 @@ if(IsFbeTestScenario(L"new-document-edit-state-runtime")) {
         CString currentHtml;
         MSHTML::IHTMLElementPtr stateBody(m_doc->m_body.Document()->all->item(L"fbw_body"));
         if (stateBody) currentHtml = static_cast<LPCWSTR>(stateBody->innerHTML);
-        CStringA evidence; evidence.Format("new_immediate_clean=%d;after_pump_clean=%d;namevalid=%d;saved_version=%ld;current_version=%ld;form_changed=%d;body_same=%d;has_saved=%d\r\n", immediatelyClean, !DocChanged(), m_doc->m_namevalid, state.savedVersion, m_doc->m_body.GetVersionNumber(), m_doc->m_body.IsFormChanged(), state.savedHtml == currentHtml, state.hasSaved);
+        CStringA evidence; evidence.Format("new_immediate_clean=%d;after_pump_clean=%d;namevalid=%d;saved_version=%ld;current_version=%ld;form_changed=%d;body_same=%d;has_saved=%d\r\n", immediatelyClean, !DocChanged(), m_doc->m_namevalid, state.savedVersion, m_doc->m_body.GetVersionNumber(), m_doc->m_body.IsFormChanged(), currentHtml == static_cast<LPCWSTR>(state.savedHtml), state.hasSaved);
         DWORD evidenceBytes = 0; output.Write(evidence, evidence.GetLength(), &evidenceBytes); output.Flush();
         require(!DocChanged() && !m_doc->m_namevalid, "new document clean");
         // Exercise the new-template savepoint path after the same no-op script

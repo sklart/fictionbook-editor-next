@@ -28,6 +28,7 @@ bool Doc::CaptureRecoveryBinaries(RecoveryBinarySnapshot& snapshot)
         snapshot.swap(result);
         return true;
     } catch (const _com_error&) { return false; }
+    catch (const CAtlException&) { return false; }
     catch (const std::bad_alloc&) { return false; }
 }
 

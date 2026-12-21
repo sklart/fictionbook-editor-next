@@ -16,6 +16,11 @@ struct RecoveryService::BackgroundSave
 	CString path, schemaPath, temporaryFile, archiveDigest;
 	FictionBookFileType type = FictionBookFileType::Unknown;
 	DocumentLocation location;
+    GUID identity = GUID_NULL;
+    FB::Doc* uiDocument = nullptr; // UI-only; dereferenced only after the caller validates identity.
+    std::shared_ptr<FB::Doc::BackgroundRecoveryPreparation> preparation;
+    bool built = false;
+    bool uiStepActive = false;
 	std::thread worker;
 	std::atomic<bool> finished{false};
 	bool written = false;
@@ -31,6 +36,43 @@ struct RecoveryService::BackgroundSave
 		}
 		if (!temporaryFile.IsEmpty()) ::DeleteFileW(temporaryFile);
 	}
+
+    struct UiStep
+    {
+        explicit UiStep(bool& value) : active(value) { active = true; }
+        ~UiStep() { active = false; }
+        bool& active;
+    };
+
+    void Cancel()
+    {
+        cancelled = true;
+        if (!uiStepActive && !worker.joinable()) {
+            // Leave a small discarded-result tombstone for the next poll, not
+            // a preparation retaining a document or its large HTML snapshot.
+            preparation.reset();
+            uiDocument = nullptr;
+            finished.store(true, std::memory_order_release);
+        }
+    }
+
+    bool MatchesLocation(const DocumentLocation& current) const
+    {
+        return location.containerKind == current.containerKind && location.storagePath == current.storagePath &&
+            location.entryPath == current.entryPath && location.entryOccurrence == current.entryOccurrence &&
+            location.documentType == current.documentType && location.containerLastWriteTime == current.containerLastWriteTime &&
+            location.containerFileSize == current.containerFileSize;
+    }
+
+    void StartWorker(const MSXML2::IXMLDOMDocument2Ptr& snapshot)
+    {
+        CheckError(::CoMarshalInterThreadInterfaceInStream(__uuidof(MSXML2::IXMLDOMDocument2),
+            snapshot.GetInterfacePtr(), &marshaled));
+        worker = std::thread([this] { Run(); });
+        preparation.reset();
+        uiDocument = nullptr;
+        if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R136", L"background worker started");
+    }
 
 	bool Write()
 	{
@@ -63,47 +105,91 @@ bool RecoveryService::BeginBackground(FB::Doc& document, const DocumentLocation&
 		if (!m_written && ::GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) return false;
 		m_background = std::make_unique<BackgroundSave>();
 		auto& job = *m_background;
+        BackgroundSave::UiStep step(job.uiStepActive);
 		job.path = path;
 		job.location = location;
+        job.identity = document.ClipboardIdentity();
+        job.uiDocument = &document;
 		job.schemaPath = U::GetProgDirFile(L"FictionBook.xsd");
-		const auto snapshot = document.PrepareBackgroundRecovery(path, job.type);
-		if (snapshot && !job.cancelled) {
-			CheckError(::CoMarshalInterThreadInterfaceInStream(__uuidof(MSXML2::IXMLDOMDocument2),
-				snapshot.GetInterfacePtr(), &job.marshaled));
-			job.worker = std::thread([pending = &job] { pending->Run(); });
-			return true;
-		}
+        // If a staged preparation was interrupted by a real edit, the next
+        // attempt for that document uses the uninterrupted capture once.
+        // Consequently continuous typing cannot indefinitely postpone recovery.
+        const bool immediate = m_immediateRetryIdentity == job.identity;
+        m_immediateRetryIdentity = GUID_NULL;
+        if (immediate) {
+            const auto snapshot = document.PrepareBackgroundRecovery(path, job.type);
+            if (snapshot && !job.cancelled) {
+                job.StartWorker(snapshot);
+                return true;
+            }
+        } else {
+            job.preparation = document.CaptureBackgroundRecoveryPreparation(path, job.type);
+            if (job.preparation && !job.cancelled) return true;
+        }
 	} catch (...) {}
 	m_background.reset();
 	return false;
 }
 
-BackgroundResult RecoveryService::FinishBackground(bool applicable, const DocumentLocation& currentLocation)
+BackgroundResult RecoveryService::FinishBackground(bool applicable, const DocumentLocation& currentLocation, bool preparationApplicable)
 {
 	if (!m_background) return BackgroundResult::Idle;
+    auto& pending = *m_background;
+    // COM/script reentrancy cannot advance or destroy a stage while it runs.
+    if (pending.uiStepActive) return BackgroundResult::Pending;
+    if (pending.preparation) {
+        if (pending.cancelled || !applicable || !pending.MatchesLocation(currentLocation)) {
+            m_background.reset();
+            return BackgroundResult::Discarded;
+        }
+        if (!preparationApplicable) {
+            m_immediateRetryIdentity = pending.identity;
+            m_background.reset();
+            return BackgroundResult::Discarded;
+        }
+        using Result = FB::Doc::RecoveryPreparationResult;
+        Result result = Result::Failed;
+        try {
+            BackgroundSave::UiStep step(pending.uiStepActive);
+            if (!pending.built) {
+                result = pending.uiDocument->BuildBackgroundRecoveryPreparation(*pending.preparation);
+                pending.built = result == Result::Ready;
+            } else {
+                MSXML2::IXMLDOMDocument2Ptr snapshot;
+                result = pending.uiDocument->VerifyBackgroundRecoveryPreparation(*pending.preparation, snapshot);
+                if (result == Result::Ready && !pending.cancelled) pending.StartWorker(snapshot);
+            }
+        } catch (...) { result = Result::Failed; }
+        // A cancellation during COM marshalling must not join an already
+        // launched worker on the GUI thread; let the usual poll discard it.
+        if (pending.worker.joinable()) return BackgroundResult::Pending;
+        if (pending.cancelled || result != Result::Ready) {
+            if (!pending.cancelled && result == Result::Changed) m_immediateRetryIdentity = pending.identity;
+            const bool discard = pending.cancelled || result == Result::Changed;
+            m_background.reset();
+            return discard ? BackgroundResult::Discarded : BackgroundResult::Failed;
+        }
+        // Return to the message loop between capture, conversion, live-state
+        // verification and worker publication. Never pump messages in a stage.
+        return BackgroundResult::Pending;
+    }
 	// The worker publishes its result, temporary path and digest together.
-	if (!m_background->finished.load(std::memory_order_acquire))
-		return BackgroundResult::Pending;
+	if (!pending.finished.load(std::memory_order_acquire)) return BackgroundResult::Pending;
 	auto job = std::move(m_background);
 	const auto& location = job->location;
-	if (job->cancelled || !applicable || location.containerKind != currentLocation.containerKind ||
-		location.storagePath != currentLocation.storagePath || location.entryPath != currentLocation.entryPath ||
-		location.entryOccurrence != currentLocation.entryOccurrence || location.documentType != currentLocation.documentType ||
-		location.containerLastWriteTime != currentLocation.containerLastWriteTime ||
-		location.containerFileSize != currentLocation.containerFileSize)
-		return BackgroundResult::Discarded;
+	if (job->cancelled || !applicable || !job->MatchesLocation(currentLocation)) return BackgroundResult::Discarded;
 	try {
 		if (!job->written || (!m_written && ::GetFileAttributesW(job->path) != INVALID_FILE_ATTRIBUTES) ||
-			!m_store.ReplacePreparedSnapshot(job->temporaryFile, job->path))
+			!CommitPreparedSnapshot(job->temporaryFile, job->path, location, &job->archiveDigest))
 			return BackgroundResult::Failed;
 		job->temporaryFile.Empty();
-		return FinishWrittenSnapshot(location, &job->archiveDigest) ? BackgroundResult::Saved : BackgroundResult::Failed;
+		return BackgroundResult::Saved;
 	} catch (...) {
 		return BackgroundResult::Failed;
 	}
 }
 
-bool RecoveryService::SaveSourceSnapshot(const CString& filename, const char* sourceText, size_t sourceTextLength) const
+bool RecoveryService::SaveSourceSnapshot(const CString& filename, const char* sourceText, size_t sourceTextLength, const DocumentLocation& location)
 {
 	CString temporaryFile;
 	HANDLE file = INVALID_HANDLE_VALUE;
@@ -123,7 +209,7 @@ bool RecoveryService::SaveSourceSnapshot(const CString& filename, const char* so
 		if (sourceTextLength > 0 && (!::WriteFile(file, sourceText, static_cast<DWORD>(sourceTextLength), &written, NULL) || written != static_cast<DWORD>(sourceTextLength))) throw ::GetLastError();
 		if (!::FlushFileBuffers(file)) throw ::GetLastError();
 		::CloseHandle(file); file = INVALID_HANDLE_VALUE;
-		if (!m_store.ReplacePreparedSnapshot(temporaryFile, filename)) throw E_FAIL;
+		if (!CommitPreparedSnapshot(temporaryFile, filename, location)) throw E_FAIL;
 		StartupTrace::Event(L"recovery", L"R110", L"source recovery completed");
 		return true;
 	}
@@ -168,12 +254,14 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
 	if (!document || !documentChanged) return false;
 	// A forced save wins over any pending automatic write. The worker's
 	// private output can never be committed after this synchronous save.
+    m_immediateRetryIdentity = GUID_NULL;
 	if (m_background) {
-        if (!m_background->worker.joinable()) return false;
+        if (m_background->uiStepActive) return false;
         m_background->cancelled = true;
-        // A running worker owns its private file. Do not join it on the UI
-        // thread before the replacement snapshot is even prepared.
-        if (m_background->finished.load(std::memory_order_acquire)) m_background.reset();
+        // A pending UI preparation has no worker and can be discarded now.
+        // A running worker owns its private file; never join it before the
+        // replacement snapshot has even been prepared.
+        if (!m_background->worker.joinable() || m_background->finished.load(std::memory_order_acquire)) m_background.reset();
     }
 	const CString snapshotPath(m_store.SnapshotPath());
 	if (!m_written && ::GetFileAttributes(snapshotPath) != INVALID_FILE_ATTRIBUTES) return false;
@@ -185,18 +273,29 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
 		sourceText = reinterpret_cast<const char*>(encoded.data());
 		sourceTextLength = encoded.size();
 	}
-	// The store moves the old identity only at the actual commit boundary
-    // and restores it if replacing the snapshot fails.
-	const bool saved = sourceActive ? SaveSourceSnapshot(snapshotPath, sourceText, sourceTextLength) :
-        (!sourceXmlInvalid && document->SaveRecoveryCopy(snapshotPath, [this](const CString& temporary, const CString& destination) {
-            return m_store.ReplacePreparedSnapshot(temporary, destination);
+	// Both synchronous and background writes share the same commit boundary.
+    // Archive metadata is prepared before replacing the old recovery pair.
+	const bool saved = sourceActive ? SaveSourceSnapshot(snapshotPath, sourceText, sourceTextLength, location) :
+        (!sourceXmlInvalid && document->SaveRecoveryCopy(snapshotPath, [this, &location](const CString& temporary, const CString& destination) {
+            return CommitPreparedSnapshot(temporary, destination, location);
         }));
 	if (!saved && sourceXmlInvalid) StartupTrace::Warning(L"recovery", L"R130", L"source recovery skipped because source XML is invalid");
-	if (!saved) return false;
-	return FinishWrittenSnapshot(location);
+	return saved;
 }
 
-bool RecoveryService::FinishWrittenSnapshot(const DocumentLocation& location, const CString* preparedDigest)
+bool RecoveryService::CommitPreparedSnapshot(const CString& temporaryFile, const CString& destination,
+    const DocumentLocation& location, const CString* preparedDigest)
+{
+    if (!location.IsArchive()) {
+        return m_store.ReplacePreparedSnapshot(temporaryFile, destination) && FinishWrittenSnapshot();
+    }
+    bool published = false;
+    const bool committed = m_store.ReplacePreparedArchiveSnapshot(temporaryFile, destination, location, preparedDigest, published);
+    if (published) m_written = true;
+    return committed;
+}
+
+bool RecoveryService::FinishWrittenSnapshot()
 {
 	m_written = true;
 	wchar_t testMode[4] = {}, testFault[40] = {};
@@ -205,14 +304,13 @@ bool RecoveryService::FinishWrittenSnapshot(const DocumentLocation& location, co
 		::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_FAILURE", nullptr);
 		return false;
 	}
-	// A failed sidecar write leaves a usable standalone snapshot, never a
-	// confirmed archive pair; report the incomplete update to the caller.
-	return !location.IsArchive() || m_store.WriteArchiveLocation(location, preparedDigest);
+	return true;
 }
 
 void RecoveryService::DeleteIfWritten()
 {
-	if (m_background) m_background->cancelled = true;
+    m_immediateRetryIdentity = GUID_NULL;
+	if (m_background) m_background->Cancel();
 	if (!m_written) return;
 	m_store.DeleteFiles();
 	m_written = false;
@@ -220,7 +318,14 @@ void RecoveryService::DeleteIfWritten()
 
 bool RecoveryService::GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const
 {
-	if (hasCommandLineArguments || !m_store.HasSnapshot()) return false;
+	if (hasCommandLineArguments) return false;
+	if (!m_store.RecoverInterruptedArchiveCommit()) {
+		// A second instance may still be publishing, or rollback may need
+		// another attempt. Preserve both files and do not offer a racing pair.
+		StartupTrace::Warning(L"recovery", L"R132", L"interrupted archive recovery commit retained for retry");
+		return false;
+	}
+	if (!m_store.HasSnapshot()) return false;
 	candidate.snapshotPath = m_store.SnapshotPath();
 	candidate.archiveBacked = m_store.ReadArchiveLocation(candidate.archiveLocation);
 	return true;
@@ -228,7 +333,8 @@ bool RecoveryService::GetRestoreCandidate(bool hasCommandLineArguments, RestoreC
 
 void RecoveryService::CompleteRestore()
 {
-	if (m_background) m_background->cancelled = true;
+    m_immediateRetryIdentity = GUID_NULL;
+	if (m_background) m_background->Cancel();
 	// Adopt the restored snapshot. Further autosaves may replace it, and
 	// the normal successful-save path removes it after committing the book.
 	m_written = true;

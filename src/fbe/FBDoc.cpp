@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include <initializer_list>
 #include <limits>
 #include "../common/diagnostics/TraceZone.h"
 #include "../common/diagnostics/CoverageLambda.h"
@@ -160,7 +161,7 @@ static CString GetDiagnosticFaultInjection()
 		L"second-set-external", L"optional-diagnostic-api-missing", L"navigate-error",
 		L"document-complete-timeout", L"controlled-load-failure+css-restore-failure",
 		L"drop-row-after-normalize", L"change-colspan-after-normalize", L"table-snapshot-atl-oom",
-		L"drop-serialized-row-during-analysis", L"recovery-reentrant-new"
+		L"drop-serialized-row-during-analysis", L"recovery-reentrant-new", L"post-save-checkpoint-atl-oom", L"post-save-install-atl-oom"
 	};
 	for (UINT index = 0; index < _countof(allowed); ++index)
 		if (point.CompareNoCase(allowed[index]) == 0)
@@ -308,17 +309,8 @@ bool Doc::CaptureBodyHtml(_bstr_t& html) {
 		html = body->innerHTML;
 		return true;
 	} catch (const _com_error&) { return false; }
-}
-
-bool Doc::CaptureBodyHtml(CString& html, const CString* reusable) {
-	_bstr_t captured;
-	if (!CaptureBodyHtml(captured)) return false;
-	const wchar_t* text = static_cast<LPCWSTR>(captured);
-	if (reusable && reusable->Compare(text ? text : L"") == 0)
-		html = *reusable;
-	else
-		html = text;
-	return true;
+	catch (const CAtlException&) { return false; }
+	catch (const std::bad_alloc&) { return false; }
 }
 
 static bool SameCapturedBodyHtml(const _bstr_t& left, const _bstr_t& right)
@@ -326,6 +318,17 @@ static bool SameCapturedBodyHtml(const _bstr_t& left, const _bstr_t& right)
 	const unsigned int length = left.length();
 	return length == right.length() && (length == 0 ||
 		std::char_traits<wchar_t>::compare(static_cast<LPCWSTR>(left), static_cast<LPCWSTR>(right), length) == 0);
+}
+
+bool Doc::CaptureBodyCheckpoint(_bstr_t& html, const _bstr_t* reusable) {
+	_bstr_t captured;
+	if (!CaptureBodyHtml(captured)) {
+		html = _bstr_t();
+		return false;
+	}
+	// Adopt the MSHTML BSTR rather than allocating and copying another full HTML document.
+	html = reusable && SameCapturedBodyHtml(*reusable, captured) ? *reusable : captured;
+	return true;
 }
 
 bool Doc::CaptureDescriptionState(CString& state, bool allowLegacy) {
@@ -356,6 +359,7 @@ bool Doc::CaptureDescriptionState(CString& state, bool allowLegacy) {
 		append(_bstr_t(description->innerHTML));
 		return true;
 	} catch (const _com_error&) { state.Empty(); return false; }
+	catch (const CAtlException&) { state.Empty(); return false; }
 	catch (const std::bad_alloc&) { state.Empty(); return false; }
 }
 
@@ -369,8 +373,8 @@ bool Doc::DocChanged(bool reconcileTemplate) {
 		// before accepting a new savepoint; never hide a real edit.
 		const CString baseline = m_newTemplateXml;
 		m_newTemplateEdited = true;
-		CString currentBody;
-		if (!formChanged && m_hasSavedBodyHtml && CaptureBodyHtml(currentBody) && currentBody == m_savedBodyHtml) {
+		_bstr_t currentBody;
+		if (!formChanged && m_hasSavedBodyHtml && CaptureBodyHtml(currentBody) && SameCapturedBodyHtml(currentBody, m_savedBodyHtml)) {
 			try {
 				const auto snapshot = CreateDOMForAnalysis();
 				if (snapshot && CString(static_cast<LPCWSTR>(snapshot->xml)) == baseline) {
@@ -426,8 +430,8 @@ void Doc::ReconcileNewTemplateAfterUndo() {
 	if (!m_hasNewTemplateBaseline) return;
 	// Form-change tracking is sticky across Undo. Clear it only after both the
 	// visual body and the complete saved template, including binaries, match.
-	CString current;
-	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(current) || current != m_savedBodyHtml) return;
+	_bstr_t current;
+	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(current) || !SameCapturedBodyHtml(current, m_savedBodyHtml)) return;
 	try {
 		const auto snapshot = CreateDOMForAnalysis();
 		if (!snapshot || CString(static_cast<LPCWSTR>(snapshot->xml)) != m_newTemplateXml) return;
@@ -451,24 +455,72 @@ void Doc::ProtectSavedBinaries(RecoveryBinarySnapshot& snapshot) {
 }
 
 void Doc::MarkSavePoint() {
+	SetSavePoint(nullptr, nullptr, nullptr);
+}
+
+void Doc::SetSavePoint(const _bstr_t* verifiedBody, const CString* verifiedDescription, RecoveryBinarySnapshot* persistedBinaries) {
 	m_saved_script_encoding = m_encoding;
 	m_hasNewTemplateBaseline = false;
 	m_newTemplateEdited = false;
 	m_newTemplateXml.Empty();
-	m_hasSavedBodyHtml = CaptureBodyHtml(m_savedBodyHtml, m_hasRecoveryBodyHtml ? &m_recoveryBodyHtml : nullptr);
+	if (verifiedBody) {
+		m_savedBodyHtml = m_hasRecoveryBodyHtml && SameCapturedBodyHtml(*verifiedBody, m_recoveryBodyHtml) ? m_recoveryBodyHtml : *verifiedBody;
+		m_hasSavedBodyHtml = true;
+	} else {
+		m_hasSavedBodyHtml = CaptureBodyCheckpoint(m_savedBodyHtml, m_hasRecoveryBodyHtml ? &m_recoveryBodyHtml : nullptr);
+	}
 	m_reconcilePasteHistoryClean = false;
+	if (persistedBinaries && GetDiagnosticFaultInjection() == L"post-save-install-atl-oom")
+		throw CAtlException(E_OUTOFMEMORY);
 	m_editor.ResetFormChanged();
     // A save may have serialized earlier bytes than a reentrant callback left
     // in memory. Preserve that checkpoint until the current payload matches.
-    if (!m_preserveSavedBinarySnapshot || SavedBinaryMatches()) {
+    if (!persistedBinaries && (!m_preserveSavedBinarySnapshot || SavedBinaryMatches())) {
         m_savedBinarySnapshot.clear();
         m_savedBinarySnapshotValid = CaptureRecoveryBinaries(m_savedBinarySnapshot);
         m_preserveSavedBinarySnapshot = false;
     }
-	m_hasDescriptionSavepoint = CaptureDescriptionState(m_savedDescriptionState);
+	if (verifiedDescription) {
+		m_savedDescriptionState = *verifiedDescription;
+		m_hasDescriptionSavepoint = true;
+	} else m_hasDescriptionSavepoint = CaptureDescriptionState(m_savedDescriptionState);
 	m_savedBinaryRevision = m_binaryStore.payloads.Revision();
 	m_savedLegacyEpoch = m_binaryLegacyEpoch;
 	m_body_ver = m_editor.GetVersionNumber();
+	// All potentially throwing work has completed. Transfer persisted payloads once.
+	if (persistedBinaries) ProtectSavedBinaries(*persistedBinaries);
+}
+
+static void TracePostCommitSavepointFailure(HRESULT error) noexcept
+{
+	try { StartupTrace::HResult(L"document", L"D228", error, L"post-commit savepoint verification or installation"); }
+	catch (...) { } // Logging cannot turn a successful file replacement into an error.
+}
+
+void Doc::FinalizeNativeSave(bool changed, const _bstr_t& verifiedBody, const CString& verifiedDescription,
+    RecoveryBinarySnapshot& persistedBinaries)
+{
+	m_postSaveChanges = true;
+	if (!changed) {
+		try {
+			SetSavePoint(&verifiedBody, &verifiedDescription, &persistedBinaries);
+			m_postSaveChanges = false;
+			return;
+		} catch (const _com_error& error) {
+			TracePostCommitSavepointFailure(error.Error());
+		} catch (const CAtlException& error) {
+			TracePostCommitSavepointFailure(error.m_hr);
+		} catch (const std::bad_alloc&) {
+			TracePostCommitSavepointFailure(E_OUTOFMEMORY);
+		}
+	}
+	// A failed install may already have modified part of the savepoint. Keep
+	// the book dirty and discard the unverified HTML and metadata checkpoint.
+	ResetSavePoint();
+	m_savedBodyHtml = _bstr_t();
+	m_hasSavedBodyHtml = false;
+	m_body.MarkDescriptionFormChanged();
+	ProtectSavedBinaries(persistedBinaries);
 }
 
 void Doc::ReconcileDescriptionSavepoint() {
@@ -478,21 +530,22 @@ void Doc::ReconcileDescriptionSavepoint() {
 	// infer a clean state across script execution or a payload revision change.
 	if (m_binaryStore.Dirty() || !SavedBinaryMatches() ||
 		m_savedBinaryRevision != m_binaryStore.payloads.Revision() || m_savedLegacyEpoch != m_binaryLegacyEpoch) return;
-	CString body, description;
-	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(body) || body != m_savedBodyHtml ||
+	_bstr_t body;
+	CString description;
+	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(body) || !SameCapturedBodyHtml(body, m_savedBodyHtml) ||
 		!CaptureDescriptionState(description) || description != m_savedDescriptionState) return;
 	MarkSavePoint();
 }
 
 void Doc::ReconcileUnchangedStartupTemplate() {
-	CString current;
-	if (m_hasSavedBodyHtml && !m_editor.IsFormChanged() && CaptureBodyHtml(current) && current == m_savedBodyHtml && SavedBinaryMatches())
+	_bstr_t current;
+	if (m_hasSavedBodyHtml && !m_editor.IsFormChanged() && CaptureBodyHtml(current) && SameCapturedBodyHtml(current, m_savedBodyHtml) && SavedBinaryMatches())
 		MarkSavePoint();
 }
 
 void Doc::MarkDocCP() {
 	m_body_cp = m_editor.GetVersionNumber();
-	m_hasRecoveryBodyHtml = CaptureBodyHtml(m_recoveryBodyHtml, m_hasSavedBodyHtml ? &m_savedBodyHtml : nullptr);
+	m_hasRecoveryBodyHtml = CaptureBodyCheckpoint(m_recoveryBodyHtml, m_hasSavedBodyHtml ? &m_savedBodyHtml : nullptr);
 	m_editor.ResetFormCP();
 }
 
@@ -504,14 +557,14 @@ void Doc::MarkDocCPIfChanged(bool force) {
 
 void Doc::RestoreCleanIfBodyMatches() {
 	if (!m_reconcilePasteHistoryClean) return;
-	CString current;
+	_bstr_t current;
 	if (!CaptureBodyHtml(current)) return;
-	if (m_hasSavedBodyHtml && !m_editor.IsFormChanged() && current == m_savedBodyHtml && SavedBinaryMatches())
+	if (m_hasSavedBodyHtml && !m_editor.IsFormChanged() && SameCapturedBodyHtml(current, m_savedBodyHtml) && SavedBinaryMatches())
 		MarkSavePoint();
-	if (m_hasRecoveryBodyHtml && !m_editor.IsFormCP() && current == m_recoveryBodyHtml)
+	if (m_hasRecoveryBodyHtml && !m_editor.IsFormCP() && SameCapturedBodyHtml(current, m_recoveryBodyHtml))
 		MarkDocCP();
-	if ((!m_hasSavedBodyHtml || current == m_savedBodyHtml) &&
-		(!m_hasRecoveryBodyHtml || current == m_recoveryBodyHtml))
+	if ((!m_hasSavedBodyHtml || SameCapturedBodyHtml(current, m_savedBodyHtml)) &&
+		(!m_hasRecoveryBodyHtml || SameCapturedBodyHtml(current, m_recoveryBodyHtml)))
 		m_reconcilePasteHistoryClean = false;
 }
 
@@ -2240,6 +2293,151 @@ HRESULT Doc::ValidateScriptingDocument(Doc* owner, FictionBookFileType fileType,
 	catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 }
 
+// A positive result proves that the editor tree is a fixed point of the
+// detached recovery normalizer (apart from link fix-up, which ProcessInline
+// already performs when serializing raw hrefs). The complete native path
+// remains in use for any unsupported or possibly non-normalized structure.
+static bool RecoveryNameIn(const _bstr_t& value, std::initializer_list<const wchar_t*> names)
+{
+    for (const wchar_t* name : names)
+        if (U::scmp(value, name) == 0) return true;
+    return false;
+}
+
+static bool RecoveryCanonicalBlockChild(const _bstr_t& parent, const _bstr_t& child)
+{
+    if (!parent.length()) return RecoveryNameIn(child, {L"body", L"annotation", L"history"});
+    if (U::scmp(parent, L"body") == 0) return RecoveryNameIn(child, {L"section", L"title", L"epigraph", L"image"});
+    if (U::scmp(parent, L"section") == 0)
+        return RecoveryNameIn(child, {L"section", L"title", L"epigraph", L"image", L"annotation", L"cite", L"poem"});
+    if (U::scmp(parent, L"poem") == 0) return RecoveryNameIn(child, {L"title", L"epigraph", L"stanza"});
+    if (RecoveryNameIn(parent, {L"cite", L"annotation", L"history", L"epigraph"}))
+        return RecoveryNameIn(child, {L"poem", L"image"});
+    return false;
+}
+
+static bool RecoveryInlineName(const _bstr_t& name)
+{
+    return RecoveryNameIn(name, {L"STRONG", L"EM", L"STRIKE", L"SUP", L"SUB", L"A", L"SPAN"});
+}
+
+static bool RecoveryCanonicalTableCell(MSHTML::IHTMLElementPtr element, const _bstr_t& name)
+{
+    const _bstr_t kind(element->className);
+    if (U::scmp(kind, U::scmp(name, L"TD") == 0 ? L"td" : L"th") != 0) return false;
+    const MSHTML::IHTMLTableCellPtr cell(element);
+    long columns = 0, rows = 0;
+    if (!cell || FAILED(cell->get_colSpan(&columns)) || FAILED(cell->get_rowSpan(&rows)) || columns != 1 || rows != 1)
+        return false;
+    // The logical FB2 spans must also agree with the native default spans.
+    for (const wchar_t* attribute : {L"fbcolspan", L"fbrowspan"}) {
+        const _variant_t span(element->getAttribute(attribute, 2));
+        if (span.vt == VT_EMPTY || span.vt == VT_NULL) continue;
+        if (span.vt != VT_BSTR || (span.bstrVal && *span.bstrVal && wcscmp(span.bstrVal, L"1") != 0)) return false;
+    }
+    return true;
+}
+
+static bool RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNode* node, const _bstr_t& name,
+    const _bstr_t& kind, unsigned depth)
+{
+    // Unusually deep or malformed DOMs continue through the established path.
+    if (depth > 256) return false;
+    MSHTML::IHTMLDOMNodePtr first(node->firstChild);
+    const bool div = U::scmp(name, L"DIV") == 0;
+    const bool image = U::scmp(kind, L"image") == 0;
+    const bool table = U::scmp(name, L"TABLE") == 0;
+    const bool tableBody = U::scmp(name, L"TBODY") == 0;
+    const bool tableRow = U::scmp(name, L"TR") == 0;
+    if (!first && U::scmp(name, L"P") != 0 && U::scmp(name, L"IMG") != 0 && !(div && image))
+        return false;
+    if (U::scmp(name, L"IMG") == 0) return !first;
+    if (RecoveryNameIn(name, {L"STRONG", L"EM"})) {
+        const MSHTML::IHTMLDOMNodePtr next(node->nextSibling);
+        if (next && U::scmp(next->nodeName, name) == 0) return false;
+        if (next && next->nodeType == NODE_TEXT) {
+            const MSHTML::IHTMLDOMNodePtr after(next->nextSibling);
+            if (after && U::scmp(after->nodeName, name) == 0) return false;
+        }
+    }
+    bool hasBody = false, hasSection = false;
+    for (MSHTML::IHTMLDOMNodePtr child(first); child; child = child->nextSibling) {
+        const long type = child->nodeType;
+        if (type == NODE_TEXT) {
+            if ((div && !image) || table || tableBody || tableRow) return false;
+            continue;
+        }
+        if (type == NODE_COMMENT) {
+            if (table || tableBody || tableRow) return false;
+            continue;
+        }
+        const _bstr_t tag(child->nodeName);
+        if (U::scmp(tag, L"!") == 0) {
+            if (child->firstChild || table || tableBody || tableRow) return false;
+            continue;
+        }
+        if (type != NODE_ELEMENT) return false;
+        _bstr_t cls;
+        if (div) {
+            if (image) {
+                if (U::scmp(tag, L"IMG") != 0) return false;
+            } else if (U::scmp(tag, L"P") == 0) {
+                if (!kind.length() || U::scmp(kind, L"body") == 0) return false;
+                cls = MSHTML::IHTMLElementPtr(child)->className;
+                if (cls.length() && !RecoveryNameIn(cls, {L"text-author", L"subtitle"})) return false;
+                hasBody = true;
+            } else if (U::scmp(tag, L"DIV") == 0) {
+                cls = MSHTML::IHTMLElementPtr(child)->className;
+                if (!RecoveryCanonicalBlockChild(kind, cls)) return false;
+                if (RecoveryNameIn(cls, {L"cite", L"poem"})) hasBody = true;
+                if (U::scmp(cls, L"section") == 0) hasSection = true;
+            } else if (U::scmp(tag, L"TABLE") == 0) {
+                if (!RecoveryNameIn(kind, {L"section", L"annotation", L"history", L"cite"}) ||
+                    U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"table") != 0) return false;
+                hasBody = true;
+            } else return false;
+        } else if (table) {
+            // MSHTML's canonical native table contains exactly one TBODY.
+            if (child != first || U::scmp(tag, L"TBODY") != 0 || _bstr_t(MSHTML::IHTMLElementPtr(child)->className).length())
+                return false;
+        } else if (tableBody) {
+            if (U::scmp(tag, L"TR") != 0 || U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"tr") != 0)
+                return false;
+        } else if (tableRow) {
+            if (!RecoveryNameIn(tag, {L"TD", L"TH"}) || !RecoveryCanonicalTableCell(MSHTML::IHTMLElementPtr(child), tag))
+                return false;
+        } else {
+            // No block is allowed beneath a paragraph, cell or inline element.
+            // This proves the same native nesting invariant as the P scan.
+            if (U::scmp(tag, L"IMG") == 0) {
+                if (U::scmp(name, L"SPAN") != 0 || !image) return false;
+            } else if (!RecoveryInlineName(tag)) return false;
+            if (RecoveryNameIn(tag, {L"SPAN", L"A"})) {
+                cls = MSHTML::IHTMLElementPtr(child)->className;
+                if (U::scmp(tag, L"SPAN") == 0 && !RecoveryNameIn(cls, {L"code", L"image"})) return false;
+                if (U::scmp(tag, L"A") == 0 && cls.length() && U::scmp(cls, L"note")) return false;
+            }
+        }
+        if (!RecoveryNormalizationNoOp(child, tag, cls, depth + 1)) return false;
+    }
+    // FlattenNestedContainers can unwrap a nested section in mixed content.
+    return U::scmp(kind, L"section") != 0 || !hasBody || !hasSection;
+}
+
+static bool CanReadOnlySerializeRecovery(MSHTML::IHTMLElementPtr root)
+{
+    wchar_t mode[8] = {}, test[2] = {};
+    if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", test, _countof(test)) == 1 && test[0] == L'1' &&
+        ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", mode, _countof(mode)) == 6 && wcscmp(mode, L"legacy") == 0)
+        return false;
+    try {
+        return root && U::scmp(root->tagName, L"DIV") == 0 && U::scmp(root->id, L"fbw_body") == 0 &&
+            RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNodePtr(root), _bstr_t(L"DIV"), _bstr_t(), 0);
+    } catch (const _com_error&) { return false; }
+    catch (const CAtlException&) { return false; }
+    catch (const std::bad_alloc&) { return false; }
+}
+
 MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool compactBinaries,
 	FictionBookFileType targetType, bool normalizeVisualDom, bool analysisSnapshot,
 	CString* analysisError, bool normalizeLiveLinks, bool normalizeDetached,
@@ -2380,13 +2578,27 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
   const MSHTML::IHTMLElementPtr liveRoot(MSHTML::IHTMLDocument3Ptr(m_editor.Document())->getElementById(L"fbw_body"));
   if (!liveRoot) _com_issue_error(E_FAIL);
-  const MSHTML::IHTMLElementPtr visualRoot(normalizeDetached ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLDOMNodePtr(liveRoot)->cloneNode(VARIANT_TRUE)) : liveRoot);
+  const long recoveryVersion = normalizeDetached ? m_editor.GetVersionNumber() : -1;
+  // Only FB2 trees proven to need no normalization can use the existing
+  // read-only serializers. FBD synthetic bodies and noncanonical tables stay on the
+  // detached clone path, including its table integrity guard.
+  const bool recoveryReadOnly = normalizeDetached && targetType == FictionBookFileType::Fb2 &&
+      CanReadOnlySerializeRecovery(liveRoot);
+  if (normalizeDetached) {
+      markTableSerializationPhase(recoveryReadOnly ? L"recovery-normalization-no-op" : L"recovery-normalization-fallback",
+          recoveryReadOnly ? L"T306" : L"T307");
+      if (!CheckVisualNestingForConversion(recoveryReadOnly) || m_editor.GetVersionNumber() != recoveryVersion)
+          _com_issue_error(E_INVALIDARG);
+      markTableSerializationPhase(L"recovery-visual-nesting-checked", L"T308");
+  }
+  const bool cloneForRecovery = normalizeDetached && !recoveryReadOnly;
+  const MSHTML::IHTMLElementPtr visualRoot(cloneForRecovery ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLDOMNodePtr(liveRoot)->cloneNode(VARIANT_TRUE)) : liveRoot);
   const TableSnapshot tablesBeforeNormalize = SnapshotNativeTables(visualRoot);
   markTableSerializationPhase(L"native-before-normalize-complete");
 
   // Recovery normalizes only an orphan copy.
   if (normalizeDetached) {
-    m_editor.NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr(visualRoot));
+    if (cloneForRecovery) m_editor.NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr(visualRoot));
     if (GetDiagnosticFaultInjection() == L"recovery-reentrant-new") {
       ::SendMessage(m_frame, WM_COMMAND, MAKEWPARAM(ID_FILE_NEW, 0), 0);
       ::SetEnvironmentVariableW(L"FBE_NEXT_RECOVERY_REENTERED", L"1");
@@ -2482,10 +2694,10 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 
   if (normalizeDetached) fbw_body = visualRoot;
   bool annotationPresent = false;
-  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,analysisSnapshot && !normalizeDetached,&annotationPresent));
+  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,analysisSnapshot && (!normalizeDetached || recoveryReadOnly),&annotationPresent));
 
   // fetch history
-  MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,analysisSnapshot && !normalizeDetached));
+  MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,analysisSnapshot && (!normalizeDetached || recoveryReadOnly)));
 
   // fetch description
   CComDispatchDriver	body(m_editor.Script());
@@ -2505,7 +2717,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 
   // fetch body elements
   markTableSerializationPhase(L"get-bodies-start");
-	GetBodies(fbw_body, ndoc, targetType, normalizeVisualDom || normalizeDetached);
+	GetBodies(fbw_body, ndoc, targetType, normalizeVisualDom || cloneForRecovery);
 	if (targetType == FictionBookFileType::Fb2 && (normalizeVisualDom || normalizeDetached))
 		EnsureMinimalFb2Body(ndoc);
   markTableSerializationPhase(L"get-bodies-complete");
@@ -2574,7 +2786,7 @@ catch (const std::bad_alloc&) {
   _com_issue_error(E_OUTOFMEMORY);
 }
 
-bool Doc::CheckVisualNestingForConversion()
+bool Doc::CheckVisualNestingForConversion(bool nativeNestingProved)
 {
     // Inspect the live tree without modifying it. A paragraph under another
     // paragraph or inline element cannot be safely normalized for #72.
@@ -2582,6 +2794,7 @@ bool Doc::CheckVisualNestingForConversion()
         CComVariant unsafeSource;
         CheckError(InvokeFunc(L"apiHasUnsafeSourceStructure", NULL, 0, unsafeSource, true));
         if (unsafeSource.vt != VT_BOOL || unsafeSource.boolVal != VARIANT_FALSE) _com_issue_error(E_INVALIDARG);
+        if (nativeNestingProved) return true;
         MSHTML::IHTMLDocument2Ptr document(m_editor.Document());
         MSHTML::IHTMLElementPtr root(document ? MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body") : NULL);
         if (!root) _com_issue_error(E_FAIL);
@@ -2695,7 +2908,8 @@ static CString CreateTemporaryFileName(const CString& directory, const wchar_t* 
 	return CString(temporaryPath);
 }
 bool  Doc::SaveToFile(const CString& filename,bool fValidateOnly,
-		      int *errline,int *errcol,bool reportAccessDenied, bool *contentChangedAfterSerialization)
+		      int *errline,int *errcol,bool reportAccessDenied, bool *contentChangedAfterSerialization,
+		      _bstr_t* verifiedBody, CString* verifiedDescription)
 {
     FBE_TRACE_ZONE("FB2.SaveFile");
     FBE_BINARY_DIAG_SCOPE(Save);
@@ -2880,41 +3094,76 @@ forcesave:
   }
 
   if (contentChangedAfterSerialization) {
-    _bstr_t currentBody;
-    CString currentDescription;
-    *contentChangedAfterSerialization = !capturedSerializedState ||
-        !CaptureBodyHtml(currentBody) || !CaptureDescriptionState(currentDescription, true) ||
-        !SameCapturedBodyHtml(currentBody, serializedBody) || currentDescription != serializedDescription;
+    // The file is already committed. Failure to allocate optional verification
+    // snapshots must leave the live document dirty, while returning save success.
+    try {
+      if (GetDiagnosticFaultInjection() == L"post-save-checkpoint-atl-oom")
+        throw CAtlException(E_OUTOFMEMORY);
+      _bstr_t currentBody;
+      CString currentDescription;
+      if (capturedSerializedState && CaptureBodyHtml(currentBody) &&
+          CaptureDescriptionState(currentDescription, true) &&
+          SameCapturedBodyHtml(currentBody, serializedBody) && currentDescription == serializedDescription) {
+        if (verifiedBody) *verifiedBody = serializedBody;
+        if (verifiedDescription) *verifiedDescription = serializedDescription;
+        *contentChangedAfterSerialization = false;
+      }
+    } catch (const CAtlException& error) {
+      TracePostCommitSavepointFailure(error.m_hr);
+    } catch (const std::bad_alloc&) {
+      TracePostCommitSavepointFailure(E_OUTOFMEMORY);
+    }
   }
   operation.Succeeded();
   return true;
 }
 
-Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded)
+Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryState()
 {
     ReconcileBinaryStore();
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R115", L"reconciled binary store");
     RecoveryDocumentSnapshot snapshot;
-    if (!CaptureBodyHtml(snapshot.body) || !CaptureDescriptionState(snapshot.description))
-        _com_issue_error(E_FAIL);
+    if (!CaptureBodyHtml(snapshot.body)) _com_issue_error(E_FAIL);
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R116", L"captured Body HTML");
+    if (!CaptureDescriptionState(snapshot.description)) _com_issue_error(E_FAIL);
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R117", L"captured Description state");
     snapshot.binaryRevision = m_binaryStore.payloads.Revision();
     snapshot.version = m_editor.GetVersionNumber();
+    return snapshot;
+}
+
+void Doc::BuildRecoveryDocument(RecoveryDocumentSnapshot& snapshot, FictionBookFileType targetType, bool freeThreaded)
+{
     snapshot.document = CreateDOMImp(
         EffectiveSaveEncoding(), true,
         targetType, false, true, nullptr, true, true, nullptr, nullptr, nullptr, freeThreaded);
-    if (!snapshot.document || m_editor.GetVersionNumber() != snapshot.version)
-        _com_issue_error(E_FAIL);
+    if (!snapshot.document) _com_issue_error(E_FAIL);
+}
+
+Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded)
+{
+    auto snapshot = CaptureRecoveryState();
+    BuildRecoveryDocument(snapshot, targetType, freeThreaded);
+    if (m_editor.GetVersionNumber() != snapshot.version) _com_issue_error(E_FAIL);
     return snapshot;
+}
+
+bool Doc::RecoveryStateVersionMatches(const RecoveryDocumentSnapshot& snapshot)
+{
+    return m_editor.GetVersionNumber() == snapshot.version && !m_binaryStore.Dirty() &&
+        m_binaryStore.payloads.Revision() == snapshot.binaryRevision;
 }
 
 bool Doc::RecoveryDocumentMatches(const RecoveryDocumentSnapshot& snapshot)
 {
-    if (m_editor.GetVersionNumber() != snapshot.version || m_binaryStore.Dirty() ||
-        m_binaryStore.payloads.Revision() != snapshot.binaryRevision)
-        return false;
+    if (!RecoveryStateVersionMatches(snapshot)) return false;
     _bstr_t body;
     CString description;
-    return CaptureBodyHtml(body) && CaptureDescriptionState(description) &&
-        SameCapturedBodyHtml(body, snapshot.body) && description == snapshot.description;
+    if (!CaptureBodyHtml(body)) return false;
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R118", L"recaptured Body HTML");
+    if (!CaptureDescriptionState(description)) return false;
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R119", L"recaptured Description state");
+    return SameCapturedBodyHtml(body, snapshot.body) && description == snapshot.description && RecoveryStateVersionMatches(snapshot);
 }
 
 static void ValidateRecoveryDocument(const MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType targetType,
@@ -2947,25 +3196,90 @@ static void SerializeRecoveryDocument(const MSXML2::IXMLDOMDocument2Ptr& documen
 
 MSXML2::IXMLDOMDocument2Ptr Doc::PrepareBackgroundRecovery(const CString& filename, FictionBookFileType& type)
 {
-    if (m_recoverySnapshotInProgress) return nullptr;
+    if (RecoverySnapshotInProgress()) return nullptr;
     struct Guard {
         bool& active;
         ~Guard() { active = false; }
     } guard{m_recoverySnapshotInProgress};
     m_recoverySnapshotInProgress = true;
-    if (!CheckVisualNestingForConversion()) return nullptr;
+    const bool profiling = StartupTrace::Enabled();
+    const auto started = profiling ? ::GetTickCount64() : 0;
+    auto mark = [&](const wchar_t* phase) {
+        if (!profiling) return;
+        CString detail;
+        detail.Format(L"background preparation phase=%s; elapsed-ms=%I64u", phase, ::GetTickCount64() - started);
+        StartupTrace::Event(L"recovery", L"R114", detail);
+    };
+    mark(L"start");
     type = ResolveFictionBookTargetType(filename, m_filename);
     try {
         const auto snapshot = CaptureRecoveryDocument(type, true);
+        mark(L"captured-detached-document");
         if (!RecoveryDocumentMatches(snapshot)) {
             StartupTrace::HResult(L"recovery", L"R113", E_FAIL, L"background-verify-live-state");
             return nullptr;
         }
+        mark(L"verified-live-state");
         return snapshot.document;
     } catch (const _com_error& error) {
         StartupTrace::HResult(L"recovery", L"R113", error.Error(), L"background-capture");
         throw;
     }
+}
+
+// The preparation object is owned by the UI thread until verified. No live
+// MSHTML or document pointers cross into the recovery worker.
+struct Doc::BackgroundRecoveryPreparation
+{
+    RecoveryDocumentSnapshot snapshot;
+    FictionBookFileType type = FictionBookFileType::Unknown;
+};
+
+namespace {
+struct RecoveryPreparationGuard
+{
+    explicit RecoveryPreparationGuard(bool& value) : active(value) { active = true; }
+    ~RecoveryPreparationGuard() { active = false; }
+    bool& active;
+};
+}
+
+std::shared_ptr<Doc::BackgroundRecoveryPreparation> Doc::CaptureBackgroundRecoveryPreparation(const CString& filename, FictionBookFileType& type)
+{
+    if (RecoverySnapshotInProgress()) return {};
+    RecoveryPreparationGuard guard(m_recoverySnapshotInProgress);
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R114", L"staged background capture started");
+    auto preparation = std::make_shared<BackgroundRecoveryPreparation>();
+    type = ResolveFictionBookTargetType(filename, m_filename);
+    preparation->type = type;
+    preparation->snapshot = CaptureRecoveryState();
+    return preparation;
+}
+
+Doc::RecoveryPreparationResult Doc::BuildBackgroundRecoveryPreparation(BackgroundRecoveryPreparation& preparation)
+{
+    if (RecoverySnapshotInProgress()) return RecoveryPreparationResult::Failed;
+    RecoveryPreparationGuard guard(m_recoverySnapshotInProgress);
+    if (!RecoveryStateVersionMatches(preparation.snapshot)) return RecoveryPreparationResult::Changed;
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R134", L"staged background conversion started");
+    try {
+        BuildRecoveryDocument(preparation.snapshot, preparation.type, true);
+    } catch (const _com_error&) {
+        if (!RecoveryStateVersionMatches(preparation.snapshot)) return RecoveryPreparationResult::Changed;
+        throw;
+    }
+    return RecoveryStateVersionMatches(preparation.snapshot) ? RecoveryPreparationResult::Ready : RecoveryPreparationResult::Changed;
+}
+
+Doc::RecoveryPreparationResult Doc::VerifyBackgroundRecoveryPreparation(BackgroundRecoveryPreparation& preparation,
+    MSXML2::IXMLDOMDocument2Ptr& document)
+{
+    if (RecoverySnapshotInProgress()) return RecoveryPreparationResult::Failed;
+    RecoveryPreparationGuard guard(m_recoverySnapshotInProgress);
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R135", L"staged background live-state verification started");
+    if (!RecoveryDocumentMatches(preparation.snapshot)) return RecoveryPreparationResult::Changed;
+    document = preparation.snapshot.document;
+    return document ? RecoveryPreparationResult::Ready : RecoveryPreparationResult::Failed;
 }
 
 bool Doc::WriteBackgroundRecovery(MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType type,
@@ -3020,7 +3334,6 @@ bool Doc::SaveRecoveryCopy(const CString& filename,
     const wchar_t* stage = L"capture";
 	try
 	{
-        if (!CheckVisualNestingForConversion()) return false;
         const FictionBookFileType targetType = ResolveFictionBookTargetType(filename, m_filename);
         auto snapshot = CaptureRecoveryDocument(targetType, false);
         if (targetType == FictionBookFileType::Fb2 && SaveUnderMemoryPressure()) {
@@ -3291,11 +3604,10 @@ bool  Doc::Save() {
   RecoveryBinarySnapshot before; if (!CaptureRecoveryBinaries(before)) return false;
   AU::CPersistentWaitCursor wc;
   bool changedAfterSerialization = true;
-  if (SaveToFile(m_filename, false, NULL, NULL, false, &changedAfterSerialization)) {
-    m_postSaveChanges = changedAfterSerialization;
-    if (changedAfterSerialization) { ResetSavePoint(); m_body.MarkDescriptionFormChanged(); }
-    else MarkSavePoint();
-    ProtectSavedBinaries(before);
+  _bstr_t verifiedBody;
+  CString verifiedDescription;
+  if (SaveToFile(m_filename, false, NULL, NULL, false, &changedAfterSerialization, &verifiedBody, &verifiedDescription)) {
+    FinalizeNativeSave(changedAfterSerialization, verifiedBody, verifiedDescription, before);
     return true;
   }
   return false;
@@ -3314,16 +3626,21 @@ bool  Doc::Save(const CString& filename) {
     U::ReportError(m_last_save_error);
     return false;
   }
+  // Prepare Save As metadata before committing the file so path allocation cannot
+  // convert a completed save into an apparent failure.
+  const FictionBookFileType targetType = DetectFictionBookFileType(filename);
+  CString targetDirectory(filename);
+  const BOOL hasDirectory = ::PathRemoveFileSpec(targetDirectory.GetBuffer(MAX_PATH));
+  targetDirectory.ReleaseBuffer();
   AU::CPersistentWaitCursor wc;
   bool changedAfterSerialization = true;
-  if (SaveToFile(filename, false, NULL, NULL, true, &changedAfterSerialization)) {
-    m_postSaveChanges = changedAfterSerialization;
-    if (changedAfterSerialization) { ResetSavePoint(); m_body.MarkDescriptionFormChanged(); }
-    else MarkSavePoint();
-    ProtectSavedBinaries(before);
+  _bstr_t verifiedBody;
+  CString verifiedDescription;
+  if (SaveToFile(filename, false, NULL, NULL, true, &changedAfterSerialization, &verifiedBody, &verifiedDescription)) {
+    FinalizeNativeSave(changedAfterSerialization, verifiedBody, verifiedDescription, before);
     m_filename=filename;
-	m_file_type=DetectFictionBookFileType(filename);
-	U::SetCurrentDirectoryToFile(filename);
+	m_file_type=targetType;
+	if (hasDirectory && !targetDirectory.IsEmpty()) ::SetCurrentDirectoryW(targetDirectory);
     m_namevalid=true;
     return true;
   }

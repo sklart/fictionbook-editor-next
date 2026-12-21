@@ -73,8 +73,9 @@ foreach ($sanitizer in @('asan','ubsan')) {
 if (-not $runner.Contains("if (`$Focused) { `$arguments.Id = `$ids }")) { throw 'Focused coverage must use the existing -Id selector.' }
 $fileClose = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'test-fbe-file-close-runtime.ps1')
 if ($fileClose -notmatch 'Get-FbePeMetrics\s+-Path\s+\$iso\.Exe' -or
-    $fileClose -notmatch 'test-export-epub-cyrillic\.ps1[^\r\n]*-Platform\s+\$platform') {
-    throw 'File Close EPUB fixture must be exported using a host matching the selected editor architecture.'
+    $fileClose -notmatch 'test-export-epub-cyrillic\.ps1[^\r\n]*-Platform\s+\$platform[^\r\n]*-ConvertExecutable\s+\$converter' -or
+    $fileClose -notmatch 'Join-Path\s+\$iso\.Root\s+''FBEConvertCLI\.exe''') {
+    throw 'File Close EPUB fixture must be exported using the native product converter of the selected editor architecture.'
 }
 $epubFixturePath = Join-Path $PSScriptRoot 'test-export-epub-cyrillic.ps1'
 $epubBytes = [IO.File]::ReadAllBytes($epubFixturePath)
@@ -82,5 +83,8 @@ if ($epubBytes.Count -lt 3 -or $epubBytes[0] -ne 0xef -or $epubBytes[1] -ne 0xbb
     throw 'Keep UTF-8 BOM on the Cyrillic fixture script for Windows PowerShell 5.1 (Win32).'
 }
 $epubFixture = Get-Content -Raw -LiteralPath $epubFixturePath
+if ($epubFixture -notmatch 'Get-FbePeMetrics\s+-Path\s+\$module' -or
+    $epubFixture -notmatch '\$ConvertExecutable\s+export\s+\$FixturePath\s+--format\s+epub' -or
+    $epubFixture -notmatch 'ExportEpubNativeSmoke\]::Export\(') { throw 'Preserve both architecture-checked CLI fixture and standalone direct EPUB export routes.' }
 if ($epubFixture -notmatch '(?m)^exit 0\s*\z') { throw 'In-process EPUB fixture generation must return an explicit success exit status.' }
 Write-Host "CI cache and sanitizer gate contract passed; focused catalog IDs: $($ids.Count)."

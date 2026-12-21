@@ -14,6 +14,7 @@
 #include "FictionBookFileType.h"
 #include <vector>
 #include <functional>
+#include <memory>
 #include "binary/BinaryStore.h"
 
 namespace FbeScripts { struct BatchScriptInvocation; }
@@ -83,7 +84,7 @@ public:
   MSXML2::IXMLDOMDocument2Ptr CreateDOM(const CString& encoding, bool compactBinaries = true, bool normalizeLiveLinks = true);
   MSXML2::IXMLDOMDocument2Ptr CreateDOMForAnalysis(CString* errorMessage = NULL);
   MSXML2::IXMLDOMDocument2Ptr CreateScriptingSnapshot(const CString& encoding, CString& errorMessage);
-  bool CheckVisualNestingForConversion();
+  bool CheckVisualNestingForConversion(bool nativeNestingProved = false);
   bool IsSerializationUnsafe() const { return m_serialization_unsafe; }
   bool IsSaveTransactionActive() const { return m_save_transaction_active; }
   CString EffectiveSaveEncoding() const;
@@ -109,6 +110,11 @@ public:
   bool    SaveRecoveryCopy(const CString& filename,
       const std::function<bool(const CString&, const CString&)>& commit);
   MSXML2::IXMLDOMDocument2Ptr PrepareBackgroundRecovery(const CString& filename, FictionBookFileType& type);
+  struct BackgroundRecoveryPreparation;
+  enum class RecoveryPreparationResult { Ready, Changed, Failed };
+  std::shared_ptr<BackgroundRecoveryPreparation> CaptureBackgroundRecoveryPreparation(const CString& filename, FictionBookFileType& type);
+  RecoveryPreparationResult BuildBackgroundRecoveryPreparation(BackgroundRecoveryPreparation& preparation);
+  RecoveryPreparationResult VerifyBackgroundRecoveryPreparation(BackgroundRecoveryPreparation& preparation, MSXML2::IXMLDOMDocument2Ptr& document);
   static bool WriteBackgroundRecovery(MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType type,
                                      const CString& schemaPath, const CString& destination, CString& temporaryFile);
   bool    RecoverySnapshotInProgress() const { return m_recoverySnapshotInProgress || m_userSaveInProgress; }
@@ -146,7 +152,7 @@ public:
 	void ReconcileUnchangedStartupTemplate();
 	struct UndoSavepoints {
 		long savedVersion, recoveryVersion;
-		CString savedHtml, recoveryHtml;
+		_bstr_t savedHtml, recoveryHtml;
 		bool hasSaved, hasRecovery, reconcile, clean, recoveryClean;
 	};
 	UndoSavepoints CaptureUndoSavepoints() {
@@ -233,7 +239,7 @@ private:
   long		    m_body_ver;
   //long		    m_desc_cp;
   long		    m_body_cp;
-	CString m_savedBodyHtml, m_recoveryBodyHtml;
+	_bstr_t m_savedBodyHtml, m_recoveryBodyHtml;
 	bool m_hasSavedBodyHtml = false, m_hasRecoveryBodyHtml = false;
 	CString m_newTemplateXml;
 	bool m_hasNewTemplateBaseline = false, m_newTemplateEdited = false;
@@ -241,7 +247,9 @@ private:
 	CString m_savedDescriptionState;
 	unsigned long long m_savedBinaryRevision = 0, m_savedLegacyEpoch = 0, m_binaryLegacyEpoch = 0;
 	bool m_hasDescriptionSavepoint = false;
-	bool CaptureBodyHtml(CString& html, const CString* reusable = nullptr);
+	bool CaptureBodyCheckpoint(_bstr_t& html, const _bstr_t* reusable = nullptr);
+	void SetSavePoint(const _bstr_t* verifiedBody, const CString* verifiedDescription, RecoveryBinarySnapshot* persistedBinaries);
+	void FinalizeNativeSave(bool changed, const _bstr_t& verifiedBody, const CString& verifiedDescription, RecoveryBinarySnapshot& persistedBinaries);
 	bool CaptureBodyHtml(_bstr_t& html);
 	bool CaptureDescriptionState(CString& state, bool allowLegacy = false);
 
@@ -269,9 +277,13 @@ private:
     long version = 0;
   };
   RecoveryDocumentSnapshot CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded);
+  RecoveryDocumentSnapshot CaptureRecoveryState();
+  void BuildRecoveryDocument(RecoveryDocumentSnapshot& snapshot, FictionBookFileType targetType, bool freeThreaded);
+  bool RecoveryStateVersionMatches(const RecoveryDocumentSnapshot& snapshot);
   bool RecoveryDocumentMatches(const RecoveryDocumentSnapshot& snapshot);
   bool	  SaveToFile(const CString& filename,bool fValidateOnly=false,int *errline=NULL,int *errcol=NULL,
-                   bool reportAccessDenied=true, bool *contentChangedAfterSerialization=NULL);
+                   bool reportAccessDenied=true, bool *contentChangedAfterSerialization=NULL,
+                   _bstr_t* verifiedBody = nullptr, CString* verifiedDescription = nullptr);
   MSXML2::IXMLDOMDocument2Ptr CreateDOMImp(const CString& encoding, bool compactBinaries,
                                            FictionBookFileType targetType, bool normalizeVisualDom = true,
                                            bool analysisSnapshot = false, CString* analysisError = NULL,
