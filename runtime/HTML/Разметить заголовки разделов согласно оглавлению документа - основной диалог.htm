@@ -22,18 +22,20 @@
   var savedPThatFits;
   var adaptCaseMode;
   try { var nbspChar=params["window"].external.GetNBSP(); var nbspEntity; if (nbspChar.charCodeAt(0)==160) nbspEntity="&nbsp;"; else nbspEntity=nbspChar; }
-  catch(e) { var nbspChar=String.fromCharCode(160); var nbspEntity="&nbsp;";};
+  catch(e) { nbspChar=String.fromCharCode(160); nbspEntity="&nbsp;";};
 
   function removeBlockMarkers() {
     if (mainDocument.getElementById("mtbc_BlockStart"))
       mainDocument.getElementById("mtbc_BlockStart").removeNode(true);
     if (mainDocument.getElementById("mtbc_BlockEnd"))
       mainDocument.getElementById("mtbc_BlockEnd").removeNode(true);
-    if (undoBeginMade) myWin.myEndUndoUnit();
+    if (undoBeginMade) {
+      myWin.myEndUndoUnit();
+      undoBeginMade=false;
+    }
   }
 
   function makeSelection() {
-    var blockStartMarker;
     var blockStartMarker=mainDocument.getElementById("mtbc_BlockStart");
     var elem=blockStartMarker;
     while (elem.nodeName!="P" && elem.nodeName!="BODY") elem=elem.parentNode;
@@ -76,10 +78,6 @@
 
   function markupTitles() {
 
-    if (undoBeginMade) myWin.myEndUndoUnit();
-    myWin.myBeginUndoUnit("разметку заголовков разделов согласно оглавлению");
-    undoBeginMade=true;
-
     var weAreInBlock=false;
 
     function getRandomNum(n) {
@@ -104,7 +102,7 @@
                          .replace(/>/g,"&gt;")
                          .replace(unusualSpacesRegExp," ");
       //alert("contentsText: "+contentsText);
-      Arr=contentsText.match(/^[^\r\n]+/gm);
+      Arr=contentsText.match(/^[^\r\n]+/gm) || [];
       Arr2=[];
       for (var jjj=0; jjj<Arr.length; jjj++)
         Arr2.push(true);
@@ -295,7 +293,7 @@
          newEl.innerHTML="Sclex_SplittingIntoSections_"+randomNum+"_"+newTitleCnt+"_end";
          el=titleEnd.parentNode.insertBefore(newEl,titleEnd.nextSibling);      
          ptrInSection=el.nextSibling;
-        };
+        }
         else {
           if (ptrInSection && ptrInSection.nodeName=="P" && ptrInSection==blockEndParagraph) {
             weAreInBlock=false;
@@ -304,14 +302,14 @@
           ptrInSection=ptrInSection.nextSibling;
         }
        }
-       regExp1=new RegExp("<P(\\s[^>]*?)?>Sclex_SplittingIntoSections_"+randomNum+"_"+"(\\d+)_begin</P>","g");
-       regExp1_="</DIV ><DIV class=section><DIV class=title>";
-       regExp2=new RegExp("<P(\\s[^>]*?)?>Sclex_SplittingIntoSections_"+randomNum+"_"+"(\\d+)_end</P>","g");
-       regExp2_="</DIV >";
-       regExp3=new RegExp("\\A\\s*?</DIV><DIV class=section>");
-       regExp3_="";
-       regExp4=new RegExp("</DIV >\\s*</DIV >\\s*<DIV class=section><DIV class=title>","g");
-       regExp4_="";
+       var regExp1=new RegExp("<P(\\s[^>]*?)?>Sclex_SplittingIntoSections_"+randomNum+"_"+"(\\d+)_begin</P>","g");
+       var regExp1_="</DIV ><DIV class=section><DIV class=title>";
+       var regExp2=new RegExp("<P(\\s[^>]*?)?>Sclex_SplittingIntoSections_"+randomNum+"_"+"(\\d+)_end</P>","g");
+       var regExp2_="</DIV >";
+       var regExp3=new RegExp("\\A\\s*?</DIV><DIV class=section>");
+       var regExp3_="";
+       var regExp4=new RegExp("</DIV >\\s*</DIV >\\s*<DIV class=section><DIV class=title>","g");
+       var regExp4_="";
        //alert("Предварительный alert.");
        if (document.getElementById("checkbox2").checked) {
          //alert("sectionPtr.outerHTML:\n\n"+sectionPtr.outerHTML);
@@ -354,6 +352,12 @@
       alert("Список не содержит ни одного заголовка, поэтому заголовки в этот раз не были размечены.");
       return;
     }
+    if (undoBeginMade) {
+      myWin.myEndUndoUnit();
+      undoBeginMade=false;
+    }
+    myWin.myBeginUndoUnit("разметку заголовков разделов согласно оглавлению");
+    undoBeginMade=true;
     while (ptrInFbwBody) {
      if (ptrInFbwBody.className.toLowerCase()=="body") processBodyAndSubsections(ptrInFbwBody);
      ptrInFbwBody=ptrInFbwBody.nextSibling;
@@ -390,7 +394,7 @@
 
   function removeSymbols() {    
     try { var nbspChar=params["window"].external.GetNBSP(); var nbspEntity; if (nbspChar.charCodeAt(0)==160) nbspEntity="&nbsp;"; else nbspEntity=nbspChar; }
-    catch(e) { var nbspChar=String.fromCharCode(160); var nbspEntity="&nbsp;";};
+    catch(e) { nbspChar=String.fromCharCode(160); nbspEntity="&nbsp;";};
     var crLfRegExp=new RegExp("[\\r\\n]+","gm");
     var crLfRegExp_="\n";
     var nbspRegExp=new RegExp(nbspChar,"g");
@@ -414,7 +418,7 @@
                              .replace(trashRegExp,trashRegExp_)
                              .replace(trashRegExp2,trashRegExp2_)
                              .replace(crLfRegExp,crLfRegExp_);
-    contentsTextArea.value=contentsText;
+    document.getElementById("contentsTextArea").value=contentsText;
     //alert(contentsText);
   }
 
