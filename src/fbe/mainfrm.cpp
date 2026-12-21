@@ -1958,7 +1958,7 @@ CMainFrame::FILE_OP_STATUS CMainFrame::SaveFile(bool askname) {
 	  if (wasFbd != IsFbdFile(filename)) ResetValidationStatus();
 	  U::SetCurrentDirectoryToFile(filename);
 	  m_recentDocuments.OnSavedAsNormal(filename);
-	  CommitSuccessfulSave();
+	  CommitSuccessfulSave(true);
 	  UpdateStatusBar();
       return OK;
     }
@@ -1968,7 +1968,7 @@ CMainFrame::FILE_OP_STATUS CMainFrame::SaveFile(bool askname) {
 
   if(currentSave.Succeeded())
   {
-	  CommitSuccessfulSave();
+	  CommitSuccessfulSave(true);
 	  return OK;
   }
   else
@@ -1982,7 +1982,7 @@ CMainFrame::FILE_OP_STATUS CMainFrame::SaveFile(bool askname) {
   }
 }
 
-void CMainFrame::CommitSuccessfulSave()
+void CMainFrame::CommitSuccessfulSave(bool nativeCheckpointEstablished)
 {
     // The file was committed, but a later edit must remain dirty and retain recovery.
     if (m_doc->ConsumePostSaveChanges()) {
@@ -1991,7 +1991,7 @@ void CMainFrame::CommitSuccessfulSave()
         ::SendMessage(m_hWnd, AU::WM_SETSTATUSTEXT, AU::StatusTextImmediate, reinterpret_cast<LPARAM>(static_cast<LPCWSTR>(warning)));
         return;
     }
-	m_doc->MarkSavePoint();
+	if (!nativeCheckpointEstablished) m_doc->MarkSavePoint();
 	if (IsSourceActive()) {
 		m_source.SendMessage(SCI_SETSAVEPOINT);
 		m_source_view_session.FinishSaveSynchronization();

@@ -71,11 +71,11 @@ try {
         $checkpointPid = $checkpointProcess.Id
         $code = Wait-IsolatedFbeProcess -Process $checkpointProcess -Isolation $isolation -Scenario 'post-commit-checkpoint' -Report $checkpointReport -TimeoutSeconds $TimeoutSeconds
         $state = Get-Content -LiteralPath $checkpointReport
-        foreach ($marker in @('committed=1', 'dirty=1', 'idle=1', 'retried=1')) {
+        foreach ($marker in @('committed=1', 'dirty=1', 'idle=1', 'install_dirty=1', 'retried=1')) {
             if ($code -ne 0 -or $state -notcontains $marker) { throw "Post-commit checkpoint regression: $state" }
         }
         $trace = (Get-ChildItem -LiteralPath $isolation.DataPath -Recurse -File -Filter "fbe-trace-*-pid$checkpointPid*.log" | Get-Content -Raw) -join "`n"
-        if ($trace -notmatch '(?s)\bD222\b.*?\bD228\b.*?0x8007000E.*?\bD222\b' -or $trace -match '\bD223\b') { throw 'Post-commit allocation fault was not reached between successful saves.' }
+        if ($trace -notmatch '(?s)\bD222\b.*?\bD228\b.*?0x8007000E.*?\bD222\b.*?\bD228\b.*?0x8007000E.*?\bD222\b' -or $trace -match '\bD223\b') { throw 'Post-commit allocation fault was not reached between successful saves.' }
         [xml]$savedXml = Get-Content -LiteralPath $checkpointTarget -Raw
         $savedBody = $savedXml.SelectSingleNode("/*[local-name()='FictionBook']/*[local-name()='body']/*[local-name()='section']/*[local-name()='p']")
         if (!$savedBody -or $savedBody.InnerText -ne 'save' -or (Get-FileHash -LiteralPath $source).Hash -cne $sourceHash) { throw 'Post-commit retry changed the input or saved body.' }
