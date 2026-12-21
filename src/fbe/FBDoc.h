@@ -14,6 +14,7 @@
 #include "FictionBookFileType.h"
 #include <vector>
 #include <functional>
+#include <memory>
 #include "binary/BinaryStore.h"
 
 namespace FbeScripts { struct BatchScriptInvocation; }
@@ -109,6 +110,11 @@ public:
   bool    SaveRecoveryCopy(const CString& filename,
       const std::function<bool(const CString&, const CString&)>& commit);
   MSXML2::IXMLDOMDocument2Ptr PrepareBackgroundRecovery(const CString& filename, FictionBookFileType& type);
+  struct BackgroundRecoveryPreparation;
+  enum class RecoveryPreparationResult { Ready, Changed, Failed };
+  std::shared_ptr<BackgroundRecoveryPreparation> CaptureBackgroundRecoveryPreparation(const CString& filename, FictionBookFileType& type);
+  RecoveryPreparationResult BuildBackgroundRecoveryPreparation(BackgroundRecoveryPreparation& preparation);
+  RecoveryPreparationResult VerifyBackgroundRecoveryPreparation(BackgroundRecoveryPreparation& preparation, MSXML2::IXMLDOMDocument2Ptr& document);
   static bool WriteBackgroundRecovery(MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType type,
                                      const CString& schemaPath, const CString& destination, CString& temporaryFile);
   bool    RecoverySnapshotInProgress() const { return m_recoverySnapshotInProgress || m_userSaveInProgress; }
@@ -269,6 +275,9 @@ private:
     long version = 0;
   };
   RecoveryDocumentSnapshot CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded);
+  RecoveryDocumentSnapshot CaptureRecoveryState();
+  void BuildRecoveryDocument(RecoveryDocumentSnapshot& snapshot, FictionBookFileType targetType, bool freeThreaded);
+  bool RecoveryStateVersionMatches(const RecoveryDocumentSnapshot& snapshot);
   bool RecoveryDocumentMatches(const RecoveryDocumentSnapshot& snapshot);
   bool	  SaveToFile(const CString& filename,bool fValidateOnly=false,int *errline=NULL,int *errcol=NULL,
                    bool reportAccessDenied=true, bool *contentChangedAfterSerialization=NULL);

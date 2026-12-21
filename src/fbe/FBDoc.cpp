@@ -3051,7 +3051,7 @@ forcesave:
   return true;
 }
 
-Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded)
+Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryState()
 {
     ReconcileBinaryStore();
     if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R115", L"reconciled binary store");
@@ -3062,26 +3062,41 @@ Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryDocument(FictionBookFileType t
     if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R117", L"captured Description state");
     snapshot.binaryRevision = m_binaryStore.payloads.Revision();
     snapshot.version = m_editor.GetVersionNumber();
+    return snapshot;
+}
+
+void Doc::BuildRecoveryDocument(RecoveryDocumentSnapshot& snapshot, FictionBookFileType targetType, bool freeThreaded)
+{
     snapshot.document = CreateDOMImp(
         EffectiveSaveEncoding(), true,
         targetType, false, true, nullptr, true, true, nullptr, nullptr, nullptr, freeThreaded);
-    if (!snapshot.document || m_editor.GetVersionNumber() != snapshot.version)
-        _com_issue_error(E_FAIL);
+    if (!snapshot.document) _com_issue_error(E_FAIL);
+}
+
+Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded)
+{
+    auto snapshot = CaptureRecoveryState();
+    BuildRecoveryDocument(snapshot, targetType, freeThreaded);
+    if (m_editor.GetVersionNumber() != snapshot.version) _com_issue_error(E_FAIL);
     return snapshot;
+}
+
+bool Doc::RecoveryStateVersionMatches(const RecoveryDocumentSnapshot& snapshot)
+{
+    return m_editor.GetVersionNumber() == snapshot.version && !m_binaryStore.Dirty() &&
+        m_binaryStore.payloads.Revision() == snapshot.binaryRevision;
 }
 
 bool Doc::RecoveryDocumentMatches(const RecoveryDocumentSnapshot& snapshot)
 {
-    if (m_editor.GetVersionNumber() != snapshot.version || m_binaryStore.Dirty() ||
-        m_binaryStore.payloads.Revision() != snapshot.binaryRevision)
-        return false;
+    if (!RecoveryStateVersionMatches(snapshot)) return false;
     _bstr_t body;
     CString description;
     if (!CaptureBodyHtml(body)) return false;
     if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R118", L"recaptured Body HTML");
     if (!CaptureDescriptionState(description)) return false;
     if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R119", L"recaptured Description state");
-    return SameCapturedBodyHtml(body, snapshot.body) && description == snapshot.description;
+    return SameCapturedBodyHtml(body, snapshot.body) && description == snapshot.description && RecoveryStateVersionMatches(snapshot);
 }
 
 static void ValidateRecoveryDocument(const MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType targetType,
@@ -3114,7 +3129,7 @@ static void SerializeRecoveryDocument(const MSXML2::IXMLDOMDocument2Ptr& documen
 
 MSXML2::IXMLDOMDocument2Ptr Doc::PrepareBackgroundRecovery(const CString& filename, FictionBookFileType& type)
 {
-    if (m_recoverySnapshotInProgress) return nullptr;
+    if (RecoverySnapshotInProgress()) return nullptr;
     struct Guard {
         bool& active;
         ~Guard() { active = false; }
@@ -3143,6 +3158,61 @@ MSXML2::IXMLDOMDocument2Ptr Doc::PrepareBackgroundRecovery(const CString& filena
         StartupTrace::HResult(L"recovery", L"R113", error.Error(), L"background-capture");
         throw;
     }
+}
+
+// The preparation object is owned by the UI thread until verified. No live
+// MSHTML or document pointers cross into the recovery worker.
+struct Doc::BackgroundRecoveryPreparation
+{
+    RecoveryDocumentSnapshot snapshot;
+    FictionBookFileType type = FictionBookFileType::Unknown;
+};
+
+namespace {
+struct RecoveryPreparationGuard
+{
+    explicit RecoveryPreparationGuard(bool& value) : active(value) { active = true; }
+    ~RecoveryPreparationGuard() { active = false; }
+    bool& active;
+};
+}
+
+std::shared_ptr<Doc::BackgroundRecoveryPreparation> Doc::CaptureBackgroundRecoveryPreparation(const CString& filename, FictionBookFileType& type)
+{
+    if (RecoverySnapshotInProgress()) return {};
+    RecoveryPreparationGuard guard(m_recoverySnapshotInProgress);
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R114", L"staged background capture started");
+    auto preparation = std::make_shared<BackgroundRecoveryPreparation>();
+    type = ResolveFictionBookTargetType(filename, m_filename);
+    preparation->type = type;
+    preparation->snapshot = CaptureRecoveryState();
+    return preparation;
+}
+
+Doc::RecoveryPreparationResult Doc::BuildBackgroundRecoveryPreparation(BackgroundRecoveryPreparation& preparation)
+{
+    if (RecoverySnapshotInProgress()) return RecoveryPreparationResult::Failed;
+    RecoveryPreparationGuard guard(m_recoverySnapshotInProgress);
+    if (!RecoveryStateVersionMatches(preparation.snapshot)) return RecoveryPreparationResult::Changed;
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R134", L"staged background conversion started");
+    try {
+        BuildRecoveryDocument(preparation.snapshot, preparation.type, true);
+    } catch (const _com_error&) {
+        if (!RecoveryStateVersionMatches(preparation.snapshot)) return RecoveryPreparationResult::Changed;
+        throw;
+    }
+    return RecoveryStateVersionMatches(preparation.snapshot) ? RecoveryPreparationResult::Ready : RecoveryPreparationResult::Changed;
+}
+
+Doc::RecoveryPreparationResult Doc::VerifyBackgroundRecoveryPreparation(BackgroundRecoveryPreparation& preparation,
+    MSXML2::IXMLDOMDocument2Ptr& document)
+{
+    if (RecoverySnapshotInProgress()) return RecoveryPreparationResult::Failed;
+    RecoveryPreparationGuard guard(m_recoverySnapshotInProgress);
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R135", L"staged background live-state verification started");
+    if (!RecoveryDocumentMatches(preparation.snapshot)) return RecoveryPreparationResult::Changed;
+    document = preparation.snapshot.document;
+    return document ? RecoveryPreparationResult::Ready : RecoveryPreparationResult::Failed;
 }
 
 bool Doc::WriteBackgroundRecovery(MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType type,

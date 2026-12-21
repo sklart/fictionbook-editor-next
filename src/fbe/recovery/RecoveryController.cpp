@@ -13,9 +13,9 @@ bool FbeRecovery::RecoveryController::BeginBackground(FB::Doc& document, const D
 {
 	return m_service.BeginBackground(document, location);
 }
-FbeRecovery::BackgroundResult FbeRecovery::RecoveryController::FinishBackground(bool applicable, const DocumentLocation& currentLocation)
+FbeRecovery::BackgroundResult FbeRecovery::RecoveryController::FinishBackground(bool applicable, const DocumentLocation& currentLocation, bool preparationApplicable)
 {
-	return m_service.FinishBackground(applicable, currentLocation);
+	return m_service.FinishBackground(applicable, currentLocation, preparationApplicable);
 }
 void FbeRecovery::RecoveryController::DeleteIfWritten() { m_service.DeleteIfWritten(); }
 bool FbeRecovery::RecoveryController::GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const { return m_service.GetRestoreCandidate(hasCommandLineArguments, candidate); }
