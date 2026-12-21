@@ -981,6 +981,35 @@ LRESULT CGLLogoView::OnTestQuery(UINT, WPARAM query, LPARAM value, BOOL&)
 	case 11: return m_winter && m_winterScene.HasPageInk();
 	case 12: return m_winter && m_winterScene.SnowBoostActive();
 	case 13: return m_winter && m_winterScene.HasSettledSnow();
+	case 14: return m_winter && m_winterScene.HasFrost();
+	case 15: if (m_winter) m_winterScene.SetFrostSeed(static_cast<unsigned>(value)); return 0;
+	case 16: return m_winter ? m_winterScene.StormMilliseconds() : 0;
+	case 17: return m_winter ? m_winterScene.FrostSeed() : 0;
+	case 18: return m_winter ? m_winterScene.SceneMilliseconds() : 0;
+	case 19: return m_winter ? m_winterScene.FrostCoverage() : 0;
+	case 20: return m_winter ? m_winterScene.FrostPreparationMilliseconds() : 0;
+	case 21: return m_winter ? m_winterScene.FrostExtentHundredths() : 0;
+	case 22: return m_winter ? m_winterScene.FrostMapWidth() : 0;
+	case 23: return m_winter ? m_winterScene.FrostMapHeight() : 0;
+	case 24:
+	case 25: {
+		RECT client{};
+		GetClientRect(&client);
+		return query == 24 ? client.right : client.bottom;
+	}
+	case 26: if (m_winter) m_winterScene.SetFrostSeed(static_cast<unsigned>(value), true); return 0;
+	case 27: if (m_winter) m_winterScene.SetFrostDelay(static_cast<unsigned>((std::max)(static_cast<LPARAM>(0), value))); return 0;
+	case 28: return m_winter ? m_winterScene.FrostFullGenerations() : 0;
+	case 29: return m_winter ? m_winterScene.FrostAlphaPasses() : 0;
+	case 30: return m_winter ? m_winterScene.FrostUploads() : 0;
+	case 31: return m_winter ? m_winterScene.FrostFirstCoverage() : 0;
+	case 32: return m_winter ? m_winterScene.FrostMaxGrowthIncrease() : 0;
+	case 33: return m_winter ? m_winterScene.FrostFirstMilliseconds() : 0;
+	case 34: return m_winter ? m_winterScene.FrostDiscarded() : 0;
+	case 35: return m_winter ? m_winterScene.FrostAdoptions() : 0;
+	case 36: return m_winter ? m_winterScene.FrostUncovered() : 0;
+	case 37: return m_winter ? m_winterScene.FrostEstimationMilliseconds() : 0;
+	case 38: return m_winter && m_winterScene.FrostPending();
 	default: return 0;
 	}
 }

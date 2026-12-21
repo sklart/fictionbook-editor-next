@@ -35,6 +35,46 @@ namespace AboutScene
 		return static_cast<float>(std::clamp(elapsed, 0.0, 0.1));
 	}
 
+	constexpr float StaffGlowSeconds = 1.0f / 0.36f;
+	constexpr float FrostStartSeconds = 0.6f;
+	constexpr float FrostFullSeconds = 5.5f;
+	constexpr float StormSeconds = 7.0f;
+	constexpr float FrostEndSeconds = 10.0f;
+
+	inline float SmoothProgress(float value)
+	{
+		const float t = std::clamp(value, 0.0f, 1.0f);
+		return t*t*(3.0f - 2.0f*t);
+	}
+
+	inline float AdvanceStaffGlow(float glow, float seconds)
+	{
+		return (std::max)(0.0f, glow - (std::max)(0.0f, seconds)/StaffGlowSeconds);
+	}
+
+	struct StormCycle
+	{
+		double elapsed = FrostEndSeconds;
+		bool Active() const { return elapsed < StormSeconds; }
+		bool Frozen() const { return elapsed > FrostStartSeconds && elapsed < FrostEndSeconds; }
+		bool Clean() const { return elapsed >= FrostEndSeconds; }
+		bool Start()
+		{
+			if (Active()) return false;
+			elapsed = 0;
+			return true;
+		}
+		void Reset() { elapsed = FrostEndSeconds; }
+		void Advance(float seconds)
+		{
+			elapsed = (std::min)(static_cast<double>(FrostEndSeconds), elapsed + (std::max)(0.0f, seconds));
+		}
+		float Wind() const
+		{
+			return Active() ? static_cast<float>(std::sin(elapsed*3.14159265358979323846/StormSeconds)) : 0.0f;
+		}
+	};
+
 	inline float Opacity(float alpha, bool visible, float seconds)
 	{
 		return std::clamp(alpha + (visible ? 2.0f : -2.0f)*seconds, 0.0f, 1.0f);

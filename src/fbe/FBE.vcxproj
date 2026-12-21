@@ -615,6 +615,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="FBEview.h" />
     <ClInclude Include="FindResultColors.h" />
     <ClInclude Include="FindResultsPane.h" />
+    <ClInclude Include="AboutFrost.h" />
     <ClInclude Include="AboutSceneMath.h" />
     <ClInclude Include="AboutSceneOverlay.h" />
     <ClInclude Include="AboutWinterModel.h" />
