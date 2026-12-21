@@ -12,7 +12,7 @@ $external = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\ExternalHelp
 
 $expected = @{
     XsltTemplateBuild = 'J410[\s\S]{0,160}CountXsltTemplateBuild'
-    XsdSchemaLoad = 'schemas->add[\s\S]{0,160}CountXsdSchemaLoad'
+    XsdSchemaLoad = 'FictionBookSchemaCacheForCurrentThread\(\)[\s\S]*?thread_local\s+MSXML2::IXMLDOMSchemaCollection2Ptr\s+schemas;\s*if\s*\(!schemas\)\s*\{[^}]*?candidate\.CreateInstance\([^}]*?candidate->add\([^}]*?schemas\s*=\s*candidate;\s*StartupTrace::CountXsdSchemaLoad\(\);\s*\}'
     SourceSerialization = 'serializedCache\.xml[\s\S]{0,200}CountSourceSerialization'
     SnapshotBuild = 'BuildSnapshot\(document, documentGeneration\)[\s\S]{0,160}\+\+m_snapshotBuildCount'
     SearchQueryRun = '\+\+m_searchQueryRunCount[\s\S]{0,160}m_session\.SetQuery'

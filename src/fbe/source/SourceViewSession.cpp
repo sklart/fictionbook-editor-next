@@ -1,4 +1,5 @@
 #include "../stdafx.h"
+#include "../../common/diagnostics/TraceZone.h"
 #include "SourceViewSession.h"
 #include "SourceDocumentTransfer.h"
 #include "SourceViewDiagnostics.h"
