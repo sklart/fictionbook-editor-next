@@ -160,7 +160,7 @@ static CString GetDiagnosticFaultInjection()
 		L"second-set-external", L"optional-diagnostic-api-missing", L"navigate-error",
 		L"document-complete-timeout", L"controlled-load-failure+css-restore-failure",
 		L"drop-row-after-normalize", L"change-colspan-after-normalize", L"table-snapshot-atl-oom",
-		L"drop-serialized-row-during-analysis", L"recovery-reentrant-new", L"post-save-checkpoint-atl-oom"
+		L"drop-serialized-row-during-analysis", L"recovery-reentrant-new", L"post-save-checkpoint-atl-oom", L"post-save-install-atl-oom"
 	};
 	for (UINT index = 0; index < _countof(allowed); ++index)
 		if (point.CompareNoCase(allowed[index]) == 0)
@@ -469,12 +469,12 @@ void Doc::SetSavePoint(const _bstr_t* verifiedBody, const CString* verifiedDescr
 		m_hasSavedBodyHtml = CaptureBodyCheckpoint(m_savedBodyHtml, m_hasRecoveryBodyHtml ? &m_recoveryBodyHtml : nullptr);
 	}
 	m_reconcilePasteHistoryClean = false;
+	if (persistedBinaries && GetDiagnosticFaultInjection() == L"post-save-install-atl-oom")
+		throw CAtlException(E_OUTOFMEMORY);
 	m_editor.ResetFormChanged();
     // A save may have serialized earlier bytes than a reentrant callback left
     // in memory. Preserve that checkpoint until the current payload matches.
-    if (persistedBinaries) {
-        ProtectSavedBinaries(*persistedBinaries);
-    } else if (!m_preserveSavedBinarySnapshot || SavedBinaryMatches()) {
+    if (!persistedBinaries && (!m_preserveSavedBinarySnapshot || SavedBinaryMatches())) {
         m_savedBinarySnapshot.clear();
         m_savedBinarySnapshotValid = CaptureRecoveryBinaries(m_savedBinarySnapshot);
         m_preserveSavedBinarySnapshot = false;
@@ -486,6 +486,40 @@ void Doc::SetSavePoint(const _bstr_t* verifiedBody, const CString* verifiedDescr
 	m_savedBinaryRevision = m_binaryStore.payloads.Revision();
 	m_savedLegacyEpoch = m_binaryLegacyEpoch;
 	m_body_ver = m_editor.GetVersionNumber();
+	// All potentially throwing work has completed. Transfer persisted payloads once.
+	if (persistedBinaries) ProtectSavedBinaries(*persistedBinaries);
+}
+
+static void TracePostCommitSavepointFailure(HRESULT error) noexcept
+{
+	try { StartupTrace::HResult(L"document", L"D228", error, L"post-commit savepoint verification or installation"); }
+	catch (...) { } // Logging cannot turn a successful file replacement into an error.
+}
+
+void Doc::FinalizeNativeSave(bool changed, const _bstr_t& verifiedBody, const CString& verifiedDescription,
+    RecoveryBinarySnapshot& persistedBinaries)
+{
+	m_postSaveChanges = true;
+	if (!changed) {
+		try {
+			SetSavePoint(&verifiedBody, &verifiedDescription, &persistedBinaries);
+			m_postSaveChanges = false;
+			return;
+		} catch (const _com_error& error) {
+			TracePostCommitSavepointFailure(error.Error());
+		} catch (const CAtlException& error) {
+			TracePostCommitSavepointFailure(error.m_hr);
+		} catch (const std::bad_alloc&) {
+			TracePostCommitSavepointFailure(E_OUTOFMEMORY);
+		}
+	}
+	// A failed install may already have modified part of the savepoint. Keep
+	// the book dirty and discard the unverified HTML and metadata checkpoint.
+	ResetSavePoint();
+	m_savedBodyHtml = _bstr_t();
+	m_hasSavedBodyHtml = false;
+	m_body.MarkDescriptionFormChanged();
+	ProtectSavedBinaries(persistedBinaries);
 }
 
 void Doc::ReconcileDescriptionSavepoint() {
@@ -2914,9 +2948,9 @@ forcesave:
         *contentChangedAfterSerialization = false;
       }
     } catch (const CAtlException& error) {
-      StartupTrace::HResult(L"document", L"D228", error.m_hr, L"post-commit savepoint verification");
+      TracePostCommitSavepointFailure(error.m_hr);
     } catch (const std::bad_alloc&) {
-      StartupTrace::HResult(L"document", L"D228", E_OUTOFMEMORY, L"post-commit savepoint verification");
+      TracePostCommitSavepointFailure(E_OUTOFMEMORY);
     }
   }
   operation.Succeeded();
@@ -3327,14 +3361,7 @@ bool  Doc::Save() {
   _bstr_t verifiedBody;
   CString verifiedDescription;
   if (SaveToFile(m_filename, false, NULL, NULL, false, &changedAfterSerialization, &verifiedBody, &verifiedDescription)) {
-    m_postSaveChanges = changedAfterSerialization;
-    if (changedAfterSerialization) {
-      ResetSavePoint();
-      m_savedBodyHtml = _bstr_t();
-      m_hasSavedBodyHtml = false;
-      m_body.MarkDescriptionFormChanged();
-      ProtectSavedBinaries(before);
-    } else SetSavePoint(&verifiedBody, &verifiedDescription, &before);
+    FinalizeNativeSave(changedAfterSerialization, verifiedBody, verifiedDescription, before);
     return true;
   }
   return false;
@@ -3353,22 +3380,21 @@ bool  Doc::Save(const CString& filename) {
     U::ReportError(m_last_save_error);
     return false;
   }
+  // Prepare Save As metadata before committing the file so path allocation cannot
+  // convert a completed save into an apparent failure.
+  const FictionBookFileType targetType = DetectFictionBookFileType(filename);
+  CString targetDirectory(filename);
+  const BOOL hasDirectory = ::PathRemoveFileSpec(targetDirectory.GetBuffer(MAX_PATH));
+  targetDirectory.ReleaseBuffer();
   AU::CPersistentWaitCursor wc;
   bool changedAfterSerialization = true;
   _bstr_t verifiedBody;
   CString verifiedDescription;
   if (SaveToFile(filename, false, NULL, NULL, true, &changedAfterSerialization, &verifiedBody, &verifiedDescription)) {
-    m_postSaveChanges = changedAfterSerialization;
-    if (changedAfterSerialization) {
-      ResetSavePoint();
-      m_savedBodyHtml = _bstr_t();
-      m_hasSavedBodyHtml = false;
-      m_body.MarkDescriptionFormChanged();
-      ProtectSavedBinaries(before);
-    } else SetSavePoint(&verifiedBody, &verifiedDescription, &before);
+    FinalizeNativeSave(changedAfterSerialization, verifiedBody, verifiedDescription, before);
     m_filename=filename;
-	m_file_type=DetectFictionBookFileType(filename);
-	U::SetCurrentDirectoryToFile(filename);
+	m_file_type=targetType;
+	if (hasDirectory && !targetDirectory.IsEmpty()) ::SetCurrentDirectoryW(targetDirectory);
     m_namevalid=true;
     return true;
   }

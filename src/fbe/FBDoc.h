@@ -243,6 +243,7 @@ private:
 	bool m_hasDescriptionSavepoint = false;
 	bool CaptureBodyCheckpoint(_bstr_t& html, const _bstr_t* reusable = nullptr);
 	void SetSavePoint(const _bstr_t* verifiedBody, const CString* verifiedDescription, RecoveryBinarySnapshot* persistedBinaries);
+	void FinalizeNativeSave(bool changed, const _bstr_t& verifiedBody, const CString& verifiedDescription, RecoveryBinarySnapshot& persistedBinaries);
 	bool CaptureBodyHtml(_bstr_t& html);
 	bool CaptureDescriptionState(CString& state, bool allowLegacy = false);
 
