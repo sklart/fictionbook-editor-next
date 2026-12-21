@@ -2701,11 +2701,50 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		::PostQuitMessage(saved ? 0 : 1);
 		return 0;
 	}
+	if (IsFbeTestScenario(L"recovery-normalization-parity"))
+	{
+		DWORD written = 0;
+		bool passed = false;
+		try {
+			const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+			const MSHTML::IHTMLElementPtr root(html->getElementById(L"fbw_body"));
+			const MSHTML::IHTMLElementPtr paragraph(html->getElementById(L"probe-paragraph"));
+			if (!root || !paragraph) _com_issue_error(E_FAIL);
+			auto capture = [&](const wchar_t* suffix, bool legacy) {
+				const _bstr_t before(root->innerHTML);
+				const CString path = CString(AU::_ARGS.source_memory_benchmark_path) + suffix;
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", legacy ? L"legacy" : nullptr);
+				const bool saved = m_doc->SaveRecoveryCopy(path);
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", nullptr);
+				const auto result = FB::Doc::CreateDetachedScriptingXml();
+				if (!saved || before != _bstr_t(root->innerHTML) || result->load(_variant_t(path.GetString())) != VARIANT_TRUE)
+					_com_issue_error(E_FAIL);
+				return _bstr_t(result->xml);
+			};
+			const auto optimized = capture(L".canonical-optimized.fb2", false);
+			const auto legacy = capture(L".canonical-legacy.fb2", true);
+			// B must be converted to STRONG on an orphan clone. The live
+			// document and its existing undo nodes must remain unchanged.
+			paragraph->innerHTML = L"<B>Fallback formatting</B>";
+			const auto fallback = capture(L".fallback.fb2", false);
+			const auto fallbackLegacy = capture(L".fallback-legacy.fb2", true);
+			passed = optimized == legacy && fallback == fallbackLegacy;
+		} catch (...) {
+			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", nullptr);
+		}
+		CStringA report;
+		report.Format("parity=%d\n", passed);
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"background-recovery-close") ||
-		IsFbeTestScenario(L"background-recovery-replace"))
+		IsFbeTestScenario(L"background-recovery-replace") || IsFbeTestScenario(L"background-recovery-save"))
 	{
 		using FbeRecovery::BackgroundResult;
 		const bool close = IsFbeTestScenario(L"background-recovery-close");
+		const bool save = IsFbeTestScenario(L"background-recovery-save");
 		const GUID originalIdentity = m_doc->ClipboardIdentity();
 		const CString snapshot = m_recovery.SnapshotPath();
 		const bool initiallyAbsent = ::GetFileAttributesW(snapshot) == INVALID_FILE_ATTRIBUTES;
@@ -2716,6 +2755,9 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			BOOL handled = FALSE;
 			OnFileClose(0, ID_FILE_CLOSE, nullptr, handled);
 			changedDocument = !m_document_session.HasDocument();
+		} else if (started && save) {
+			changedDocument = SaveFile(false) == OK && m_document_session.HasDocument() &&
+				m_doc->ClipboardIdentity() == originalIdentity && !DocChanged();
 		} else if (started) {
 			wchar_t replacement[MAX_PATH] = {};
 			const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_REPLACEMENT", replacement, _countof(replacement));

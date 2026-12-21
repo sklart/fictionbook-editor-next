@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include <initializer_list>
 #include <limits>
 #include "../common/diagnostics/TraceZone.h"
 #include "../common/diagnostics/CoverageLambda.h"
@@ -2240,6 +2241,151 @@ HRESULT Doc::ValidateScriptingDocument(Doc* owner, FictionBookFileType fileType,
 	catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 }
 
+// A positive result proves that the editor tree is a fixed point of the
+// detached recovery normalizer (apart from link fix-up, which ProcessInline
+// already performs when serializing raw hrefs). The complete native path
+// remains in use for any unsupported or possibly non-normalized structure.
+static bool RecoveryNameIn(const _bstr_t& value, std::initializer_list<const wchar_t*> names)
+{
+    for (const wchar_t* name : names)
+        if (U::scmp(value, name) == 0) return true;
+    return false;
+}
+
+static bool RecoveryCanonicalBlockChild(const _bstr_t& parent, const _bstr_t& child)
+{
+    if (!parent.length()) return RecoveryNameIn(child, {L"body", L"annotation", L"history"});
+    if (U::scmp(parent, L"body") == 0) return RecoveryNameIn(child, {L"section", L"title", L"epigraph", L"image"});
+    if (U::scmp(parent, L"section") == 0)
+        return RecoveryNameIn(child, {L"section", L"title", L"epigraph", L"image", L"annotation", L"cite", L"poem"});
+    if (U::scmp(parent, L"poem") == 0) return RecoveryNameIn(child, {L"title", L"epigraph", L"stanza"});
+    if (RecoveryNameIn(parent, {L"cite", L"annotation", L"history", L"epigraph"}))
+        return RecoveryNameIn(child, {L"poem", L"image"});
+    return false;
+}
+
+static bool RecoveryInlineName(const _bstr_t& name)
+{
+    return RecoveryNameIn(name, {L"STRONG", L"EM", L"STRIKE", L"SUP", L"SUB", L"A", L"SPAN"});
+}
+
+static bool RecoveryCanonicalTableCell(MSHTML::IHTMLElementPtr element, const _bstr_t& name)
+{
+    const _bstr_t kind(element->className);
+    if (U::scmp(kind, U::scmp(name, L"TD") == 0 ? L"td" : L"th") != 0) return false;
+    const MSHTML::IHTMLTableCellPtr cell(element);
+    long columns = 0, rows = 0;
+    if (!cell || FAILED(cell->get_colSpan(&columns)) || FAILED(cell->get_rowSpan(&rows)) || columns != 1 || rows != 1)
+        return false;
+    // The logical FB2 spans must also agree with the native default spans.
+    for (const wchar_t* attribute : {L"fbcolspan", L"fbrowspan"}) {
+        const _variant_t span(element->getAttribute(attribute, 2));
+        if (span.vt == VT_EMPTY || span.vt == VT_NULL) continue;
+        if (span.vt != VT_BSTR || (span.bstrVal && *span.bstrVal && wcscmp(span.bstrVal, L"1") != 0)) return false;
+    }
+    return true;
+}
+
+static bool RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNode* node, const _bstr_t& name,
+    const _bstr_t& kind, unsigned depth)
+{
+    // Unusually deep or malformed DOMs continue through the established path.
+    if (depth > 256) return false;
+    MSHTML::IHTMLDOMNodePtr first(node->firstChild);
+    const bool div = U::scmp(name, L"DIV") == 0;
+    const bool image = U::scmp(kind, L"image") == 0;
+    const bool table = U::scmp(name, L"TABLE") == 0;
+    const bool tableBody = U::scmp(name, L"TBODY") == 0;
+    const bool tableRow = U::scmp(name, L"TR") == 0;
+    if (!first && U::scmp(name, L"P") != 0 && U::scmp(name, L"IMG") != 0 && !(div && image))
+        return false;
+    if (U::scmp(name, L"IMG") == 0) return !first;
+    if (RecoveryNameIn(name, {L"STRONG", L"EM"})) {
+        const MSHTML::IHTMLDOMNodePtr next(node->nextSibling);
+        if (next && U::scmp(next->nodeName, name) == 0) return false;
+        if (next && next->nodeType == NODE_TEXT) {
+            const MSHTML::IHTMLDOMNodePtr after(next->nextSibling);
+            if (after && U::scmp(after->nodeName, name) == 0) return false;
+        }
+    }
+    bool hasBody = false, hasSection = false;
+    for (MSHTML::IHTMLDOMNodePtr child(first); child; child = child->nextSibling) {
+        const long type = child->nodeType;
+        if (type == NODE_TEXT) {
+            if ((div && !image) || table || tableBody || tableRow) return false;
+            continue;
+        }
+        if (type == NODE_COMMENT) {
+            if (table || tableBody || tableRow) return false;
+            continue;
+        }
+        const _bstr_t tag(child->nodeName);
+        if (U::scmp(tag, L"!") == 0) {
+            if (child->firstChild || table || tableBody || tableRow) return false;
+            continue;
+        }
+        if (type != NODE_ELEMENT) return false;
+        _bstr_t cls;
+        if (div) {
+            if (image) {
+                if (U::scmp(tag, L"IMG") != 0) return false;
+            } else if (U::scmp(tag, L"P") == 0) {
+                if (!kind.length() || U::scmp(kind, L"body") == 0) return false;
+                cls = MSHTML::IHTMLElementPtr(child)->className;
+                if (cls.length() && !RecoveryNameIn(cls, {L"text-author", L"subtitle"})) return false;
+                hasBody = true;
+            } else if (U::scmp(tag, L"DIV") == 0) {
+                cls = MSHTML::IHTMLElementPtr(child)->className;
+                if (!RecoveryCanonicalBlockChild(kind, cls)) return false;
+                if (RecoveryNameIn(cls, {L"cite", L"poem"})) hasBody = true;
+                if (U::scmp(cls, L"section") == 0) hasSection = true;
+            } else if (U::scmp(tag, L"TABLE") == 0) {
+                if (!RecoveryNameIn(kind, {L"section", L"annotation", L"history", L"cite"}) ||
+                    U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"table") != 0) return false;
+                hasBody = true;
+            } else return false;
+        } else if (table) {
+            // MSHTML's canonical native table contains exactly one TBODY.
+            if (child != first || U::scmp(tag, L"TBODY") != 0 || _bstr_t(MSHTML::IHTMLElementPtr(child)->className).length())
+                return false;
+        } else if (tableBody) {
+            if (U::scmp(tag, L"TR") != 0 || U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"tr") != 0)
+                return false;
+        } else if (tableRow) {
+            if (!RecoveryNameIn(tag, {L"TD", L"TH"}) || !RecoveryCanonicalTableCell(MSHTML::IHTMLElementPtr(child), tag))
+                return false;
+        } else {
+            // No block is allowed beneath a paragraph, cell or inline element.
+            // This proves the same native nesting invariant as the P scan.
+            if (U::scmp(tag, L"IMG") == 0) {
+                if (U::scmp(name, L"SPAN") != 0 || !image) return false;
+            } else if (!RecoveryInlineName(tag)) return false;
+            if (RecoveryNameIn(tag, {L"SPAN", L"A"})) {
+                cls = MSHTML::IHTMLElementPtr(child)->className;
+                if (U::scmp(tag, L"SPAN") == 0 && !RecoveryNameIn(cls, {L"code", L"image"})) return false;
+                if (U::scmp(tag, L"A") == 0 && cls.length() && U::scmp(cls, L"note")) return false;
+            }
+        }
+        if (!RecoveryNormalizationNoOp(child, tag, cls, depth + 1)) return false;
+    }
+    // FlattenNestedContainers can unwrap a nested section in mixed content.
+    return U::scmp(kind, L"section") != 0 || !hasBody || !hasSection;
+}
+
+static bool CanReadOnlySerializeRecovery(MSHTML::IHTMLElementPtr root)
+{
+    wchar_t mode[8] = {}, test[2] = {};
+    if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", test, _countof(test)) == 1 && test[0] == L'1' &&
+        ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", mode, _countof(mode)) == 6 && wcscmp(mode, L"legacy") == 0)
+        return false;
+    try {
+        return root && U::scmp(root->tagName, L"DIV") == 0 && U::scmp(root->id, L"fbw_body") == 0 &&
+            RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNodePtr(root), _bstr_t(L"DIV"), _bstr_t(), 0);
+    } catch (const _com_error&) { return false; }
+    catch (const CAtlException&) { return false; }
+    catch (const std::bad_alloc&) { return false; }
+}
+
 MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool compactBinaries,
 	FictionBookFileType targetType, bool normalizeVisualDom, bool analysisSnapshot,
 	CString* analysisError, bool normalizeLiveLinks, bool normalizeDetached,
@@ -2380,13 +2526,27 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
   const MSHTML::IHTMLElementPtr liveRoot(MSHTML::IHTMLDocument3Ptr(m_editor.Document())->getElementById(L"fbw_body"));
   if (!liveRoot) _com_issue_error(E_FAIL);
-  const MSHTML::IHTMLElementPtr visualRoot(normalizeDetached ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLDOMNodePtr(liveRoot)->cloneNode(VARIANT_TRUE)) : liveRoot);
+  const long recoveryVersion = normalizeDetached ? m_editor.GetVersionNumber() : -1;
+  // Only FB2 trees proven to need no normalization can use the existing
+  // read-only serializers. FBD synthetic bodies and noncanonical tables stay on the
+  // detached clone path, including its table integrity guard.
+  const bool recoveryReadOnly = normalizeDetached && targetType == FictionBookFileType::Fb2 &&
+      CanReadOnlySerializeRecovery(liveRoot);
+  if (normalizeDetached) {
+      markTableSerializationPhase(recoveryReadOnly ? L"recovery-normalization-no-op" : L"recovery-normalization-fallback",
+          recoveryReadOnly ? L"T306" : L"T307");
+      if (!CheckVisualNestingForConversion(recoveryReadOnly) || m_editor.GetVersionNumber() != recoveryVersion)
+          _com_issue_error(E_INVALIDARG);
+      markTableSerializationPhase(L"recovery-visual-nesting-checked", L"T308");
+  }
+  const bool cloneForRecovery = normalizeDetached && !recoveryReadOnly;
+  const MSHTML::IHTMLElementPtr visualRoot(cloneForRecovery ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLDOMNodePtr(liveRoot)->cloneNode(VARIANT_TRUE)) : liveRoot);
   const TableSnapshot tablesBeforeNormalize = SnapshotNativeTables(visualRoot);
   markTableSerializationPhase(L"native-before-normalize-complete");
 
   // Recovery normalizes only an orphan copy.
   if (normalizeDetached) {
-    m_editor.NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr(visualRoot));
+    if (cloneForRecovery) m_editor.NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr(visualRoot));
     if (GetDiagnosticFaultInjection() == L"recovery-reentrant-new") {
       ::SendMessage(m_frame, WM_COMMAND, MAKEWPARAM(ID_FILE_NEW, 0), 0);
       ::SetEnvironmentVariableW(L"FBE_NEXT_RECOVERY_REENTERED", L"1");
@@ -2482,10 +2642,10 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 
   if (normalizeDetached) fbw_body = visualRoot;
   bool annotationPresent = false;
-  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,analysisSnapshot && !normalizeDetached,&annotationPresent));
+  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,analysisSnapshot && (!normalizeDetached || recoveryReadOnly),&annotationPresent));
 
   // fetch history
-  MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,analysisSnapshot && !normalizeDetached));
+  MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,analysisSnapshot && (!normalizeDetached || recoveryReadOnly)));
 
   // fetch description
   CComDispatchDriver	body(m_editor.Script());
@@ -2505,7 +2665,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 
   // fetch body elements
   markTableSerializationPhase(L"get-bodies-start");
-	GetBodies(fbw_body, ndoc, targetType, normalizeVisualDom || normalizeDetached);
+	GetBodies(fbw_body, ndoc, targetType, normalizeVisualDom || cloneForRecovery);
 	if (targetType == FictionBookFileType::Fb2 && (normalizeVisualDom || normalizeDetached))
 		EnsureMinimalFb2Body(ndoc);
   markTableSerializationPhase(L"get-bodies-complete");
@@ -2574,7 +2734,7 @@ catch (const std::bad_alloc&) {
   _com_issue_error(E_OUTOFMEMORY);
 }
 
-bool Doc::CheckVisualNestingForConversion()
+bool Doc::CheckVisualNestingForConversion(bool nativeNestingProved)
 {
     // Inspect the live tree without modifying it. A paragraph under another
     // paragraph or inline element cannot be safely normalized for #72.
@@ -2582,6 +2742,7 @@ bool Doc::CheckVisualNestingForConversion()
         CComVariant unsafeSource;
         CheckError(InvokeFunc(L"apiHasUnsafeSourceStructure", NULL, 0, unsafeSource, true));
         if (unsafeSource.vt != VT_BOOL || unsafeSource.boolVal != VARIANT_FALSE) _com_issue_error(E_INVALIDARG);
+        if (nativeNestingProved) return true;
         MSHTML::IHTMLDocument2Ptr document(m_editor.Document());
         MSHTML::IHTMLElementPtr root(document ? MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body") : NULL);
         if (!root) _com_issue_error(E_FAIL);
@@ -2893,9 +3054,12 @@ forcesave:
 Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded)
 {
     ReconcileBinaryStore();
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R115", L"reconciled binary store");
     RecoveryDocumentSnapshot snapshot;
-    if (!CaptureBodyHtml(snapshot.body) || !CaptureDescriptionState(snapshot.description))
-        _com_issue_error(E_FAIL);
+    if (!CaptureBodyHtml(snapshot.body)) _com_issue_error(E_FAIL);
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R116", L"captured Body HTML");
+    if (!CaptureDescriptionState(snapshot.description)) _com_issue_error(E_FAIL);
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R117", L"captured Description state");
     snapshot.binaryRevision = m_binaryStore.payloads.Revision();
     snapshot.version = m_editor.GetVersionNumber();
     snapshot.document = CreateDOMImp(
@@ -2913,8 +3077,11 @@ bool Doc::RecoveryDocumentMatches(const RecoveryDocumentSnapshot& snapshot)
         return false;
     _bstr_t body;
     CString description;
-    return CaptureBodyHtml(body) && CaptureDescriptionState(description) &&
-        SameCapturedBodyHtml(body, snapshot.body) && description == snapshot.description;
+    if (!CaptureBodyHtml(body)) return false;
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R118", L"recaptured Body HTML");
+    if (!CaptureDescriptionState(description)) return false;
+    if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R119", L"recaptured Description state");
+    return SameCapturedBodyHtml(body, snapshot.body) && description == snapshot.description;
 }
 
 static void ValidateRecoveryDocument(const MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType targetType,
@@ -2953,14 +3120,24 @@ MSXML2::IXMLDOMDocument2Ptr Doc::PrepareBackgroundRecovery(const CString& filena
         ~Guard() { active = false; }
     } guard{m_recoverySnapshotInProgress};
     m_recoverySnapshotInProgress = true;
-    if (!CheckVisualNestingForConversion()) return nullptr;
+    const bool profiling = StartupTrace::Enabled();
+    const auto started = profiling ? ::GetTickCount64() : 0;
+    auto mark = [&](const wchar_t* phase) {
+        if (!profiling) return;
+        CString detail;
+        detail.Format(L"background preparation phase=%s; elapsed-ms=%I64u", phase, ::GetTickCount64() - started);
+        StartupTrace::Event(L"recovery", L"R114", detail);
+    };
+    mark(L"start");
     type = ResolveFictionBookTargetType(filename, m_filename);
     try {
         const auto snapshot = CaptureRecoveryDocument(type, true);
+        mark(L"captured-detached-document");
         if (!RecoveryDocumentMatches(snapshot)) {
             StartupTrace::HResult(L"recovery", L"R113", E_FAIL, L"background-verify-live-state");
             return nullptr;
         }
+        mark(L"verified-live-state");
         return snapshot.document;
     } catch (const _com_error& error) {
         StartupTrace::HResult(L"recovery", L"R113", error.Error(), L"background-capture");
@@ -3020,7 +3197,6 @@ bool Doc::SaveRecoveryCopy(const CString& filename,
     const wchar_t* stage = L"capture";
 	try
 	{
-        if (!CheckVisualNestingForConversion()) return false;
         const FictionBookFileType targetType = ResolveFictionBookTargetType(filename, m_filename);
         auto snapshot = CaptureRecoveryDocument(targetType, false);
         if (targetType == FictionBookFileType::Fb2 && SaveUnderMemoryPressure()) {
