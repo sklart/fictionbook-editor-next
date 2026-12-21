@@ -49,6 +49,35 @@ int main()
  Need(positions.Position(repeated, 0) == static_cast<int>(structural.find(L"same",structural.find(L"</p>")+4)), "duplicate paragraph identity");
  Need(positions.Position(notes,0) > positions.Position(repeated,0), "notes identity");
  const int cdata = positions.ByPath({0,0,2});
+ // Compare the address lookup with the original inclusive, last matching
+ // opening-tag order for every position, including gaps and sibling edges.
+ std::vector<int> nodes;
+ const auto collect = [&](const auto& self, int node) -> void {
+  nodes.push_back(node);
+  for (int child = 0; child < positions.At(node).childCount; ++child)
+   self(self, positions.Child(node, child));
+ };
+ collect(collect, positions.Root());
+ for (int node : nodes) Need(positions.ByPath(positions.Path(node)) == node, "flat index path round trip");
+ for (int position = 0; position <= static_cast<int>(structural.size()); ++position) {
+  int expected = -1;
+  for (int node : nodes) {
+   const auto& element = positions.At(node);
+   if (element.start <= position && position <= element.end) expected = node;
+  }
+  Need(positions.AtPosition(position) == expected, "indexed lookup preserves inclusive boundaries");
+  for (int node : nodes) {
+   int nearest = -1, distance = static_cast<int>(structural.size()) + 1;
+   for (int ordinal = 0; ordinal < positions.At(node).childCount; ++ordinal) {
+    const int child = positions.Child(node, ordinal);
+    const auto& element = positions.At(child);
+    const int delta = position < element.start ? element.start - position : (position > element.end ? position - element.end : 0);
+    if (delta < distance) { nearest = child; distance = delta; }
+   }
+   Need(positions.NearestChild(node, position) == nearest, "nearest child preserves original tie rule");
+  }
+ }
+ Need(positions.ByPath({0,0,-1}) == -1 && positions.ByPath({0,0,4}) == -1, "invalid child ordinals rejected");
  Need(positions.Position(cdata,1) == At(structural,L"x<y")+1, "CDATA offset");
  Need(positions.Position(cdata,4) == -1, "cannot split surrogate entity");
  Need(positions.Position(cdata,5) == At(structural,L"&#x1F600;")+9, "surrogate UTF16 length");

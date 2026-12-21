@@ -34,9 +34,9 @@ IDispatchPtr DocumentEditorHost::CreateHelper() { return m_editor.CreateHelper()
 HRESULT DocumentEditorHost::SetExternalDispatch(IDispatchPtr dispatch) { return m_editor.SetExternalDispatch(dispatch); }
 
 void DocumentEditorHost::NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr node) { m_editor.NormalizeDetachedForRecovery(node); }
-void DocumentEditorHost::Normalize(MSHTML::IHTMLDOMNodePtr node, bool normalizeLinks, bool preferBranches)
+void DocumentEditorHost::Normalize(MSHTML::IHTMLDOMNodePtr node, bool normalizeLinks, bool preferBranches, long provedVersion)
 {
-	m_editor.Normalize(node, normalizeLinks, preferBranches);
+	m_editor.Normalize(node, normalizeLinks, preferBranches, provedVersion);
 }
 HRESULT DocumentEditorHost::AddImportedBinary(const BYTE* data, size_t size, const CString& logicalFileName,
 	const CString& mimeType) { return m_editor.AddImportedBinary(data, size, logicalFileName, mimeType); }

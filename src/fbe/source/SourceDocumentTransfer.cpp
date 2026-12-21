@@ -1,4 +1,5 @@
 #include "../stdafx.h"
+#include "../../common/diagnostics/TraceZone.h"
 #include "SourceDocumentTransfer.h"
 #include "SourceViewDiagnostics.h"
 #include "Scintilla.h"
@@ -12,8 +13,9 @@
 #include "../binary/BinaryMemoryAttribution.h"
 
 SourceTransitionResult SourceDocumentTransfer::ReadSourceText(CWindow& source, SourceDocumentText& result,
-	SourceTextFormat format)
+	SourceTextFormat format, const CString* knownText)
 {
+	FBE_TRACE_ZONE("Source.ReadText");
 	result = SourceDocumentText();
 	const sptr_t length = source.SendMessage(SCI_GETLENGTH);
 	if(length < 0 || length > INT_MAX - 1) return SourceTransitionResult::Failed;
@@ -34,17 +36,26 @@ SourceTransitionResult SourceDocumentTransfer::ReadSourceText(CWindow& source, S
 		utf8 = reinterpret_cast<const char*>(source.SendMessage(SCI_GETCHARACTERPOINTER));
 	}
 	if (length && !utf8) return SourceTransitionResult::Failed;
-	const int characters = length ? ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), NULL, 0) : 0;
-	if(length != 0 && characters == 0) return SourceTransitionResult::InvalidSource;
-	const bool xmlInput = format == SourceTextFormat::XmlInput;
-	if (xmlInput)
+	if (knownText && format == SourceTextFormat::Text)
 	{
-		result.xmlInput.Attach(::SysAllocStringLen(nullptr, characters));
-		if (!result.xmlInput.m_str) return SourceTransitionResult::Failed;
+		// The session tracks all Scintilla text mutations. Its unchanged UTF-16
+		// serialization can share CString storage with this synchronous transfer.
+		result.text = *knownText;
 	}
-	LPWSTR destination = xmlInput ? result.xmlInput.m_str : result.text.GetBuffer(characters);
-	if(characters != 0) ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), destination, characters);
-	if (!xmlInput) result.text.ReleaseBuffer(characters);
+	else
+	{
+		const int characters = length ? ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), NULL, 0) : 0;
+		if(length != 0 && characters == 0) return SourceTransitionResult::InvalidSource;
+		const bool xmlInput = format == SourceTextFormat::XmlInput;
+		if (xmlInput)
+		{
+			result.xmlInput.Attach(::SysAllocStringLen(nullptr, characters));
+			if (!result.xmlInput.m_str) return SourceTransitionResult::Failed;
+		}
+		LPWSTR destination = xmlInput ? result.xmlInput.m_str : result.text.GetBuffer(characters);
+		if(characters != 0) ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), destination, characters);
+		if (!xmlInput) result.text.ReleaseBuffer(characters);
+	}
 	result.caret = start == end;
 	result.selectionStartByte = static_cast<int>(start);
 	result.selectionEndByte = static_cast<int>(end);
@@ -57,6 +68,7 @@ SourceTransitionResult SourceDocumentTransfer::PrepareSerializedSource(FB::Doc& 
 	MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& encoding,
 	SourceSerializedTextCache& serializedCache, CString& sourceText)
 {
+	FBE_TRACE_ZONE("Source.PrepareSerializedText");
 	if(document.DocRelChanged() || !(bool)cachedXml)
 	{
 		// FB2 serialization already writes local anchor URLs as fragments. Avoid
@@ -105,6 +117,7 @@ SourceDocumentApplyResult SourceDocumentTransfer::ApplySourceDocument(FB::Doc& d
 	SourceDocumentText& source, bool sourceChanged, bool releaseXmlInput,
 	MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& interfaceLanguage)
 {
+	FBE_TRACE_ZONE("Source.ApplyDocument");
 	SourceDocumentApplyResult result;
 	if(!sourceChanged && cachedXml)
 	{
@@ -178,7 +191,7 @@ SourceDocumentApplyResult SourceDocumentTransfer::ApplySourceDocument(FB::Doc& d
 	FbeSourceDiagnostics::TraceLargeTextMemory(L"SM102");
 	if (applied.vt != VT_BOOL || applied.boolVal != VARIANT_TRUE)
 		return result;
-	if (!document.m_body.Init())
+	if (!document.m_body.Init(true, document.GetDocumentFileType() == FictionBookFileType::Fb2))
 		return result;
 	if (!encoding.IsEmpty()) {
 		document.SetScriptSaveEncoding(encoding);

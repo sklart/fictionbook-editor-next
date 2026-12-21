@@ -87,6 +87,7 @@ try {
         if($rows[$key] -ne '1') { throw "Body/Source allocation failure regression: $key (value '$($rows[$key])')." }
     }
     if ($rows['edited_range_restored'] -ne '1') { throw 'The source selection was lost while applying the edited document.' }
+    foreach($key in @('repeated_snapshot_reused','moved_source_selection','source_selection_after_synchronization')) { if($rows[$key] -ne '1') { throw "Unchanged Source cache/selection regression: $key (value '$($rows[$key])')." } }
     if($rows['checkpoint_shared'] -ne '1') { throw 'Identical saved and recovery checkpoints did not share HTML.' }
     if ($Clipboard) { foreach ($key in @('source_clipboard_exercised','source_copy_paste','source_copy_paste_undo','source_copy_paste_redo')) { if ($rows[$key] -ne '1') { throw "BODY/SOURCE clipboard check failed: $key (value '$($rows[$key])')." } } }
     Write-Host "FBE BODY/SOURCE transition runtime passed: paragraphs=$ParagraphCount, fixture_bytes=$((Get-Item -LiteralPath $fixture).Length), elapsed_ms=$($timer.ElapsedMilliseconds)."

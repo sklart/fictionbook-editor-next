@@ -25,8 +25,11 @@ foreach($legacy in @('static void PackText', 'static void RelocateParagraphs', '
     if($view -match [regex]::Escape($legacy)) { throw "FBEview.cpp всё ещё определяет $legacy" }
 }
 
-if($view -notmatch '(?s)void CFBEView::Normalize\([^)]*\)\s*\{\s*CheckError\(NormalizeWithoutUndo\(dom, normalizeLinks, preferBranches\)\);') {
+if($view -notmatch '(?s)void CFBEView::Normalize\([^)]*\)\s*\{\s*CheckError\(NormalizeWithoutUndo\(dom, normalizeLinks, preferBranches, provedVersion\)\);') {
     throw 'CFBEView::Normalize не вызывает общий путь нормализации.'
+}
+if($view -notmatch '(?s)if\s*\(fullNormalization\s*&&\s*!preferBranches\s*&&\s*!blocked\s*&&\s*parentStatus\s*==\s*S_FALSE\s*&&\s*provedVersion\s*>=\s*0\s*&&\s*version\s*==\s*provedVersion\)\s*\{.*?sameRoot\s*=\s*document\s*&&\s*scope\s*==\s*document->getElementById\(L"fbw_body"\)\s*&&\s*GetVersionNumber\(\)\s*==\s*provedVersion;.*?if\s*\(sameRoot\)\s*\{\s*if\s*\(!normalizeLinks\)\s*\{.*?return\s+S_OK;') {
+    throw 'Пропуск нормализации разрешён только для доказанного неизменного корня Body без активной родительской операции Undo.'
 }
 if($view -notmatch '(?s)HRESULT CFBEView::NormalizeWithoutUndo\(.*?MSHTML::IHTMLDOMNodePtr original\(scope\), copy\(original->cloneNode\(VARIANT_TRUE\)\);.*?MSHTML::IHTMLDOMNodePtr copyScope\(copy\);.*?NormalizeOrphan\(Document\(\), copyScope, normalizeLinks, tracePaste\);') {
     throw 'Общий путь нормализации не передаёт подготовленную копию DOM в NormalizeOrphan.'

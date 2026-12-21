@@ -23,7 +23,7 @@ SourceViewPhaseProfiler::SourceViewPhaseProfiler(bool enabled) :
 	g_profileSamples.clear();
 }
 
-void SourceViewPhaseProfiler::Mark(const char* phase) const
+void SourceViewPhaseProfiler::Mark(const char* phase, const wchar_t* traceCode) const
 {
 	if (!m_enabled) return;
 	LARGE_INTEGER now = {}; ::QueryPerformanceCounter(&now);
@@ -31,6 +31,12 @@ void SourceViewPhaseProfiler::Mark(const char* phase) const
 	sample.phase = phase;
 	sample.elapsedMilliseconds = (now.QuadPart - m_start) * 1000.0 / m_frequency;
 	g_profileSamples.push_back(sample);
+	if (traceCode && StartupTrace::Enabled() && RuntimeTests::IsScenario(L"large-text-workload"))
+	{
+		wchar_t enabled[2] = {};
+		if (::GetEnvironmentVariableW(L"FBE_PHASE_D_TRACE_PHASES", enabled, _countof(enabled)) == 1 && enabled[0] == L'1')
+			StartupTrace::Event(L"source-phase", traceCode, L"");
+	}
 }
 
 const std::vector<SourceProfileSample>& ProfileSamples()

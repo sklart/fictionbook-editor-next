@@ -2046,6 +2046,7 @@ void  CMainFrame::GetDocumentStructure() {
 
 void CMainFrame::RebuildDocumentTree()
 {
+	FBE_TRACE_ZONE("Tree.RebuildDocumentStructure");
 	auto& tree = m_document_tree.m_tree.m_tree;
 	if (!tree.IsWindow() || tree.IsScriptMode() || !m_document_session.HasDocument() || !m_doc->m_body.HasDoc())
 		return;
@@ -2058,7 +2059,17 @@ void CMainFrame::RebuildDocumentTree()
 	const auto expansion = _Settings.GetDocumentTreeExpansion();
 	const bool trace = initial && StartupTrace::Enabled();
 	const auto started = trace ? ::GetTickCount64() : 0;
+	const long markupVersion = m_doc->m_body.GetVersionNumber();
+	m_document_tree_markup_version = -1;
+	// This full rebuild consumes an earlier dirty-tree notification. Any
+	// reentrant change during reconstruction can set the flag again.
+	m_doc_changed = false;
 	tree.GetDocumentStructure(m_doc->m_body.Document(), initial && expansion == DocumentTreeExpansion::Full);
+	if (tree.GetCount() > 0 && generation == m_document_session.OpenGeneration() && markupVersion >= 0 &&
+		m_doc->m_body.GetVersionNumber() == markupVersion) {
+		m_document_tree_markup_generation = generation;
+		m_document_tree_markup_version = markupVersion;
+	}
 	if (!initial || generation != m_document_session.OpenGeneration()) return;
 	m_document_tree_open_generation = generation;
 	const auto expandedStarted = trace ? ::GetTickCount64() : 0;
@@ -8399,7 +8410,29 @@ EditorSourceOperationResult CMainFrame::CommitSourceDocument()
 		}
 		return sessionResult;
 	}
-	if (_Settings.ViewDocumentTree()) m_document_tree.GetDocumentStructure(m_doc->m_body.Document());
+	if (_Settings.ViewDocumentTree() && !m_document_tree.m_tree.m_tree.IsScriptMode()) {
+		const long markupVersion = m_doc->m_body.GetVersionNumber();
+		const bool treeCurrent = !m_source_view_session.DocumentChanged() && !m_doc_changed &&
+			markupVersion >= 0 && markupVersion == m_document_tree_markup_version &&
+			m_document_tree_markup_generation == m_document_session.OpenGeneration();
+		if (!treeCurrent) {
+			if (StartupTrace::Enabled()) {
+				CString details;
+				details.Format(L"number=%ld; count=%ld; result=%d", markupVersion,
+					m_document_tree_markup_version, m_doc_changed ? 1 : 0);
+				StartupTrace::Event(L"tree-profile", L"TR110", details);
+			}
+			RebuildDocumentTree();
+			if (StartupTrace::Enabled()) {
+				CString details;
+				details.Format(L"number=%ld; count=%ld; result=%d", m_doc->m_body.GetVersionNumber(),
+					m_document_tree_markup_version, m_doc_changed ? 1 : 0);
+				StartupTrace::Event(L"tree-profile", L"TR111", details);
+			}
+		} else {
+			StartupTrace::Event(L"tree-profile", L"TR112", L"current document tree retained");
+		}
+	}
 	return EditorSourceOperationResult::Success;
 
 }
@@ -8411,7 +8444,9 @@ bool CMainFrame::SourceToHTML()
 
 EditorSourceOperationResult CMainFrame::PrepareSourceDocument(EditorView previous)
 {
+	StartupTrace::Event(L"source-phase", L"SV090", L"visual nesting guard started");
 	if (!m_doc->CheckVisualNestingForConversion()) return EditorSourceOperationResult::Failed;
+	StartupTrace::Event(L"source-phase", L"SV091", L"visual nesting guard completed");
 	CString sourceEncoding = m_doc->EffectiveSaveEncoding();
 	if (sourceEncoding.IsEmpty()) sourceEncoding = L"utf-8";
 	m_source_view_session.SetSourceEncoding(sourceEncoding);
@@ -8486,7 +8521,9 @@ void CMainFrame::ShowView(EditorView vt)
 		PresentEditorViewChangeFailure(result);
 	else {
 		operation.Succeeded();
+		StartupTrace::Event(L"source-phase", L"SV190", L"view command UI started");
 		ApplyEditorViewCommandUi(result.previous, result.current);
+		StartupTrace::Event(L"source-phase", L"SV191", L"view command UI completed");
 	}
 }
 

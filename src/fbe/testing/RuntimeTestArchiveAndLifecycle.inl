@@ -873,11 +873,16 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			OnEdChange(0, 0, NULL, handled);
 			edited = true;
 		}
+		// Recovery can advance its own checkpoint independently of the Source
+		// projection. A clean recovery checkpoint must not authorize stale XML.
+		if (edited) m_doc->MarkDocCP();
+		const bool independentCheckpoint = edited && !m_doc->DocRelChanged();
 		ShowView(SOURCE);
 		const ULONGLONG serializationsAfterEdit = StartupTrace::SourceSerializationCount();
 		const bool xsdSecondUnchanged = schemasAfterSecond == schemasAfterFirst;
 		const bool sourceSecondUnchanged = serializationsAfterSecond == serializationsAfterFirst;
-		const bool sourceInvalidatedAfterEdit = edited && serializationsAfterEdit > serializationsAfterSecond;
+		const bool sourceInvalidatedAfterEdit = independentCheckpoint && serializationsAfterEdit > serializationsAfterSecond &&
+			FbeScripts::SourceBytes(m_source).find("phase-b-cache-edit") != std::string::npos;
 		CStringA report;
 		report.Format("first_validation=%d\nxsd_after_first=%I64u\nsecond_validation=%d\nxsd_after_second=%I64u\nxsd_second_equals_first=%d\nsource_before=%I64u\nsource_after_first=%I64u\nsource_after_second=%I64u\nunchanged_second_source=%d\nsource_after_edit=%I64u\nedit_invalidates_source=%d\n",
 			firstValidation, schemasAfterFirst, secondValidation, schemasAfterSecond, xsdSecondUnchanged,
@@ -1502,6 +1507,60 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			return sourceSelection && sourceContainsExpected && !IsSourceActive() && beforeMatches && afterMatches && exactRoundTrip;
 		};
 		const bool titleSelection = roundTripBodySelection(L"body-source-title", L"TITLE_BEGIN", L"TITLE_END", L"TITLE_BEGIN title selection TITLE_END", false);
+		// A second entry must retain the XML snapshot, and moving the selection
+		// in the unchanged Source buffer must still map the new Unicode endpoint.
+		bool repeatedSnapshotReused = false;
+		bool movedSourceSelection = false;
+		bool sourceSelectionAfterSynchronization = false;
+		bool presentationVersionChanged = false;
+		{
+			const auto snapshot = m_source_view_session.DiagnosticSelectionSnapshot();
+			const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+			const MSHTML::IHTMLStyleElementPtr style(html->getElementById(L"fbe-runtime-body-colors"));
+			const MSHTML::IHTMLStyleSheetPtr sheet(style ? style->styleSheet : NULL);
+			_bstr_t originalCss;
+			if (sheet) {
+				// Runtime stylesheet updates are presentation markup outside the
+				// serialized FB2 body/description. Add a rule matching no element.
+				originalCss = sheet->cssText;
+				const CString changedCss = CString(static_cast<LPCWSTR>(originalCss)) +
+					L" .fbe-source-parity-probe { color: #123456; }";
+				sheet->cssText = static_cast<LPCWSTR>(changedCss);
+				presentationVersionChanged = m_doc->DocRelChanged();
+			}
+			ShowView(SOURCE);
+			// MSHTML versions differ in whether a stylesheet edit advances the
+			// markup counter. The Source identity must survive the UI-only edit
+			// in both cases; report the counter behavior separately.
+			repeatedSnapshotReused = IsSourceActive() && snapshot &&
+				m_source_view_session.DiagnosticSelectionSnapshot() == snapshot;
+			const CStringA marker(CW2A(unicodeMarker, CP_UTF8));
+			const std::string source = FbeScripts::SourceBytes(m_source);
+			const size_t offset = source.find(marker.GetString());
+			if (offset != std::string::npos) {
+				const sptr_t originalStart = m_source.SendMessage(SCI_GETSELECTIONSTART);
+				const sptr_t originalEnd = m_source.SendMessage(SCI_GETSELECTIONEND);
+				m_source.SendMessage(SCI_SETSEL, static_cast<sptr_t>(offset),
+					static_cast<sptr_t>(offset + marker.GetLength()));
+				const bool synchronized = SourceToHTML() && IsSourceActive() &&
+					m_editor_selection_state.BodyRange() &&
+					U::scmp(m_editor_selection_state.BodyRange()->text, unicodeMarker) == 0;
+				// Synchronizing for Save while still in Source changes the stored
+				// HTML range. Revisiting the original byte range must remap it.
+				m_source.SendMessage(SCI_SETSEL, originalStart, originalEnd);
+				ShowView(BODY);
+				sourceSelectionAfterSynchronization = synchronized && !IsSourceActive() &&
+					selectedBodyText() == L"TITLE_BEGIN title selection TITLE_END";
+				ShowView(SOURCE);
+				m_source.SendMessage(SCI_SETSEL, static_cast<sptr_t>(offset),
+					static_cast<sptr_t>(offset + marker.GetLength()));
+				ShowView(BODY);
+				movedSourceSelection = !IsSourceActive() &&
+					m_editor_selection_state.BodySource().sourceToBodyTransferred && selectedBodyText() == unicodeMarker;
+			}
+			if (IsSourceActive()) ShowView(BODY);
+			if (sheet) sheet->cssText = originalCss;
+		}
 		const bool annotationSelection = roundTripBodySelection(L"body-source-annotation", L"ANNOTATION_BEGIN", L"ANNOTATION_END", L"ANNOTATION_BEGIN annotation selection ANNOTATION_END", false);
 		const bool titleCaretSelection = roundTripBodySelection(L"body-source-title", L"TITLE_BEGIN", L"TITLE_BEGIN", L"", true);
 
@@ -1718,6 +1777,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		report.AppendFormat("allocation_failure_rebuilt_snapshot=%d\n", allocationFailureRebuiltSnapshot);
 		report.AppendFormat("edited_range_restored=%d\n", editedRangeRestored);
 		report.AppendFormat("checkpoint_shared=%d\n", checkpointShared);
+		report.AppendFormat("presentation_version_changed=%d\nrepeated_snapshot_reused=%d\nmoved_source_selection=%d\nsource_selection_after_synchronization=%d\n", presentationVersionChanged, repeatedSnapshotReused, movedSourceSelection, sourceSelectionAfterSynchronization);
 		report.AppendFormat("body_browser_fits=%d\nfolded_selection_restored=%d\n", bodyBrowserFits ? 1 : 0, foldedSelectionRestored ? 1 : 0);
 		report.AppendFormat("source_focus_after_selection=%d\nsource_typing_after_selection=%d\nsource_typing_undo=%d\n", sourceFocusedAfterSelection, sourceTypingAfterSelection, sourceTypingUndone);
 		report.AppendFormat("source_backspace=%d\nsource_backspace_undo=%d\nsource_delete=%d\nsource_delete_undo=%d\nsource_delete_redo=%d\nsource_delete_restored=%d\nsource_arrow_collapse=%d\n", sourceBackspace, sourceBackspaceUndo, sourceDelete, sourceDeleteUndo, sourceDeleteRedo, sourceDeleteRestored, sourceArrowCollapsesSelection);
@@ -1726,7 +1786,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Flush(); output.Close();
 		::PostQuitMessage(sourceActive && sourceCurrent && bodyWithoutChange && validEditApplied && editedSourceCurrent && cycles && invalidRejected && invalidPreserved && titleSelection && titleCaretSelection && annotationSelection && unicodeInlineSelection && inlineSelection && repeatedTextSelection && tagBoundarySelection && paragraphPairSelection && nestedSectionSelection && collapsedCaretSelection && bodyToSourceTransfersSelection && descriptionToSourceSkipsSelection && sourceCheckpointCurrent && checkpointReused && checkpointForced && bodyCheckpointCurrent && bodyBrowserFits && foldedSelectionRestored && sourceFocusedAfterSelection && sourceTypingAfterSelection && sourceTypingUndone && sourceBackspace && sourceBackspaceUndo && sourceDelete && sourceDeleteUndo && sourceDeleteRedo && sourceDeleteRestored && sourceArrowCollapsesSelection && sourceCopyPaste && sourceCopyPasteUndo && sourceCopyPasteRedo
 			&& allocationFailurePreservedSource && allocationFailurePreservedHistory && allocationFailureRebuiltSnapshot
-			&& editedRangeRestored && checkpointShared ? 0 : 1);
+			&& editedRangeRestored && checkpointShared && repeatedSnapshotReused && movedSourceSelection && sourceSelectionAfterSynchronization ? 0 : 1);
 		return 0;
 	}
 	if (IsFbeTestScenario(L"source-xml-declaration-encoding-runtime"))
@@ -2739,6 +2799,214 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		if (saved && ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_WAIT_FOR_CRASH", waitForCrash, _countof(waitForCrash)) == 1 &&
 			waitForCrash[0] == L'1') ::Sleep(INFINITE);
 		::PostQuitMessage(saved ? 0 : 1);
+		return 0;
+	}
+	if (IsFbeTestScenario(L"source-link-normalization-parity"))
+	{
+		DWORD written = 0;
+		bool applied = false, undo = false, redo = false, fault = false;
+		wchar_t mode[12] = {};
+		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_CASE", mode, _countof(mode));
+		const bool linkFaultCase = wcscmp(mode, L"link-fault") == 0;
+		const bool faultCase = linkFaultCase || wcscmp(mode, L"fault") == 0;
+		const bool legacyCase = wcscmp(mode, L"legacy") == 0;
+		try {
+			ShowView(SOURCE);
+			if (!IsSourceActive()) CheckError(E_FAIL);
+			auto readSource = [&]() {
+				const auto length = m_source.SendMessage(SCI_GETLENGTH);
+				std::vector<char> bytes(static_cast<size_t>(length) + 1);
+				m_source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(bytes.data()));
+				return std::string(bytes.data(), static_cast<size_t>(length));
+			};
+			auto replaceSource = [&](const char* oldText, const char* newText) {
+				const auto source = readSource();
+				const size_t index = source.find(oldText);
+				if (index == std::string::npos) CheckError(E_FAIL);
+				m_source.SendMessage(SCI_SETSEL, index, index + strlen(oldText));
+				m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(newText));
+			};
+			replaceSource("SOURCE_LINK_BEFORE", "SOURCE_LINK_AFTER");
+			replaceSource("#note\"", "file:///D:/FBE/main.html#note\"");
+			const std::string edited = readSource();
+			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION", legacyCase ? L"legacy" : nullptr);
+			if (faultCase) ::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", linkFaultCase ? L"source-link-only-after" : L"normalize-live");
+			StartupTrace::Event(L"normalization", L"N157", L"operation=source import parity probe started");
+			bool rejected = false;
+			try { ShowView(BODY); }
+			catch (const _com_error&) { if (!faultCase) throw; rejected = true; }
+			StartupTrace::Event(L"normalization", L"N158", L"operation=source import parity probe ended");
+			const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+			auto links = [&]() {
+				const MSHTML::IHTMLElement2Ptr paragraph(html->getElementById(L"link-probe"));
+				if (!paragraph) CheckError(E_FAIL);
+				const MSHTML::IHTMLElementCollectionPtr anchors(paragraph->getElementsByTagName(L"A"));
+				if (!anchors || anchors->length != 2) CheckError(E_FAIL);
+				const MSHTML::IHTMLElementPtr internal(anchors->item(_variant_t(0L), _variant_t()));
+				const MSHTML::IHTMLElementPtr external(anchors->item(_variant_t(1L), _variant_t()));
+				if (!internal || !external) CheckError(E_FAIL);
+				return std::make_pair(_bstr_t(internal->getAttribute(L"href", 2)), _bstr_t(external->getAttribute(L"href", 2)));
+			};
+			const _bstr_t original(L"file:///D:/FBE/main.html#note"), fixed(L"#note"), remote(L"https://example.test/a#external");
+			const auto after = links();
+			if (faultCase) {
+				fault = (rejected || IsSourceActive()) && IsSourceActive() && readSource() == edited &&
+					!::GetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr, 0) && after.first == original && after.second == remote;
+			} else {
+				const MSHTML::IHTMLElementPtr root(html->getElementById(L"fbw_body")), paragraph(html->getElementById(L"link-probe"));
+				if (!root || !paragraph) CheckError(E_FAIL);
+				const _bstr_t normalizedMarkup(root->innerHTML);
+				applied = !IsSourceActive() && after.first == fixed && after.second == remote &&
+					CString(static_cast<const wchar_t*>(_bstr_t(paragraph->innerText))).Find(L"SOURCE_LINK_AFTER") >= 0;
+				m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0);
+				const auto undone = links();
+				undo = undone.first == original && undone.second == remote;
+				SendMessage(WM_COMMAND, ID_EDIT_REDO, 0);
+				const auto redone = links();
+				redo = redone.first == fixed && redone.second == remote && normalizedMarkup == _bstr_t(root->innerHTML);
+				auto writeMarkup = [&](const wchar_t* suffix, const _bstr_t& markup) {
+					CAtlFile file;
+					const CString path = CString(AU::_ARGS.source_memory_benchmark_path) + suffix;
+					CheckError(file.Create(path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS));
+					const CStringA bytes(CW2A(static_cast<const wchar_t*>(markup), CP_UTF8));
+					CheckError(file.Write(bytes, static_cast<DWORD>(bytes.GetLength())));
+				};
+				writeMarkup(L".html", normalizedMarkup);
+				const auto xml = m_doc->CreateDOM(m_doc->m_encoding, true, false);
+				if (!xml) CheckError(E_FAIL);
+				writeMarkup(L".xml", _bstr_t(xml->xml));
+			}
+		} catch (...) {}
+		::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION", nullptr);
+		::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr);
+		const bool passed = faultCase ? fault : applied && undo && redo;
+		CStringA report;
+		report.Format("applied=%d\nundo=%d\nredo=%d\nfault=%d\n", applied, undo, redo, fault);
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
+	if (IsFbeTestScenario(L"source-normalization-parity"))
+	{
+		DWORD written = 0;
+		bool parity = false, history = false, fallback = false, merge = false, fault = false;
+		bool xmlEqual = false, htmlEqual = false, namespacedRoot = false, localRoot = false;
+		bool selectionBefore = false, selectionOptimized = false, selectionLegacy = false;
+		bool comment = false, table = false, emptyLine = false, binary = false, fallbackXmlEqual = false, fallbackStrong = false;
+		long mergedCount = -1;
+		bool mergedText = false;
+		try {
+			ShowView(BODY);
+			const MSHTML::IHTMLDocument2Ptr document(m_doc->m_body.Document());
+			const MSHTML::IHTMLDocument3Ptr html(document);
+			const MSHTML::IHTMLElementPtr root(html->getElementById(L"fbw_body"));
+			const MSHTML::IHTMLElementPtr paragraph(html->getElementById(L"probe-paragraph"));
+			const MSHTML::IHTMLElementPtr note(html->getElementById(L"probe-undo"));
+			if (!root || !paragraph || !note) CheckError(E_FAIL);
+			CheckError(document->parentWindow->execScript(
+				L"var p=document.getElementById('probe-undo'),r=document.body.createTextRange();"
+				L"r.moveToElementText(p);if(!r.findText('Note before',0,0))throw new Error('history fixture');"
+				L"window.external.BeginUndoUnit(document,'before Source normalization');"
+				L"try{r.select();r.text='Note after';}finally{window.external.EndUndoUnit(document);}", L"JScript"));
+			auto writeMarkup = [&](const CString& suffix, const _bstr_t& markup) {
+				CAtlFile file;
+				const CString path = CString(AU::_ARGS.source_memory_benchmark_path) + suffix;
+				CheckError(file.Create(path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS));
+				const CStringA bytes(CW2A(static_cast<const wchar_t*>(markup), CP_UTF8));
+				CheckError(file.Write(bytes, static_cast<DWORD>(bytes.GetLength())));
+			};
+			auto capture = [&](bool legacy, const wchar_t* name) {
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", legacy ? L"legacy" : nullptr);
+				const auto result = m_doc->CreateDOM(m_doc->m_encoding, true, false);
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", nullptr);
+				if (!result) CheckError(E_FAIL);
+				writeMarkup(CString(name) + L".xml", _bstr_t(result->xml));
+				writeMarkup(CString(name) + L".html", _bstr_t(root->innerHTML));
+				return result;
+			};
+			// The construction DOM's legacy SetAttr creates unprefixed id
+			// attributes in FBNS. Their serialized XML has ordinary unqualified
+			// id attributes. Query the actual emitted XML as Source users see it.
+			auto parseOutput = [](const MSXML2::IXMLDOMDocument2Ptr& source) {
+				const auto result = FB::Doc::CreateDetachedScriptingXml();
+				if (result->loadXML(source->xml) != VARIANT_TRUE) CheckError(E_FAIL);
+				result->setProperty(L"SelectionLanguage", L"XPath");
+				result->setProperty(L"SelectionNamespaces", L"xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
+				return result;
+			};
+			const MSHTML::IHTMLBodyElementPtr htmlBody(document->body);
+			auto probeRange = [&]() {
+				MSHTML::IHTMLTxtRangePtr range(htmlBody->createTextRange());
+				range->moveToElementText(html->getElementById(L"probe-paragraph"));
+				if (range->findText(L"Before", 0, 0) != VARIANT_TRUE) CheckError(E_FAIL);
+				return range;
+			};
+			auto selectionMatches = [&]() {
+				const MSHTML::IHTMLTxtRangePtr actual(document->selection->createRange());
+				const auto expected = probeRange();
+				return actual && _bstr_t(actual->text) == _bstr_t(L"Before") &&
+					actual->compareEndPoints(L"StartToStart", expected) == 0 &&
+					actual->compareEndPoints(L"EndToEnd", expected) == 0;
+			};
+			m_doc->m_body.SetFocus(); probeRange()->select();
+			selectionBefore = selectionMatches();
+			StartupTrace::Event(L"normalization", L"N154", L"operation=source proof parity probe started");
+			// Use the exact serialization entry point of SourceDocumentTransfer,
+			// including the normal description, body, table and binary paths.
+			const auto optimized = capture(false, L".optimized");
+			selectionOptimized = selectionMatches();
+			const _bstr_t optimizedXml(optimized->xml), optimizedHtml(root->innerHTML);
+			const auto legacy = capture(true, L".legacy");
+			selectionLegacy = selectionMatches();
+			xmlEqual = optimizedXml == _bstr_t(legacy->xml);
+			htmlEqual = optimizedHtml == _bstr_t(root->innerHTML);
+			const auto parsedOptimized = parseOutput(optimized);
+			namespacedRoot = !!parsedOptimized->selectSingleNode(L"/fb:FictionBook");
+			localRoot = !!parsedOptimized->selectSingleNode(L"/*[local-name()='FictionBook']");
+			comment = !!parsedOptimized->selectSingleNode(L"//comment()[contains(.,'retained')]");
+			table = !!parsedOptimized->selectSingleNode(L"//fb:table/fb:tr/fb:th");
+			emptyLine = !!parsedOptimized->selectSingleNode(L"//fb:empty-line");
+			binary = !!parsedOptimized->selectSingleNode(L"//fb:binary[@id='image']");
+			parity = xmlEqual && htmlEqual && namespacedRoot && localRoot && comment && table && emptyLine && binary &&
+				selectionBefore && selectionOptimized && selectionLegacy;
+			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0);
+			const bool undone = _bstr_t(note->innerText) == _bstr_t(L"Note before");
+			SendMessage(WM_COMMAND, ID_EDIT_REDO, 0);
+			history = undone && _bstr_t(note->innerText) == _bstr_t(L"Note after");
+			paragraph->innerHTML = L"<B>Fallback formatting</B>";
+			const auto normalized = capture(false, L".fallback");
+			const auto normalizedLegacy = capture(true, L".fallback-legacy");
+			fallbackXmlEqual = _bstr_t(normalized->xml) == _bstr_t(normalizedLegacy->xml);
+			fallbackStrong = !!parseOutput(normalized)->selectSingleNode(L"//fb:p[@id='probe-paragraph']/fb:strong[text()='Fallback formatting']");
+			fallback = fallbackXmlEqual && fallbackStrong;
+			paragraph->innerHTML = L"<STRONG>first</STRONG> <STRONG>second</STRONG>";
+			const auto merged = capture(false, L".merged");
+			const auto parsedMerged = parseOutput(merged);
+			const auto format = parsedMerged->selectNodes(L"//fb:p[@id='probe-paragraph']/fb:strong");
+			mergedCount = format ? format->length : -1;
+			mergedText = mergedCount == 1 && _bstr_t(format->item[0]->text) == _bstr_t(L"first second");
+			merge = mergedCount == 1 && mergedText;
+			const _bstr_t beforeFault(root->innerHTML);
+			::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", L"normalize-remove");
+			const auto rejected = m_doc->CreateDOM(m_doc->m_encoding, true, false);
+			fault = !rejected && !::GetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr, 0) &&
+				beforeFault == _bstr_t(root->innerHTML);
+		} catch (...) {}
+		::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", nullptr);
+		::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr);
+		const bool passed = parity && history && fallback && merge && fault;
+		CStringA report;
+		report.Format("parity=%d\nhistory=%d\nfallback=%d\nmerge=%d\nfault=%d\n"
+			"xml_equal=%d\nhtml_equal=%d\nnamespace_root=%d\nlocal_root=%d\ncomment=%d\ntable=%d\nempty_line=%d\nbinary=%d\n"
+			"selection_before=%d\nselection_optimized=%d\nselection_legacy=%d\n"
+			"fallback_xml_equal=%d\nfallback_strong=%d\nmerge_count=%ld\nmerge_text=%d\n",
+			parity, history, fallback, merge, fault, xmlEqual, htmlEqual, namespacedRoot, localRoot,
+			comment, table, emptyLine, binary, selectionBefore, selectionOptimized, selectionLegacy,
+			fallbackXmlEqual, fallbackStrong, mergedCount, mergedText);
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
 		return 0;
 	}
 	if (IsFbeTestScenario(L"recovery-normalization-parity"))

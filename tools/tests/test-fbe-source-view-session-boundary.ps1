@@ -29,7 +29,14 @@ if($showView -match 'ChangeView\(m_editor_view_state,\s*m_source_view_session') 
     throw 'View lifecycle bypasses the application source adapter.'
 }
 $commit = [regex]::Match($mainSource, '(?s)EditorSourceOperationResult\s+CMainFrame::CommitSourceDocument\(\).*?(?=bool\s+CMainFrame::SourceToHTML\()').Value
-if($commit -notmatch 'm_document_tree\.GetDocumentStructure\(m_doc->m_body\.Document\(\)\)') {
-    throw 'Successful Source commit must refresh the document tree.'
+if($commit -notmatch '(?s)sessionResult\s*!=\s*EditorSourceOperationResult::Success.*?return\s+sessionResult;\s*\}\s*if\s*\(_Settings\.ViewDocumentTree\(\)\s*&&\s*!m_document_tree\.m_tree\.m_tree\.IsScriptMode\(\)\)') {
+    throw 'Only a successful Source commit may refresh the visible non-script document tree.'
+}
+if($commit -notmatch '(?s)const bool treeCurrent\s*=\s*!m_source_view_session\.DocumentChanged\(\)\s*&&\s*!m_doc_changed\s*&&\s*markupVersion\s*>=\s*0\s*&&\s*markupVersion\s*==\s*m_document_tree_markup_version\s*&&\s*m_document_tree_markup_generation\s*==\s*m_document_session\.OpenGeneration\(\);\s*if\s*\(!treeCurrent\)\s*\{.*?RebuildDocumentTree\(\);') {
+    throw 'Successful Source commit must rebuild the document tree unless its markup, dirty state and open generation prove it current.'
+}
+$rebuild = [regex]::Match($mainSource, '(?s)void\s+CMainFrame::RebuildDocumentTree\(\)\s*\{.*?\n\}').Value
+if($rebuild -notmatch '(?s)m_document_tree_markup_version\s*=\s*-1;.*?m_doc_changed\s*=\s*false;\s*tree\.GetDocumentStructure\(m_doc->m_body\.Document\(\),.*?\);\s*if\s*\(tree\.GetCount\(\)\s*>\s*0\s*&&\s*generation\s*==\s*m_document_session\.OpenGeneration\(\)\s*&&\s*markupVersion\s*>=\s*0\s*&&\s*m_doc->m_body\.GetVersionNumber\(\)\s*==\s*markupVersion\)\s*\{\s*m_document_tree_markup_generation\s*=\s*generation;\s*m_document_tree_markup_version\s*=\s*markupVersion;') {
+    throw 'Tree rebuild must consume the prior dirty notification and publish a fresh stamp only for a populated tree whose document and markup remain current.'
 }
 Write-Host 'Source view session boundary contract passed.'

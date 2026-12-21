@@ -544,6 +544,7 @@ void Doc::ReconcileUnchangedStartupTemplate() {
 }
 
 void Doc::MarkDocCP() {
+	++m_recoveryCheckpointGeneration;
 	m_body_cp = m_editor.GetVersionNumber();
 	m_hasRecoveryBodyHtml = CaptureBodyCheckpoint(m_recoveryBodyHtml, m_hasSavedBodyHtml ? &m_savedBodyHtml : nullptr);
 	m_editor.ResetFormCP();
@@ -553,6 +554,67 @@ void Doc::MarkDocCPIfChanged(bool force) {
 	// An unchanged version already has the recovery HTML snapshot. A replaced
 	// Source document must refresh it even if MSHTML reused a version number.
 	if (force || !m_hasRecoveryBodyHtml || DocRelChanged()) MarkDocCP();
+}
+
+void Doc::RecordSourceProjectionCheckpoint()
+{
+	m_sourceProjectionVersion = -1;
+	m_sourceProjectionDescription.Empty();
+	try {
+		const long version = m_editor.GetVersionNumber();
+		const auto generation = m_recoveryCheckpointGeneration;
+		const auto revision = m_binaryStore.payloads.Revision();
+		const auto legacyEpoch = m_binaryLegacyEpoch;
+		CString description;
+		if (version < 0 || !m_hasRecoveryBodyHtml || m_body_cp != version || m_editor.IsFormCP() ||
+			!CaptureDescriptionState(description) || m_editor.GetVersionNumber() != version ||
+			m_body_cp != version || m_editor.IsFormCP() || m_binaryStore.Dirty() || m_binaryLegacyDepth ||
+			m_recoveryCheckpointGeneration != generation ||
+			m_binaryStore.payloads.Revision() != revision || m_binaryLegacyEpoch != legacyEpoch)
+			return;
+		m_sourceProjectionDescription = description;
+		m_sourceProjectionVersion = version;
+		m_sourceProjectionGeneration = generation;
+		m_sourceProjectionBinaryRevision = revision;
+		m_sourceProjectionLegacyEpoch = legacyEpoch;
+	} catch (const _com_error&) {}
+	catch (const CAtlException&) {}
+	catch (const std::bad_alloc&) {}
+}
+
+bool Doc::SourceProjectionCheckpointDisplaced() const
+{
+	return m_sourceProjectionVersion >= 0 && (m_sourceProjectionGeneration != m_recoveryCheckpointGeneration ||
+		m_binaryStore.Dirty() || m_binaryLegacyDepth || m_binaryStore.payloads.Revision() != m_sourceProjectionBinaryRevision ||
+		m_binaryLegacyEpoch != m_sourceProjectionLegacyEpoch);
+}
+
+bool Doc::ReconcileSourceProjectionCheckpoint()
+{
+	try {
+		const auto unchangedMetadata = [&] {
+			return !m_editor.IsFormCP() && !m_binaryStore.Dirty() && !m_binaryLegacyDepth &&
+				m_binaryStore.payloads.Revision() == m_sourceProjectionBinaryRevision &&
+				m_binaryLegacyEpoch == m_sourceProjectionLegacyEpoch;
+		};
+		if (m_sourceProjectionVersion < 0 || SourceProjectionCheckpointDisplaced() || m_body_cp != m_sourceProjectionVersion ||
+			!m_hasRecoveryBodyHtml || !unchangedMetadata()) return false;
+		const long version = m_editor.GetVersionNumber();
+		if (version < 0) return false;
+		_bstr_t body;
+		CString description;
+		if (!CaptureBodyHtml(body) || !SameCapturedBodyHtml(body, m_recoveryBodyHtml) ||
+			!CaptureDescriptionState(description) || description != m_sourceProjectionDescription ||
+			m_editor.GetVersionNumber() != version || m_body_cp != m_sourceProjectionVersion || SourceProjectionCheckpointDisplaced() ||
+			!unchangedMetadata()) return false;
+		// The HTML, description and binary generation still describe the cached
+		// source. Adopt the new presentation version without another HTML copy.
+		m_body_cp = version;
+		m_sourceProjectionVersion = version;
+		return true;
+	} catch (const _com_error&) { return false; }
+	catch (const CAtlException&) { return false; }
+	catch (const std::bad_alloc&) { return false; }
 }
 
 void Doc::RestoreCleanIfBodyMatches() {
@@ -1439,17 +1501,36 @@ try {
     StartupTrace::HResult(L"document", L"D203", error.Error(), L"new book caret placement failed");
 }
 
-// indent something
-static void Indent(MSXML2::IXMLDOMNode *node, MSXML2::IXMLDOMDocument2 *xml, int len)
+// Reuse the indentation BSTR at each depth for this document only. MSXML
+// still creates a distinct text node for every insertion.
+class XmlIndentation
 {
-	// inefficient
-	CStringW indent(L"\r\n");
-	for (int i = 0; i < len; ++i)
-		indent.AppendChar(L' ');
-	MSXML2::IXMLDOMTextPtr text;
-	if(SUCCEEDED(xml->raw_createTextNode(_bstr_t(indent), &text)))
-		node->raw_appendChild(text, NULL);
-}
+public:
+	void Append(MSXML2::IXMLDOMNode* node, MSXML2::IXMLDOMDocument2* xml, int depth)
+	{
+		const size_t index = static_cast<size_t>(depth);
+		_bstr_t indentation;
+		if (index <= 256)
+		{
+			while (m_values.size() <= index)
+				m_values.push_back(MakeValue(static_cast<int>(m_values.size())));
+			indentation = m_values[index];
+		}
+		else
+			indentation = MakeValue(depth);
+		MSXML2::IXMLDOMTextPtr text;
+		if (SUCCEEDED(xml->raw_createTextNode(indentation, &text)))
+			node->raw_appendChild(text, NULL);
+	}
+private:
+	static _bstr_t MakeValue(int depth)
+	{
+		CStringW indent(L"\r\n");
+		indent.Append(CStringW(L' ', depth));
+		return _bstr_t(static_cast<const wchar_t*>(indent));
+	}
+	std::vector<_bstr_t> m_values;
+};
 
 // MSXML formats a bin.base64 nodeTypedValue with line breaks. GetBinaries has
 // already converted the editor value to bytes, so remove only that formatting:
@@ -1563,11 +1644,11 @@ static void SetImageAlt(MSHTML::IHTMLElement* element, MSXML2::IXMLDOMElement* o
 }
 
 static MSXML2::IXMLDOMNodePtr SerializeBodyComment(MSHTML::IHTMLDOMNode* node,
-    MSXML2::IXMLDOMDocument2* document)
+    MSXML2::IXMLDOMDocument2* document, long nodeType, const _bstr_t& nodeName)
 {
-  if (node->nodeType == NODE_COMMENT)
+  if (nodeType == NODE_COMMENT)
     return document->createComment(_bstr_t(node->nodeValue));
-  if (U::scmp(node->nodeName, L"!") != 0)
+  if (U::scmp(nodeName, L"!") != 0)
     return {};
   // Legacy MSHTML document modes expose comments as elements named "!".
   const MSHTML::IHTMLCommentElementPtr comment(node);
@@ -1691,11 +1772,12 @@ static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
 
   // Modification by Pilgrim
   while ((bool)cn) {
-    if (cn->nodeType==NODE_TEXT/*3*/)
+    const long nodeType = cn->nodeType;
+    if (nodeType == NODE_TEXT)
       xinl->appendChild(MkText(cn,doc));
-    else if (const auto comment = SerializeBodyComment(cn, doc))
+    else if (const auto comment = SerializeBodyComment(cn, doc, nodeType, nodeType == NODE_COMMENT ? _bstr_t() : _bstr_t(cn->nodeName)))
       xinl->appendChild(comment);
-    else if ((cn->nodeType==NODE_ELEMENT/*1*/) && (!fImg)) // added by SeNS
+    else if (nodeType == NODE_ELEMENT && !fImg)
       xinl->appendChild(ProcessInline(cn,doc));
     cn=cn->nextSibling;
   }
@@ -1785,11 +1867,12 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
 
   // Modification by Pilgrim
   while ((bool)hp) {
-    if (hp->nodeType==NODE_TEXT/*3*/) // text segment
+    const long nodeType = hp->nodeType;
+    if (nodeType == NODE_TEXT)
       xp->appendChild(MkText(hp,doc));
-    else if (const auto comment = SerializeBodyComment(hp, doc))
+    else if (const auto comment = SerializeBodyComment(hp, doc, nodeType, nodeType == NODE_COMMENT ? _bstr_t() : _bstr_t(hp->nodeName)))
       xp->appendChild(comment);
-    else if (hp->nodeType==NODE_ELEMENT/*1*/)
+    else if (nodeType == NODE_ELEMENT)
       xp->appendChild(ProcessInline(hp,doc));
     hp=hp->nextSibling;
   }
@@ -1804,7 +1887,7 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
 // handle a div element with subelements
 static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
 					     MSXML2::IXMLDOMDocument2 *doc,
-					     int indent, bool readOnly = false)
+					     int indent, XmlIndentation& indentation, bool readOnly = false)
 {
   _bstr_t		    cls(div->className);
 
@@ -1852,20 +1935,27 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
   const wchar_t *bn=U::scmp(cls,L"stanza")==0 ? L"v" : L"p";
 
   while ((bool)fc) {
-    if (const auto comment = SerializeBodyComment(fc, doc)) {
-      Indent(xdiv,doc,indent+1);
+    const long nodeType = fc->nodeType;
+    const _bstr_t name(nodeType == NODE_COMMENT ? _bstr_t() : _bstr_t(fc->nodeName));
+    if (const auto comment = SerializeBodyComment(fc, doc, nodeType, name)) {
+      indentation.Append(xdiv,doc,indent+1);
       xdiv->appendChild(comment);
       fc=fc->nextSibling;
       continue;
     }
-    if (fc->nodeType != NODE_ELEMENT) {
+    if (nodeType != NODE_ELEMENT) {
       fc=fc->nextSibling;
       continue;
     }
-    _bstr_t	name(fc->nodeName);
     MSHTML::IHTMLElementPtr efc(fc);
-	// process empty lines
-    if (!readOnly) MSHTML::IHTMLElement3Ptr(efc)->inflateBlock = VARIANT_TRUE;
+	// Process empty lines without rewriting an already inflated block. MSHTML
+	// can advance its markup version even when the assigned value is unchanged.
+    if (!readOnly) {
+      MSHTML::IHTMLElement3Ptr block(efc);
+      VARIANT_BOOL inflated = VARIANT_FALSE;
+      if (FAILED(block->get_inflateBlock(&inflated)) || inflated != VARIANT_TRUE)
+        block->inflateBlock = VARIANT_TRUE;
+    }
 
     // Tables are deliberately represented by native HTML elements in the
     // visual editor.  Accept both the legacy DIV/P form and TABLE/TR/TD/TH
@@ -1878,18 +1968,18 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
 			if (rowNode->nodeType != NODE_ELEMENT) continue;
 			MSHTML::IHTMLElementPtr row(rowNode);
 			if (U::scmp(row->tagName, L"TR") != 0) continue;
-			Indent(xdiv, doc, indent + 1);
-			xdiv->appendChild(ProcessDiv(row, doc, indent + 1, readOnly));
+			indentation.Append(xdiv, doc, indent + 1);
+			xdiv->appendChild(ProcessDiv(row, doc, indent + 1, indentation, readOnly));
 		}
 	} else if (U::scmp(name,L"DIV")==0 || U::scmp(name,L"TABLE")==0 || U::scmp(name,L"TR")==0) {
-      Indent(xdiv,doc,indent+1);
-	  MSXML2::IXMLDOMNodePtr nnp = ProcessDiv(efc,doc,indent+1,readOnly);
+      indentation.Append(xdiv,doc,indent+1);
+	  MSXML2::IXMLDOMNodePtr nnp = ProcessDiv(efc,doc,indent+1,indentation,readOnly);
       xdiv->appendChild(nnp);
     } else if (U::scmp(name,L"P")==0 || U::scmp(name,L"TD")==0 || U::scmp(name,L"TH")==0) {
 		MSXML2::IXMLDOMNodePtr  np;
 		np = ProcessP(efc,doc,bn,readOnly);
       if (np) {
-		Indent(xdiv,doc,indent+1);
+		indentation.Append(xdiv,doc,indent+1);
 		xdiv->appendChild(np);
       }
     }
@@ -1897,7 +1987,7 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
     fc=fc->nextSibling;
   }
 
-  Indent(xdiv,doc,indent);
+  indentation.Append(xdiv,doc,indent);
 
   return xdiv;
 }
@@ -1906,7 +1996,7 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
 static MSXML2::IXMLDOMNodePtr  GetDiv(MSHTML::IHTMLElementPtr body,
 				      MSXML2::IXMLDOMDocument2 *xml,
 				      const wchar_t *name,
-				      int indent, bool readOnly = false, bool* annotationPresent = nullptr)
+				      int indent, XmlIndentation& indentation, bool readOnly = false, bool* annotationPresent = nullptr)
 {
   MSHTML::IHTMLElementCollectionPtr children(body->children);
   long				    c_len=children->length;
@@ -1917,7 +2007,7 @@ static MSXML2::IXMLDOMNodePtr  GetDiv(MSHTML::IHTMLElementPtr body,
       continue;
     if (U::scmp(div->tagName,L"DIV")==0 && U::scmp(div->className,name)==0) {
       if (annotationPresent) *annotationPresent = U::scmp(AU::GetAttrB(div, L"data-fbe-annotation-present"), L"1") == 0;
-      return ProcessDiv(div,xml,indent,readOnly);
+      return ProcessDiv(div,xml,indent,indentation,readOnly);
     }
   }
 
@@ -2004,7 +2094,7 @@ static void EnsureMinimalFb2Body(MSXML2::IXMLDOMDocument2Ptr doc)
 }
 
 static void GetBodies(MSHTML::IHTMLElementPtr body,
-	MSXML2::IXMLDOMDocument2 *doc, FictionBookFileType targetType, bool normalizeVisualDom)
+	MSXML2::IXMLDOMDocument2 *doc, FictionBookFileType targetType, bool normalizeVisualDom, XmlIndentation& indentation)
 {
   MSHTML::IHTMLElementCollectionPtr children(body->children);
   long			      c_len=children->length;
@@ -2025,11 +2115,11 @@ static void GetBodies(MSHTML::IHTMLElementPtr body,
 		continue;
 	  if (synthetic && !pristineSynthetic && normalizeVisualDom)
 		div->removeAttribute(L"fbdsynthetic", 0);
-      MSXML2::IXMLDOMElementPtr	xb(ProcessDiv(div,doc,1,!normalizeVisualDom));
+      MSXML2::IXMLDOMElementPtr	xb(ProcessDiv(div,doc,1,indentation,!normalizeVisualDom));
       _bstr_t	  bn(AU::GetAttrB(div,L"fbname"));
       if (bn.length()>0)
 		SetAttr(xb,L"name",FBNS,bn,doc);
-      Indent(doc->documentElement,doc,1);
+      indentation.Append(doc->documentElement,doc,1);
       doc->documentElement->appendChild(xb);
     }
   }
@@ -2339,10 +2429,14 @@ static bool RecoveryCanonicalTableCell(MSHTML::IHTMLElementPtr element, const _b
 }
 
 static bool RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNode* node, const _bstr_t& name,
-    const _bstr_t& kind, unsigned depth)
+    const _bstr_t& kind, unsigned depth, bool traceFailure)
 {
+    const auto decline = [traceFailure](const wchar_t* code) {
+        if (traceFailure) StartupTrace::Event(L"normalization", code, L"operation=canonical tree proof declined");
+        return false;
+    };
     // Unusually deep or malformed DOMs continue through the established path.
-    if (depth > 256) return false;
+    if (depth > 256) return decline(L"T350");
     MSHTML::IHTMLDOMNodePtr first(node->firstChild);
     const bool div = U::scmp(name, L"DIV") == 0;
     const bool image = U::scmp(kind, L"image") == 0;
@@ -2350,78 +2444,88 @@ static bool RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNode* node, const _bstr_t&
     const bool tableBody = U::scmp(name, L"TBODY") == 0;
     const bool tableRow = U::scmp(name, L"TR") == 0;
     if (!first && U::scmp(name, L"P") != 0 && U::scmp(name, L"IMG") != 0 && !(div && image))
-        return false;
-    if (U::scmp(name, L"IMG") == 0) return !first;
+        return decline(L"T351");
+    if (U::scmp(name, L"IMG") == 0) return !first || decline(L"T352");
     if (RecoveryNameIn(name, {L"STRONG", L"EM"})) {
         const MSHTML::IHTMLDOMNodePtr next(node->nextSibling);
-        if (next && U::scmp(next->nodeName, name) == 0) return false;
+        if (next && U::scmp(next->nodeName, name) == 0) return decline(L"T353");
         if (next && next->nodeType == NODE_TEXT) {
             const MSHTML::IHTMLDOMNodePtr after(next->nextSibling);
-            if (after && U::scmp(after->nodeName, name) == 0) return false;
+            if (after && U::scmp(after->nodeName, name) == 0) return decline(L"T354");
         }
     }
     bool hasBody = false, hasSection = false;
     for (MSHTML::IHTMLDOMNodePtr child(first); child; child = child->nextSibling) {
         const long type = child->nodeType;
         if (type == NODE_TEXT) {
-            if ((div && !image) || table || tableBody || tableRow) return false;
+            if ((div && !image) || table || tableBody || tableRow) return decline(L"T355");
             continue;
         }
         if (type == NODE_COMMENT) {
-            if (table || tableBody || tableRow) return false;
+            if (table || tableBody || tableRow) return decline(L"T356");
             continue;
         }
         const _bstr_t tag(child->nodeName);
         if (U::scmp(tag, L"!") == 0) {
-            if (child->firstChild || table || tableBody || tableRow) return false;
+            if (child->firstChild || table || tableBody || tableRow) return decline(L"T357");
             continue;
         }
-        if (type != NODE_ELEMENT) return false;
+        if (type != NODE_ELEMENT) return decline(L"T358");
         _bstr_t cls;
         if (div) {
             if (image) {
-                if (U::scmp(tag, L"IMG") != 0) return false;
+                if (U::scmp(tag, L"IMG") != 0) return decline(L"T359");
             } else if (U::scmp(tag, L"P") == 0) {
-                if (!kind.length() || U::scmp(kind, L"body") == 0) return false;
+                if (!kind.length() || U::scmp(kind, L"body") == 0) return decline(L"T360");
                 cls = MSHTML::IHTMLElementPtr(child)->className;
-                if (cls.length() && !RecoveryNameIn(cls, {L"text-author", L"subtitle"})) return false;
+                if (cls.length() && !RecoveryNameIn(cls, {L"text-author", L"subtitle"})) return decline(L"T361");
                 hasBody = true;
             } else if (U::scmp(tag, L"DIV") == 0) {
                 cls = MSHTML::IHTMLElementPtr(child)->className;
-                if (!RecoveryCanonicalBlockChild(kind, cls)) return false;
+                if (!RecoveryCanonicalBlockChild(kind, cls)) return decline(L"T362");
                 if (RecoveryNameIn(cls, {L"cite", L"poem"})) hasBody = true;
                 if (U::scmp(cls, L"section") == 0) hasSection = true;
             } else if (U::scmp(tag, L"TABLE") == 0) {
                 if (!RecoveryNameIn(kind, {L"section", L"annotation", L"history", L"cite"}) ||
-                    U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"table") != 0) return false;
+                    U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"table") != 0) return decline(L"T363");
                 hasBody = true;
-            } else return false;
+            } else return decline(L"T364");
         } else if (table) {
             // MSHTML's canonical native table contains exactly one TBODY.
             if (child != first || U::scmp(tag, L"TBODY") != 0 || _bstr_t(MSHTML::IHTMLElementPtr(child)->className).length())
-                return false;
+                return decline(L"T365");
         } else if (tableBody) {
             if (U::scmp(tag, L"TR") != 0 || U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"tr") != 0)
-                return false;
+                return decline(L"T366");
         } else if (tableRow) {
             if (!RecoveryNameIn(tag, {L"TD", L"TH"}) || !RecoveryCanonicalTableCell(MSHTML::IHTMLElementPtr(child), tag))
-                return false;
+                return decline(L"T367");
         } else {
             // No block is allowed beneath a paragraph, cell or inline element.
             // This proves the same native nesting invariant as the P scan.
             if (U::scmp(tag, L"IMG") == 0) {
-                if (U::scmp(name, L"SPAN") != 0 || !image) return false;
-            } else if (!RecoveryInlineName(tag)) return false;
+                if (U::scmp(name, L"SPAN") != 0 || !image) return decline(L"T368");
+            } else if (!RecoveryInlineName(tag)) return decline(L"T369");
             if (RecoveryNameIn(tag, {L"SPAN", L"A"})) {
                 cls = MSHTML::IHTMLElementPtr(child)->className;
-                if (U::scmp(tag, L"SPAN") == 0 && !RecoveryNameIn(cls, {L"code", L"image"})) return false;
-                if (U::scmp(tag, L"A") == 0 && cls.length() && U::scmp(cls, L"note")) return false;
+                if (U::scmp(tag, L"SPAN") == 0 && !RecoveryNameIn(cls, {L"code", L"image"})) return decline(L"T370");
+                if (U::scmp(tag, L"A") == 0 && cls.length() && U::scmp(cls, L"note")) return decline(L"T371");
             }
         }
-        if (!RecoveryNormalizationNoOp(child, tag, cls, depth + 1)) return false;
+        if (!RecoveryNormalizationNoOp(child, tag, cls, depth + 1, traceFailure)) return false;
     }
     // FlattenNestedContainers can unwrap a nested section in mixed content.
-    return U::scmp(kind, L"section") != 0 || !hasBody || !hasSection;
+    return U::scmp(kind, L"section") != 0 || !hasBody || !hasSection || decline(L"T372");
+}
+
+bool Doc::HasCanonicalNormalizationTree(MSHTML::IHTMLElementPtr root, bool traceFailure)
+{
+    try {
+        return root && U::scmp(root->tagName, L"DIV") == 0 && U::scmp(root->id, L"fbw_body") == 0 &&
+            RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNodePtr(root), _bstr_t(L"DIV"), _bstr_t(), 0, traceFailure);
+    } catch (const _com_error&) { return false; }
+    catch (const CAtlException&) { return false; }
+    catch (const std::bad_alloc&) { return false; }
 }
 
 static bool CanReadOnlySerializeRecovery(MSHTML::IHTMLElementPtr root)
@@ -2430,12 +2534,28 @@ static bool CanReadOnlySerializeRecovery(MSHTML::IHTMLElementPtr root)
     if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", test, _countof(test)) == 1 && test[0] == L'1' &&
         ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", mode, _countof(mode)) == 6 && wcscmp(mode, L"legacy") == 0)
         return false;
-    try {
-        return root && U::scmp(root->tagName, L"DIV") == 0 && U::scmp(root->id, L"fbw_body") == 0 &&
-            RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNodePtr(root), _bstr_t(L"DIV"), _bstr_t(), 0);
-    } catch (const _com_error&) { return false; }
-    catch (const CAtlException&) { return false; }
-    catch (const std::bad_alloc&) { return false; }
+    return Doc::HasCanonicalNormalizationTree(root);
+}
+
+// Source normalization can omit the orphan/live normalizer only after the
+// same conservative canonical-tree proof used by Recovery. Keep diagnostic
+// modes on the established path, including every Undo failure injection.
+bool Doc::SourceNormalizationProofEnabled(bool linkImport)
+{
+    wchar_t mode[2] = {};
+    if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", mode, _countof(mode)) != 1 || mode[0] != L'1')
+        return true;
+    for (const wchar_t* name : {L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION",
+        L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", L"FBE_NEXT_TEST_NORMALIZATION_SCOPES",
+        L"FBE_NEXT_FAULT_INJECT"})
+        if (::GetEnvironmentVariableW(name, nullptr, 0) > 1) return false;
+    wchar_t undoFault[80] = {};
+    const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", undoFault, _countof(undoFault));
+    if (!length) return true;
+    // The dedicated parity scenario must be able to fail after the new live
+    // link-only edit itself. Every other injected fault still uses legacy.
+    return linkImport && RuntimeTests::IsScenario(L"source-link-normalization-parity") &&
+        length == _countof(L"source-link-only-after") - 1 && wcscmp(undoFault, L"source-link-only-after") == 0;
 }
 
 MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool compactBinaries,
@@ -2571,7 +2691,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
     return result;
   };
 
-  markTableSerializationPhase(L"native-before-normalize-start");
+  markTableSerializationPhase(L"native-before-normalize-start", L"T310");
   if (m_save_transaction_active && GetDiagnosticFaultInjection() == L"table-snapshot-atl-oom") {
     ::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", nullptr);
     throw CAtlException(E_OUTOFMEMORY);
@@ -2594,7 +2714,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   const bool cloneForRecovery = normalizeDetached && !recoveryReadOnly;
   const MSHTML::IHTMLElementPtr visualRoot(cloneForRecovery ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLDOMNodePtr(liveRoot)->cloneNode(VARIANT_TRUE)) : liveRoot);
   const TableSnapshot tablesBeforeNormalize = SnapshotNativeTables(visualRoot);
-  markTableSerializationPhase(L"native-before-normalize-complete");
+  markTableSerializationPhase(L"native-before-normalize-complete", L"T311");
 
   // Recovery normalizes only an orphan copy.
   if (normalizeDetached) {
@@ -2606,11 +2726,40 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
   if (normalizeVisualDom) {
     _EDMnr.CleanUpAll();
-    markTableSerializationPhase(L"normalize-start");
+    markTableSerializationPhase(L"normalize-start", L"T312");
     const bool preferBranches = m_save_transaction_active && targetType == FictionBookFileType::Fb2 &&
         SaveUnderMemoryPressure();
-    m_editor.Normalize(m_editor.Document()->body, normalizeLiveLinks, preferBranches);
-    markTableSerializationPhase(L"normalize-complete");
+    long provedVersion = -1;
+    if (!normalizeLiveLinks && !normalizeDetached && !analysisSnapshot && !m_save_transaction_active &&
+        targetType == FictionBookFileType::Fb2) {
+      markTableSerializationPhase(L"source-normalization-eligible", L"T331");
+      if (SourceNormalizationProofEnabled()) {
+        markTableSerializationPhase(L"source-normalization-proof-start", L"T332");
+        try {
+          const MSHTML::IHTMLDocument2Ptr document(m_editor.Document());
+          const MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
+          const long version = m_editor.GetVersionNumber();
+          // Re-read after descriptor cleanup. Only the ordinary, attached FB2
+          // body root (not an orphan, foreign class or alternate scope) qualifies.
+          if (version >= 0 && root && root == liveRoot && root->parentElement == document->body &&
+              !_bstr_t(root->className).length()) {
+            markTableSerializationPhase(L"source-normalization-attached", L"T333");
+            if (CanReadOnlySerializeRecovery(root)) {
+              markTableSerializationPhase(L"source-normalization-canonical", L"T334");
+              if (m_editor.GetVersionNumber() == version) {
+                provedVersion = version;
+                markTableSerializationPhase(L"source-normalization-version-matched", L"T335");
+              }
+            }
+          }
+        } catch (const _com_error&) { markTableSerializationPhase(L"source-normalization-proof-error", L"T336"); }
+        catch (const CAtlException&) { markTableSerializationPhase(L"source-normalization-proof-error", L"T336"); }
+        catch (const std::bad_alloc&) { markTableSerializationPhase(L"source-normalization-proof-error", L"T336"); }
+        markTableSerializationPhase(L"source-normalization-proof-complete", L"T337");
+      } else markTableSerializationPhase(L"source-normalization-disabled-by-mode", L"T338");
+    }
+    m_editor.Normalize(m_editor.Document()->body, normalizeLiveLinks, preferBranches, provedVersion);
+    markTableSerializationPhase(L"normalize-complete", L"T313");
   }
 
   // Source/Body switches are part of the normal editor transaction. This
@@ -2693,12 +2842,16 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
 
   if (normalizeDetached) fbw_body = visualRoot;
+  XmlIndentation indentation;
+  markTableSerializationPhase(L"annotation-history-start", L"T314");
   bool annotationPresent = false;
-  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,analysisSnapshot && (!normalizeDetached || recoveryReadOnly),&annotationPresent));
+  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,indentation,analysisSnapshot && (!normalizeDetached || recoveryReadOnly),&annotationPresent));
 
   // fetch history
-  MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,analysisSnapshot && (!normalizeDetached || recoveryReadOnly)));
+  MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,indentation,analysisSnapshot && (!normalizeDetached || recoveryReadOnly)));
 
+  markTableSerializationPhase(L"annotation-history-complete", L"T315");
+  markTableSerializationPhase(L"description-start", L"T316");
   // fetch description
   CComDispatchDriver	body(m_editor.Script());
   CComVariant xmlDocument(ndoc.GetInterfacePtr());
@@ -2714,13 +2867,14 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   // These local snapshots correspond to the portions already serialized.
   // Later script callbacks must not turn newer live data into a savepoint.
   const bool capturedDescription = serializedDescription && CaptureDescriptionState(*serializedDescription, true);
+  markTableSerializationPhase(L"description-complete", L"T317");
 
   // fetch body elements
-  markTableSerializationPhase(L"get-bodies-start");
-	GetBodies(fbw_body, ndoc, targetType, normalizeVisualDom || cloneForRecovery);
+  markTableSerializationPhase(L"get-bodies-start", L"T318");
+	GetBodies(fbw_body, ndoc, targetType, normalizeVisualDom || cloneForRecovery, indentation);
 	if (targetType == FictionBookFileType::Fb2 && (normalizeVisualDom || normalizeDetached))
 		EnsureMinimalFb2Body(ndoc);
-  markTableSerializationPhase(L"get-bodies-complete");
+  markTableSerializationPhase(L"get-bodies-complete", L"T319");
   if (capturedSerializedState) *capturedSerializedState = capturedDescription && serializedBody && CaptureBodyHtml(*serializedBody);
 	if (analysisSnapshot && GetDiagnosticFaultInjection() == L"drop-serialized-row-during-analysis")
 	{
@@ -2728,9 +2882,9 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 		if (row && row->parentNode) row->parentNode->removeChild(row);
 	}
 
-  markTableSerializationPhase(L"serialized-snapshot-start");
+  markTableSerializationPhase(L"serialized-snapshot-start", L"T320");
   const TableSnapshot serializedTables = SnapshotSerializedTables(ndoc, ann != NULL, hist != NULL, tablesBeforeNormalize);
-  markTableSerializationPhase(L"serialized-snapshot-complete");
+  markTableSerializationPhase(L"serialized-snapshot-complete", L"T321");
   if (!serializedTables.Matches(tablesBeforeNormalize))
   {
     if (!analysisSnapshot) m_serialization_unsafe = true;
@@ -2741,20 +2895,23 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
 
   // fetch binaries
-  markTableSerializationPhase(L"get-binaries-start");
+  markTableSerializationPhase(L"get-binaries-start", L"T322");
   // Bytes remain authoritative in MSHTML. A metadata reconciliation failure
   // must not prevent the established production serialization fallback.
   try { ReconcileBinaryStore(); } catch (...) { m_binaryStore.Invalidate(); }
   CheckError(body.Invoke1(L"GetBinaries",&xmlDocument));
-  markTableSerializationPhase(L"get-binaries-complete");
+  markTableSerializationPhase(L"get-binaries-complete", L"T323");
 
 	if (compactBinaries)
 	{
+		markTableSerializationPhase(L"compact-binaries-start", L"T324");
 		CompactBinaryTextContent(ndoc);
+		markTableSerializationPhase(L"compact-binaries-complete", L"T325");
 	}
 
-	markTableSerializationPhase(L"complete");
+	markTableSerializationPhase(L"complete", L"T326");
 
+  markTableSerializationPhase(L"restore-comments-start", L"T327");
   CComVariant commentError;
   CheckError(body.Invoke1(L"RestoreEditorXmlComments", &xmlDocument, &commentError));
   if (commentError.vt == VT_BSTR && ::SysStringLen(commentError.bstrVal) != 0)
@@ -2774,7 +2931,8 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
     }
     throw _com_error(E_FAIL, info.Detach());
   }
-  Indent(root,ndoc,0);
+  markTableSerializationPhase(L"restore-comments-complete", L"T328");
+  indentation.Append(root,ndoc,0);
   return ndoc;
 }
 catch (const CAtlException& error) {
@@ -4368,7 +4526,13 @@ bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
     VARIANT vt{};
     V_VT(&vt)=VT_BSTR;
     V_BSTR(&vt)=text;
-    const HRESULT hr=rdr->raw_parse(vt);
+    StartupTrace::Event(L"xml", L"SX100", L"operation=source SAX validation");
+    HRESULT hr;
+    {
+        FBE_TRACE_ZONE("XML.SourceSaxValidation");
+        hr = rdr->raw_parse(vt);
+    }
+    StartupTrace::Event(L"xml", L"SX101", L"operation=source SAX validation complete");
 
 	bstr_t msg(static_cast<LPCWSTR>(eh->m_msg));
     if (FAILED(hr))
@@ -4386,7 +4550,12 @@ bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
       return false;
     }
 
-	*xml = ParseEditorSource(text);
+	StartupTrace::Event(L"xml", L"SX110", L"operation=source DOM parse");
+	{
+		FBE_TRACE_ZONE("XML.SourceDomParse");
+		*xml = ParseEditorSource(text);
+	}
+	StartupTrace::Event(L"xml", L"SX111", L"operation=source DOM parse complete");
 	const MSXML2::IXMLDOMParseErrorPtr error = (*xml)->parseError;
 	if (error->errorCode != 0)
 	{

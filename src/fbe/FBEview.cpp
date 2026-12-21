@@ -1494,8 +1494,8 @@ static bool	MergeEqualHTMLElements(MSHTML::IHTMLDOMNode *node, MSHTML::IHTMLDocu
 	}
 	return fRet;
 }
-static bool   RemoveUnk(MSHTML::IHTMLDOMNode *node, MSHTML::IHTMLDocument2 *doc) {
-	if (node->nodeType!=1) // Element node
+static bool   RemoveUnk(MSHTML::IHTMLDOMNode *node, MSHTML::IHTMLDocument2 *doc, long knownType = -1) {
+	if ((knownType < 0 ? node->nodeType : knownType) != MSXML2::NODE_ELEMENT)
 		return false;
 
 	bool	fRet=false;
@@ -1518,7 +1518,7 @@ restart:
 			cur = next;
 			continue;
 		}
-		if (RemoveUnk(cur,doc))
+		if (RemoveUnk(cur,doc,type))
 			goto restart;
 
 		MSHTML::IHTMLElementPtr	curelem(cur);
@@ -1583,23 +1583,24 @@ static bool IsStanza(MSHTML::IHTMLDOMNode *node) {
 	return U::scmp(elem->className,L"stanza")==0;
 }
 
-static void FixupLinks(MSHTML::IHTMLDOMNode *dom) {
+static bool FixupLinks(MSHTML::IHTMLDOMNode *dom, bool inspectOnly = false) {
 	MSHTML::IHTMLElement2Ptr  elem(dom);
 
 	if (!(bool)elem)
-		return;
+		return false;
 
 	MSHTML::IHTMLElementCollectionPtr coll(elem->getElementsByTagName(L"a"));
 	if (!(bool)coll)
-		return;
+		return false;
 
 	long count = coll->length;
 	if (count == 0) {
 		coll = elem->getElementsByTagName(L"A");
-		if (!coll) return;
+		if (!coll) return false;
 		count = coll->length;
 	}
 
+	bool changed = false;
 	for (long l = 0; l < count; ++l) {
 		MSHTML::IHTMLElementPtr a(coll->item(l));
 		if (!(bool)a)
@@ -1613,9 +1614,12 @@ static void FixupLinks(MSHTML::IHTMLDOMNode *dom) {
 			wchar_t* pos = wcschr((wchar_t*)V_BSTR(&href), L'#'); 
 			if(!pos)
 				continue;
+			if (inspectOnly) return true;
 			a->setAttribute(L"href",pos,0);
+			changed = true;
 		}
 	}
+	return changed;
 }
 
 static void WarnUnsupportedStructuralRange(HWND owner)
@@ -2991,7 +2995,7 @@ static bool VerifyNormalizationByBranch(MSHTML::IHTMLDocument2Ptr document,
     return sawBody;
 }
 
-HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches)
+HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches, long provedVersion)
 {
   try {
     MSHTML::IHTMLElementPtr scope(dom);
@@ -3022,8 +3026,38 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
     const HRESULT parentStatus = manager->GetOpenParentState(&parentState);
     CheckError(parentStatus);
     const bool blocked = parentStatus == S_OK && (parentState & UAS_BLOCKED) != 0;
-    const auto savepoints = m_ownerDocument ? m_ownerDocument->CaptureUndoSavepoints() : FB::Doc::UndoSavepoints{};
     const long version = GetVersionNumber();
+    bool linksOnly = false;
+    if (fullNormalization && !preferBranches && !blocked && parentStatus == S_FALSE &&
+        provedVersion >= 0 && version == provedVersion) {
+      bool sameRoot = false;
+      try {
+        const MSHTML::IHTMLDocument3Ptr document(Document());
+        sameRoot = document && scope == document->getElementById(L"fbw_body") && GetVersionNumber() == provedVersion;
+      } catch (const _com_error&) {}
+      if (sameRoot) {
+        if (!normalizeLinks) {
+          if (trace) StartupTrace::Event(L"normalization", L"N150", L"operation=source normalization proved unchanged");
+          // The tree cannot change; retain native selection and Undo history in place.
+          return S_OK;
+        }
+        try {
+          const bool needsLinks = FixupLinks(transform, true);
+          if (GetVersionNumber() == provedVersion) {
+            if (!needsLinks) {
+              if (trace) StartupTrace::Event(L"normalization", L"N155", L"operation=source import normalization proved unchanged");
+              return S_OK;
+            }
+            linksOnly = true;
+          }
+        } catch (const _com_error&) {}
+        catch (const std::bad_alloc&) {}
+      }
+    }
+    if (trace && provedVersion >= 0 && !linksOnly)
+      StartupTrace::Event(L"normalization", version == provedVersion ? L"N152" : L"N153",
+        version == provedVersion ? L"operation=source proof declined by scope or Undo parent" : L"operation=source proof version changed");
+    const auto savepoints = m_ownerDocument ? m_ownerDocument->CaptureUndoSavepoints() : FB::Doc::UndoSavepoints{};
     MSHTML::IHTMLTxtRangePtr selection;
     DropSelectionEndpoint start, end;
     wchar_t reuseSetting[2] = {};
@@ -3064,7 +3098,7 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
       } catch (const _com_error&) {}
       if (tracePaste) StartupTrace::Event(L"normalization", L"N143", L"operation=restore selection complete");
     };
-    auto normalizeWithNativeUndo = [&](MSHTML::IHTMLDOMNodePtr bodyBranches = nullptr) -> HRESULT {
+    auto normalizeWithNativeUndo = [&](MSHTML::IHTMLDOMNodePtr bodyBranches = nullptr, bool onlyLinks = false) -> HRESULT {
       // The checked orphan pass precedes the live edit. The live pass keeps
       // MSHTML's native markup pointers and records ordinary undo.
       CheckError(recording.Close());
@@ -3081,18 +3115,35 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
         if (FAILED(CloseDropUndoGroup(liveManager, liveParent, false))) return E_ABORT;
         throw;
       }
+      if (onlyLinks) {
+        bool stillProved = false;
+        try {
+          const MSHTML::IHTMLDocument3Ptr document(Document());
+          stillProved = document && scope == document->getElementById(L"fbw_body") && GetVersionNumber() == provedVersion;
+        } catch (const _com_error&) {}
+        if (!stillProved) {
+          // No native mutation started. Close the empty group and let the
+          // caller re-enter the complete normalizer with fresh state.
+          if (FAILED(CloseDropUndoGroup(liveManager, liveParent, false))) return E_ABORT;
+          return S_FALSE;
+        }
+      }
       HRESULT liveResult = S_OK;
       try {
         FbeDom::MarkupUndoUnitScope native(m_mk_srv, L"Normalize DOM");
-        if (trace) StartupTrace::Event(L"normalization", L"N114", L"operation=remove unknown live elements");
-        RemoveUnk(transform, Document());
-        if (trace) StartupTrace::Event(L"normalization", L"N115", L"operation=merge adjacent live formatting");
-        MergeEqualHTMLElements(transform, Document());
-        if (trace) StartupTrace::Event(L"normalization", L"N116", L"operation=normalize live structure");
-        FbeVisualDom::NormalizeStructure(Document(), transform, trace);
+        if (!onlyLinks) {
+          if (trace) StartupTrace::Event(L"normalization", L"N114", L"operation=remove unknown live elements");
+          RemoveUnk(transform, Document());
+          if (trace) StartupTrace::Event(L"normalization", L"N115", L"operation=merge adjacent live formatting");
+          MergeEqualHTMLElements(transform, Document());
+          if (trace) StartupTrace::Event(L"normalization", L"N116", L"operation=normalize live structure");
+          FbeVisualDom::NormalizeStructure(Document(), transform, trace);
+        }
         if (trace) StartupTrace::Event(L"normalization", L"N117", L"operation=update live links");
         if (normalizeLinks) FixupLinks(transform);
         if (trace) StartupTrace::Event(L"normalization", L"N138", L"operation=live link normalization complete");
+        if (onlyLinks && RuntimeTests::IsScenario(L"source-link-normalization-parity"))
+          CheckError(FbeUndo::Inject(L"source-link-only-after"));
         CheckError(FbeUndo::Inject(L"normalize-live"));
         native.Close();
         if (trace) StartupTrace::Event(L"normalization", L"N139", L"operation=native normalization undo unit closed");
@@ -3112,6 +3163,21 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
     bool applied = false;
     HRESULT result = S_OK;
     try {
+      if (linksOnly) {
+        if (GetVersionNumber() != provedVersion) {
+          CheckError(recording.Close());
+          return NormalizeWithoutUndo(dom, normalizeLinks, preferBranches);
+        }
+        // The canonical proof permits only the same href update as the
+        // established live pass. Hash rollback state by body branch, retain
+        // native Undo units, and never materialize an entire orphan clone.
+        if (trace) StartupTrace::Event(L"normalization", L"N156", L"operation=source import link-only normalization");
+        const HRESULT normalized = normalizeWithNativeUndo(transform, true);
+        if (FAILED(normalized)) return E_ABORT;
+        if (normalized == S_FALSE) return NormalizeWithoutUndo(dom, normalizeLinks, preferBranches);
+        restoreSelection();
+        return S_OK;
+      }
       if (fullNormalization && !blocked && parentStatus == S_FALSE && version >= 0 && UseBranchNormalization(preferBranches)) {
         if (trace) StartupTrace::Event(L"normalization", L"N105", L"operation=verify branch normalization");
         bool changed = false;
@@ -3190,9 +3256,9 @@ void CFBEView::NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr dom)
     FixupLinks(dom);
 }
 
-void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches)
+void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches, long provedVersion)
 {
-	CheckError(NormalizeWithoutUndo(dom, normalizeLinks, preferBranches));
+	CheckError(NormalizeWithoutUndo(dom, normalizeLinks, preferBranches, provedVersion));
 }
 
 LRESULT CFBEView::OnTableSelectionCommand(UINT, WPARAM param, LPARAM, BOOL& handled)
@@ -5351,7 +5417,7 @@ void  CFBEView::OnDocumentComplete(IDispatch *pDisp,VARIANT *vtUrl) {
   m_complete=true;
 }
 
-bool CFBEView::Init(bool normalizeDom)
+bool CFBEView::Init(bool normalizeDom, bool sourceTransition)
 {
 	ClearTableSelection();
 	m_pendingHtmlPaste.reset();
@@ -5515,7 +5581,50 @@ bool CFBEView::Init(bool normalizeDom)
     if (m_normalize)
     {
       StartupTrace::Event(L"webbrowser", L"WB290", L"Normalize");
-      Normalize(bodyNode);
+      long provedVersion = -1;
+      if (sourceTransition && m_ownerDocument && m_ownerDocument->GetDocumentFileType() == FictionBookFileType::Fb2) {
+        StartupTrace::Event(L"normalization", L"T341", L"operation=source import eligible");
+        if (FB::Doc::SourceNormalizationProofEnabled(true)) {
+          StartupTrace::Event(L"normalization", L"T342", L"operation=source import proof enabled");
+          try {
+            const MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(document.p)->getElementById(L"fbw_body"));
+            // Preserve the actual pre-normalization tree on a focused test failure.
+            if (RuntimeTests::IsScenario(L"source-link-normalization-parity") && root) {
+              CAtlFile file;
+              const CString path = CString(AU::_ARGS.source_memory_benchmark_path) + L".pre-normalization.html";
+              CheckError(file.Create(path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS));
+              const CStringA markup(CW2A(static_cast<LPCWSTR>(_bstr_t(root->innerHTML)), CP_UTF8));
+              CheckError(file.Write(markup, static_cast<DWORD>(markup.GetLength())));
+            }
+            const long version = GetVersionNumber();
+            if (version >= 0 && root) {
+              StartupTrace::Event(L"normalization", L"T343", L"operation=source import root and version available");
+              const MSHTML::IHTMLElementPtr attachedParent(root->parentElement);
+              const bool rawParent = attachedParent.GetInterfacePtr() == body.p;
+              if (rawParent) StartupTrace::Event(L"normalization", L"T344", L"operation=source import raw parent matched");
+              // MSHTML returns different interface tear-offs for the body's
+              // get_body and get_parentElement. Compare COM object identity,
+              // as in the Body-to-Source proof, rather than raw pointers.
+              const bool identityParent = attachedParent == MSHTML::IHTMLElementPtr(body.p);
+              if (identityParent)
+                StartupTrace::Event(L"normalization", L"T345", L"operation=source import COM parent matched");
+              if (identityParent && !_bstr_t(root->className).length()) {
+                StartupTrace::Event(L"normalization", L"T346", L"operation=source import root class matched");
+                if (FB::Doc::HasCanonicalNormalizationTree(root, StartupTrace::Enabled())) {
+                  StartupTrace::Event(L"normalization", L"T347", L"operation=source import canonical tree matched");
+                  if (GetVersionNumber() == version) {
+                    StartupTrace::Event(L"normalization", L"T348", L"operation=source import version matched");
+                    provedVersion = version;
+                  }
+                }
+              }
+            }
+          } catch (const _com_error&) { StartupTrace::Event(L"normalization", L"T349", L"operation=source import proof error"); }
+          catch (const CAtlException&) { StartupTrace::Event(L"normalization", L"T349", L"operation=source import proof error"); }
+          catch (const std::bad_alloc&) { StartupTrace::Event(L"normalization", L"T349", L"operation=source import proof error"); }
+        }
+      }
+      Normalize(bodyNode, true, false, provedVersion);
     }
   }
 

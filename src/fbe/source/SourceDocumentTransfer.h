@@ -73,7 +73,7 @@ class SourceDocumentTransfer
 public:
 	struct TextRange { int start = -1; int end = -1; };
 	static SourceTransitionResult ReadSourceText(CWindow& source, SourceDocumentText& result,
-		SourceTextFormat format = SourceTextFormat::Text);
+		SourceTextFormat format = SourceTextFormat::Text, const CString* knownText = nullptr);
 	static SourceTransitionResult PrepareSerializedSource(FB::Doc& document,
 		MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& encoding,
 		SourceSerializedTextCache& serializedCache, CString& sourceText);
