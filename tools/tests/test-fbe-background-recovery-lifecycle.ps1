@@ -4,7 +4,7 @@ param([Parameter(Mandatory)][string]$FbeExe)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $exe = (Resolve-Path -LiteralPath $FbeExe).Path
-$variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_RECOVERY_REPLACEMENT', 'FBE_NEXT_TEST_RECOVERY_NORMALIZATION', 'FBE_NEXT_TRACE')
+$variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_RECOVERY_REPLACEMENT', 'FBE_NEXT_TEST_RECOVERY_NORMALIZATION', 'FBE_NEXT_TEST_RECOVERY_CANCEL_PHASE', 'FBE_NEXT_TRACE')
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 
@@ -16,7 +16,7 @@ function Write-RecoveryFixture([string]$path, [string]$name) {
     <title-info><genre>prose</genre><author><nickname>Runtime</nickname></author><book-title>$name</book-title><lang>en</lang></title-info>
     <document-info><author><nickname>Runtime</nickname></author><date>1</date><id>$name</id><version>1.0</version></document-info>
   </description>
-  <body><section><p>$name</p></section></body>
+  <body><section><p id="probe-paragraph">$name</p></section></body>
 </FictionBook>
 "@
     [IO.File]::WriteAllText($path, $content, [Text.UTF8Encoding]::new($false))
@@ -24,32 +24,64 @@ function Write-RecoveryFixture([string]$path, [string]$name) {
 
 try {
     $env:FBE_NEXT_TEST_MODE = '1'
-    foreach ($action in 'close','replace','save') {
-        $scenario = "background-recovery-$action"
+    $env:FBE_NEXT_TRACE = '1'
+    foreach ($phase in 'capture','build','worker') {
+        $env:FBE_NEXT_TEST_RECOVERY_CANCEL_PHASE = $phase
+        foreach ($action in 'close','replace','save','force') {
+            $scenario = "background-recovery-$action"
+            $run = New-IsolatedFbeRuntime -FbeExe $exe -Name $scenario
+            $passed = $false
+            try {
+                $inputFile = Join-Path $run.Root 'original.fb2'
+                $replacement = Join-Path $run.Root 'replacement.fb2'
+                $report = Join-Path $run.Root 'background-recovery-result.txt'
+                Write-RecoveryFixture $inputFile 'Original'
+                Write-RecoveryFixture $replacement 'Replacement'
+                $env:FBE_NEXT_TEST_SCENARIO = $scenario
+                $env:FBE_NEXT_TEST_RECOVERY_REPLACEMENT = $replacement
+                $null = New-IsolatedFbeSettingsSeed -Isolation $run -StartupScriptsDirectory (Join-Path $run.Root 'empty-scripts')
+                $arguments = @('--portable', '-b', ('"{0}"' -f $report), ('"{0}"' -f $inputFile))
+                $process = Start-Process $run.Exe -ArgumentList $arguments -WorkingDirectory $run.Runtime -WindowStyle Hidden -PassThru
+                $exit = Wait-IsolatedFbeProcess -Process $process -Isolation $run -Scenario $scenario -Report $report -TimeoutSeconds 90
+                $result = if (Test-Path -LiteralPath $report) { @(Get-Content -LiteralPath $report) } else { @() }
+                $expected = @('started=1', 'document_changed=1', 'discarded=1', $(if ($action -eq 'force') { 'old_snapshot_absent=0' } else { 'old_snapshot_absent=1' }), $(if ($action -eq 'force') { 'forced_snapshot_preserved=1' } else { 'forced_snapshot_preserved=0' }))
+                $workerStarts = @(Get-ChildItem -LiteralPath (Join-Path $run.DataPath 'Diagnostics') -Filter 'fbe-trace-*.log' -File | Select-String 'code=R136;').Count
+                if ($exit -ne 0 -or ($result -join ',') -ne ($expected -join ',') -or $workerStarts -ne [int]($phase -eq 'worker')) {
+                    throw "$scenario/$phase failed with exit code $exit. $($result -join ', ')"
+                }
+                $passed = $true
+                Write-Host "$scenario/$phase PASS"
+            } finally {
+                Complete-IsolatedFbeRuntime -Isolation $run -Passed $passed
+            }
+        }
+    }
+    Remove-Item Env:FBE_NEXT_TEST_RECOVERY_CANCEL_PHASE -ErrorAction SilentlyContinue
+
+    foreach ($case in 'generation','source') {
+        $scenario = "background-recovery-$case"
         $run = New-IsolatedFbeRuntime -FbeExe $exe -Name $scenario
         $passed = $false
         try {
-            $inputFile = Join-Path $run.Root 'original.fb2'
-            $replacement = Join-Path $run.Root 'replacement.fb2'
-            $report = Join-Path $run.Root 'background-recovery-result.txt'
+            $inputFile = Join-Path $run.Root 'source.fb2'
+            $report = Join-Path $run.Root 'source-result.txt'
             Write-RecoveryFixture $inputFile 'Original'
-            Write-RecoveryFixture $replacement 'Replacement'
             $env:FBE_NEXT_TEST_SCENARIO = $scenario
-            $env:FBE_NEXT_TEST_RECOVERY_REPLACEMENT = $replacement
             $null = New-IsolatedFbeSettingsSeed -Isolation $run -StartupScriptsDirectory (Join-Path $run.Root 'empty-scripts')
             $arguments = @('--portable', '-b', ('"{0}"' -f $report), ('"{0}"' -f $inputFile))
             $process = Start-Process $run.Exe -ArgumentList $arguments -WorkingDirectory $run.Runtime -WindowStyle Hidden -PassThru
             $exit = Wait-IsolatedFbeProcess -Process $process -Isolation $run -Scenario $scenario -Report $report -TimeoutSeconds 90
-            $result = if (Test-Path -LiteralPath $report) { @(Get-Content -LiteralPath $report) } else { @() }
-            $expected = @('started=1', 'document_changed=1', 'discarded=1', 'old_snapshot_absent=1')
-            if ($exit -ne 0 -or ($result -join ',') -ne ($expected -join ',')) {
-                throw "$scenario failed with exit code $exit. $($result -join ', ')"
-            }
+            $result = if (Test-Path -LiteralPath $report) { (Get-Content -LiteralPath $report -Raw).Trim() } else { '' }
+            $workerStarts = @(Get-ChildItem -LiteralPath (Join-Path $run.DataPath 'Diagnostics') -Filter 'fbe-trace-*.log' -File | Select-String 'code=R136;').Count
+            $expectedWorkers = [int]($case -eq 'generation')
+            $expected = if ($case -eq 'generation') { 'generation_saved=1' } else { 'source_saved=1' }
+            if ($exit -ne 0 -or $result -ne $expected -or $workerStarts -ne $expectedWorkers) { throw "$scenario failed: $exit $result; workers=$workerStarts" }
             $passed = $true
             Write-Host "$scenario PASS"
         } finally {
             Complete-IsolatedFbeRuntime -Isolation $run -Passed $passed
         }
+
     }
 
     $scenario = 'recovery-normalization-parity'

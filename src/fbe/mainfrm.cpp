@@ -5190,7 +5190,12 @@ bool CMainFrame::TryAutoRecovery()
     using FbeRecovery::BackgroundResult;
     const bool applicable = m_doc && m_document_session.HasDocument() &&
         m_doc->ClipboardIdentity() == m_backgroundRecoveryIdentity;
-    const auto background = m_recovery.FinishBackground(applicable, m_document_session.Location());
+    // During UI-only preparation a newer edit or switch to Source invalidates
+    // the initial live state. After the worker starts, the earlier immutable
+    // snapshot can still be published and its newer generation rescheduled.
+    const bool preparationApplicable = applicable && m_recovery_generation == m_backgroundRecoveryGeneration &&
+        !IsSourceActive() && !m_bad_xml;
+    const auto background = m_recovery.FinishBackground(applicable, m_document_session.Location(), preparationApplicable);
     if (background == BackgroundResult::Pending) {
         SetTimer(RECOVERY_TIMER_ID, RECOVERY_BACKGROUND_POLL_MS);
         return true;

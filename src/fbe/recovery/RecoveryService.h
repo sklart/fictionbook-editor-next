@@ -24,7 +24,7 @@ public:
 	bool Save(FB::Doc* document, bool documentChanged, bool sourceActive, bool sourceXmlInvalid,
 		const char* sourceText, size_t sourceTextLength, const DocumentLocation& location);
 	bool BeginBackground(FB::Doc& document, const DocumentLocation& location);
-	BackgroundResult FinishBackground(bool applicable, const DocumentLocation& currentLocation);
+	BackgroundResult FinishBackground(bool applicable, const DocumentLocation& currentLocation, bool preparationApplicable = true);
 	void DeleteIfWritten();
 	bool GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const;
 	void CompleteRestore();
@@ -39,5 +39,6 @@ private:
 	RecoveryStore m_store;
 	bool m_written;
 	std::unique_ptr<BackgroundSave> m_background;
+	GUID m_immediateRetryIdentity = GUID_NULL;
 };
 }
