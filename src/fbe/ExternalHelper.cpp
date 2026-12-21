@@ -66,6 +66,7 @@ constexpr DISPID BinaryMetadataDispid = 1007;
 constexpr DISPID ReportBatchDialogDispid = 1008;
 constexpr DISPID ScriptBooleanArgumentDispid = 1009;
 constexpr DISPID ResolveScriptDialogDispid = 1010;
+constexpr DISPID RestoreBodySpacesFromDispid = 1011;
 
 const wchar_t* BatchRestrictedMethod(DISPID id)
 {
@@ -100,6 +101,7 @@ DISPID ScriptingMethodId(LPCWSTR name)
  if (_wcsicmp(name, L"_DescriptionAddAttachment") == 0) return 1004;
  if (_wcsicmp(name, L"_SetGeneratedDocumentId") == 0) return 1005;
  if (_wcsicmp(name, L"_RestoreBodySpaces") == 0) return RestoreBodySpacesDispid;
+ if (_wcsicmp(name, L"_RestoreBodySpacesFrom") == 0) return RestoreBodySpacesFromDispid;
  if (_wcsicmp(name, L"_GetBinaryMetadata") == 0) return BinaryMetadataDispid;
  if (_wcsicmp(name, L"_ReportBatchDialog") == 0) return ReportBatchDialogDispid;
  if (_wcsicmp(name, L"_GetScriptBooleanArgument") == 0) return ScriptBooleanArgumentDispid;
@@ -314,7 +316,7 @@ HRESULT ExternalHelper::GetIDsOfNames(REFIID riid, LPOLESTR* names, UINT nameCou
 	if (logLookup) { RecordLogged(g_loggedNameLookups, methodDispid); StartupTrace::DispatchResult(L"external", L"XH120", result, details); }
 	return result;
 }
-static HRESULT InvokeRestoreBodySpaces(WORD flags, DISPPARAMS* parameters)
+static HRESULT InvokeRestoreBodySpaces(WORD flags, DISPPARAMS* parameters, bool followingSiblings)
 {
 	if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
 	if (!parameters || parameters->cArgs != 2 || parameters->cNamedArgs) return DISP_E_BADPARAMCOUNT;
@@ -326,7 +328,7 @@ static HRESULT InvokeRestoreBodySpaces(WORD flags, DISPPARAMS* parameters)
 	if (V_VT(&root) != VT_DISPATCH || !V_DISPATCH(&root) ||
 		V_VT(&marker) != VT_BSTR || ::SysStringLen(V_BSTR(&marker)) != 1)
 		return DISP_E_TYPEMISMATCH;
-	return FbeVisualDom::RestoreBodySpaces(V_DISPATCH(&root), V_BSTR(&marker)[0]);
+	return FbeVisualDom::RestoreBodySpaces(V_DISPATCH(&root), V_BSTR(&marker)[0], followingSiblings);
 }
 
 HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags, DISPPARAMS* parameters, VARIANT* resultValue, EXCEPINFO* exceptionInfo, UINT* argumentError)
@@ -370,8 +372,8 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
         } catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
         catch (const CAtlException& error) { return error.m_hr; }
     }
-	if (dispid == RestoreBodySpacesDispid)
-		return InvokeRestoreBodySpaces(flags, parameters);
+	if (dispid == RestoreBodySpacesDispid || dispid == RestoreBodySpacesFromDispid)
+		return InvokeRestoreBodySpaces(flags, parameters, dispid == RestoreBodySpacesFromDispid);
 	if (dispid == BinaryMetadataDispid) {
 		if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
 		if (!parameters || parameters->cArgs != 1 || parameters->cNamedArgs) return DISP_E_BADPARAMCOUNT;

@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace FbeVisualDom {
-HRESULT RestoreBodySpaces(IDispatch* root, wchar_t placeholder) noexcept
+HRESULT RestoreBodySpaces(IDispatch* root, wchar_t placeholder, bool followingSiblings) noexcept
 {
 	if (placeholder < 0xE000 || placeholder > 0xF8FF) return E_INVALIDARG;
 
@@ -19,23 +19,50 @@ HRESULT RestoreBodySpaces(IDispatch* root, wchar_t placeholder) noexcept
 		// Retain only the continuation at each ancestor. Wide books can have
 		// hundreds of thousands of siblings in one structural container.
 		std::vector<MSHTML::IHTMLDOMNodePtr> pending;
-		bool isRoot = true;
+		const bool trace = StartupTrace::Enabled();
+		LARGE_INTEGER frequency{}, started{}, checkpoint{};
+		LONGLONG readTicks = 0, replaceTicks = 0, writeTicks = 0;
+		ULONGLONG visited = 0, reads = 0, writes = 0;
+		if (trace) {
+			::QueryPerformanceFrequency(&frequency);
+			::QueryPerformanceCounter(&started);
+		}
+		const auto beginPhase = [&]() {
+			if (trace) ::QueryPerformanceCounter(&checkpoint);
+		};
+		const auto endPhase = [&](LONGLONG& ticks) {
+			if (trace) {
+				LARGE_INTEGER now;
+				::QueryPerformanceCounter(&now);
+				ticks += now.QuadPart - checkpoint.QuadPart;
+			}
+		};
+		bool isRoot = !followingSiblings;
 		while (node)
 		{
+			if (trace) ++visited;
 			MSHTML::IHTMLDOMNodePtr next;
 			if (!isRoot) next = node->nextSibling;
 			isRoot = false;
 			if (node->nodeType == 3)
 			{
 				CComVariant value;
+				beginPhase();
 				CheckError(node->get_nodeValue(&value));
+				endPhase(readTicks);
+				if (trace) ++reads;
 				if (value.vt == VT_BSTR && value.bstrVal) {
+					beginPhase();
 					wchar_t* const end = value.bstrVal + ::SysStringLen(value.bstrVal);
 					wchar_t* first = std::find(value.bstrVal, end, placeholder);
 					if (first != end) {
 						std::replace(first, end, placeholder, L' ');
+						endPhase(replaceTicks);
+						beginPhase();
 						CheckError(node->put_nodeValue(value));
-					}
+						endPhase(writeTicks);
+						if (trace) ++writes;
+					} else endPhase(replaceTicks);
 				}
 			}
 			else if (MSHTML::IHTMLDOMNodePtr child(node->firstChild); child)
@@ -49,6 +76,23 @@ HRESULT RestoreBodySpaces(IDispatch* root, wchar_t placeholder) noexcept
 				node = std::move(pending.back());
 				pending.pop_back();
 			}
+		}
+		if (trace && frequency.QuadPart > 0) {
+			LARGE_INTEGER finished;
+			::QueryPerformanceCounter(&finished);
+			const auto milliseconds = [&](LONGLONG ticks) {
+				return static_cast<ULONGLONG>(ticks * 1000 / frequency.QuadPart);
+			};
+			const LONGLONG total = finished.QuadPart - started.QuadPart;
+			CString details;
+			details.Format(L"count=%llu; duration-ms=%llu", visited, milliseconds(total - readTicks - replaceTicks - writeTicks));
+			StartupTrace::Event(L"whitespace", L"WS100", details);
+			details.Format(L"count=%llu; duration-ms=%llu", reads, milliseconds(readTicks));
+			StartupTrace::Event(L"whitespace", L"WS101", details);
+			details.Format(L"duration-ms=%llu", milliseconds(replaceTicks));
+			StartupTrace::Event(L"whitespace", L"WS102", details);
+			details.Format(L"count=%llu; duration-ms=%llu", writes, milliseconds(writeTicks));
+			StartupTrace::Event(L"whitespace", L"WS103", details);
 		}
 		return S_OK;
 	}

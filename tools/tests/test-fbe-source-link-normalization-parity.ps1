@@ -1,6 +1,6 @@
 <# Compares the actual edited Source-to-Body link normalization paths. #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$FbeExe)
+param([Parameter(Mandatory)][string]$FbeExe, [switch]$WhitespaceChunkParity)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $exe = (Resolve-Path -LiteralPath $FbeExe).Path
@@ -11,8 +11,10 @@ $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 $reference = @{}
 try {
-    foreach ($case in 'legacy','optimized','fault','link-fault') {
-        $run = New-IsolatedFbeRuntime -FbeExe $exe -Name "source-link-normalization-$case"
+    $cases = if ($WhitespaceChunkParity) { @('legacy','optimized') } else { @('legacy','optimized','fault','link-fault') }
+    foreach ($case in $cases) {
+        $caseName = if ($WhitespaceChunkParity) { "source-whitespace-chunks-$case" } else { "source-link-normalization-$case" }
+        $run = New-IsolatedFbeRuntime -FbeExe $exe -Name $caseName
         $passed=$false
         try {
             $fixture = Join-Path $run.Root 'source-link-normalization.fb2'
@@ -28,11 +30,32 @@ try {
   <body name="notes"><section id="note"><p>Note</p></section></body>
 </FictionBook>
 '@ | Set-Content -LiteralPath $fixture -Encoding utf8
+            if ($WhitespaceChunkParity) {
+                # Exercise the production chunking and range restoration with
+                # a small, deliberately diverse fixture in an isolated runtime.
+                $script = Join-Path $run.Runtime 'main.js'
+                $source = [IO.File]::ReadAllText($script)
+                if (!$source.Contains('html.length >= 16 * 1024 * 1024') -or
+                    !$source.Contains('end - chunkStart >= 1024 * 1024') -or
+                    !$source.Contains('sourceTransition && insertChunks && marker.length == 1')) {
+                    throw 'Cannot locate the production chunking thresholds or restoration guard.'
+                }
+                $source = $source.Replace('html.length >= 16 * 1024 * 1024', 'html.length >= 16').Replace('end - chunkStart >= 1024 * 1024', 'end - chunkStart >= 32')
+                if ($case -eq 'legacy') {
+                    $source = $source.Replace('sourceTransition && insertChunks && marker.length == 1', 'false && sourceTransition && insertChunks && marker.length == 1')
+                }
+                [IO.File]::WriteAllText($script, $source, [Text.UTF8Encoding]::new($true))
+                $xml = [IO.File]::ReadAllText($fixture)
+                $extra = '<!-- between sections --><section><title><p>Second section</p></title><p id="space-probe">A  B&#32;C&#160;D &amp; &lt; &#x1F642; <strong> bold  word </strong><!-- whitespace kept --> after &#xE000; end</p><p>  leading and trailing  </p><empty-line/><table><tr><td> cell  two </td><td>three&#160;four</td></tr></table><p><image l:href="#pixel"/></p></section>'
+                $xml = $xml.Replace('</table></section></body>', ('</table></section>' + $extra + '</body>'))
+                $xml = $xml.Replace('</FictionBook>', '<binary id="pixel" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL5sAAAAASUVORK5CYII=</binary></FictionBook>')
+                [IO.File]::WriteAllText($fixture, $xml, [Text.UTF8Encoding]::new($true))
+            }
             foreach ($name in $variables) { Remove-Item -LiteralPath ('Env:' + $name) -ErrorAction SilentlyContinue }
             $env:FBE_NEXT_TEST_MODE = '1'
             $env:FBE_NEXT_TRACE = '1'
             $env:FBE_NEXT_TEST_SCENARIO = 'source-link-normalization-parity'
-            $env:FBE_NEXT_TEST_SOURCE_LINK_CASE = $case
+            $env:FBE_NEXT_TEST_SOURCE_LINK_CASE = if ($WhitespaceChunkParity) { 'legacy' } else { $case }
             $null = New-IsolatedFbeSettingsSeed -Isolation $run -StartupScriptsDirectory (Join-Path $run.Root 'empty-scripts')
             $arguments = @('--portable', '-b', ('"{0}"' -f $report), ('"{0}"' -f $fixture))
             $process = Start-Process $run.Exe -ArgumentList $arguments -WorkingDirectory $run.Runtime -WindowStyle Hidden -PassThru
@@ -53,6 +76,17 @@ try {
                 'link-fault' { 'N156,N118,N117,N138,N119' }
                 default { 'N110,N118,N114,N115,N116,N117,N138' }
             }
+            if ($WhitespaceChunkParity) {
+                $expected = 'N110,N118,N114,N115,N116,N117,N138'
+                $incremental = @($trace | Select-String 'code=J594;').Count -gt 0
+                $restoredRanges = @($trace | Select-String 'code=J592;').Count
+                $attachedChunks = @($trace | Select-String 'code=J588;').Count
+                if ($incremental -ne ($case -eq 'optimized') -or
+                    ($case -eq 'optimized' -and ($restoredRanges -lt 2 -or $attachedChunks -lt 2)) -or
+                    ($case -eq 'legacy' -and $attachedChunks -ne 0)) {
+                    throw "Whitespace chunking did not exercise the requested path: $case, incremental=$incremental, ranges=$restoredRanges, attached=$attachedChunks"
+                }
+            }
             $faultCase = $case -in 'fault','link-fault'
             if ($exit -ne 0 -or ($paths -join ',') -ne $expected -or
                 ($faultCase -and $checks.fault -ne '1') -or
@@ -69,7 +103,21 @@ try {
                     }
                 }
             }
-            Write-Host "Source link normalization $case passed."
+            if ($WhitespaceChunkParity) {
+                $document = [xml](Get-Content -LiteralPath ($report+'.xml') -Raw)
+                $ns = [Xml.XmlNamespaceManager]::new($document.NameTable)
+                $ns.AddNamespace('fb','http://www.gribuser.ru/xml/fictionbook/2.0')
+                $paragraph = $document.SelectSingleNode('//fb:p[@id="space-probe"]',$ns)
+                if (!$paragraph -or !$paragraph.InnerText.Contains('A  B C' + [char]0xA0 + 'D') -or
+                    !$paragraph.InnerText.Contains([char]::ConvertFromUtf32(0x1F642)) -or
+                    !$paragraph.InnerText.Contains([string][char]0xE000) -or
+                    !$document.SelectSingleNode('//fb:binary[@id="pixel"]',$ns) -or
+                    !$document.SelectSingleNode('//comment()[contains(.,"whitespace kept")]',$ns) -or
+                    !$document.SelectSingleNode('//comment()[contains(.,"retained")]',$ns)) {
+                    throw "Whitespace, Unicode, binary or comment invariant failed in $case"
+                }
+            }
+            Write-Host "$caseName passed."
             $passed = $true
         } finally { Complete-IsolatedFbeRuntime -Isolation $run -Passed $passed }
     }

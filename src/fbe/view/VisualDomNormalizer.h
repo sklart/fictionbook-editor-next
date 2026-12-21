@@ -3,7 +3,7 @@
 #include <mshtml.h>
 
 namespace FbeVisualDom {
-HRESULT RestoreBodySpaces(IDispatch* root, wchar_t placeholder) noexcept;
+HRESULT RestoreBodySpaces(IDispatch* root, wchar_t placeholder, bool followingSiblings = false) noexcept;
 bool IsDirectSectionImage(MSHTML::IHTMLDOMNode *node);
 MSHTML::IHTMLDOMNodePtr ExpandStructuralPasteScope(MSHTML::IHTMLDOMNodePtr root);
 void NormalizeStructure(MSHTML::IHTMLDocument2Ptr document,
