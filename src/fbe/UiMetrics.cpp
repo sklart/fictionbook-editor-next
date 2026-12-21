@@ -14,34 +14,68 @@ struct FontPair
 
 std::vector<FontPair> s_fontPairs;
 
+struct CachedFont
+{
+	LOGFONTW description;
+	HFONT handle;
+};
+
+// Controls borrow these handles. Keep distinct fonts valid until shutdown,
+// and reuse identical descriptions across system-setting notifications.
+std::vector<CachedFont> s_fonts;
+
+bool ReadSystemFonts(UINT dpi, LOGFONTW& dialog, LOGFONTW& menu)
+{
+	NONCLIENTMETRICSW metrics = {};
+	metrics.cbSize = sizeof(metrics);
+	using SystemParametersInfoForDpiProc = BOOL (WINAPI*)(UINT, UINT, PVOID, UINT, UINT);
+	const auto forDpi = reinterpret_cast<SystemParametersInfoForDpiProc>(
+		::GetProcAddress(::GetModuleHandleW(L"user32.dll"), "SystemParametersInfoForDpi"));
+	if(forDpi && forDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi))
+	{
+		dialog = metrics.lfMessageFont;
+		menu = metrics.lfMenuFont;
+		return true;
+	}
+	metrics = {};
+	metrics.cbSize = sizeof(metrics);
+	if(::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0))
+	{
+		dialog = metrics.lfMessageFont;
+		menu = metrics.lfMenuFont;
+	}
+	else
+	{
+		if(!::GetObjectW(::GetStockObject(DEFAULT_GUI_FONT), sizeof(dialog), &dialog)) return false;
+		menu = dialog;
+	}
+	const UINT systemDpi = FbeWin32::WindowDpi(nullptr);
+	for(LOGFONTW* font : { &dialog, &menu })
+	{
+		font->lfHeight = ::MulDiv(font->lfHeight, static_cast<int>(dpi), static_cast<int>(systemDpi));
+		font->lfWidth = ::MulDiv(font->lfWidth, static_cast<int>(dpi), static_cast<int>(systemDpi));
+	}
+	return true;
+}
+
+HFONT CachedHandle(const LOGFONTW& description)
+{
+	for(const auto& font : s_fonts)
+		if(memcmp(&font.description, &description, sizeof(description)) == 0) return font.handle;
+	HFONT handle = ::CreateFontIndirectW(&description);
+	if(handle) s_fonts.push_back({ description, handle });
+	return handle;
+}
+
 const FontPair& FontsForDpi(UINT dpi)
 {
 	for(const FontPair& fonts : s_fontPairs)
 		if(fonts.dpi == dpi) return fonts;
 
-	NONCLIENTMETRICS metrics = {};
-	metrics.cbSize = sizeof(metrics);
-	typedef BOOL (WINAPI* SystemParametersInfoForDpiProc)(UINT, UINT, PVOID, UINT, UINT);
-	HMODULE user32 = ::GetModuleHandle(L"user32.dll");
-	SystemParametersInfoForDpiProc systemParametersInfoForDpi = user32
-		? reinterpret_cast<SystemParametersInfoForDpiProc>(::GetProcAddress(user32, "SystemParametersInfoForDpi")) : NULL;
-	const BOOL metricsRead = systemParametersInfoForDpi != NULL
-		? systemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi)
-		: ::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0);
 	LOGFONTW dialogFont = {};
 	LOGFONTW menuFont = {};
-	if(metricsRead)
-	{
-		dialogFont = metrics.lfMessageFont;
-		menuFont = metrics.lfMenuFont;
-	}
-	else
-	{
-		HFONT defaultFont = static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
-		if(defaultFont != NULL) ::GetObjectW(defaultFont, sizeof(dialogFont), &dialogFont);
-		menuFont = dialogFont;
-	}
-	s_fontPairs.push_back({ dpi, ::CreateFontIndirectW(&dialogFont), ::CreateFontIndirectW(&menuFont) });
+	const bool read = ReadSystemFonts(dpi, dialogFont, menuFont);
+	s_fontPairs.push_back({ dpi, read ? CachedHandle(dialogFont) : nullptr, read ? CachedHandle(menuFont) : nullptr });
 	return s_fontPairs.back();
 }
 }
@@ -74,11 +108,13 @@ void UiMetrics::UpdateForWindow(HWND window)
 
 void UiMetrics::Shutdown()
 {
-	for(const FontPair& fonts : s_fontPairs)
-	{
-		if(fonts.dialog != NULL) ::DeleteObject(fonts.dialog);
-		if(fonts.menu != NULL) ::DeleteObject(fonts.menu);
-	}
+	for(const CachedFont& font : s_fonts) ::DeleteObject(font.handle);
+	s_fonts.clear();
+	InvalidateSystemFonts();
+}
+
+void UiMetrics::InvalidateSystemFonts()
+{
 	s_fontPairs.clear();
 	s_dialogFont = NULL;
 	s_menuFont = NULL;
@@ -117,19 +153,13 @@ int UiMetrics::SmallGap() { return Scale(4); }
 int UiMetrics::NormalGap() { return Scale(7); }
 int UiMetrics::LargeGap() { return Scale(12); }
 int UiMetrics::IconSize() { return Scale(24); }
-int UiMetrics::ToolbarHeight() { return IconSize() + NormalGap(); }
+int UiMetrics::ToolbarHeight() { return ToolbarButtonSize(24, s_dpi); }
+int UiMetrics::ToolbarButtonSize(int logicalIconSize, UINT dpi) { return ScaleForDpi(logicalIconSize + 7, dpi); }
 
 UINT UiMetrics::DpiForWindow(HWND window) { return GetDpi(window); }
 int UiMetrics::ScaleForDpi(int px, UINT dpi) { return ::MulDiv(px, static_cast<int>(dpi ? dpi : 96), 96); }
 HFONT UiMetrics::CreateDialogFontForDpi(UINT dpi)
 {
-	NONCLIENTMETRICS metrics = {}; metrics.cbSize = sizeof(metrics);
-	typedef BOOL (WINAPI* SystemParametersInfoForDpiProc)(UINT, UINT, PVOID, UINT, UINT);
-	HMODULE user32 = ::GetModuleHandle(L"user32.dll");
-	SystemParametersInfoForDpiProc forDpi = user32 ? reinterpret_cast<SystemParametersInfoForDpiProc>(::GetProcAddress(user32, "SystemParametersInfoForDpi")) : NULL;
-	LOGFONTW font = {};
-	const BOOL read = forDpi != NULL ? forDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi) : ::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0);
-	if(read) font = metrics.lfMessageFont;
-	else { HFONT fallback = static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT)); if(fallback != NULL) ::GetObjectW(fallback, sizeof(font), &font); }
-	return ::CreateFontIndirectW(&font);
+	LOGFONTW font = {}, menu = {};
+	return ReadSystemFonts(dpi ? dpi : 96, font, menu) ? ::CreateFontIndirectW(&font) : nullptr;
 }

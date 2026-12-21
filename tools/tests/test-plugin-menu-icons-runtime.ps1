@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$FbeExe,
     [string]$ArtifactDirectory,
+    [ValidateSet('automatic','light','dark')][string]$Theme = 'automatic',
     [int]$TimeoutSeconds = 60,
     [switch]$AbandonedRuntimeSweepDone
 )
@@ -15,7 +16,12 @@ $variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO',
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 try {
-    $null = New-IsolatedFbeSettingsSeed -Isolation $isolation
+    $seed = New-IsolatedFbeSettingsSeed -Isolation $isolation
+    if ($Theme -ne 'automatic') {
+        $themeId = if ($Theme -eq 'dark') { 2 } else { 1 }
+        $settings = [IO.File]::ReadAllText($seed).Replace('<InterfaceTheme>0</InterfaceTheme>', "<InterfaceTheme>$themeId</InterfaceTheme>")
+        [IO.File]::WriteAllText($seed, $settings, [Text.UTF8Encoding]::new($false))
+    }
     $fixture = Join-Path $isolation.Root 'plugin-icons.fb2'
     $report = Join-Path $isolation.Root 'plugin-menu-icons.txt'
     $xml = '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><nickname>Test</nickname></author><book-title>Plugin icons</book-title><lang>en</lang></title-info><document-info><author><nickname>Test</nickname></author><date>2026-12-01</date><id>plugin-icons</id><version>1.0</version></document-info></description><body><section><p>Plugin icons fixture.</p></section></body></FictionBook>'

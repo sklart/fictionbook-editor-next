@@ -195,10 +195,37 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
     report.AppendFormat("import_layout=%d export_layout=%d\n", importLayout, exportLayout);
     bool passed = importLayout && exportLayout;
     const HINSTANCE module = ATL::_AtlBaseModule.GetModuleInstance();
-    for(UINT dpi : {96U, 120U, 144U, 192U}) {
+    for(UINT dpi : {96U, 120U, 144U, 168U, 192U}) {
         RebuildOwnedNativeMenuBitmaps(module, dpi);
         RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins);
         const int size = UiMetrics::ScaleForDpi(16, dpi);
+        CImageList svgImages;
+        const bool svgReady = ToolbarFactory::CreateCommandToolbarImages(svgImages, IDR_MAINFRAME, dpi, 16);
+        CImageListManaged svgOwner(svgImages.Detach());
+        const auto svgCommands = ToolbarFactory::ToolbarImageCommands(IDR_MAINFRAME);
+        const auto menuCommands = ToolbarFactory::ToolbarImageCommands(IDR_MAINFRAME_SMALL);
+        unsigned matched = 0, legacy = 0;
+        for(const UINT command : menuCommands) {
+            const auto cell = std::find(svgCommands.begin(), svgCommands.end(), command);
+            const HBITMAP actual = ThemeManager::NativeMenuBitmap(command);
+            DIBSECTION bitmap = {};
+            if(::GetObjectW(actual, sizeof(bitmap), &bitmap) != sizeof(bitmap) ||
+                bitmap.dsBm.bmWidth != size || abs(bitmap.dsBmih.biHeight) != size ||
+                bitmap.dsBm.bmBitsPixel != 32 || !bitmap.dsBm.bmBits) continue;
+            if(cell == svgCommands.end()) { ++legacy; continue; }
+            if(!svgReady) continue;
+            CIcon source(::ImageList_GetIcon(svgOwner, static_cast<int>(cell - svgCommands.begin()), ILD_TRANSPARENT));
+            CBitmap expected(FbeScripts::Detail::CreateMenuBitmap(source, size));
+            DIBSECTION expectedBitmap = {};
+            if(::GetObjectW(expected, sizeof(expectedBitmap), &expectedBitmap) != sizeof(expectedBitmap) ||
+                !expectedBitmap.dsBm.bmBits) continue;
+            ::GdiFlush();
+            const auto* pixels = static_cast<const DWORD*>(bitmap.dsBm.bmBits);
+            if(memcmp(pixels, expectedBitmap.dsBm.bmBits, size * size * sizeof(DWORD)) == 0 &&
+                std::any_of(pixels, pixels + size * size, [](DWORD pixel) { return (pixel >> 24) != 0; })) ++matched;
+        }
+        report.AppendFormat("menu_dpi=%u svg_matched=%u legacy_retained=%u\n", dpi, matched, legacy);
+        passed = matched == 25 && legacy == 10 && passed;
         std::set<std::vector<DWORD>> images;
         for(HMENU menu : {importMenu, exportMenu}) {
             const UINT batchCommand = menu == importMenu ? ID_FILE_BATCH_IMPORT : ID_FILE_BATCH_EXPORT;

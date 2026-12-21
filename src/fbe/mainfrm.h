@@ -97,6 +97,8 @@ class CMainCommandBar : public WTL::CCommandBarCtrlImpl<CMainCommandBar>
 
 public:
 	DECLARE_WND_SUPERCLASS(_T("FBE_MainCommandBar"), GetWndClassName())
+	void GetSystemSettings();
+	void ApplyUiFont();
 	BOOL DoTrackPopupMenu(HMENU menu, UINT flags, int x, int y, LPTPMPARAMS params = NULL);
 	void MeasureItem(LPMEASUREITEMSTRUCT item);
 	void DrawItem(LPDRAWITEMSTRUCT item);

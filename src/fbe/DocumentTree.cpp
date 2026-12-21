@@ -904,7 +904,7 @@ void CTreeWithToolBar::UpdateDpiMetrics(UINT dpi)
 				RECT toolbarRect = {}; m_toolbar.GetWindowRect(&toolbarRect);
 				REBARBANDINFO band = {}; band.cbSize = sizeof(band); band.fMask = RBBIM_CHILDSIZE;
 				band.cyMinChild = toolbarRect.bottom - toolbarRect.top;
-				band.cxMinChild = ToolbarFactory::CommandToolbarImageSize(iconDpi) + UiMetrics::ScaleForDpi(7, iconDpi);
+				band.cxMinChild = UiMetrics::ToolbarButtonSize(24, iconDpi);
 				m_rebar.SetBandInfo(0, &band);
 				m_rebar.SendMessage(WM_SIZE);
 			}
@@ -912,6 +912,7 @@ void CTreeWithToolBar::UpdateDpiMetrics(UINT dpi)
 	}
 	if(m_script_search.IsWindow())
 		::SendMessage(m_script_search, WM_SETFONT, reinterpret_cast<WPARAM>(UiMetrics::MenuFontForWindow(m_script_search)), TRUE);
+	if(m_view_bar.IsWindow()) ApplyViewBarMetrics();
 	m_tree.UpdateDpiMetrics(dpi);
 	SendMessage(WM_SIZE);
 }

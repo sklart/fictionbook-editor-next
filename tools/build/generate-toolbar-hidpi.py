@@ -9,6 +9,8 @@ import re
 import shutil
 import struct
 import subprocess
+from datetime import date
+from importlib.metadata import version
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -24,6 +26,31 @@ LIGHT = "#f0f0f0"
 DARK = "#292929"
 DARK_TEXT = "#e8e8e8"
 SVG = "{http://www.w3.org/2000/svg}"
+DC = "{http://purl.org/dc/elements/1.1/}"
+CC = "{http://creativecommons.org/ns#}"
+RDF = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
+
+
+def validate_attribution(icon, svg):
+    attribution = icon.get("attribution")
+    if not attribution:
+        raise ValueError(f"Missing confirmed attribution: {icon['master']}")
+    if (attribution.get("creator") != "sklart на основе иконок FBE Team"
+            or attribution.get("title") != icon["name"]):
+        raise ValueError(f"Invalid confirmed attribution: {icon['master']}")
+    date.fromisoformat(attribution["date"])
+    works = svg.findall(f"{SVG}metadata/{RDF}RDF/{CC}Work")
+    if len(works) != 1 or not attribution.get("provenance"):
+        raise ValueError(f"Missing SVG metadata or provenance: {icon['master']}")
+    work = works[0]
+    for field in ("creator", "title", "date"):
+        nodes = work.findall(DC + field)
+        if len(nodes) != 1 or not nodes[0].text or nodes[0].text != attribution[field]:
+            raise ValueError(f"Invalid dc:{field}: {icon['master']}")
+    licenses = work.findall(CC + "license")
+    if (len(licenses) != 1 or licenses[0].get(RDF + "resource") != attribution["license"]
+            or attribution["license"] != "https://creativecommons.org/licenses/by-sa/4.0/"):
+        raise ValueError(f"Invalid CC license: {icon['master']}")
 
 
 def load_reference(manifest):
@@ -93,6 +120,7 @@ def check_cell(image, size, restored=False, allow_full_coverage=False):
 def render_master(icon, size):
     master = ROOT / icon["master"]
     svg = ElementTree.parse(master).getroot()
+    validate_attribution(icon, svg)
     if svg.tag != SVG + "svg" or svg.get("viewBox") != "0 0 24 24":
         raise ValueError(f"Ожидался SVG с viewBox 0 0 24 24: {master}")
     for element in svg.iter():
@@ -233,6 +261,11 @@ def main():
     oxipng = shutil.which(args.oxipng)
     if oxipng is None:
         parser.error(f"Укажите путь к OxiPNG {versions['oxipng']} через --oxipng или добавьте его в PATH")
+    for package in ("pillow", "resvg-py"):
+        if version(package) != versions[package]:
+            parser.error(f"Expected {package} {versions[package]}")
+    if subprocess.check_output([oxipng, "--version"], text=True).strip() != f"oxipng {versions['oxipng']}":
+        parser.error(f"Expected OxiPNG {versions['oxipng']}")
     manifest = json.loads((NATIVE / "manifest.json").read_text(encoding="utf-8"))
     icons = manifest["icons"]
     validate_manifest(icons)

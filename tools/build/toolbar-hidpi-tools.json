@@ -1,5 +1,6 @@
 {
   "pillow": "13.0.0",
   "resvg-py": "0.5.0",
-  "oxipng": "10.2.1"
+  "oxipng": "10.2.1",
+  "oxipng_windows_x64_sha256": "7e940f83ee46874b73f53031f96a15834cb70b220af27391fb06fe7b4dd798e1"
 }
