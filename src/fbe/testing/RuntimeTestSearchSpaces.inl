@@ -79,6 +79,23 @@ if (IsFbeTestScenario(L"soft-hyphens-benchmark"))
 			}
 			record("edit_undo5", clock() - started);
 		}
+		// Validate the real painted marker count at the benchmark destinations
+		// against fresh native measurements, outside the timed samples.
+		const auto root = html->getElementById(L"fbw_body");
+		const long maxScroll = (std::max)(0L, viewport->scrollHeight - viewport->clientHeight);
+		for (int repeat = 0; repeat < 2; ++repeat) {
+			for (int step = 0; step < 10; ++step) {
+				viewport->scrollTop = static_cast<long>(static_cast<std::int64_t>(maxScroll) * step / 10);
+				view.QueueNbspMarkerRefresh();
+				pump();
+				SearchDocumentAdapter::SoftHyphenRectCache freshMeasurements;
+				const auto expected = _Settings.ShowSoftHyphens()
+					? FbeNbsp::MeasureViewport(document, root, viewport->clientWidth, viewport->clientHeight, L'\u00AD', &freshMeasurements).size() : 0U;
+				const auto actual = view.VisibleSoftHyphenMarkerCountForTest();
+				report.AppendFormat("marker-count=%d,%d,%Iu,%Iu\n", repeat, step, actual, expected);
+				if (actual != expected) CheckError(E_UNEXPECTED);
+			}
+		}
 		passed = true;
 	} catch (const _com_error& error) { report.AppendFormat("HRESULT=%08lX\n", static_cast<unsigned long>(error.Error())); }
 	report.Append(passed ? "result=PASS\n" : "result=FAIL\n");

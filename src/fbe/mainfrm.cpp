@@ -66,6 +66,7 @@ extern CSettings _Settings;
 #include "SearchReplace.h"
 #include "search/ui/RegexHelpLauncher.h"
 #include "search/SearchViewportPosition.h"
+#include "document/NbspDisplay.h"
 #include "document\\ArchiveRecentDocuments.h"
 #include "document\\recent\\RecentDocumentsStore.h"
 #include "document\\recent\\RecentDocumentsManager.h"

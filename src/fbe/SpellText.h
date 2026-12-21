@@ -27,7 +27,7 @@ inline CString FbeRemoveSoftHyphens(CString word)
 // Transformations shared by spell and suggestion requests before a word is
 // encoded for Hunspell.  Keep language-specific spell-only adjustments at the
 // call site.
-inline CString FbePrepareDictionaryWord(CString word)
+inline CString FbePrepareDictionaryWord(const CString& word)
 {
 	return FbeRemoveSoftHyphens(FbeNormalizeDictionaryApostrophes(word));
 }
