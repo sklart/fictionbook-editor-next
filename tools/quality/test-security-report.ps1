@@ -29,7 +29,23 @@ foreach ($identity in $identityCases) {
     if ($actual.revision -cne $identity.Revision) { throw "Verified vendor identity missing for $($identity.Path)." }
     if (Get-FbeVendoredGitIdentity -Root $root -Path $identity.Path -Version '0.0.0') { throw 'Unknown version must remain unrecognized.' }
 }
-if (Get-FbeVendoredGitIdentity -Root $root -Path 'third_party/scintilla' -Version '5.7.0') { throw 'Unknown identity must remain unrecognized.' }
+$sourceCases = @(
+    @{ Path='third_party/scintilla'; Version='5.7.0'; Kind='Mercurial'; Revision='d514f026a7346e51b8fcf94c75140b366be35a3d' }
+    @{ Path='third_party/wtl'; Version='10.0.1'; Kind='Git baseline with local changes'; Revision='52b76041c7016ac92ab6d7bb8657deb9326a522f' }
+    @{ Path='third_party/uac'; Version='0.2.4c (upstream baseline)'; Kind='FBE fork Git revision'; Revision='19a71f239ce4a654f1cd1869e93942278f57f8e8' }
+)
+foreach ($identity in $sourceCases) {
+    $source = Get-FbeVendoredSourceIdentity -Root $root -Path $identity.Path -Version $identity.Version
+    $revision = if ($source.sourceRevision) { $source.sourceRevision } else { $source.upstreamRevision }
+    if ($source.revisionKind -cne $identity.Kind -or $revision -cne $identity.Revision) { throw "Verified source provenance missing for $($identity.Path)." }
+    if (Get-FbeVendoredSourceIdentity -Root $root -Path $identity.Path -Version '0.0.0') { throw 'Unknown source version must remain unrecognized.' }
+    if (Get-FbeVendoredGitIdentity -Root $root -Path $identity.Path -Version $identity.Version) { throw 'Source provenance must not substitute for exact OSV identity.' }
+}
+$sourceMarker = Join-Path $root "third_party/wtl/fbe-provenance-untracked-$([guid]::NewGuid()).txt"
+try {
+    Set-Content -LiteralPath $sourceMarker -Value 'untracked regression fixture' -Encoding utf8
+    if (Get-FbeVendoredSourceIdentity -Root $root -Path 'third_party/wtl' -Version '10.0.1') { throw 'Changed vendor checkout must not retain reviewed provenance.' }
+} finally { Remove-Item -LiteralPath $sourceMarker -Force }
 $marker = Join-Path $root "tools/upx/fbe-identity-untracked-$([guid]::NewGuid()).txt"
 try {
     Set-Content -LiteralPath $marker -Value 'untracked regression fixture' -Encoding utf8
