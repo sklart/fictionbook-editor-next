@@ -32,8 +32,10 @@ public:
 
 private:
 	struct BackgroundSave;
-	bool FinishWrittenSnapshot(const DocumentLocation& location, const CString* preparedDigest = nullptr);
-	bool SaveSourceSnapshot(const CString& filename, const char* sourceText, size_t sourceTextLength) const;
+	bool CommitPreparedSnapshot(const CString& temporaryFile, const CString& destination,
+		const DocumentLocation& location, const CString* preparedDigest = nullptr);
+	bool FinishWrittenSnapshot();
+	bool SaveSourceSnapshot(const CString& filename, const char* sourceText, size_t sourceTextLength, const DocumentLocation& location);
 	RecoveryStore m_store;
 	bool m_written;
 	std::unique_ptr<BackgroundSave> m_background;
