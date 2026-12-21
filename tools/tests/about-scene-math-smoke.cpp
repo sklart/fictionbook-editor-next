@@ -59,6 +59,65 @@ int main()
 	for (const auto* variant : {&pattern, &other, &third})
 		for (const auto& stroke : variant->Strokes())
 			assert(stroke.Visibility(FrostStartSeconds) == 0 && stroke.Visibility(FrostFullSeconds) == 1);
+	// Each curved needle has a translucent chord followed by three connected
+	// ridge pieces that turn and freeze progressively from its base to its tip.
+	unsigned curvedNeedles = 0;
+	const auto& strokes = pattern.Strokes();
+	for (size_t i = 0; i+3 < strokes.size(); ++i)
+	{
+		const auto& base = strokes[i];
+		const auto& a = strokes[i+1];
+		const auto& b = strokes[i+2];
+		const auto& c = strokes[i+3];
+		if (base.detail || a.detail || b.detail || c.detail || base.width <= a.width ||
+			base.x0 != a.x0 || base.y0 != a.y0 || a.x1 != b.x0 || a.y1 != b.y0 ||
+			b.x1 != c.x0 || b.y1 != c.y0 || base.x1 != c.x1 || base.y1 != c.y1) continue;
+		const float turn = (a.x1-a.x0)*(c.y1-c.y0)-(a.y1-a.y0)*(c.x1-c.x0);
+		assert(std::abs(turn) > 0.00000001f && a.birth < b.birth && b.birth < c.birth);
+		++curvedNeedles;
+	}
+	assert(curvedNeedles > 4000);
+
+	// The feather colonies must cover the whole viewport, including the center,
+	// independently of its aspect ratio. Count the visible main geometry in cells.
+	for (const auto* variant : {&pattern, &other, &third})
+	{
+		for (float aspect : {1.0f, 1.4f, 110.0f/302.0f})
+		{
+			constexpr unsigned cells = 8;
+			unsigned coverage[cells][cells]{};
+			const float sx = (std::min)(1.0f, 1.0f/aspect);
+			const float sy = (std::min)(1.0f, aspect);
+			for (const auto& stroke : variant->Strokes())
+			{
+				if (stroke.detail || std::hypot(stroke.x1-stroke.x0, stroke.y1-stroke.y0) < 0.006f) continue;
+				const float x = stroke.anchorX+(stroke.x0+stroke.x1)*0.5f*sx;
+				const float y = stroke.anchorY+(stroke.y0+stroke.y1)*0.5f*sy;
+				if (x >= 0 && x < 1 && y >= 0 && y < 1)
+					++coverage[static_cast<unsigned>(y*cells)][static_cast<unsigned>(x*cells)];
+			}
+			for (const auto& row : coverage)
+				for (const auto cell : row) assert(cell >= 3);
+		}
+		// By the middle of thaw the last crystals in the corners are more visible
+		// than the colonies that originated in the center of the glass.
+		float innerVisibility = 0, outerVisibility = 0;
+		unsigned innerCount = 0, outerCount = 0;
+		for (const auto& stroke : variant->Strokes())
+		{
+			if (stroke.anchorX > 0.35f && stroke.anchorX < 0.65f && stroke.anchorY > 0.35f && stroke.anchorY < 0.65f)
+			{
+				innerVisibility += stroke.Visibility(8.5); ++innerCount;
+			}
+			else if (stroke.anchorX < 0.10f || stroke.anchorX > 0.90f || stroke.anchorY < 0.10f || stroke.anchorY > 0.90f)
+			{
+				outerVisibility += stroke.Visibility(8.5); ++outerCount;
+			}
+		}
+		assert(innerCount && outerCount);
+		assert(innerVisibility/innerCount < 0.2f && outerVisibility/outerCount > innerVisibility/innerCount);
+	}
+
 	for (size_t i = 0; i < pattern.Strokes().size(); ++i)
 	{
 		const auto& a = pattern.Strokes()[i];
