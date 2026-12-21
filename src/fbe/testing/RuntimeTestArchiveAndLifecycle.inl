@@ -2701,10 +2701,10 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 				::GetFileAttributesW(m_recovery.SnapshotPath()) == INVALID_FILE_ATTRIBUTES;
             // Advance both UI-only preparation stages before modelling a
             // newer edit while the immutable background worker is running.
-            const bool prepared = started && TryAutoRecovery() && TryAutoRecovery();
+            const bool backgroundPrepared = started && TryAutoRecovery() && TryAutoRecovery();
 			MarkRecoveryDirty();
 			const ULONGLONG finishBy = ::GetTickCount64() + 10000;
-			bool polling = prepared;
+			bool polling = backgroundPrepared;
 			while (polling && g_recoveryDiagnostics.written == writesBefore && ::GetTickCount64() < finishBy) {
 				MSG message = {};
 				::PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
