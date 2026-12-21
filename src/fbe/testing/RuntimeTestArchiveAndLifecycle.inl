@@ -1154,7 +1154,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			focused != NULL, edited != before, dirtyAfterEdit, !snapshotBefore.IsEmpty(), snapshotEdited != snapshotBefore, snapshotUndo == snapshotBefore, language && languageBefore != languageAfter, beforeLanguage != afterLanguage, (status.cmdf & OLECMDF_ENABLED) != 0, unitCount, afterUndo == before,
 			dirtyAfterUndo, (redo.cmdf & OLECMDF_ENABLED) != 0, afterRedo == edited, static_cast<unsigned long>(service), static_cast<unsigned long>(enumerated));
 		report.AppendFormat("clean-immediately=%d\nclean-before-description=%d\ninitially-clean=%d\ninitial-form-changed=%d\nsaved=%d\nsaved-clean=%d\nsaved-edit-changed=%d\nsaved-edit-dirty=%d\nsaved-undo-restored=%d\nsaved-undo-dirty=%d\n", cleanImmediately, cleanBeforeDescription, initiallyClean, formInitiallyChanged, saved, cleanAfterSave, editedAfterSave != afterRedo, dirtyAfterSavedEdit, afterSavedUndo == afterRedo, dirtyAfterSavedUndo);
-		report.AppendFormat("initial-saved-version=%ld\ninitial-current-version=%ld\ninitial-body-equal=%d\ninitial-body-snapshot=%d\n", initialSavepoint.savedVersion, initialVersion, initialSavepoint.hasSaved && initialBodyHtml == initialSavepoint.savedHtml, initialSavepoint.hasSaved);
+		report.AppendFormat("initial-saved-version=%ld\ninitial-current-version=%ld\ninitial-body-equal=%d\ninitial-body-snapshot=%d\n", initialSavepoint.savedVersion, initialVersion, initialSavepoint.hasSaved && initialBodyHtml == static_cast<LPCWSTR>(initialSavepoint.savedHtml), initialSavepoint.hasSaved);
 		report.AppendFormat("initial-content-preserved=%d\n", initialContentPreserved);
 		report.AppendFormat("mode-applied=%d\nlayout-applied=%d\nindependent-language-preserved=%d\n", modeApplied, layoutApplied, independentLanguagePreserved);
 		report.AppendFormat("independent-field-preserved=%d\nindependent-binary-preserved=%d\nindependent-body-preserved=%d\n", independentFieldPreserved, independentBinaryPreserved, independentBodyPreserved);
@@ -1675,21 +1675,21 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		const bool editedSourceCurrent = strstr(editedSource.data(), "BODY_SOURCE_EDITED") != NULL;
 		const auto sourceCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool sourceCheckpointCurrent = sourceCheckpoint.hasRecovery && sourceCheckpoint.recoveryClean &&
-			sourceCheckpoint.recoveryHtml.Find(L"BODY_SOURCE_EDITED") >= 0;
+			wcsstr(static_cast<LPCWSTR>(sourceCheckpoint.recoveryHtml), L"BODY_SOURCE_EDITED") != nullptr;
 		m_doc->MarkDocCPIfChanged();
 		const auto unchangedCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool checkpointReused = unchangedCheckpoint.hasRecovery && unchangedCheckpoint.recoveryClean &&
-			unchangedCheckpoint.recoveryHtml.GetString() == sourceCheckpoint.recoveryHtml.GetString();
+			static_cast<LPCWSTR>(unchangedCheckpoint.recoveryHtml) == static_cast<LPCWSTR>(sourceCheckpoint.recoveryHtml);
 		m_doc->MarkDocCPIfChanged(true);
 		const auto forcedCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool checkpointForced = forcedCheckpoint.hasRecovery && forcedCheckpoint.recoveryClean &&
 			forcedCheckpoint.recoveryHtml == unchangedCheckpoint.recoveryHtml &&
-			forcedCheckpoint.recoveryHtml.GetString() != unchangedCheckpoint.recoveryHtml.GetString();
+			static_cast<LPCWSTR>(forcedCheckpoint.recoveryHtml) != static_cast<LPCWSTR>(unchangedCheckpoint.recoveryHtml);
 		m_doc->MarkSavePoint();
 		const auto sharedCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool checkpointShared = sharedCheckpoint.hasSaved && sharedCheckpoint.hasRecovery &&
 			sharedCheckpoint.clean && sharedCheckpoint.recoveryClean &&
-			sharedCheckpoint.savedHtml.GetString() == sharedCheckpoint.recoveryHtml.GetString();
+			static_cast<LPCWSTR>(sharedCheckpoint.savedHtml) == static_cast<LPCWSTR>(sharedCheckpoint.recoveryHtml);
 		bool cycles = true;
 		for(int cycle = 0; cycle < 3; ++cycle) { ShowView(BODY); cycles = cycles && !IsSourceActive(); ShowView(SOURCE); cycles = cycles && IsSourceActive(); }
 		ShowView(BODY);
@@ -1702,7 +1702,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		ShowView(SOURCE);
 		const auto bodyCheckpoint = m_doc->CaptureUndoSavepoints();
 		const bool bodyCheckpointCurrent = bodyCheckpoint.hasRecovery && bodyCheckpoint.recoveryClean &&
-			bodyCheckpoint.recoveryHtml.Find(L"checkpoint body edit") >= 0 && bodyCheckpoint.recoveryHtml != unchangedCheckpoint.recoveryHtml;
+			wcsstr(static_cast<LPCWSTR>(bodyCheckpoint.recoveryHtml), L"checkpoint body edit") != nullptr && bodyCheckpoint.recoveryHtml != unchangedCheckpoint.recoveryHtml;
 		const sptr_t preservedSelectionStart = m_source.SendMessage(SCI_GETSELECTIONSTART);
 		const sptr_t preservedSelectionEnd = m_source.SendMessage(SCI_GETSELECTIONEND);
 		m_source.SendMessage(SCI_SELECTALL);
@@ -2183,6 +2183,25 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		::PostQuitMessage(preserved ? 0 : 1);
 		return 0;
 	}
+	if (IsFbeTestScenario(L"save-post-commit-checkpoint-runtime"))
+	{
+		wchar_t destination[MAX_PATH] = {};
+		const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SAVE_PATH", destination, _countof(destination));
+		::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", L"post-save-checkpoint-atl-oom");
+		const bool saved = length && length < _countof(destination) && m_doc->Save(CString(destination));
+		::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", nullptr);
+		const auto checkpoint = m_doc->CaptureUndoSavepoints();
+		const bool committed = saved && ::GetFileAttributesW(destination) != INVALID_FILE_ATTRIBUTES &&
+			m_doc->m_namevalid && m_doc->m_filename == destination;
+		const bool dirty = !checkpoint.clean && !checkpoint.hasSaved && m_doc->ConsumePostSaveChanges();
+		const bool idle = !m_doc->RecoverySnapshotInProgress();
+		const bool retried = committed && m_doc->Save() && !m_doc->DocChanged(false) && !m_doc->ConsumePostSaveChanges();
+		const bool passed = committed && dirty && idle && retried;
+		CStringA report; report.Format("committed=%d\ndirty=%d\nidle=%d\nretried=%d\n", committed, dirty, idle, retried);
+		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"save-as-failure-runtime"))
 	{
 		wchar_t destination[MAX_PATH] = {};
@@ -2317,7 +2336,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		const auto saved = m_doc->CaptureUndoSavepoints();
 		MSHTML::IHTMLDocument3Ptr document(m_doc->m_editor.Document());
 		MSHTML::IHTMLElementPtr body = document ? document->getElementById(L"fbw_body") : NULL;
-		const bool bodyMatches = body && saved.hasSaved && CString(static_cast<LPCWSTR>(body->innerHTML)) == saved.savedHtml;
+		const bool bodyMatches = body && saved.hasSaved && _bstr_t(body->innerHTML) == saved.savedHtml;
 		ShowView(SOURCE);
 		m_source.SendMessage(SCI_GOTOPOS, 0);
 		m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(" "));
