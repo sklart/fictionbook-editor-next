@@ -15,23 +15,57 @@ using FBEBodySourceTransfer::XmlSelectionPosition;
 using HtmlNode = MSHTML::IHTMLDOMNodePtr;
 using XmlNode = MSXML2::IXMLDOMNodePtr;
 
-std::vector<HtmlNode> HtmlChildren(HtmlNode parent)
+template<class Visitor> bool VisitHtmlChildren(const HtmlNode& parent, const Visitor& visit)
 {
- std::vector<HtmlNode> result;
  for (HtmlNode child = parent ? parent->firstChild : HtmlNode(); child; child = child->nextSibling) {
   if (child->nodeType != 1) continue;
   if (_wcsicmp(child->nodeName, L"TBODY") == 0) {
-   const auto rows = HtmlChildren(child); result.insert(result.end(), rows.begin(), rows.end());
-  } else result.push_back(child);
+   if (!VisitHtmlChildren(child, visit)) return false;
+  } else if (!visit(child)) return false;
  }
- return result;
+ return true;
 }
-std::vector<XmlNode> XmlChildren(XmlNode parent)
+template<class Visitor> bool VisitXmlChildren(const XmlNode& parent, const Visitor& visit)
 {
- std::vector<XmlNode> result;
  for (XmlNode child = parent ? parent->firstChild : XmlNode(); child; child = child->nextSibling)
-  if (child->nodeType == MSXML2::NODE_ELEMENT) result.push_back(child);
- return result;
+  if (child->nodeType == MSXML2::NODE_ELEMENT && !visit(child)) return false;
+ return true;
+}
+int HtmlOrdinal(const HtmlNode& parent, const HtmlNode& target)
+{
+ int ordinal = 0;
+ const bool finished = VisitHtmlChildren(parent, [&](const HtmlNode& child) {
+  if (child == target) return false;
+  ++ordinal; return true;
+ });
+ return finished ? -1 : ordinal;
+}
+int XmlOrdinal(const XmlNode& parent, const XmlNode& target)
+{
+ int ordinal = 0;
+ const bool finished = VisitXmlChildren(parent, [&](const XmlNode& child) {
+  if (child == target) return false;
+  ++ordinal; return true;
+ });
+ return finished ? -1 : ordinal;
+}
+HtmlNode HtmlChild(const HtmlNode& parent, int ordinal)
+{
+ HtmlNode found;
+ VisitHtmlChildren(parent, [&](const HtmlNode& child) {
+  if (ordinal-- != 0) return true;
+  found = child; return false;
+ });
+ return found;
+}
+XmlNode XmlChild(const XmlNode& parent, int ordinal)
+{
+ XmlNode found;
+ VisitXmlChildren(parent, [&](const XmlNode& child) {
+  if (ordinal-- != 0) return true;
+  found = child; return false;
+ });
+ return found;
 }
 CString Name(XmlNode node) { return node ? CString(static_cast<LPCWSTR>(node->baseName)) : CString(); }
 HtmlNode HtmlRoot(FB::Doc& document) {
@@ -44,12 +78,17 @@ XmlNode ScopeXml(XmlNode root, HtmlNode htmlScope, FB::Doc& document)
  if (kind == L"history") return root->selectSingleNode(L"*[local-name()='description']/*[local-name()='document-info']/*[local-name()='history']");
  if (kind != L"body") return XmlNode();
  int ordinal = 0;
- for (const auto& child : HtmlChildren(HtmlRoot(document))) {
-  if (child == htmlScope) break;
+ VisitHtmlChildren(HtmlRoot(document), [&](const HtmlNode& child) {
+  if (child == htmlScope) return false;
   if (CString(static_cast<LPCWSTR>(MSHTML::IHTMLElementPtr(child)->className)) == L"body") ++ordinal;
- }
- for (const auto& child : XmlChildren(root)) if (Name(child) == L"body" && ordinal-- == 0) return child;
- return XmlNode();
+  return true;
+ });
+ XmlNode result;
+ VisitXmlChildren(root, [&](const XmlNode& child) {
+  if (Name(child) != L"body" || ordinal-- != 0) return true;
+  result = child; return false;
+ });
+ return result;
 }
 bool Equivalent(HtmlNode html, XmlNode xml)
 {
@@ -74,18 +113,13 @@ XmlNode XmlForHtml(FB::Doc& document, XmlNode root, HtmlNode html)
  while (current && current->parentNode != body) {
   HtmlNode parent = current->parentNode;
   if (parent && _wcsicmp(parent->nodeName, L"TBODY") == 0) parent = parent->parentNode;
-  const auto siblings = HtmlChildren(parent);
-  const auto found = std::find(siblings.begin(), siblings.end(), current);
-  if (found == siblings.end()) return XmlNode();
-  path.push_back(static_cast<int>(found - siblings.begin())); current = parent;
+  const int ordinal = HtmlOrdinal(parent, current);
+  if (ordinal < 0) return XmlNode();
+  path.push_back(ordinal); current = parent;
  }
  if (!current) return XmlNode();
  XmlNode xml = ScopeXml(root, current, document);
- for (auto at = path.rbegin(); xml && at != path.rend(); ++at) {
-  const auto children = XmlChildren(xml);
-  if (*at >= static_cast<int>(children.size())) return XmlNode();
-  xml = children[static_cast<size_t>(*at)];
- }
+ for (auto at = path.rbegin(); xml && at != path.rend(); ++at) xml = XmlChild(xml, *at);
  return Equivalent(html, xml) ? xml : XmlNode();
 }
 std::vector<int> XmlPath(XmlNode root, XmlNode node)
@@ -93,10 +127,9 @@ std::vector<int> XmlPath(XmlNode root, XmlNode node)
  std::vector<int> path;
  while (node && node != root) {
   const XmlNode parent = node->parentNode;
-  const auto siblings = XmlChildren(parent);
-  const auto found = std::find(siblings.begin(), siblings.end(), node);
-  if (found == siblings.end()) return {};
-  path.push_back(static_cast<int>(found - siblings.begin())); node = parent;
+  const int ordinal = XmlOrdinal(parent, node);
+  if (ordinal < 0) return {};
+  path.push_back(ordinal); node = parent;
  }
  std::reverse(path.begin(), path.end()); return path;
 }
@@ -110,17 +143,19 @@ HtmlNode HtmlForXml(FB::Doc& document, XmlNode root, XmlNode node)
  }
  if (!scope) return HtmlNode();
  HtmlNode html;
- for (const auto& candidate : HtmlChildren(HtmlRoot(document))) if (ScopeXml(root, candidate, document) == scope) { html = candidate; break; }
+ VisitHtmlChildren(HtmlRoot(document), [&](const HtmlNode& candidate) {
+  if (ScopeXml(root, candidate, document) != scope) return true;
+  html = candidate; return false;
+ });
  const auto path = XmlPath(scope, node);
  for (int child : path) {
-  const auto children = HtmlChildren(html);
-  if (child >= static_cast<int>(children.size())) return HtmlNode();
-  html = children[static_cast<size_t>(child)];
+  html = HtmlChild(html, child);
+  if (!html) return HtmlNode();
  }
  return Equivalent(html, node) ? html : HtmlNode();
 }
 XmlNode ByPath(XmlNode node, const std::vector<int>& path) {
- for (int child : path) { const auto children = XmlChildren(node); if (child < 0 || child >= static_cast<int>(children.size())) return XmlNode(); node = children[static_cast<size_t>(child)]; }
+ for (int child : path) { if (child < 0) return XmlNode(); node = XmlChild(node, child); if (!node) return XmlNode(); }
  return node;
 }
 void Unavailable(LPCWSTR code) { StartupTrace::Warning(L"selection", code, L"result=0"); }
@@ -139,13 +174,16 @@ HtmlNode FirstParagraph(HtmlNode node, HtmlNode boundary)
  }
  return HtmlNode();
 }
-MSHTML::IHTMLElementPtr EndpointElement(FB::Doc& document, XmlNode xmlRoot, MSHTML::IHTMLTxtRangePtr endpoint, bool caret)
+MSHTML::IHTMLElementPtr EndpointElement(FB::Doc& document, XmlNode xmlRoot, MSHTML::IHTMLTxtRangePtr endpoint, bool caret, XmlNode& mapped)
 {
  MSHTML::IHTMLElementPtr element(endpoint->parentElement());
  const HtmlNode root=HtmlRoot(document);
  // The owner of a real collapsed caret preserves end/start affinity. Only an
  // unmapped synthetic placeholder needs an equivalent XML-backed boundary.
- if(caret && XmlForHtml(document,xmlRoot,HtmlNode(element))) return element;
+ if(caret) {
+  mapped=XmlForHtml(document,xmlRoot,HtmlNode(element));
+  if(mapped) return element;
+ }
  // At the beginning of a paragraph MSHTML may report the preceding paragraph
  // as parentElement(). Resolve the actual boundary by comparing native ranges,
  // without searching book text or scanning all preceding paragraphs.
@@ -157,10 +195,15 @@ MSHTML::IHTMLElementPtr EndpointElement(FB::Doc& document, XmlNode xmlRoot, MSHT
  };
  if(element && _wcsicmp(element->tagName,L"P")!=0) {
   const HtmlNode first=FirstParagraph(HtmlNode(element)->firstChild,HtmlNode(element));
-  if(startsHere(first) && XmlForHtml(document,xmlRoot,first)) return MSHTML::IHTMLElementPtr(first);
+  if(startsHere(first)) {
+   mapped=XmlForHtml(document,xmlRoot,first);
+   if(mapped) return MSHTML::IHTMLElementPtr(first);
+  }
  }
- for(HtmlNode next=FirstParagraph(AfterSubtree(HtmlNode(element),root),root); next && startsHere(next); next=FirstParagraph(AfterSubtree(next,root),root))
-  if(XmlForHtml(document,xmlRoot,next)) return MSHTML::IHTMLElementPtr(next);
+ for(HtmlNode next=FirstParagraph(AfterSubtree(HtmlNode(element),root),root); next && startsHere(next); next=FirstParagraph(AfterSubtree(next,root),root)) {
+  mapped=XmlForHtml(document,xmlRoot,next);
+  if(mapped) return MSHTML::IHTMLElementPtr(next);
+ }
  return element;
 }
 bool BodyEndpoint(FB::Doc& document, XmlNode root, const XmlSelectionPosition& positions,
@@ -171,8 +214,10 @@ bool BodyEndpoint(FB::Doc& document, XmlNode root, const XmlSelectionPosition& p
  // An existing caret already supplies both endpoints; preserve its affinity.
  const bool caret=range->compareEndPoints(L"StartToEnd",range)==0;
  if(!caret) endpoint->collapse(start ? VARIANT_TRUE : VARIANT_FALSE);
- MSHTML::IHTMLElementPtr element(EndpointElement(document,root,endpoint,caret));
- const XmlNode xml = XmlForHtml(document, root, HtmlNode(element)); if (!xml) return false;
+ XmlNode xml;
+ MSHTML::IHTMLElementPtr element(EndpointElement(document,root,endpoint,caret,xml));
+ if (!xml) xml = XmlForHtml(document, root, HtmlNode(element));
+ if (!xml) return false;
  MSHTML::IHTMLTxtRangePtr prefix(range->duplicate()); prefix->moveToElementText(element);
  CString text;
  if(prefix->compareEndPoints(L"StartToStart",endpoint)<=0) {
@@ -188,15 +233,9 @@ bool PrepareSourceEndpoint(const XmlSelectionPosition& positions, int position,
  bool approximate = false;
  for (;;) {
   const auto& element=positions.At(index);
-  const std::wstring container=L"|"+std::wstring(element.name)+L"|";
-  if (std::wstring(L"|body|section|annotation|history|title|poem|stanza|epigraph|cite|table|tr|").find(container)==std::wstring::npos || element.children.empty()) break;
-  int nearest=-1, distance=INT_MAX;
-  for(int child:element.children) {
-   const auto& candidate=positions.At(child);
-   const int candidateDistance=position<candidate.start ? candidate.start-position : (position>candidate.end ? position-candidate.end : 0);
-   if(candidateDistance<distance) {distance=candidateDistance;nearest=child;}
-  }
-  index=nearest;approximate=true;
+  const std::wstring_view containers[] = {L"body",L"section",L"annotation",L"history",L"title",L"poem",L"stanza",L"epigraph",L"cite",L"table",L"tr"};
+  if (std::find(std::begin(containers), std::end(containers), element.name) == std::end(containers) || element.childCount == 0) break;
+  index=positions.NearestChild(index, position);approximate=true;
  }
  endpoint.path = positions.Path(index);
  if (!positions.TextOffset(index, position, endpoint.offset, endpoint.exact)) return false;
@@ -225,9 +264,11 @@ SourceBodySelection BodySourceSelectionCoordinator::PrepareSourceSelection(const
  const XmlSelectionPosition positions(source.TextView());
  SourceBodySelection prepared;
  prepared.caret = source.caret;
- prepared.valid = positions.Valid() &&
-  PrepareSourceEndpoint(positions, source.selectionStart, prepared.begin) &&
-  PrepareSourceEndpoint(positions, source.selectionEnd, prepared.end);
+ prepared.valid = positions.Valid() && PrepareSourceEndpoint(positions, source.selectionStart, prepared.begin);
+ if (prepared.valid) {
+  if (source.caret) prepared.end = prepared.begin;
+  else prepared.valid = PrepareSourceEndpoint(positions, source.selectionEnd, prepared.end);
+ }
  return prepared;
 }
 
@@ -245,7 +286,7 @@ void BodySourceSelectionCoordinator::MapSourceSelectionToBody(FB::Doc& document,
  MSHTML::IHTMLTxtRangePtr begin, end;
  const XmlNode root = xml ? XmlNode(xml->documentElement) : XmlNode();
  if (!source.valid || !root || !SourceEndpoint(document, root, source.begin, begin) ||
-  !SourceEndpoint(document, root, source.end, end)) { selection.BodyRange() = MSHTML::IHTMLTxtRangePtr(document.m_body.Document()->selection->createRange()); Unavailable(L"BS202"); return; }
+  (!source.caret && !SourceEndpoint(document, root, source.end, end))) { selection.BodyRange() = MSHTML::IHTMLTxtRangePtr(document.m_body.Document()->selection->createRange()); Unavailable(L"BS202"); return; }
  if(!source.caret) begin->setEndPoint(L"EndToStart", end);
  selection.BodyRange() = begin;
  selection.BodySource().sourceToBodyTransferred = true;
@@ -260,11 +301,14 @@ void BodySourceSelectionCoordinator::MapBodySelectionToSource(FB::Doc& document,
  selection.BodySource().bodyToSourceTransferred = false;
  const XmlSelectionPosition positions(std::wstring_view(serializedSource, serializedSource.GetLength()));
  int beginPosition = -1, endPosition = -1;
+ const auto& range = selection.BodyRange();
+ const bool caret = range && range->compareEndPoints(L"StartToEnd", range) == 0;
  if (!xml || !positions.Valid() || !BodyEndpoint(document, xml->documentElement, positions, selection.BodyRange(), true, beginPosition) ||
-  !BodyEndpoint(document, xml->documentElement, positions, selection.BodyRange(), false, endPosition) || endPosition < beginPosition) { Unavailable(L"BS201"); return; }
+  (!caret && (!BodyEndpoint(document, xml->documentElement, positions, selection.BodyRange(), false, endPosition) || endPosition < beginPosition))) { Unavailable(L"BS201"); return; }
+ if (caret) endPosition = beginPosition;
  if (profiler) profiler->Mark("structural selection mapping");
  const int beginByte = ::WideCharToMultiByte(CP_UTF8, 0, serializedSource, beginPosition, NULL, 0, NULL, NULL);
- const int endByte = ::WideCharToMultiByte(CP_UTF8, 0, serializedSource, endPosition, NULL, 0, NULL, NULL);
+ const int endByte = endPosition == beginPosition ? beginByte : beginByte + ::WideCharToMultiByte(CP_UTF8, 0, static_cast<LPCWSTR>(serializedSource) + beginPosition, endPosition - beginPosition, NULL, 0, NULL, NULL);
  selection.BodySource().bodyToSourceTransferred = true;
  selection.BodySource().sourceStart = beginByte; selection.BodySource().sourceEnd = endByte;
  source.SendMessage(SCI_SETSELECTIONSTART, beginByte); source.SendMessage(SCI_SETSELECTIONEND, endByte);

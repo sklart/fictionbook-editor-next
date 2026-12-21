@@ -13,39 +13,55 @@ public:
   int parent = -1;
   int start = 0, content = 0, close = 0, end = 0;
   std::wstring_view name;
-  std::vector<int> children;
+  int childStart = 0, childCount = 0, ordinal = 0;
  };
  explicit XmlSelectionPosition(std::wstring_view text) : m_text(text) { Parse(); }
  bool Valid() const { return m_valid; }
  const Element& At(int index) const { return m_elements.at(static_cast<size_t>(index)); }
  int Root() const { return m_elements.empty() ? -1 : 0; }
+ int Child(int parent, int ordinal) const {
+  if (parent < 0 || ordinal < 0 || ordinal >= At(parent).childCount) return -1;
+  return m_children[static_cast<size_t>(At(parent).childStart + ordinal)];
+ }
+ int NearestChild(int parent, int position) const {
+  const auto& element = At(parent);
+  if (!element.childCount) return -1;
+  const auto first = m_children.begin() + element.childStart;
+  const auto last = first + element.childCount;
+  const auto after = std::lower_bound(first, last, position,
+   [&](int child, int value) { return At(child).start < value; });
+  if (after == first) return *first;
+  const int previous = *(after - 1);
+  if (after == last || position <= At(previous).end) return previous;
+  return position - At(previous).end <= At(*after).start - position ? previous : *after;
+ }
  int ByPath(const std::vector<int>& path) const {
   int node = Root();
   for (int child : path) {
-   if (node < 0 || child < 0 || child >= static_cast<int>(At(node).children.size())) return -1;
-   node = At(node).children[static_cast<size_t>(child)];
+   node = Child(node, child);
+   if (node < 0) return -1;
   }
   return node;
  }
  std::vector<int> Path(int node) const {
   std::vector<int> path;
   while (node >= 0 && At(node).parent >= 0) {
-   const int parent = At(node).parent;
-   const auto& siblings = At(parent).children;
-   path.push_back(static_cast<int>(std::find(siblings.begin(), siblings.end(), node) - siblings.begin()));
-   node = parent;
+   path.push_back(At(node).ordinal);
+   node = At(node).parent;
   }
   std::reverse(path.begin(), path.end()); return path;
  }
  int AtPosition(int position) const {
   if (!m_valid || position < 0 || position > static_cast<int>(m_text.size())) return -1;
-  int found = -1;
-  for (int index = 0; index < static_cast<int>(m_elements.size()); ++index) {
-   const auto& node = At(index);
-   if (node.start <= position && position <= node.end) found = index;
-   if (node.start > position) break;
-  }
-  return found;
+  // Elements are in opening-tag order. Only the last preceding element
+  // and its ancestors can contain this position. At adjacent boundaries
+  // retain the old rule of choosing the later element.
+  const auto after = std::upper_bound(m_elements.begin(), m_elements.end(), position,
+   [](int value, const Element& element) { return value < element.start; });
+  if (after == m_elements.begin()) return -1;
+  int index = static_cast<int>(after - m_elements.begin()) - 1;
+  while (index >= 0 && At(index).end < position) index = At(index).parent;
+  return index;
  }
  // UTF-16 offsets include descendant inline text. Boundary points stay outside
  // entities; an offset inside a surrogate entity is deliberately unavailable.
@@ -82,6 +98,7 @@ public:
 private:
  std::wstring_view m_text;
  std::vector<Element> m_elements;
+ std::vector<int> m_children;
  bool m_valid = false;
  int TagEnd(int start) const {
   wchar_t quote = 0;
@@ -119,7 +136,7 @@ private:
     Element element; element.parent = stack.empty() ? -1 : stack.back();
     element.start = start; element.content = end; element.close = element.end = end; element.name = name;
     const int index = static_cast<int>(m_elements.size());
-    if (element.parent >= 0) m_elements[static_cast<size_t>(element.parent)].children.push_back(index);
+    if (element.parent >= 0) element.ordinal = m_elements[static_cast<size_t>(element.parent)].childCount++;
     else if (!m_elements.empty()) return;
     m_elements.push_back(element);
     if (m_text[static_cast<size_t>(end - 2)] != L'/') stack.push_back(index);
@@ -127,6 +144,20 @@ private:
    at = static_cast<size_t>(end);
   }
   m_valid = !m_elements.empty() && stack.empty();
+  if (!m_valid) return;
+  // One flat child array replaces the separate allocation of each parent.
+  // Preserve constant-time child-by-ordinal access and store each ordinal
+  // during parsing, avoiding sibling searches when constructing a path.
+  int next = 0;
+  for (auto& element : m_elements) {
+   element.childStart = next;
+   next += element.childCount;
+  }
+  m_children.resize(static_cast<size_t>(next));
+  for (int index = 1; index < static_cast<int>(m_elements.size()); ++index) {
+   const auto& element = At(index);
+   m_children[static_cast<size_t>(At(element.parent).childStart + element.ordinal)] = index;
+  }
  }
  template<class Visitor> bool WalkText(int node, Visitor visitor) const {
   const auto& element = At(node);
