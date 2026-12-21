@@ -4399,7 +4399,13 @@ bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
     VARIANT vt{};
     V_VT(&vt)=VT_BSTR;
     V_BSTR(&vt)=text;
-    const HRESULT hr=rdr->raw_parse(vt);
+    StartupTrace::Event(L"xml", L"SX100", L"operation=source SAX validation");
+    HRESULT hr;
+    {
+        FBE_TRACE_ZONE("XML.SourceSaxValidation");
+        hr = rdr->raw_parse(vt);
+    }
+    StartupTrace::Event(L"xml", L"SX101", L"operation=source SAX validation complete");
 
 	bstr_t msg(static_cast<LPCWSTR>(eh->m_msg));
     if (FAILED(hr))
@@ -4417,7 +4423,12 @@ bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
       return false;
     }
 
-	*xml = ParseEditorSource(text);
+	StartupTrace::Event(L"xml", L"SX110", L"operation=source DOM parse");
+	{
+		FBE_TRACE_ZONE("XML.SourceDomParse");
+		*xml = ParseEditorSource(text);
+	}
+	StartupTrace::Event(L"xml", L"SX111", L"operation=source DOM parse complete");
 	const MSXML2::IXMLDOMParseErrorPtr error = (*xml)->parseError;
 	if (error->errorCode != 0)
 	{

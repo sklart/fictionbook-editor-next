@@ -31,6 +31,39 @@ if($source -match 'setTimeout\s*\(\s*[\x27\x22]') { throw 'Image preview must no
 if($source -match 'for\(var i=0; i < divs\.length; i\+\+\)') { throw 'apiCleanUp must iterate a live collection backwards.' }
 if($source -match 'imgs\[i\]\.src=""; imgs\[i\]\.src=pic_id; break') { throw 'Removing a binary must refresh every matching image.' }
 
+# Compare the actual production query with the original ancestor-based guard
+# on MSXML 6. The predicates intentionally include all namespaces.
+$match = [regex]::Match($source, 'var unsafeNodes = dom\.selectSingleNode\("([^"]+)"\);')
+if (!$match.Success) { throw 'Could not extract the production unsafe structure query.' }
+$referenceQuery = "//*[local-name()='p' and ancestor::*[local-name()='p' or local-name()='subtitle' or local-name()='strong' or local-name()='emphasis' or local-name()='sub' or local-name()='sup' or local-name()='a' or local-name()='style' or local-name()='strikethrough' or local-name()='code']] | //@*[local-name()='href' and namespace-uri()!='http://www.w3.org/1999/xlink']"
+$xml = New-Object -ComObject 'Msxml2.DOMDocument.6.0'
+$xml.async = $false
+$xml.preserveWhiteSpace = $true
+$xml.setProperty('SelectionLanguage', 'XPath')
+$fixtures = @(
+    @{ Content = '<section><p>A<strong>B</strong>C</p><p>D</p><a xlink:href="#id"/></section>'; Unsafe = $false },
+    @{ Content = '<p>text<!-- <p> --> <![CDATA[<p>]]></p>'; Unsafe = $false },
+    @{ Content = '<section><a href="#id"/></section>'; Unsafe = $true },
+    @{ Content = '<section><a q:href="#id"/></section>'; Unsafe = $true },
+    @{ Content = '<q:p><section><q:p/></section></q:p>'; Unsafe = $true },
+    @{ Content = '<section><q:p><emphasis>text</emphasis></q:p></section>'; Unsafe = $false }
+)
+foreach ($container in @('p','subtitle','strong','emphasis','sub','sup','a','style','strikethrough','code')) {
+    $fixtures += @{ Content = "<$container><section><p>nested</p></section></$container>"; Unsafe = $true }
+    $fixtures += @{ Content = "<$container><span>no paragraph</span></$container>"; Unsafe = $false }
+}
+foreach ($fixture in $fixtures) {
+    if (!$xml.loadXML('<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:q="urn:test" xmlns:xlink="http://www.w3.org/1999/xlink">' + $fixture.Content + '</FictionBook>')) {
+        throw 'Invalid unsafe structure test fixture.'
+    }
+    $reference = $null -ne $xml.selectSingleNode($referenceQuery)
+    $candidate = $null -ne $xml.selectSingleNode($match.Groups[1].Value)
+    if ($reference -ne $fixture.Unsafe -or $candidate -ne $reference) {
+        throw "Unsafe structure XPath result changed: $($fixture.Content)"
+    }
+}
+[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($xml)
+
 if(-not (Get-Command cscript.exe -ErrorAction SilentlyContinue)) { throw 'Windows Script Host cscript.exe is required for the main.js behavioral test.' }
 $runner = Join-Path $env:TEMP ('fbe-main-js-reliability-{0}.js' -f [guid]::NewGuid().ToString('N'))
 try {

@@ -1817,6 +1817,7 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 	proc.transform();
 	TraceScript("J582", "operation=body output");
 	var html = String(proc.output);
+	TraceScript("J583", "operation=body HTML acquired");
 	// The candidate XML is still needed for Source selection mapping. The
 	// processor's complete HTML output is disposable once copied into JScript.
 	var largeHtml = html.length >= 16 * 1024 * 1024;
@@ -1831,6 +1832,7 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 	// Process HTML text, never tag names or attributes. Quoted '>' and comments
 	// are handled explicitly; whitespace between structural blocks remains as
 	// before, while whitespace inside text containers survives HTML parsing.
+	TraceScript("J584", "operation=protect HTML spaces");
 	var parts = [], pos = 0, textDepth = 0;
 	var leadingComments = [], atDivStart = false;
 	var spaces = / |&#(?:32|x20);/gi;
@@ -2224,7 +2226,11 @@ function LoadFromDOM(dom, lang, ownsInput, sourceTransition, stages)
 	// FB2 inline elements and subtitle cannot contain a paragraph. Also
 	// reject unknown href namespaces: the visual transform cannot retain them.
 	fbeUnsafeSourceStructure = true;
-	var unsafeNodes = dom.selectSingleNode("//*[local-name()='p' and ancestor::*[local-name()='p' or local-name()='subtitle' or local-name()='strong' or local-name()='emphasis' or local-name()='sub' or local-name()='sup' or local-name()='a' or local-name()='style' or local-name()='strikethrough' or local-name()='code']] | //@*[local-name()='href' and namespace-uri()!='http://www.w3.org/1999/xlink']");
+	// Start from the forbidden containers instead of walking the ancestors
+	// of every paragraph. Both XPath forms select exactly the same descendants.
+	TraceScript("J312", "operation=unsafe structure scan");
+	var unsafeNodes = dom.selectSingleNode("//*[local-name()='p' or local-name()='subtitle' or local-name()='strong' or local-name()='emphasis' or local-name()='sub' or local-name()='sup' or local-name()='a' or local-name()='style' or local-name()='strikethrough' or local-name()='code']//*[local-name()='p'] | //@*[local-name()='href' and namespace-uri()!='http://www.w3.org/1999/xlink']");
+	TraceScript("J313", "operation=unsafe structure scan complete");
 	fbeUnsafeSourceStructure = !!unsafeNodes;
 	unsafeNodes = null;
 	TraceScript("J320", "operation=GetStylePath");
