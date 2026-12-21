@@ -544,6 +544,7 @@ void Doc::ReconcileUnchangedStartupTemplate() {
 }
 
 void Doc::MarkDocCP() {
+	++m_recoveryCheckpointGeneration;
 	m_body_cp = m_editor.GetVersionNumber();
 	m_hasRecoveryBodyHtml = CaptureBodyCheckpoint(m_recoveryBodyHtml, m_hasSavedBodyHtml ? &m_savedBodyHtml : nullptr);
 	m_editor.ResetFormCP();
@@ -553,6 +554,67 @@ void Doc::MarkDocCPIfChanged(bool force) {
 	// An unchanged version already has the recovery HTML snapshot. A replaced
 	// Source document must refresh it even if MSHTML reused a version number.
 	if (force || !m_hasRecoveryBodyHtml || DocRelChanged()) MarkDocCP();
+}
+
+void Doc::RecordSourceProjectionCheckpoint()
+{
+	m_sourceProjectionVersion = -1;
+	m_sourceProjectionDescription.Empty();
+	try {
+		const long version = m_editor.GetVersionNumber();
+		const auto generation = m_recoveryCheckpointGeneration;
+		const auto revision = m_binaryStore.payloads.Revision();
+		const auto legacyEpoch = m_binaryLegacyEpoch;
+		CString description;
+		if (version < 0 || !m_hasRecoveryBodyHtml || m_body_cp != version || m_editor.IsFormCP() ||
+			!CaptureDescriptionState(description) || m_editor.GetVersionNumber() != version ||
+			m_body_cp != version || m_editor.IsFormCP() || m_binaryStore.Dirty() || m_binaryLegacyDepth ||
+			m_recoveryCheckpointGeneration != generation ||
+			m_binaryStore.payloads.Revision() != revision || m_binaryLegacyEpoch != legacyEpoch)
+			return;
+		m_sourceProjectionDescription = description;
+		m_sourceProjectionVersion = version;
+		m_sourceProjectionGeneration = generation;
+		m_sourceProjectionBinaryRevision = revision;
+		m_sourceProjectionLegacyEpoch = legacyEpoch;
+	} catch (const _com_error&) {}
+	catch (const CAtlException&) {}
+	catch (const std::bad_alloc&) {}
+}
+
+bool Doc::SourceProjectionCheckpointDisplaced() const
+{
+	return m_sourceProjectionVersion >= 0 && (m_sourceProjectionGeneration != m_recoveryCheckpointGeneration ||
+		m_binaryStore.Dirty() || m_binaryLegacyDepth || m_binaryStore.payloads.Revision() != m_sourceProjectionBinaryRevision ||
+		m_binaryLegacyEpoch != m_sourceProjectionLegacyEpoch);
+}
+
+bool Doc::ReconcileSourceProjectionCheckpoint()
+{
+	try {
+		const auto unchangedMetadata = [&] {
+			return !m_editor.IsFormCP() && !m_binaryStore.Dirty() && !m_binaryLegacyDepth &&
+				m_binaryStore.payloads.Revision() == m_sourceProjectionBinaryRevision &&
+				m_binaryLegacyEpoch == m_sourceProjectionLegacyEpoch;
+		};
+		if (m_sourceProjectionVersion < 0 || SourceProjectionCheckpointDisplaced() || m_body_cp != m_sourceProjectionVersion ||
+			!m_hasRecoveryBodyHtml || !unchangedMetadata()) return false;
+		const long version = m_editor.GetVersionNumber();
+		if (version < 0) return false;
+		_bstr_t body;
+		CString description;
+		if (!CaptureBodyHtml(body) || !SameCapturedBodyHtml(body, m_recoveryBodyHtml) ||
+			!CaptureDescriptionState(description) || description != m_sourceProjectionDescription ||
+			m_editor.GetVersionNumber() != version || m_body_cp != m_sourceProjectionVersion || SourceProjectionCheckpointDisplaced() ||
+			!unchangedMetadata()) return false;
+		// The HTML, description and binary generation still describe the cached
+		// source. Adopt the new presentation version without another HTML copy.
+		m_body_cp = version;
+		m_sourceProjectionVersion = version;
+		return true;
+	} catch (const _com_error&) { return false; }
+	catch (const CAtlException&) { return false; }
+	catch (const std::bad_alloc&) { return false; }
 }
 
 void Doc::RestoreCleanIfBodyMatches() {

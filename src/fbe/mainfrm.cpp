@@ -2061,6 +2061,9 @@ void CMainFrame::RebuildDocumentTree()
 	const auto started = trace ? ::GetTickCount64() : 0;
 	const long markupVersion = m_doc->m_body.GetVersionNumber();
 	m_document_tree_markup_version = -1;
+	// This full rebuild consumes an earlier dirty-tree notification. Any
+	// reentrant change during reconstruction can set the flag again.
+	m_doc_changed = false;
 	tree.GetDocumentStructure(m_doc->m_body.Document(), initial && expansion == DocumentTreeExpansion::Full);
 	if (generation == m_document_session.OpenGeneration() && markupVersion >= 0 &&
 		m_doc->m_body.GetVersionNumber() == markupVersion) {
@@ -8413,9 +8416,19 @@ EditorSourceOperationResult CMainFrame::CommitSourceDocument()
 			markupVersion >= 0 && markupVersion == m_document_tree_markup_version &&
 			m_document_tree_markup_generation == m_document_session.OpenGeneration();
 		if (!treeCurrent) {
-			StartupTrace::Event(L"tree-profile", L"TR110", L"source application tree update started");
+			if (StartupTrace::Enabled()) {
+				CString details;
+				details.Format(L"number=%ld; count=%ld; result=%d", markupVersion,
+					m_document_tree_markup_version, m_doc_changed ? 1 : 0);
+				StartupTrace::Event(L"tree-profile", L"TR110", details);
+			}
 			RebuildDocumentTree();
-			StartupTrace::Event(L"tree-profile", L"TR111", L"source application tree update completed");
+			if (StartupTrace::Enabled()) {
+				CString details;
+				details.Format(L"number=%ld; count=%ld; result=%d", m_doc->m_body.GetVersionNumber(),
+					m_document_tree_markup_version, m_doc_changed ? 1 : 0);
+				StartupTrace::Event(L"tree-profile", L"TR111", details);
+			}
 		} else {
 			StartupTrace::Event(L"tree-profile", L"TR112", L"current document tree retained");
 		}

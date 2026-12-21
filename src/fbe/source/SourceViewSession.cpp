@@ -186,10 +186,26 @@ EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView 
 	m_selection.BodySource().bodyToSourceTransferred = false;
 	m_originalBodySelectionVersion = -1;
 	const bool transferBodySelection = previous == EditorView::Body;
+	if (m_savedXml && m_serializedSourceCache.xml == m_savedXml && m_document->SourceProjectionCheckpointDisplaced()) {
+		m_serializedSourceCache = SourceSerializedTextCache();
+		m_savedXml = nullptr;
+		InvalidateSerializedBuffer();
+	}
+	bool bodyChanged = m_document->DocRelChanged();
+	if (bodyChanged && m_savedXml && m_serializedSourceCache.xml == m_savedXml &&
+		m_document->ReconcileSourceProjectionCheckpoint()) {
+		bodyChanged = false;
+		if (phaseProfiler) phaseProfiler->Mark("source projection content unchanged", L"SV095");
+	}
 	const bool refreshBuffer = !m_serializedBufferCurrent || !m_savedXml || m_serializedSourceCache.xml != m_savedXml ||
 		m_serializedSourceCache.encoding != m_sourceEncoding ||
 		m_serializedSourceCache.documentType != static_cast<int>(m_document->GetDocumentFileType()) ||
-		m_document->DocRelChanged();
+		bodyChanged;
+	if (phaseProfiler) {
+		if (bodyChanged) phaseProfiler->Mark("markup or form checkpoint changed", L"SV092");
+		else if (refreshBuffer) phaseProfiler->Mark("source projection needs buffer refresh", L"SV093");
+		else phaseProfiler->Mark("source projection still current", L"SV094");
+	}
 	if (refreshBuffer) InvalidateSerializedBuffer();
 	CString sourceText;
 	if(SourceDocumentTransfer::PrepareSerializedSource(*m_document, m_savedXml,
@@ -256,6 +272,7 @@ EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView 
 	m_preSaveBodyClean.reset();
 	if(phaseProfiler) phaseProfiler->Mark("SCI_EMPTYUNDOBUFFER", L"SV109");
 	m_document->MarkDocCPIfChanged();
+	if (refreshBuffer) m_document->RecordSourceProjectionCheckpoint();
 	if (m_selection.BodySource().bodyToSourceTransferred)
 		m_originalBodySelectionVersion = m_document->m_body.GetVersionNumber();
 	return EditorSourceOperationResult::Success;

@@ -873,11 +873,16 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			OnEdChange(0, 0, NULL, handled);
 			edited = true;
 		}
+		// Recovery can advance its own checkpoint independently of the Source
+		// projection. A clean recovery checkpoint must not authorize stale XML.
+		if (edited) m_doc->MarkDocCP();
+		const bool independentCheckpoint = edited && !m_doc->DocRelChanged();
 		ShowView(SOURCE);
 		const ULONGLONG serializationsAfterEdit = StartupTrace::SourceSerializationCount();
 		const bool xsdSecondUnchanged = schemasAfterSecond == schemasAfterFirst;
 		const bool sourceSecondUnchanged = serializationsAfterSecond == serializationsAfterFirst;
-		const bool sourceInvalidatedAfterEdit = edited && serializationsAfterEdit > serializationsAfterSecond;
+		const bool sourceInvalidatedAfterEdit = independentCheckpoint && serializationsAfterEdit > serializationsAfterSecond &&
+			FbeScripts::SourceBytes(m_source).find("phase-b-cache-edit") != std::string::npos;
 		CStringA report;
 		report.Format("first_validation=%d\nxsd_after_first=%I64u\nsecond_validation=%d\nxsd_after_second=%I64u\nxsd_second_equals_first=%d\nsource_before=%I64u\nsource_after_first=%I64u\nsource_after_second=%I64u\nunchanged_second_source=%d\nsource_after_edit=%I64u\nedit_invalidates_source=%d\n",
 			firstValidation, schemasAfterFirst, secondValidation, schemasAfterSecond, xsdSecondUnchanged,
@@ -1507,10 +1512,19 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		bool repeatedSnapshotReused = false;
 		bool movedSourceSelection = false;
 		bool sourceSelectionAfterSynchronization = false;
+		bool presentationVersionChanged = false;
 		{
 			const auto snapshot = m_source_view_session.DiagnosticSelectionSnapshot();
+			const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+			const MSHTML::IHTMLElementPtr root(html->getElementById(L"fbw_body"));
+			if (root) {
+				// The editor root is outside the serialized FB2 body. A presentation
+				// attribute advances the markup version without changing the model.
+				root->setAttribute(L"data-source-parity-probe", L"1", 0);
+				presentationVersionChanged = m_doc->DocRelChanged();
+			}
 			ShowView(SOURCE);
-			repeatedSnapshotReused = IsSourceActive() && snapshot &&
+			repeatedSnapshotReused = presentationVersionChanged && IsSourceActive() && snapshot &&
 				m_source_view_session.DiagnosticSelectionSnapshot() == snapshot;
 			const CStringA marker(CW2A(unicodeMarker, CP_UTF8));
 			const std::string source = FbeScripts::SourceBytes(m_source);
@@ -1537,6 +1551,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 					m_editor_selection_state.BodySource().sourceToBodyTransferred && selectedBodyText() == unicodeMarker;
 			}
 			if (IsSourceActive()) ShowView(BODY);
+			if (root) root->removeAttribute(L"data-source-parity-probe", 0);
 		}
 		const bool annotationSelection = roundTripBodySelection(L"body-source-annotation", L"ANNOTATION_BEGIN", L"ANNOTATION_END", L"ANNOTATION_BEGIN annotation selection ANNOTATION_END", false);
 		const bool titleCaretSelection = roundTripBodySelection(L"body-source-title", L"TITLE_BEGIN", L"TITLE_BEGIN", L"", true);
@@ -1754,7 +1769,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		report.AppendFormat("allocation_failure_rebuilt_snapshot=%d\n", allocationFailureRebuiltSnapshot);
 		report.AppendFormat("edited_range_restored=%d\n", editedRangeRestored);
 		report.AppendFormat("checkpoint_shared=%d\n", checkpointShared);
-		report.AppendFormat("repeated_snapshot_reused=%d\nmoved_source_selection=%d\nsource_selection_after_synchronization=%d\n", repeatedSnapshotReused, movedSourceSelection, sourceSelectionAfterSynchronization);
+		report.AppendFormat("presentation_version_changed=%d\nrepeated_snapshot_reused=%d\nmoved_source_selection=%d\nsource_selection_after_synchronization=%d\n", presentationVersionChanged, repeatedSnapshotReused, movedSourceSelection, sourceSelectionAfterSynchronization);
 		report.AppendFormat("body_browser_fits=%d\nfolded_selection_restored=%d\n", bodyBrowserFits ? 1 : 0, foldedSelectionRestored ? 1 : 0);
 		report.AppendFormat("source_focus_after_selection=%d\nsource_typing_after_selection=%d\nsource_typing_undo=%d\n", sourceFocusedAfterSelection, sourceTypingAfterSelection, sourceTypingUndone);
 		report.AppendFormat("source_backspace=%d\nsource_backspace_undo=%d\nsource_delete=%d\nsource_delete_undo=%d\nsource_delete_redo=%d\nsource_delete_restored=%d\nsource_arrow_collapse=%d\n", sourceBackspace, sourceBackspaceUndo, sourceDelete, sourceDeleteUndo, sourceDeleteRedo, sourceDeleteRestored, sourceArrowCollapsesSelection);

@@ -160,6 +160,7 @@ public:
 			m_hasSavedBodyHtml, m_hasRecoveryBodyHtml, m_reconcilePasteHistoryClean, !DocChanged(), !DocRelChanged()};
 	}
 	void RestoreUndoSavepoints(const UndoSavepoints& state) {
+		++m_recoveryCheckpointGeneration;
 		m_body_ver = state.clean ? m_editor.GetVersionNumber() : state.savedVersion;
 		m_body_cp = state.recoveryClean ? m_editor.GetVersionNumber() : state.recoveryVersion;
 		m_savedBodyHtml = state.savedHtml; m_recoveryBodyHtml = state.recoveryHtml;
@@ -176,6 +177,9 @@ public:
 
 	void MarkDocCP();
 	void MarkDocCPIfChanged(bool force = false);
+	void RecordSourceProjectionCheckpoint();
+	bool SourceProjectionCheckpointDisplaced() const;
+	bool ReconcileSourceProjectionCheckpoint();
 	void RestoreCleanIfBodyMatches();
   bool	  DocRelChanged() { 
 	  return m_body_cp!=m_editor.GetVersionNumber() ||
@@ -245,6 +249,10 @@ private:
 	bool m_hasNewTemplateBaseline = false, m_newTemplateEdited = false;
 	bool m_reconcilePasteHistoryClean = false;
 	CString m_savedDescriptionState;
+	long m_sourceProjectionVersion = -1;
+	unsigned long long m_recoveryCheckpointGeneration = 0, m_sourceProjectionGeneration = 0;
+	CString m_sourceProjectionDescription;
+	unsigned long long m_sourceProjectionBinaryRevision = 0, m_sourceProjectionLegacyEpoch = 0;
 	unsigned long long m_savedBinaryRevision = 0, m_savedLegacyEpoch = 0, m_binaryLegacyEpoch = 0;
 	bool m_hasDescriptionSavepoint = false;
 	bool CaptureBodyCheckpoint(_bstr_t& html, const _bstr_t* reusable = nullptr);
