@@ -1,0 +1,32 @@
+VS toolchain: installation=C:\Program Files\Microsoft Visual Studio\2022\Enterprise; PlatformToolset=v143; cl.exe=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\bin\HostX64\x86\cl.exe; VCToolsVersion=14.44.35207
+import.cpp
+import.cpp
+import.cpp
+Prepared clang-cl TLB declarations: D:\Download\FBeditor\out\tests\static-analysis\clang-tidy\compilation\type-libraries
+3 compiler commands, 1 components
+### clang-tidy · PASS
+
+- 3 translation units, 366 diagnostics, 0 infrastructure errors
+- 11 new, not evaluated for this scope resolved
+- 24 potential defects with normal confidence, 5 new
+- 0 low confidence
+
+- FBE: 145
+- shared headers: 221
+
+#### Potential defects to review
+
+- `src/common/ModernFileDialog.h:32` · `bugprone-narrowing-conversions`
+- `src/common/win32/WindowIcons.h:119` · `bugprone-narrowing-conversions`
+- `src/common/win32/WindowIcons.h:120` · `bugprone-narrowing-conversions`
+- `src/common/win32/atlimage.h:1051` · `bugprone-narrowing-conversions`
+- `src/common/win32/atlimage.h:1066` · `bugprone-narrowing-conversions`
+- `src/fbe/CaretPreferences.h:53` · `bugprone-narrowing-conversions`
+- `src/fbe/CaretPreferences.h:55` · `bugprone-narrowing-conversions`
+- `src/fbe/FBEview.cpp:3431` · `bugprone-narrowing-conversions`
+- `src/fbe/FBEview.cpp:3932` · `bugprone-narrowing-conversions`
+- `src/fbe/FBEview.cpp:5169` · `bugprone-narrowing-conversions`
+- `src/fbe/FBEview.cpp:5191` · `bugprone-narrowing-conversions`
+- `src/fbe/FBEview.cpp:6122` · `bugprone-narrowing-conversions`
+
+See the JSON and SARIF artifacts for full messages and source positions.

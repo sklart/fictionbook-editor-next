@@ -116,6 +116,34 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 		MSHTML::IHTMLDocument2Ptr document(body.Document());
 		MSHTML::IHTMLDocument3Ptr html(document);
 		MSHTML::IHTMLBodyElementPtr documentBody(document->body);
+		const auto expectedVisible = [&] {
+			// Independently measure every paragraph of the small fixture. Unlike
+			// the production path, this does not use viewport hit testing to choose blocks.
+			const MSHTML::IHTMLElement2Ptr viewport(html->documentElement);
+			const auto paragraphs = MSHTML::IHTMLElement2Ptr(html->getElementById(L"fbw_body"))->getElementsByTagName(L"P");
+			std::size_t visible = 0;
+			for (long index = 0; index < paragraphs->length; ++index) {
+				auto range = documentBody->createTextRange();
+				range->moveToElementText(MSHTML::IHTMLElementPtr(paragraphs->item(index)));
+				const auto end = range->duplicate();
+				while (range->findText(L"\u00AD", 0, 0) == VARIANT_TRUE) {
+					auto start = range->duplicate(), finish = range->duplicate();
+					start->collapse(VARIANT_TRUE); finish->collapse(VARIANT_FALSE);
+					const auto a = MSHTML::IHTMLTextRangeMetrics2Ptr(start)->getBoundingClientRect();
+					const auto b = MSHTML::IHTMLTextRangeMetrics2Ptr(finish)->getBoundingClientRect();
+					const auto rect = MSHTML::IHTMLTextRangeMetrics2Ptr(range)->getBoundingClientRect();
+					if (_bstr_t(range->text) == _bstr_t(L"\u00AD") && a && b && rect &&
+						(rect->left == rect->right || (a->left == b->left && a->top == b->top)) &&
+						a->top >= 0 && a->top < viewport->clientHeight && a->left > 0 && a->left < viewport->clientWidth)
+						++visible;
+					if (range->compareEndPoints(L"StartToEnd", range) == 0 || range->compareEndPoints(L"EndToEnd", end) >= 0) break;
+					range->collapse(VARIANT_FALSE);
+					range->setEndPoint(L"EndToEnd", end);
+				}
+			}
+			return visible;
+		};
+		const auto aligned = [&] { return body.VisibleSoftHyphenMarkerCountForTest() == expectedVisible(); };
 		auto selection = documentBody->createTextRange();
 		selection->moveToElementText(html->getElementById(L"word"));
 		selection->collapse(VARIANT_TRUE);
@@ -134,8 +162,8 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 		ApplyConfChanges(false, false);
 		pump();
 		const auto count = body.VisibleSoftHyphenMarkerCountForTest();
-		report.AppendFormat("visible=%Iu\n", count);
-		check("nine-real-shy", count == 9);
+		report.AppendFormat("visible=%Iu\nexpected-visible=%Iu\n", count, expectedVisible());
+		check("visible-real-shy", count > 0 && count <= 9 && aligned());
 		for (LPCWSTR id : {L"alone", L"trailing", L"leading"}) {
 			auto edge = documentBody->createTextRange();
 			edge->moveToElementText(html->getElementById(id));
@@ -199,25 +227,88 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 		body.m_fo.scope = AU::Search::SearchScope::WholeDocument;
 		check("search-real-symbol", body.DoFindAll(true) && body.FindResultCount() == 9);
 		body.ClearSearchHighlights();
+		const auto replaceWord = [&](LPCWSTR pattern, LPCWSTR replacement) {
+			body.m_fo.pattern = pattern;
+			body.m_fo.replacement = replacement;
+			if (!body.DoFindAll(true) || body.FindResultCount() != 1 || !body.SelectFindResult(0)) return false;
+			MSHTML::IHTMLTxtRangePtr replaced;
+			body.DoReplace(replaced);
+			pump();
+			OnIdle();
+			pump();
+			body.ClearSearchHighlights();
+			return aligned();
+		};
+		check("replace-deletes-shy", replaceWord(L"пони\u00ADманию пониманию", L"пониманию пониманию") &&
+			_bstr_t(knownElement->innerText) == _bstr_t(L"пониманию пониманию"));
+		check("replace-inserts-shy", replaceWord(L"пониманию пониманию", L"пони\u00ADманию пониманию") && xml() == before);
+		// These are actual edits, so establish a fresh save point after restoring the document.
+		m_doc->MarkSavePoint();
+		m_doc->MarkDocCP();
 		_Settings.SetInterfaceTheme(INTERFACE_THEME_DARK);
 		ApplyConfChanges(true, false);
 		pump();
-		check("dark-theme", body.VisibleSoftHyphenMarkerCountForTest() == count);
+		check("dark-theme", aligned() && expectedVisible() > 0);
 		_Settings.SetInterfaceTheme(INTERFACE_THEME_LIGHT);
 		ApplyConfChanges(true, false);
 		pump();
-		check("light-theme", body.VisibleSoftHyphenMarkerCountForTest() == count);
+		check("light-theme", aligned() && expectedVisible() > 0);
 		const UINT actualDpi = GetWindowDpi(m_hWnd);
 		for (const UINT dpi : {96U, 120U, 144U, 192U}) {
 			SendMessage(WM_DPICHANGED, MAKEWPARAM(dpi, dpi), 0);
 			pump();
 			CStringA label;
 			label.Format("dpi-layout-%u", dpi);
-			check(label, m_current_dpi == dpi && body.VisibleSoftHyphenMarkerCountForTest() == count);
+			check(label, m_current_dpi == dpi && aligned() && expectedVisible() > 0);
 		}
 		SendMessage(WM_DPICHANGED, MAKEWPARAM(actualDpi, actualDpi), 0);
 		pump();
-		check("dpi-restored", body.VisibleSoftHyphenMarkerCountForTest() == count);
+		check("dpi-restored", aligned() && expectedVisible() > 0);
+		// Temporarily change only MSHTML's runtime style (not the FB2 markup)
+		// so the user's word actually wraps at its discretionary hyphen.
+		const MSHTML::IHTMLElement2Ptr wordLayout(knownElement);
+		const auto runtimeStyle = wordLayout->runtimeStyle;
+		const _variant_t originalWidth = runtimeStyle->width;
+		auto shy = documentBody->createTextRange();
+		shy->moveToElementText(knownElement);
+		CheckError(shy->findText(L"\u00AD", 0, 0) == VARIANT_TRUE ? S_OK : E_FAIL);
+		const auto normal = MSHTML::IHTMLTextRangeMetrics2Ptr(shy)->getBoundingClientRect();
+		const auto paragraph = wordLayout->getBoundingClientRect();
+		const auto beforeWrap = expectedVisible();
+		bool nativeWrap = false;
+		for (long extra = 2; extra <= 42 && !nativeWrap; extra += 2) {
+			CString wrapWidth;
+			wrapWidth.Format(L"%ldpx", normal->left - paragraph->left + extra);
+			runtimeStyle->width = _variant_t(wrapWidth.GetString());
+			body.QueueNbspMarkerRefresh();
+			pump();
+			shy->moveToElementText(knownElement);
+			if (shy->findText(L"\u00AD", 0, 0) != VARIANT_TRUE) continue;
+			const auto wrapped = MSHTML::IHTMLTextRangeMetrics2Ptr(shy)->getBoundingClientRect();
+			auto start = shy->duplicate(), finish = shy->duplicate();
+			start->collapse(VARIANT_TRUE); finish->collapse(VARIANT_FALSE);
+			const auto a = MSHTML::IHTMLTextRangeMetrics2Ptr(start)->getBoundingClientRect();
+			const auto b = MSHTML::IHTMLTextRangeMetrics2Ptr(finish)->getBoundingClientRect();
+			if (wrapped && a && b && wrapped->right > wrapped->left && (a->left != b->left || a->top != b->top)) {
+				report.AppendFormat("wrapped-width=%ld; native-width=%ld; expected=%Iu\n", normal->left - paragraph->left + extra, wrapped->right - wrapped->left, expectedVisible());
+				nativeWrap = aligned() && expectedVisible() < beforeWrap;
+			}
+		}
+		check("native-wrap-no-double-marker", nativeWrap);
+		runtimeStyle->width = originalWidth;
+		body.QueueNbspMarkerRefresh();
+		pump();
+		check("unwrap-restores-marker", aligned() && expectedVisible() == beforeWrap && xml() == before);
+		RECT frameBounds = {};
+		GetWindowRect(&frameBounds);
+		ShowWindow(SW_RESTORE);
+		SetWindowPos(nullptr, 0, 0, (frameBounds.right - frameBounds.left) * 3 / 4,
+			frameBounds.bottom - frameBounds.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+		pump();
+		check("resize-markers", aligned() && expectedVisible() > 0);
+		ShowWindow(SW_MAXIMIZE);
+		pump();
+		check("resize-restored", aligned() && expectedVisible() > 0);
 		CheckError(document->parentWindow->execScript(L"if(document.getElementById('word').firstChild.nodeValue.charCodeAt(4) !== 173) throw new Error('SHY');", L"JScript"));
 		check("script-sees-shy", true);
 		if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SHY_CLIPBOARD", nullptr, 0)) {
@@ -232,20 +323,29 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 			check("clipboard-original-shy", FbeClipboard::HtmlPasteSanitizer::ReadPlainText(m_hWnd, plain) && plain == L"пони\u00ADманию");
 			const auto target = html->getElementById(L"paste-target");
 			selection->moveToElementText(target);
-			selection->collapse(VARIANT_FALSE);
+			selection->collapse(VARIANT_TRUE);
+			selection->move(L"character", 3);
 			selection->select();
-			CheckError(static_cast<HRESULT>(body.ExecCommand(IDM_PASTE)));
+			m_doc->MarkSavePoint();
+			m_doc->MarkDocCP();
+			body.OnPaste(0, ID_EDIT_PASTE, nullptr, handled);
+			pump();
+			OnIdle();
 			pump();
 			const auto pasted = xml();
 			check("paste-original-shy", CString(static_cast<LPCWSTR>(_bstr_t(target->innerText))).Find(L"пони\u00ADманию") >= 0 &&
-				body.VisibleSoftHyphenMarkerCountForTest() == count + 1);
-			CheckError(static_cast<HRESULT>(body.ExecCommand(IDM_UNDO)));
+				aligned());
+			CheckError(static_cast<HRESULT>(body.OnUndo(0, ID_EDIT_UNDO, nullptr, handled)));
 			pump();
-			check("undo-shy-paste", xml() == before && body.VisibleSoftHyphenMarkerCountForTest() == count);
+			OnIdle();
+			pump();
+			check("undo-shy-paste", xml() == before && aligned());
 			CheckError(static_cast<HRESULT>(body.ExecCommand(IDM_REDO)));
 			pump();
-			check("redo-shy-paste", xml() == pasted && body.VisibleSoftHyphenMarkerCountForTest() == count + 1);
-			CheckError(static_cast<HRESULT>(body.ExecCommand(IDM_UNDO)));
+			check("redo-shy-paste", xml() == pasted && aligned());
+			CheckError(static_cast<HRESULT>(body.OnUndo(0, ID_EDIT_UNDO, nullptr, handled)));
+			pump();
+			OnIdle();
 			pump();
 		}
 		ShowView(SOURCE);
@@ -253,7 +353,7 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 		check("source-hidden", body.VisibleSoftHyphenMarkerCountForTest() == 0);
 		ShowView(BODY);
 		pump();
-		check("body-restored", body.VisibleSoftHyphenMarkerCountForTest() == count && xml() == before);
+		check("body-restored", aligned() && xml() == before);
 		_Settings.SetShowSoftHyphens(false);
 		ApplyConfChanges(false, false);
 		pump();
@@ -261,6 +361,12 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 		wchar_t saved[MAX_PATH] = {};
 		const DWORD savedLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SHY_SAVE_FILE", saved, _countof(saved));
 		if (savedLength && savedLength < _countof(saved)) check("save-roundtrip", m_doc->Save(saved));
+		CSettings defaults;
+		defaults.SetDefaults();
+		check("new-profile-default-off", !defaults.ShowSoftHyphens());
+		defaults.SetShowSoftHyphens(true);
+		defaults.SetDefaults();
+		check("reset-default-off", !defaults.ShowSoftHyphens());
 		_Settings.SetShowSoftHyphens(!restart);
 		_Settings.Save();
 	} catch (const _com_error& error) {
