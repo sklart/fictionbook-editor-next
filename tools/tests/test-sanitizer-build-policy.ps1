@@ -79,6 +79,27 @@ if ($asanFb2.Count -ne 1 -or $ubsanFb2.Count -ne 1 -or
     $asanFb2[0] -cne ($ubsanFb2[0] + ' -LocalizedLayoutTimeoutSeconds 150')) {
     throw 'Only the ASan FB2 localized-layout budget may differ.'
 }
+$asanFb2x64 = @(Get-FbeSanitizerCommands -Entry $fb2Operations -Matrices @{} -Sanitizer Address -Platform x64)
+$ubsanFb2x64 = @(Get-FbeSanitizerCommands -Entry $fb2Operations -Matrices @{} -Sanitizer Undefined -Platform x64)
+if ($asanFb2x64.Count -ne 1 -or $ubsanFb2x64.Count -ne 1 -or
+    $asanFb2x64[0] -cne ($ubsanFb2x64[0] + ' -LocalizedLayoutTimeoutSeconds 330')) {
+    throw 'Only the x64 ASan FB2 localized-layout budget may differ from UBSan.'
+}
+$description = $catalog.tests | Where-Object id -eq 'release.description-layout-runtime'
+$descriptionAsan = @(Get-FbeSanitizerCommands -Entry $description -Matrices @{} -Sanitizer Address -Platform x64)
+$descriptionUbsan = @(Get-FbeSanitizerCommands -Entry $description -Matrices @{} -Sanitizer Undefined -Platform x64)
+if ($descriptionAsan.Count -ne $descriptionUbsan.Count -or
+    ($descriptionAsan -join '|') -cne (($descriptionUbsan -join '|') -replace '-TimeoutSeconds 90\b','-TimeoutSeconds 240') -or
+    ($descriptionAsan -join '|') -notmatch '-TimeoutSeconds 240\b') {
+    throw 'x64 ASan Description must retain the full scenario with a bounded 240-second process budget.'
+}
+$metadata = $catalog.tests | Where-Object id -eq 'release.fbe-new-document-metadata-runtime'
+$metadataAsan = @(Get-FbeSanitizerCommands -Entry $metadata -Matrices @{} -Sanitizer Address -Platform x64)
+$metadataUbsan = @(Get-FbeSanitizerCommands -Entry $metadata -Matrices @{} -Sanitizer Undefined -Platform x64)
+if ($metadataAsan.Count -ne 1 -or $metadataUbsan.Count -ne 1 -or
+    $metadataAsan[0] -cne ($metadataUbsan[0] + ' -LiveLanguageSwitchTimeoutSeconds 330')) {
+    throw 'Only the x64 ASan metadata live-language-switch budget may differ.'
+}
 $ui = $catalog.tests | Where-Object id -eq 'release.fbe-ui-defects-runtime'
 $asanUi = @(Get-FbeSanitizerCommands -Entry $ui -Matrices @{} -Sanitizer Address)
 $ubsanUi = @(Get-FbeSanitizerCommands -Entry $ui -Matrices @{} -Sanitizer Undefined)

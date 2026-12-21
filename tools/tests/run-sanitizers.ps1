@@ -70,7 +70,7 @@ try {
     $matrices=Get-FbeSanitizerMatrices -RepositoryRoot $root
     $cases=@(foreach($entry in $selected) {
         $variant=0
-        foreach($command in @(Get-FbeSanitizerCommands -Entry $entry -Matrices $matrices -Sanitizer $Sanitizer)) {
+        foreach($command in @(Get-FbeSanitizerCommands -Entry $entry -Matrices $matrices -Sanitizer $Sanitizer -Platform $Platform)) {
             @{name=$entry.id+'.'+(++$variant);command=$command;expectedChildExitCodes=$entry.sanitizer.expectedChildExitCodes}
         }
     })

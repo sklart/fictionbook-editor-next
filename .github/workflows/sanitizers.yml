@@ -19,6 +19,11 @@ on:
         type: choice
         default: Undefined
         options: [Address, Undefined]
+      diagnostic_platform:
+        description: Architecture for selected diagnostic cases
+        type: choice
+        default: Both
+        options: [Both, Win32, x64]
 
 permissions:
   contents: read
@@ -32,6 +37,8 @@ jobs:
     uses: ./.github/workflows/ci-contour.yml
     with:
       requested: ${{ inputs.diagnostic_cases != '' && github.event_name == 'workflow_dispatch' && 'DIAGNOSTIC' || inputs.full_validation && 'FULL' || 'STANDARD' }}
+      require_sanitizer_selection: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_cases != '' }}
+      sanitizer_cases: ${{ inputs.diagnostic_cases || '' }}
 
   asan:
     needs: scope
@@ -40,6 +47,7 @@ jobs:
     with:
       full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
       diagnostic_cases: ${{ needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic_cases || '' }}
+      diagnostic_platform: ${{ needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic_platform || 'Both' }}
 
   ubsan:
     needs: scope
@@ -48,3 +56,4 @@ jobs:
     with:
       full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
       diagnostic_cases: ${{ needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic_cases || '' }}
+      diagnostic_platform: ${{ needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic_platform || 'Both' }}

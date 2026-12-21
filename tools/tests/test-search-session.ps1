@@ -1,9 +1,9 @@
 [CmdletBinding()]
-param()
+param([ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-& (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64
+& (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64
 
 $testDir = Join-Path $repoRoot 'out\tests\search-session'
 $testExe = Join-Path $testDir 'search-session-smoke.exe'

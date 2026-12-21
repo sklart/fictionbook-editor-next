@@ -3,13 +3,15 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
 
-    [string]$PlatformToolset
+    [string]$PlatformToolset,
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-& (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset $PlatformToolset
-$installDir = Join-Path $repoRoot "build\pcre2\install\$Configuration"
+& (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset $PlatformToolset
+$platformDirectory = if ($Platform -eq 'x64') { 'x64\' } else { '' }
+$installDir = Join-Path $repoRoot "build\pcre2\install\$platformDirectory$Configuration"
 $testDir = Join-Path $repoRoot 'out\tests\search-document-adapter-mshtml'
 $testExe = Join-Path $testDir 'search-document-adapter-mshtml.exe'
 New-Item -ItemType Directory -Path $testDir -Force | Out-Null

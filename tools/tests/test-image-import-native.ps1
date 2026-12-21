@@ -14,8 +14,6 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $platformPath = if ($Platform -eq 'x64') { 'x64\' } else { '' }
 & (Join-Path $repoRoot 'tools\build\Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset $PlatformToolset
 
-if ($Platform -eq 'x64' -and $env:FBE_UBSAN_CLANG) { throw 'The existing UBSan image harness targets Win32.' }
-
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $scratch = New-IsolatedFbeScratchDirectory -Name 'image-import-native' -RuntimePayload
 $passed = $false
@@ -147,7 +145,7 @@ if($HeifInstallDirectory) {
     # with incompatible stack alignment. Build this helper dependency with the
     # recorded clang in private scratch; leave the release dependency untouched.
     $heifBuild=Join-Path $testDir 'ubsan-libheif'
-    & (Join-Path $repoRoot 'tools/build/build-ubsan-libheif.ps1') -BuildRoot $heifBuild -ClangCl $env:FBE_UBSAN_CLANG
+    & (Join-Path $repoRoot 'tools/build/build-ubsan-libheif.ps1') -BuildRoot $heifBuild -ClangCl $env:FBE_UBSAN_CLANG -Platform $Platform
     $heif=Join-Path $heifBuild 'install'
 }
 if(!(Test-Path -LiteralPath (Join-Path $heif 'include/libheif/heif.h') -PathType Leaf) -or !(Test-Path -LiteralPath (Join-Path $heif 'lib/heif.lib') -PathType Leaf)){throw 'Selected libheif headers or library are missing.'}
@@ -162,7 +160,8 @@ $compileArguments = @(
 )
 if ($env:FBE_UBSAN_CLANG) {
     if (-not $global:FbeUbsanHelperOptions.Count) { throw 'Missing UBSan helper compiler options.' }
-    $compileArguments = @('--target=i686-pc-windows-msvc') + @($global:FbeUbsanHelperOptions) + $compileArguments
+    $target = if ($Platform -eq 'x64') { 'x86_64-pc-windows-msvc' } else { 'i686-pc-windows-msvc' }
+    $compileArguments = @("--target=$target") + @($global:FbeUbsanHelperOptions) + $compileArguments
 }
 Invoke-ImageImportNativeProcess -Executable $compiler -Arguments $compileArguments -Stage 'compile'
 $smokeArguments = @(

@@ -353,7 +353,13 @@ function Get-IsolatedRuntimeDiagnostics {
     $reportSize = if ($reportExists) { (Get-Item -LiteralPath $Report).Length } else { 0 }
     $recovery = Join-Path $Isolation.DataPath 'Recovery'
     $recoveryFiles = if (Test-Path -LiteralPath $recovery) { (Get-ChildItem -LiteralPath $recovery -File -Recurse | ForEach-Object { "$($_.FullName) ($($_.Length) bytes, $($_.LastWriteTimeUtc.ToString('o')))" }) -join '; ' } else { '<missing>' }
-    return "report_path=$Report; report_exists=$reportExists; report_size=$reportSize; recovery=$recovery; recovery_files=$recoveryFiles; stage=$($Isolation.StagePath)"
+    # Report progress from the known isolation-specific probes without treating
+    # partial output as success. The bounded process deadline still fails closed.
+    $progressPath = if ($Report) { $Report + '.stage.txt' } else { $null }
+    $progress = if ($progressPath -and (Test-Path -LiteralPath $progressPath)) {
+        (Get-Content -LiteralPath $progressPath -Tail 8 -ErrorAction SilentlyContinue) -join '; '
+    } else { '<missing>' }
+    return "report_path=$Report; report_exists=$reportExists; report_size=$reportSize; recovery=$recovery; recovery_files=$recoveryFiles; stage=$($Isolation.StagePath); progress=$progress"
 }
 
 function Wait-IsolatedFbeProcess {

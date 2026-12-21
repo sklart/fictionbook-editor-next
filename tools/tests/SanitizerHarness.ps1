@@ -84,10 +84,17 @@ function Invoke-SanitizerCase {
     }
     $monitor=$null; $process=$null; $timedOut=$false
     try {
-        $targetArch=if($env:VSCMD_ARG_TGT_ARCH -eq 'x64') {'x64'} else {'x86'}
-        $telemetry=if($env:VCToolsInstallDir) { Join-Path $env:VCToolsInstallDir "bin/HostX64/$targetArch/VCTIP.EXE" } else { $null }
-        $alternateTelemetry=if($env:VCToolsInstallDir) { Join-Path $env:VCToolsInstallDir "bin/HostX86/$targetArch/VCTIP.EXE" } else { $null }
-        $monitor=[SanitizerProcessMonitor]::new($telemetry,$Sanitizer,$alternateTelemetry)
+        # A nested native test can select a different host/target compiler.
+        # Permit only telemetry in the selected VC installation and only when
+        # its matching compiler/linker was observed in this same job.
+        [string[]]$telemetryPaths = @(if ($env:VCToolsInstallDir) {
+            foreach ($hostArch in 'HostX64','HostX86') {
+                foreach ($targetArch in 'x64','x86') {
+                    Join-Path $env:VCToolsInstallDir "bin/$hostArch/$targetArch/VCTIP.EXE"
+                }
+            }
+        })
+        $monitor=[SanitizerProcessMonitor]::new($telemetryPaths,$Sanitizer)
         $stdout=Join-Path $directoryPath 'stdout.log'; $stderr=Join-Path $directoryPath 'stderr.log'
         # The suspended worker receives one command line; reject embedded quotes in paths.
         if ($Worker.Contains('"') -or @($WorkerArguments | Where-Object { $_.Contains('"') }).Count) { throw 'Unsupported quote in worker argument.' }

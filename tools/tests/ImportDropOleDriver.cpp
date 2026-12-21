@@ -1,5 +1,6 @@
 #define UNICODE
 #define _UNICODE
+#define STRICT_TYPED_ITEMIDS
 #include <windows.h>
 #include <windowsx.h>
 #include <shlobj.h>
@@ -72,20 +73,20 @@ struct Target {
 };
 
 struct FreePidl {
-    void operator()(ITEMIDLIST* list) const { CoTaskMemFree(list); }
+    void operator()(ITEMIDLIST_ABSOLUTE* list) const { CoTaskMemFree(list); }
 };
 
 HRESULT ShellFiles(int count, wchar_t** paths, IDataObject** result)
 {
-    std::vector<std::unique_ptr<ITEMIDLIST, FreePidl>> files;
+    std::vector<std::unique_ptr<ITEMIDLIST_ABSOLUTE, FreePidl>> files;
     std::vector<PCUITEMID_CHILD> children;
-    std::unique_ptr<ITEMIDLIST, FreePidl> parent;
+    std::unique_ptr<ITEMIDLIST_ABSOLUTE, FreePidl> parent;
     for (int index = 0; index < count; ++index) {
         PIDLIST_ABSOLUTE file = nullptr;
         const HRESULT hr = SHParseDisplayName(paths[index], nullptr, &file, 0, nullptr);
         if (FAILED(hr)) return hr;
         files.emplace_back(file);
-        std::unique_ptr<ITEMIDLIST, FreePidl> current(ILCloneFull(file));
+        std::unique_ptr<ITEMIDLIST_ABSOLUTE, FreePidl> current(ILCloneFull(file));
         if (!current || !ILRemoveLastID(current.get())) return E_INVALIDARG;
         if (!parent) parent = std::move(current);
         else if (!ILIsEqual(parent.get(), current.get())) return E_INVALIDARG;

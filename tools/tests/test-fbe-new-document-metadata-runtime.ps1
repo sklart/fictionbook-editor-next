@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$FbeExe, [ValidateSet('portable', 'installed')][string]$Mode = 'portable')
+param([Parameter(Mandatory)][string]$FbeExe, [ValidateSet('portable', 'installed')][string]$Mode = 'portable',
+    [ValidateRange(1,600)][int]$LiveLanguageSwitchTimeoutSeconds = 120)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
@@ -136,7 +137,8 @@ function Run() {
         function Assert-LocalizedNewDocument([string]$Name, [int]$Count) {
             $localeReport = Join-Path $iso.Root "$Name.txt"
             $process = $desktop.Start($iso.Exe, $iso.Root, [string[]]@("--$Mode", '-b', $localeReport), $options)
-            $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $Name -Report $localeReport -TimeoutSeconds 120
+            $timeout = if ($Name -eq 'live-language-switch') { $LiveLanguageSwitchTimeoutSeconds } else { 120 }
+            $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $Name -Report $localeReport -TimeoutSeconds $timeout
             $result = Get-Content -Raw -LiteralPath $localeReport
             if ($code -ne 0 -or $result -cne "locales=$Count") { throw "$Name failed (exit $code): $result" }
         }
