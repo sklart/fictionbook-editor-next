@@ -1823,10 +1823,15 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 	var largeHtml = html.length >= 16 * 1024 * 1024;
 	var releaseTransformBuffers = sourceTransition && largeHtml;
 	if(releaseTransformBuffers) proc.reset();
-	var used = {}, chars = html.match(/[\uE000-\uF8FF]/g);
-	var i, marker = "";
-	if(chars) for(i = 0; i < chars.length; i++) used[chars[i].charCodeAt(0)] = true;
-	for(var code = 0xE000; code <= 0xF8FF; code++) if(!used[code]) { marker = String.fromCharCode(code); break; }
+	var i, marker = "\uE000";
+	// Avoid an array of every private-use character in large HTML. Most
+	// documents do not contain the first candidate; only scan the set on a collision.
+	if(html.indexOf(marker) >= 0) {
+		var used = {}, privateUse = /[\uE000-\uF8FF]/g, chars;
+		while((chars = privateUse.exec(html)) !== null) used[chars[0].charCodeAt(0)] = true;
+		marker = "";
+		for(var code = 0xE000; code <= 0xF8FF; code++) if(!used[code]) { marker = String.fromCharCode(code); break; }
+	}
 	if(!marker) { marker = "\uE000\uE000"; while(html.indexOf(marker) >= 0) marker += "\uE000"; }
 
 	// Process HTML text, never tag names or attributes. Quoted '>' and comments
@@ -1897,6 +1902,10 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 				if(inBody && divDepth == 1 && end - chunkStart >= 1024 * 1024) {
 					parts.push(tag);
 					flushChunk("children");
+					// The next fragment is parsed in a fresh DIV. A comment
+					// at its beginning needs the same protection as a comment
+					// at the beginning of a document container.
+					atDivStart = true;
 					cuts++;
 					chunkStart = pos = end;
 					continue;
@@ -1951,9 +1960,8 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 		(nativeRangeRestore == "unknown" || nativeRangeRestore == "function");
 	function appendBodyChunk(parent, entry) {
 		if(incrementalRestore && entry.kind == "children") {
-			// Parse the complete block children in the same DIV context, but
-			// restore text while the new subtree is still detached. Moving the
-			// nodes into the live body avoids parsing the restored spaces again.
+			// Parse and restore one detached chunk at a time. This keeps the
+			// cost of MSHTML text reads independent of the growing body markup.
 			var staging = document.createElement("DIV");
 			TraceScript("J590", "operation=parse detached body HTML chunk");
 			staging.innerHTML = entry.html;
@@ -1962,7 +1970,10 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 			window.external._RestoreBodySpaces(staging, marker);
 			TraceScript("J592", "operation=detached body spaces restored");
 			TraceScript("J587", "operation=attach restored body HTML chunk");
-			while(staging.firstChild) parent.appendChild(staging.firstChild);
+			// Obtain each child once instead of a separate COM read for the
+			// loop condition and the append argument.
+			for(var child = staging.firstChild; child; child = staging.firstChild)
+				parent.appendChild(child);
 			TraceScript("J588", "operation=restored body HTML chunk attached");
 			return;
 		}
@@ -1994,8 +2005,10 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 			var entry = chunks[i];
 			if(entry.kind == "children") appendBodyChunk(target, entry);
 			else if(entry.kind == "open") {
+				TraceScript("J578", "operation=parse and attach body wrapper");
 				body.insertAdjacentHTML("beforeEnd", entry.html + "</div>");
 				target = body.lastChild;
+				TraceScript("J579", "operation=body wrapper attached");
 			} else if(entry.kind == "outer") appendBodyChunk(body, entry);
 			entry.html = null;
 		}
