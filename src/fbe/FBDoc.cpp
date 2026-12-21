@@ -1447,17 +1447,26 @@ public:
 	void Append(MSXML2::IXMLDOMNode* node, MSXML2::IXMLDOMDocument2* xml, int depth)
 	{
 		const size_t index = static_cast<size_t>(depth);
-		while (m_values.size() <= index)
+		_bstr_t indentation;
+		if (index <= 256)
 		{
-			CStringW indent(L"\r\n");
-			indent.Append(CStringW(L' ', static_cast<int>(m_values.size())));
-			m_values.emplace_back(static_cast<const wchar_t*>(indent));
+			while (m_values.size() <= index)
+				m_values.push_back(MakeValue(static_cast<int>(m_values.size())));
+			indentation = m_values[index];
 		}
+		else
+			indentation = MakeValue(depth);
 		MSXML2::IXMLDOMTextPtr text;
-		if (SUCCEEDED(xml->raw_createTextNode(m_values[index], &text)))
+		if (SUCCEEDED(xml->raw_createTextNode(indentation, &text)))
 			node->raw_appendChild(text, NULL);
 	}
 private:
+	static _bstr_t MakeValue(int depth)
+	{
+		CStringW indent(L"\r\n");
+		indent.Append(CStringW(L' ', depth));
+		return _bstr_t(static_cast<const wchar_t*>(indent));
+	}
 	std::vector<_bstr_t> m_values;
 };
 
