@@ -69,9 +69,9 @@ struct RecoveryService::BackgroundSave
         CheckError(::CoMarshalInterThreadInterfaceInStream(__uuidof(MSXML2::IXMLDOMDocument2),
             snapshot.GetInterfacePtr(), &marshaled));
         worker = std::thread([this] { Run(); });
-        if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R136", L"background worker started");
         preparation.reset();
         document = nullptr;
+        if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R136", L"background worker started");
     }
 
 	bool Write()
