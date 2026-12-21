@@ -337,7 +337,7 @@ void RebuildOwnedNativeMenuBitmaps(HINSTANCE module, UINT dpi)
 // WTL uses this image list and its parallel command array for light menus.
 // Copy only non-script entries: script visuals keep their own lifetime and
 // refresh path. Existing explicit menu resources take precedence.
-void RegisterCommandBarNativeMenuBitmaps(CMainCommandBar& bar, UINT dpi, const PluginUiController& plugins)
+void RegisterCommandBarNativeMenuBitmaps(CMainCommandBar& bar, UINT dpi, const PluginUiController& plugins, bool refreshSvg = false)
 {
 	if(bar.m_hImageList == NULL) return;
 	const int count = (std::min)(bar.m_arrCommand.GetSize(), ::ImageList_GetImageCount(bar.m_hImageList));
@@ -350,21 +350,25 @@ void RegisterCommandBarNativeMenuBitmaps(CMainCommandBar& bar, UINT dpi, const P
 	for(int index = 0; index < count; ++index)
 	{
 		const UINT command = bar.m_arrCommand[index];
+		const auto svgCommand = std::find(svgCommands.begin(), svgCommands.end(), command);
+		const bool hasSvg = svgReady && svgCommand != svgCommands.end();
+		const auto previous = g_ownedNativeMenuBitmaps.find(command);
 		if((command >= ID_SCRIPT_BASE && command <= ID_SCRIPT_BASE + SCRIPT_COMMAND_COUNT) ||
 			(command >= SCRIPT_FOLDER_MENU_ID_BASE && command <= SCRIPT_FOLDER_MENU_ID_BASE + SCRIPT_FOLDER_MENU_ID_COUNT) ||
-			g_ownedNativeMenuBitmaps.find(command) != g_ownedNativeMenuBitmaps.end()) continue;
+			(previous != g_ownedNativeMenuBitmaps.end() && !(refreshSvg && hasSvg))) continue;
 		HICON icon = plugins.LoadMenuIcon(command, size);
 		const bool pluginIcon = icon != NULL;
-		const auto svgCommand = std::find(svgCommands.begin(), svgCommands.end(), command);
-		const bool svgIcon = !pluginIcon && svgReady && svgCommand != svgCommands.end();
+		const bool svgIcon = !pluginIcon && hasSvg;
 		if(svgIcon) icon = ::ImageList_GetIcon(svgOwner, static_cast<int>(svgCommand - svgCommands.begin()), ILD_TRANSPARENT);
 		if(!icon) icon = ::ImageList_GetIcon(bar.m_hImageList, index, ILD_TRANSPARENT);
 		if(!icon) continue;
 		HBITMAP bitmap = FbeScripts::Detail::CreateMenuBitmap(icon, size);
 		::DestroyIcon(icon);
 		if(bitmap == NULL) continue;
+		const HBITMAP old = previous == g_ownedNativeMenuBitmaps.end() ? nullptr : previous->second;
 		g_ownedNativeMenuBitmaps[command] = bitmap;
 		ThemeManager::RegisterNativeMenuBitmap(command, bitmap, !pluginIcon && !svgIcon, pluginIcon || svgIcon);
+		if(old) ::DeleteObject(old);
 	}
 }
 
@@ -9785,9 +9789,8 @@ LRESULT CMainFrame::OnThemeChanged(UINT, WPARAM, LPARAM, BOOL&)
 		const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
 		const HINSTANCE module = ATL::_AtlBaseModule.GetModuleInstance();
 		UpdateStandardSvgMenuIcons(m_MenuBar);
-		RebuildOwnedNativeMenuBitmaps(module, dpi);
 		UpdateFb2FileMenuIcons(m_MenuBar, module, dpi);
-		RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins);
+		RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins, true);
 	}
 	if(m_CmdToolbar.IsWindow() && (ThemeManager::IsHighContrast() ||
 		::GetPropW(m_CmdToolbar,L"FBE.Toolbar.DarkImages")!=imagePalette))

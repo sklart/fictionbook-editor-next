@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)][string]$FbeExe,
     [string]$ArtifactDirectory,
     [ValidateSet('automatic','light','dark')][string]$Theme = 'automatic',
+    [switch]$MenuOnly,
     [int]$TimeoutSeconds = 60,
     [switch]$AbandonedRuntimeSweepDone
 )
@@ -28,7 +29,7 @@ try {
     [IO.File]::WriteAllText($fixture, $xml, [Text.UTF8Encoding]::new($false))
     $env:FBE_NEXT_TEST_MODE = '1'
     $env:FBE_NEXT_TEST_SCENARIO = 'plugin-menu-icons-runtime'
-    $env:FBE_NEXT_TEST_PLUGIN_FILE_ICONS = '1'
+    $env:FBE_NEXT_TEST_PLUGIN_FILE_ICONS = if ($MenuOnly) { $null } else { '1' }
     $env:FBE_NEXT_TEST_ARTIFACT_DIR = if ($ArtifactDirectory) {
         (New-Item -ItemType Directory -Path $ArtifactDirectory -Force).FullName
     } else { $null }

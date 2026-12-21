@@ -255,6 +255,20 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
     const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
     RebuildOwnedNativeMenuBitmaps(module, dpi);
     RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins);
+    const auto refreshMenus = [&]() {
+        UpdateStandardSvgMenuIcons(m_MenuBar);
+        RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins, true);
+    };
+    refreshMenus();
+    ::GdiFlush();
+    const DWORD menuGdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+    const DWORD menuUser = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
+    for(int cycle = 0; cycle < 30; ++cycle) refreshMenus();
+    ::GdiFlush();
+    const DWORD refreshedGdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+    const DWORD refreshedUser = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
+    report.AppendFormat("menu_refresh_gdi=%lu->%lu user=%lu->%lu\n", menuGdi, refreshedGdi, menuUser, refreshedUser);
+    passed = refreshedGdi == menuGdi && refreshedUser == menuUser && passed;
     wchar_t captures[MAX_PATH] = {};
     const DWORD captureLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_ARTIFACT_DIR", captures, _countof(captures));
     if(captureLength > 0 && captureLength < _countof(captures) && importMenu && exportMenu) {
