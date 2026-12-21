@@ -33,7 +33,8 @@ try {
             '0x8664' { 'x64' }
             default { throw 'Unsupported editor architecture for the EPUB fixture.' }
         }
-        & (Join-Path $PSScriptRoot 'test-export-epub-cyrillic.ps1') -Platform $platform -DllPath (Join-Path $iso.Root 'Plugins/ExportEPUB.dll') -OutputPath $fixture
+        $converter=Join-Path $iso.Root 'FBEConvertCLI.exe'
+        & (Join-Path $PSScriptRoot 'test-export-epub-cyrillic.ps1') -Platform $platform -ConvertExecutable $converter -DllPath (Join-Path $iso.Root 'Plugins/ExportEPUB.dll') -OutputPath $fixture
         if($LASTEXITCODE -ne 0){throw 'EPUB fixture generation failed'}
     }
     $epubCopy=Join-Path $iso.Root 'import-source.epub'
