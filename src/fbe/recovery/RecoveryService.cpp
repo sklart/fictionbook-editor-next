@@ -17,7 +17,7 @@ struct RecoveryService::BackgroundSave
 	FictionBookFileType type = FictionBookFileType::Unknown;
 	DocumentLocation location;
     GUID identity = GUID_NULL;
-    FB::Doc* document = nullptr; // UI-only; dereferenced only after the caller validates identity.
+    FB::Doc* uiDocument = nullptr; // UI-only; dereferenced only after the caller validates identity.
     std::shared_ptr<FB::Doc::BackgroundRecoveryPreparation> preparation;
     bool built = false;
     bool uiStepActive = false;
@@ -51,7 +51,7 @@ struct RecoveryService::BackgroundSave
             // Leave a small discarded-result tombstone for the next poll, not
             // a preparation retaining a document or its large HTML snapshot.
             preparation.reset();
-            document = nullptr;
+            uiDocument = nullptr;
             finished.store(true, std::memory_order_release);
         }
     }
@@ -70,7 +70,7 @@ struct RecoveryService::BackgroundSave
             snapshot.GetInterfacePtr(), &marshaled));
         worker = std::thread([this] { Run(); });
         preparation.reset();
-        document = nullptr;
+        uiDocument = nullptr;
         if (StartupTrace::Enabled()) StartupTrace::Event(L"recovery", L"R136", L"background worker started");
     }
 
@@ -109,7 +109,7 @@ bool RecoveryService::BeginBackground(FB::Doc& document, const DocumentLocation&
 		job.path = path;
 		job.location = location;
         job.identity = document.ClipboardIdentity();
-        job.document = &document;
+        job.uiDocument = &document;
 		job.schemaPath = U::GetProgDirFile(L"FictionBook.xsd");
         // If a staged preparation was interrupted by a real edit, the next
         // attempt for that document uses the uninterrupted capture once.
@@ -152,11 +152,11 @@ BackgroundResult RecoveryService::FinishBackground(bool applicable, const Docume
         try {
             BackgroundSave::UiStep step(pending.uiStepActive);
             if (!pending.built) {
-                result = pending.document->BuildBackgroundRecoveryPreparation(*pending.preparation);
+                result = pending.uiDocument->BuildBackgroundRecoveryPreparation(*pending.preparation);
                 pending.built = result == Result::Ready;
             } else {
                 MSXML2::IXMLDOMDocument2Ptr snapshot;
-                result = pending.document->VerifyBackgroundRecoveryPreparation(*pending.preparation, snapshot);
+                result = pending.uiDocument->VerifyBackgroundRecoveryPreparation(*pending.preparation, snapshot);
                 if (result == Result::Ready && !pending.cancelled) pending.StartWorker(snapshot);
             }
         } catch (...) { result = Result::Failed; }
