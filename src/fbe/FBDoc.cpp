@@ -1965,9 +1965,15 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
 		// FB2 element, so serialize its rows directly into the table.
 		MSHTML::IHTMLDOMNodePtr tbody(fc);
 		for (MSHTML::IHTMLDOMNodePtr rowNode(tbody->firstChild); rowNode; rowNode = rowNode->nextSibling) {
-			if (rowNode->nodeType != NODE_ELEMENT) continue;
+			const long rowType = rowNode->nodeType;
+			const _bstr_t rowName(rowType == NODE_COMMENT ? _bstr_t() : _bstr_t(rowNode->nodeName));
+			if (const auto comment = SerializeBodyComment(rowNode, doc, rowType, rowName)) {
+				indentation.Append(xdiv, doc, indent + 1);
+				xdiv->appendChild(comment);
+				continue;
+			}
+			if (rowType != NODE_ELEMENT || U::scmp(rowName, L"TR") != 0) continue;
 			MSHTML::IHTMLElementPtr row(rowNode);
-			if (U::scmp(row->tagName, L"TR") != 0) continue;
 			indentation.Append(xdiv, doc, indent + 1);
 			xdiv->appendChild(ProcessDiv(row, doc, indent + 1, indentation, readOnly));
 		}

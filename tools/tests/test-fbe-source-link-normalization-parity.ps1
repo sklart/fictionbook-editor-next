@@ -6,7 +6,8 @@ $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $FbeExe).Path
 $variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TRACE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_SOURCE_LINK_CASE',
     'FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION', 'FBE_NEXT_TEST_SOURCE_NORMALIZATION', 'FBE_NEXT_TEST_NORMALIZATION_SCOPES',
-    'FBE_NEXT_TEST_RECOVERY_NORMALIZATION', 'FBE_NEXT_UNDO_FAILURE', 'FBE_NEXT_FAULT_INJECT')
+    'FBE_NEXT_TEST_RECOVERY_NORMALIZATION', 'FBE_NEXT_UNDO_FAILURE', 'FBE_NEXT_FAULT_INJECT',
+    'FBE_NEXT_TEST_SOURCE_COMMENT_ROUNDTRIP', 'FBE_NEXT_TEST_SOURCE_IMPORT_FAILURE')
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 $reference = @{}
@@ -43,12 +44,16 @@ try {
                 $source = $source.Replace('html.length >= 16 * 1024 * 1024', 'html.length >= 16').Replace('end - chunkStart >= 1024 * 1024', 'end - chunkStart >= 32')
                 if ($case -eq 'legacy') {
                     $source = $source.Replace('sourceTransition && insertChunks && marker.length == 1', 'false && sourceTransition && insertChunks && marker.length == 1')
+                } else {
+                    if (!$source.Contains('parent.appendChild(child);')) { throw 'Cannot locate the restored chunk publication point.' }
+                    $source = $source.Replace('parent.appendChild(child);', '{ if(typeof fbeTestFailBeforeBodyAttach != "undefined" && fbeTestFailBeforeBodyAttach) { fbeTestFailBeforeBodyAttach = false; throw new Error(0x8007000E, "injected import failure"); } parent.appendChild(child); }')
                 }
                 [IO.File]::WriteAllText($script, $source, [Text.UTF8Encoding]::new($true))
                 $xml = [IO.File]::ReadAllText($fixture)
-                $extra = '<!-- between sections --><section><title><p>Second section</p></title><p id="space-probe">A  B&#32;C&#160;D &amp; &lt; &#x1F642; <strong> bold  word </strong><!-- whitespace kept --> after &#xE000; end</p><p>  leading and trailing  </p><empty-line/><table><tr><td> cell  two </td><td>three&#160;four</td></tr></table><p><image l:href="#pixel"/></p></section>'
+                $extra = '<!-- between sections --><section><title><p>Second section</p></title><p id="space-probe">A  B&#32;C&#160;D &amp; &lt; &#x1F642; <strong> bold  word </strong><!-- whitespace kept --> after &#xE000; end</p><p>  leading and trailing  </p><empty-line/><table><tr><td> cell  two </td><td>three&#160;four</td></tr><!-- between rows --><tr><td>next row</td><td>last cell</td></tr></table><p><image l:href="#pixel"/></p></section>'
                 $xml = $xml.Replace('</table></section></body>', ('</table></section>' + $extra + '</body>'))
                 $xml = $xml.Replace('</FictionBook>', '<binary id="pixel" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL5sAAAAASUVORK5CYII=</binary></FictionBook>')
+                $xml = $xml.Replace('<FictionBook ', '<!-- before root --><FictionBook ').Replace('</FictionBook>', '</FictionBook><!-- after root -->')
                 [IO.File]::WriteAllText($fixture, $xml, [Text.UTF8Encoding]::new($true))
             }
             foreach ($name in $variables) { Remove-Item -LiteralPath ('Env:' + $name) -ErrorAction SilentlyContinue }
@@ -56,6 +61,8 @@ try {
             $env:FBE_NEXT_TRACE = '1'
             $env:FBE_NEXT_TEST_SCENARIO = 'source-link-normalization-parity'
             $env:FBE_NEXT_TEST_SOURCE_LINK_CASE = if ($WhitespaceChunkParity) { 'legacy' } else { $case }
+            if ($WhitespaceChunkParity) { $env:FBE_NEXT_TEST_SOURCE_COMMENT_ROUNDTRIP = '1' }
+            if ($WhitespaceChunkParity -and $case -eq 'optimized') { $env:FBE_NEXT_TEST_SOURCE_IMPORT_FAILURE = '1' }
             $null = New-IsolatedFbeSettingsSeed -Isolation $run -StartupScriptsDirectory (Join-Path $run.Root 'empty-scripts')
             $arguments = @('--portable', '-b', ('"{0}"' -f $report), ('"{0}"' -f $fixture))
             $process = Start-Process $run.Exe -ArgumentList $arguments -WorkingDirectory $run.Runtime -WindowStyle Hidden -PassThru
@@ -104,17 +111,27 @@ try {
                 }
             }
             if ($WhitespaceChunkParity) {
-                $document = [xml](Get-Content -LiteralPath ($report+'.xml') -Raw)
-                $ns = [Xml.XmlNamespaceManager]::new($document.NameTable)
-                $ns.AddNamespace('fb','http://www.gribuser.ru/xml/fictionbook/2.0')
-                $paragraph = $document.SelectSingleNode('//fb:p[@id="space-probe"]',$ns)
-                if (!$paragraph -or !$paragraph.InnerText.Contains('A  B C' + [char]0xA0 + 'D') -or
-                    !$paragraph.InnerText.Contains([char]::ConvertFromUtf32(0x1F642)) -or
-                    !$paragraph.InnerText.Contains([string][char]0xE000) -or
-                    !$document.SelectSingleNode('//fb:binary[@id="pixel"]',$ns) -or
-                    !$document.SelectSingleNode('//comment()[contains(.,"whitespace kept")]',$ns) -or
-                    !$document.SelectSingleNode('//comment()[contains(.,"retained")]',$ns)) {
-                    throw "Whitespace, Unicode, binary or comment invariant failed in $case"
+                if ($checks.reopened -ne '1' -or $checks.import_failure_safe -ne '1') { throw "Save/reopen or failed import recovery failed in $case" }
+                foreach ($path in @(($report+'.xml'), $fixture, ($report+'.reopened.xml'))) {
+                    $document = [Xml.XmlDocument]::new()
+                    $document.PreserveWhitespace = $true
+                    $document.Load($path)
+                    $ns = [Xml.XmlNamespaceManager]::new($document.NameTable)
+                    $ns.AddNamespace('fb','http://www.gribuser.ru/xml/fictionbook/2.0')
+                    $paragraph = $document.SelectSingleNode('//fb:p[@id="space-probe"]',$ns)
+                    $comments = @($document.SelectNodes('//comment()') | ForEach-Object Value)
+                    $expectedComments = @(' before root ', ' retained ', ' between sections ', ' whitespace kept ', ' between rows ', ' after root ')
+                    if (!$paragraph -or !$paragraph.InnerText.Contains('A  B C' + [char]0xA0 + 'D') -or
+                        !$paragraph.InnerText.Contains([char]::ConvertFromUtf32(0x1F642)) -or
+                        !$paragraph.InnerText.Contains([string][char]0xE000) -or
+                        !$document.SelectSingleNode('//fb:binary[@id="pixel"]',$ns) -or
+                        ($comments -join '|') -cne ($expectedComments -join '|') -or
+                        !$document.SelectSingleNode('/fb:FictionBook/fb:body/comment()[.=" between sections " and preceding-sibling::fb:section and following-sibling::fb:section]',$ns) -or
+                        !$document.SelectSingleNode('//fb:table/comment()[.=" between rows " and preceding-sibling::fb:tr and following-sibling::fb:tr]',$ns) -or
+                        !$document.SelectSingleNode('/comment()[.=" before root " and following-sibling::fb:FictionBook]',$ns) -or
+                        !$document.SelectSingleNode('/comment()[.=" after root " and preceding-sibling::fb:FictionBook]',$ns)) {
+                        throw "Whitespace, Unicode, binary or comment invariant failed in $case, $path"
+                    }
                 }
             }
             Write-Host "$caseName passed."
