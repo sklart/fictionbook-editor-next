@@ -2783,6 +2783,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		DWORD written = 0;
 		bool parity = false, history = false, fallback = false, merge = false, fault = false;
 		bool xmlEqual = false, htmlEqual = false, namespacedRoot = false, localRoot = false;
+		bool selectionBefore = false, selectionOptimized = false, selectionLegacy = false;
 		bool comment = false, table = false, emptyLine = false, binary = false, fallbackXmlEqual = false, fallbackStrong = false;
 		long mergedCount = -1;
 		bool mergedText = false;
@@ -2825,12 +2826,30 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 				result->setProperty(L"SelectionNamespaces", L"xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
 				return result;
 			};
+			const MSHTML::IHTMLBodyElementPtr htmlBody(document->body);
+			auto probeRange = [&]() {
+				MSHTML::IHTMLTxtRangePtr range(htmlBody->createTextRange());
+				range->moveToElementText(html->getElementById(L"probe-paragraph"));
+				if (range->findText(L"Before", 0, 0) != VARIANT_TRUE) CheckError(E_FAIL);
+				return range;
+			};
+			auto selectionMatches = [&]() {
+				const MSHTML::IHTMLTxtRangePtr actual(document->selection->createRange());
+				const auto expected = probeRange();
+				return actual && _bstr_t(actual->text) == _bstr_t(L"Before") &&
+					actual->compareEndPoints(L"StartToStart", expected) == 0 &&
+					actual->compareEndPoints(L"EndToEnd", expected) == 0;
+			};
+			m_doc->m_body.SetFocus(); probeRange()->select();
+			selectionBefore = selectionMatches();
 			StartupTrace::Event(L"normalization", L"N154", L"operation=source proof parity probe started");
 			// Use the exact serialization entry point of SourceDocumentTransfer,
 			// including the normal description, body, table and binary paths.
 			const auto optimized = capture(false, L".optimized");
+			selectionOptimized = selectionMatches();
 			const _bstr_t optimizedXml(optimized->xml), optimizedHtml(root->innerHTML);
 			const auto legacy = capture(true, L".legacy");
+			selectionLegacy = selectionMatches();
 			xmlEqual = optimizedXml == _bstr_t(legacy->xml);
 			htmlEqual = optimizedHtml == _bstr_t(root->innerHTML);
 			const auto parsedOptimized = parseOutput(optimized);
@@ -2840,7 +2859,8 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			table = !!parsedOptimized->selectSingleNode(L"//fb:table/fb:tr/fb:th");
 			emptyLine = !!parsedOptimized->selectSingleNode(L"//fb:empty-line");
 			binary = !!parsedOptimized->selectSingleNode(L"//fb:binary[@id='image']");
-			parity = xmlEqual && htmlEqual && namespacedRoot && localRoot && comment && table && emptyLine && binary;
+			parity = xmlEqual && htmlEqual && namespacedRoot && localRoot && comment && table && emptyLine && binary &&
+				selectionBefore && selectionOptimized && selectionLegacy;
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0);
 			const bool undone = _bstr_t(note->innerText) == _bstr_t(L"Note before");
 			SendMessage(WM_COMMAND, ID_EDIT_REDO, 0);
@@ -2870,9 +2890,11 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		CStringA report;
 		report.Format("parity=%d\nhistory=%d\nfallback=%d\nmerge=%d\nfault=%d\n"
 			"xml_equal=%d\nhtml_equal=%d\nnamespace_root=%d\nlocal_root=%d\ncomment=%d\ntable=%d\nempty_line=%d\nbinary=%d\n"
+			"selection_before=%d\nselection_optimized=%d\nselection_legacy=%d\n"
 			"fallback_xml_equal=%d\nfallback_strong=%d\nmerge_count=%ld\nmerge_text=%d\n",
 			parity, history, fallback, merge, fault, xmlEqual, htmlEqual, namespacedRoot, localRoot,
-			comment, table, emptyLine, binary, fallbackXmlEqual, fallbackStrong, mergedCount, mergedText);
+			comment, table, emptyLine, binary, selectionBefore, selectionOptimized, selectionLegacy,
+			fallbackXmlEqual, fallbackStrong, mergedCount, mergedText);
 		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
 		output.Close();
 		::PostQuitMessage(passed ? 0 : 1);
