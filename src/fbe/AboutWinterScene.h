@@ -36,7 +36,19 @@ namespace AboutScene
 		unsigned FrostMapHeight() const { return static_cast<unsigned>(frost.Height()); }
 		unsigned FrostPreparationMilliseconds() const { return frostPreparationMilliseconds; }
 		unsigned FrostExtentHundredths() const { return static_cast<unsigned>(frostExtent*100+0.5); }
-		void SetFrostSeed(unsigned seed) { testFrostSeed = seed; }
+		void SetFrostSeed(unsigned seed, bool variable = false) { testFrostSeed = seed; testFrostVariable = variable; }
+		void SetFrostDelay(unsigned milliseconds) { testFrostDelay = milliseconds; }
+		unsigned FrostFullGenerations() const { return frostFullGenerations; }
+		unsigned FrostAlphaPasses() const { return frostAlphaPasses; }
+		unsigned FrostUploads() const { return frostUploads; }
+		unsigned FrostFirstCoverage() const { return frostFirstCoverage; }
+		unsigned FrostMaxGrowthIncrease() const { return frostMaxGrowthIncrease; }
+		unsigned FrostFirstMilliseconds() const { return frostFirstMilliseconds; }
+		unsigned FrostDiscarded() const { return frostDiscarded; }
+		unsigned FrostAdoptions() const { return frostAdoptions; }
+		unsigned FrostUncovered() const { return frostUncovered; }
+		unsigned FrostEstimationMilliseconds() const { return frostEstimationMilliseconds; }
+		bool FrostPending() const { return static_cast<bool>(frostJob); }
 		unsigned StormMilliseconds() const { return static_cast<unsigned>(storm.elapsed*1000); }
 		bool HasSettledSnow() const { return settledSnow > 0.1f; }
 	private:
@@ -90,7 +102,12 @@ namespace AboutScene
 		GLuint frostTexture = 0;
 		int frostTextureWidth = 0, frostTextureHeight = 0, frostTextureLimit = 0;
 		bool frostDrawn = false, frostDisabled = false, frostReduced = false, softwareFrost = false;
-		double frostExtent = FrostReferenceExtent, frostResumeTime = -1, uploadedFrostTime = -1;
+		double frostExtent = FrostReferenceExtent, frostResumeTime = -1, frostReadyTime = -1;
+		bool frostTextureDirty = true, frostCalibrate = false, frostFirstSeen = false, testFrostVariable = false;
+		unsigned testFrostDelay = 0, frostCycle = 0;
+		unsigned frostFullGenerations = 0, frostAlphaPasses = 0, frostUploads = 0;
+		unsigned frostFirstCoverage = 0, frostMaxGrowthIncrease = 0, frostFirstMilliseconds = 0, frostPreviousCoverage = 0;
+		unsigned frostDiscarded = 0, frostAdoptions = 0, frostUncovered = 0, frostEstimationMilliseconds = 0;
 		unsigned frostPreparationMilliseconds = 0;
 		unsigned frostSeed = 0, testFrostSeed = 0, launchCount = 0;
 		float snowDrift = 0, settledSnow = 0;

@@ -997,6 +997,19 @@ LRESULT CGLLogoView::OnTestQuery(UINT, WPARAM query, LPARAM value, BOOL&)
 		GetClientRect(&client);
 		return query == 24 ? client.right : client.bottom;
 	}
+	case 26: if (m_winter) m_winterScene.SetFrostSeed(static_cast<unsigned>(value), true); return 0;
+	case 27: if (m_winter) m_winterScene.SetFrostDelay(static_cast<unsigned>((std::max)(static_cast<LPARAM>(0), value))); return 0;
+	case 28: return m_winter ? m_winterScene.FrostFullGenerations() : 0;
+	case 29: return m_winter ? m_winterScene.FrostAlphaPasses() : 0;
+	case 30: return m_winter ? m_winterScene.FrostUploads() : 0;
+	case 31: return m_winter ? m_winterScene.FrostFirstCoverage() : 0;
+	case 32: return m_winter ? m_winterScene.FrostMaxGrowthIncrease() : 0;
+	case 33: return m_winter ? m_winterScene.FrostFirstMilliseconds() : 0;
+	case 34: return m_winter ? m_winterScene.FrostDiscarded() : 0;
+	case 35: return m_winter ? m_winterScene.FrostAdoptions() : 0;
+	case 36: return m_winter ? m_winterScene.FrostUncovered() : 0;
+	case 37: return m_winter ? m_winterScene.FrostEstimationMilliseconds() : 0;
+	case 38: return m_winter && m_winterScene.FrostPending();
 	default: return 0;
 	}
 }

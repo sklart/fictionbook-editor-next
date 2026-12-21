@@ -973,6 +973,9 @@ struct AboutScene::WinterScene::FrostJob
 	bool success = false;
 	double extent = FrostReferenceExtent;
 	unsigned milliseconds = 0;
+	int width = 0, height = 0;
+	unsigned cycle = 0;
+	double notBefore = 0;
 };
 
 void AboutScene::WinterScene::ResetFrost()
@@ -981,29 +984,29 @@ void AboutScene::WinterScene::ResetFrost()
 	frostJob.reset();
 	frost = {};
 	frostDrawn = frostDisabled = false;
-	frostResumeTime = uploadedFrostTime = -1;
-	frostPreparationMilliseconds = 0;
+	frostResumeTime = frostReadyTime = -1;
+	frostTextureDirty = true;
+	frostFirstSeen = false;
+	++frostCycle;
+	frostPreparationMilliseconds = frostEstimationMilliseconds = 0;
+	frostFullGenerations = frostAlphaPasses = frostUploads = 0;
+	frostFirstCoverage = frostMaxGrowthIncrease = frostFirstMilliseconds = frostPreviousCoverage = 0;
+	frostDiscarded = frostAdoptions = frostUncovered = 0;
 }
 
 void AboutScene::WinterScene::PrepareFrost(int width, int height)
 {
 	if (frostDisabled) return;
-	if (frostJob && frostJob->ready.load(std::memory_order_acquire))
+	if (frost.Empty() && storm.elapsed > FrostLatestReady)
 	{
-		if (frostJob->success)
-		{
-			frost = std::move(frostJob->map);
-			frostExtent = frostJob->extent;
-			frostPreparationMilliseconds = frostJob->milliseconds;
-			if (frostResumeTime >= 0) frost.Resume(frostResumeTime);
-			uploadedFrostTime = -1;
-		}
-		else if (frost.Empty()) frostDisabled = true;
+		// With less than two seconds of growth left, skip this layer rather
+		// than reveal an almost completed pattern. Wind and thaw are unaffected.
+		if (frostJob) frostJob->cancelled.store(true, std::memory_order_relaxed);
 		frostJob.reset();
+		frostDisabled = true;
+		return;
 	}
-	if (frostDisabled || frostJob) return;
 	const double aspect = static_cast<double>(width)/height;
-	if (!frost.Empty() && std::abs(aspect/(static_cast<double>(frost.Width())/frost.Height())-1) < 0.025) return;
 	if (!frostTextureLimit) glGetIntegerv(GL_MAX_TEXTURE_SIZE, &frostTextureLimit);
 	if (frostTextureLimit < 64) { frostDisabled = true; return; }
 	const int shortLimit = frostReduced ? 450 : FrostReferenceHeight;
@@ -1014,12 +1017,40 @@ void AboutScene::WinterScene::PrepareFrost(int width, int height)
 		static_cast<double>(longLimit)/(std::max)(width, height));
 	const int w = (std::max)(1, static_cast<int>(std::lround(width*scale)));
 	const int h = (std::max)(1, static_cast<int>(std::lround(height*scale)));
+	if (frostJob)
+	{
+		const bool requested = frostJob->cycle == frostCycle && frostJob->width == w && frostJob->height == h;
+		if (!requested) frostJob->cancelled.store(true, std::memory_order_relaxed);
+		if (!frostJob->ready.load(std::memory_order_acquire)) return;
+		const bool current = requested && !frostJob->cancelled.load(std::memory_order_relaxed);
+		if (current && clock < frostJob->notBefore) return;
+		frostFullGenerations += frostJob->map.FullGenerations();
+		if (current && frostJob->success)
+		{
+			const bool firstMap = frost.Empty();
+			frost = std::move(frostJob->map);
+			frostExtent = frostJob->extent;
+			frostPreparationMilliseconds = frostJob->milliseconds;
+			frostEstimationMilliseconds += frost.EstimationMilliseconds();
+			if (firstMap) frostReadyTime = (std::max)(static_cast<double>(FrostStartSeconds), storm.elapsed);
+			if (frostResumeTime >= 0) frost.Resume(frostResumeTime);
+			frostTextureDirty = true;
+			++frostAdoptions;
+		}
+		else if (current && frost.Empty()) frostDisabled = true;
+		else if (!current) ++frostDiscarded;
+		frostJob.reset();
+	}
+	if (frostDisabled || (!frost.Empty() && frost.Width() == w && frost.Height() == h)) return;
+
 	try
 	{
 		auto job = std::make_shared<FrostJob>();
 		job->extent = frostExtent;
+		job->width = w; job->height = h; job->cycle = frostCycle;
+		job->notBefore = clock+testFrostDelay/1000.0;
 		const auto seed = frostSeed;
-		const bool calibrate = frost.Empty() && testFrostSeed == 0 && aspect >= 1.15 && aspect <= 2.1;
+		const bool calibrate = frost.Empty() && frostCalibrate && aspect >= 1.15 && aspect <= 2.1;
 		// The worker owns its result, never the window or any OpenGL object. A
 		// cancelled resize or closed About window cannot publish a stale map.
 		std::thread([job, seed, w, h, calibrate]() {
@@ -1045,7 +1076,11 @@ void AboutScene::WinterScene::DrawFrost(int width, int height, float seconds)
 	if (storm.Clean() || frostDisabled) return;
 	if (seconds > 0) PrepareFrost(width, height);
 	if (frost.Empty()) return;
-	frost.Draw(storm.elapsed);
+	if (frost.Draw(FrostGrowthTime(storm.elapsed, frostReadyTime)))
+	{
+		++frostAlphaPasses;
+		frostTextureDirty = true;
+	}
 	if (!frost.Visible()) return;
 	glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT | GL_TRANSFORM_BIT | GL_TEXTURE_BIT);
 	glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
@@ -1069,16 +1104,17 @@ void AboutScene::WinterScene::DrawFrost(int width, int height, float seconds)
 	{
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 		frostTextureWidth = tw; frostTextureHeight = th;
-		uploadedFrostTime = -1;
+		frostTextureDirty = true;
 	}
-	if (uploadedFrostTime != storm.elapsed)
+	if (frostTextureDirty)
 	{
 		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 		glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 		glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
 		glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, frost.Width(), frost.Height(), GL_RGBA, GL_UNSIGNED_BYTE, frost.Pixels().data());
-		uploadedFrostTime = storm.elapsed;
+		frostTextureDirty = false;
+		++frostUploads;
 	}
 	if (frostTexture && glGetError() == GL_NO_ERROR)
 	{
@@ -1088,13 +1124,13 @@ void AboutScene::WinterScene::DrawFrost(int width, int height, float seconds)
 		glPushMatrix(); glLoadIdentity();
 		const float u0 = 0.5f/tw, v0 = 0.5f/th;
 		const float u1 = (frost.Width()-0.5f)/tw, v1 = (frost.Height()-0.5f)/th;
-		// During an aspect-ratio change, keep the old layer at its short-side
-		// scale until the worker supplies the new map. Do not stretch feathers.
-		const double shortScale = static_cast<double>((std::min)(width, height))/(std::min)(frost.Width(), frost.Height());
-		const float halfWidth = static_cast<float>(frost.Width()*shortScale*0.5);
-		const float halfHeight = static_cast<float>(frost.Height()*shortScale*0.5);
-		const float x0 = width*0.5f-halfWidth, x1 = width*0.5f+halfWidth;
-		const float y0 = height*0.5f-halfHeight, y1 = height*0.5f+halfHeight;
+		// Uniform cover scaling clips the old texture at the viewport boundary.
+		// The pending map must never expose an unpainted strip or stretch a plume.
+		const auto quad = FrostCoverQuad(width, height, frost.Width(), frost.Height());
+		const float x0 = static_cast<float>(quad.left), x1 = static_cast<float>(quad.right);
+		const float y0 = static_cast<float>(quad.bottom), y1 = static_cast<float>(quad.top);
+		frostUncovered = static_cast<unsigned>(100*std::ceil((std::max)({0.0, quad.left, quad.bottom,
+			width-quad.right, height-quad.top})));
 		glColor4f(1, 1, 1, 1);
 		glBegin(GL_QUADS);
 		glTexCoord2f(u0, v1); glVertex2f(x0, y0);
@@ -1104,6 +1140,16 @@ void AboutScene::WinterScene::DrawFrost(int width, int height, float seconds)
 		glEnd();
 		glPopMatrix(); glMatrixMode(GL_PROJECTION); glPopMatrix();
 		frostDrawn = true;
+		const unsigned coverage = static_cast<unsigned>(frost.Coverage()*100+0.5);
+		if (!frostFirstSeen)
+		{
+			frostFirstSeen = true;
+			frostFirstCoverage = coverage;
+			frostFirstMilliseconds = StormMilliseconds();
+		}
+		if (storm.elapsed <= FrostFullSeconds && coverage > frostPreviousCoverage)
+			frostMaxGrowthIncrease = (std::max)(frostMaxGrowthIncrease, coverage-frostPreviousCoverage);
+		frostPreviousCoverage = coverage;
 	}
 	else frostDisabled = true;
 	glPopClientAttrib();
@@ -1182,14 +1228,16 @@ void AboutScene::WinterScene::Click(Object object)
 			{
 				frostSeed = testFrostSeed ? testFrostSeed : GetTickCount() ^ (++launchCount*0x9e3779b9u) ^ GetCurrentProcessId();
 				ResetFrost();
-				frostExtent = testFrostSeed ? FrostReferenceExtent : FrostExtent(frostSeed);
+				frostCalibrate = !testFrostSeed || testFrostVariable;
+				frostExtent = frostCalibrate ? FrostExtent(frostSeed) : FrostReferenceExtent;
 				frostReduced = softwareFrost || frameAverage > 0.036f;
 			}
 			else
 			{
 				frostResumeTime = frost.Empty() ? storm.elapsed : frost.LastTime();
-				if (!frost.Empty()) frost.Resume(storm.elapsed);
-				uploadedFrostTime = -1;
+				if (!frost.Empty()) frost.ResumeVisible();
+				frostReadyTime = FrostStartSeconds;
+				frostTextureDirty = true;
 			}
 			storm.Start();
 		}

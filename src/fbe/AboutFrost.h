@@ -25,6 +25,7 @@ SOFTWARE.
 
 #include "AboutSceneMath.h"
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <vector>
 
@@ -35,6 +36,28 @@ namespace AboutScene
 	constexpr double FrostReferenceExtent = 1.8;
 
 	inline double FrostClamp(double value) { return std::clamp(value, 0.0, 1.0); }
+
+	constexpr double FrostLatestReady = 3.5;
+
+	// A delayed first map begins at the original start of growth, not partway
+	// through an already grown frame. Only growth is compressed; wind and thaw
+	// remain on the scene clock. Resizing keeps this same time mapping.
+	inline double FrostGrowthTime(double elapsed, double ready)
+	{
+		if (ready <= FrostStartSeconds || elapsed >= FrostFullSeconds) return elapsed;
+		if (elapsed <= ready) return FrostStartSeconds;
+		return FrostStartSeconds+(FrostFullSeconds-FrostStartSeconds)*
+			(elapsed-ready)/(FrostFullSeconds-ready);
+	}
+
+	struct FrostQuad { double left, bottom, right, top; };
+	inline FrostQuad FrostCoverQuad(int width, int height, int mapWidth, int mapHeight)
+	{
+		const double scale = (std::max)(static_cast<double>(width)/mapWidth, static_cast<double>(height)/mapHeight);
+		const double halfWidth = (std::max)(width*0.5, mapWidth*scale*0.5);
+		const double halfHeight = (std::max)(height*0.5, mapHeight*scale*0.5);
+		return {width*0.5-halfWidth, height*0.5-halfHeight, width*0.5+halfWidth, height*0.5+halfHeight};
+	}
 
 	// These are independent from the snow simulation and consumed in a fixed order.
 	class FrostRandom
@@ -79,6 +102,8 @@ namespace AboutScene
 		bool Visible() const { return visible; }
 		bool Empty() const { return active.empty(); }
 		double LastTime() const { return lastTime; }
+		unsigned FullGenerations() const { return fullGenerations; }
+		unsigned EstimationMilliseconds() const { return estimationMilliseconds; }
 
 		bool Generate(std::uint32_t seed, int w = FrostReferenceWidth, int h = FrostReferenceHeight,
 			double spread = FrostReferenceExtent, const std::atomic_bool* cancel = nullptr)
@@ -91,21 +116,32 @@ namespace AboutScene
 			residual.assign(count, 0);
 			active.clear(); active.reserve(count);
 			visible = false; coverage = peakCoverage = 0; lastTime = -1;
+			fullGenerations = 1; estimationMilliseconds = 0;
 			Generator generator(*this, seed, spread, cancel);
 			return generator.Generate();
 		}
 
 		bool GenerateVariable(std::uint32_t seed, int w, int h, double& spread, const std::atomic_bool* cancel = nullptr)
 		{
-			for (unsigned attempt = 0; attempt < 3; ++attempt)
+			const auto start = std::chrono::steady_clock::now();
+			FrostPattern preview;
+			const double scale = (std::min)(0.5, 150.0/(std::min)(w, h));
+			const int previewW = (std::max)(1, static_cast<int>(std::lround(w*scale)));
+			const int previewH = (std::max)(1, static_cast<int>(std::lround(h*scale)));
+			// Coverage of the small raster closely estimates the final mask. Only
+			// a single full-size map is ever generated for this request.
+			for (unsigned attempt = 0; attempt < 2; ++attempt)
 			{
-				if (!Generate(seed, w, h, spread, cancel)) return false;
-				const double area = PeakCoverage();
-				if (area >= 55 && area <= 80) break;
-				if (attempt < 2)
-					spread = std::clamp(spread + ((area < 55 ? 57.0 : 78.0)-area)/35.0, 1.5, 2.4);
+				if (!preview.Generate(seed, previewW, previewH, spread, cancel)) return false;
+				const double estimate = preview.PeakCoverage();
+				if (estimate >= 57 && estimate <= 79) break;
+				spread = std::clamp(spread + ((estimate < 57 ? 59.0 : 77.0)-estimate)/40.0, 1.5, 2.4);
 			}
-			return true;
+			const auto milliseconds = static_cast<unsigned>(std::chrono::duration_cast<std::chrono::milliseconds>(
+				std::chrono::steady_clock::now()-start).count());
+			const bool result = Generate(seed, w, h, spread, cancel);
+			estimationMilliseconds = milliseconds;
+			return result;
 		}
 
 		// Store the actual alpha at the start of a renewed storm. This makes its
@@ -113,13 +149,21 @@ namespace AboutScene
 		void Resume(double time)
 		{
 			Draw(time);
+			ResumeVisible();
+		}
+
+		void ResumeVisible()
+		{
 			for (auto i : active) residual[i] = rgba[static_cast<size_t>(i)*4+3];
 			lastTime = -1;
 		}
 
-		void Draw(double time)
+		// The peak is a single immutable frame. Returning false also lets the
+		// renderer reuse the already uploaded texture.
+		bool Draw(double time)
 		{
-			if (time == lastTime) return;
+			if (time >= FrostFullSeconds && time <= StormSeconds) time = FrostFullSeconds;
+			if (time == lastTime) return false;
 			lastTime = time;
 			size_t covered = 0;
 			visible = false;
@@ -135,6 +179,7 @@ namespace AboutScene
 				covered += quantized >= 26;
 			}
 			coverage = cells.empty() ? 0 : 100.0*static_cast<double>(covered)/static_cast<double>(cells.size());
+			return true;
 		}
 
 	private:
@@ -149,6 +194,7 @@ namespace AboutScene
 		std::vector<std::uint8_t> rgba, residual;
 		double coverage = 0, peakCoverage = 0, lastTime = -1;
 		bool visible = false;
+		unsigned fullGenerations = 0, estimationMilliseconds = 0;
 
 		class Generator
 		{

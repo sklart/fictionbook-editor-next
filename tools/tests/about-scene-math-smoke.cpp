@@ -80,16 +80,18 @@ int main()
 		assert(peak >= 55 && peak <= 72 && growth > 10 && growth < peak);
 		assert(std::abs(peak-pattern.PeakCoverage()) < 0.1);
 		const auto peakPixels = pattern.Pixels();
-		pattern.Draw(5.5); assert(pattern.Pixels() == peakPixels);
-		pattern.Draw(7); assert(pattern.Pixels() == peakPixels);
-		pattern.Draw(8.5); const double thaw = pattern.Coverage();
+		assert(!pattern.Draw(5.5) && pattern.Pixels() == peakPixels);
+		assert(!pattern.Draw(5.75) && pattern.Pixels() == peakPixels);
+		assert(!pattern.Draw(6.5) && pattern.Pixels() == peakPixels);
+		assert(!pattern.Draw(7) && pattern.Pixels() == peakPixels);
+		assert(pattern.Draw(8.5)); const double thaw = pattern.Coverage();
 		assert(thaw > 15 && thaw < peak);
 		assert(std::abs(growth-reference[referenceIndex][0]) < 0.5);
 		assert(std::abs(peak-reference[referenceIndex][1]) < 0.5);
 		assert(std::abs(thaw-reference[referenceIndex][2]) < 0.5);
 		++referenceIndex;
 		const auto remaining = pattern.Pixels();
-		pattern.Resume(8.5); pattern.Draw(0); assert(pattern.Pixels() == remaining);
+		pattern.ResumeVisible(); pattern.Draw(0); assert(pattern.Pixels() == remaining);
 		pattern.Draw(5.5); assert(pattern.Pixels() == peakPixels);
 		pattern.Draw(10); assert(!pattern.Visible() && pattern.Coverage() == 0);
 		FrostPattern same;
@@ -116,6 +118,49 @@ int main()
 	}
 
 	assert(maxRandomCoverage-minRandomCoverage > 5);
+	// The failing ordinary seeds use the same calibration path as production.
+	// Simulate when a result becomes available independently of machine speed.
+	for (std::uint32_t seed : {43u, 54u})
+	{
+		double spread = FrostExtent(seed);
+		FrostPattern pattern;
+		const auto start = std::chrono::steady_clock::now();
+		assert(pattern.GenerateVariable(seed, 1200, 900, spread));
+		const auto prep = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count();
+		assert(pattern.FullGenerations() == 1 && pattern.PeakCoverage() >= 55 && pattern.PeakCoverage() <= 80);
+		for (double ready : {0.4, 1.5, 3.0})
+			for (unsigned fps : {30u, 60u})
+			{
+				double firstVisibleCoverage = -1, maxIncrease = 0, earlyIncrease = 0, previous = 0;
+				unsigned firstFrames = 0;
+				for (double time = ready; time < FrostFullSeconds; time += 1.0/fps)
+				{
+					pattern.Draw(FrostGrowthTime(time, ready));
+					const double coverage = pattern.Coverage();
+					const double increase = (std::max)(0.0, coverage-previous);
+					if (pattern.Visible() && firstVisibleCoverage < 0) firstVisibleCoverage = coverage;
+					if (firstVisibleCoverage >= 0 && firstFrames++ < 3) earlyIncrease = (std::max)(earlyIncrease, increase);
+					maxIncrease = (std::max)(maxIncrease, increase);
+					previous = coverage;
+				}
+				pattern.Draw(FrostFullSeconds);
+				maxIncrease = (std::max)(maxIncrease, pattern.Coverage()-previous);
+				assert(firstVisibleCoverage >= 0 && firstVisibleCoverage <= 1 && earlyIncrease <= 1.5 && maxIncrease < 5);
+				assert(pattern.Coverage() == pattern.PeakCoverage());
+				std::printf("seed %u ready %.1fs %u fps: first %.2f%%, max increase %.2f pp, peak %.2f%%, prep %lld ms, estimate %u ms, full %u\n",
+					seed, ready, fps, firstVisibleCoverage, maxIncrease, pattern.PeakCoverage(), static_cast<long long>(prep),
+					pattern.EstimationMilliseconds(), pattern.FullGenerations());
+			}
+	}
+	for (int target : {1200, 1224, 1600, 1200})
+	{
+		const auto quad = FrostCoverQuad(target, 900, 1200, 900);
+		assert(quad.left <= 0 && quad.bottom <= 0 && quad.right >= target && quad.top >= 900);
+		assert(std::abs((quad.right-quad.left)/(quad.top-quad.bottom)-1200.0/900) < 0.00001);
+	}
+	const auto portrait = FrostCoverQuad(500, 900, 1200, 900);
+	assert(portrait.left <= 0 && portrait.bottom <= 0 && portrait.right >= 500 && portrait.top >= 900);
+
 	FrostPattern resized; assert(resized.Generate(2412, 520, 800)); resized.Draw(5.5); assert(resized.Visible());
 	std::atomic_bool cancelled{true}; FrostPattern aborted; assert(!aborted.Generate(2412, 800, 450, 1.8, &cancelled));
 
