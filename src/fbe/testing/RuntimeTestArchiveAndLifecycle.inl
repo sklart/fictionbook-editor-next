@@ -1516,15 +1516,23 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		{
 			const auto snapshot = m_source_view_session.DiagnosticSelectionSnapshot();
 			const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
-			const MSHTML::IHTMLElementPtr root(html->getElementById(L"fbw_body"));
-			if (root) {
-				// The editor root is outside the serialized FB2 body. A presentation
-				// attribute advances the markup version without changing the model.
-				root->setAttribute(L"data-source-parity-probe", L"1", 0);
+			const MSHTML::IHTMLStyleElementPtr style(html->getElementById(L"fbe-runtime-body-colors"));
+			const MSHTML::IHTMLStyleSheetPtr sheet(style ? style->styleSheet : NULL);
+			_bstr_t originalCss;
+			if (sheet) {
+				// Runtime stylesheet updates are presentation markup outside the
+				// serialized FB2 body/description. Add a rule matching no element.
+				originalCss = sheet->cssText;
+				const CString changedCss = CString(static_cast<LPCWSTR>(originalCss)) +
+					L" .fbe-source-parity-probe { color: #123456; }";
+				sheet->cssText = static_cast<LPCWSTR>(changedCss);
 				presentationVersionChanged = m_doc->DocRelChanged();
 			}
 			ShowView(SOURCE);
-			repeatedSnapshotReused = presentationVersionChanged && IsSourceActive() && snapshot &&
+			// MSHTML versions differ in whether a stylesheet edit advances the
+			// markup counter. The Source identity must survive the UI-only edit
+			// in both cases; report the counter behavior separately.
+			repeatedSnapshotReused = IsSourceActive() && snapshot &&
 				m_source_view_session.DiagnosticSelectionSnapshot() == snapshot;
 			const CStringA marker(CW2A(unicodeMarker, CP_UTF8));
 			const std::string source = FbeScripts::SourceBytes(m_source);
@@ -1551,7 +1559,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 					m_editor_selection_state.BodySource().sourceToBodyTransferred && selectedBodyText() == unicodeMarker;
 			}
 			if (IsSourceActive()) ShowView(BODY);
-			if (root) root->removeAttribute(L"data-source-parity-probe", 0);
+			if (sheet) sheet->cssText = originalCss;
 		}
 		const bool annotationSelection = roundTripBodySelection(L"body-source-annotation", L"ANNOTATION_BEGIN", L"ANNOTATION_END", L"ANNOTATION_BEGIN annotation selection ANNOTATION_END", false);
 		const bool titleCaretSelection = roundTripBodySelection(L"body-source-title", L"TITLE_BEGIN", L"TITLE_BEGIN", L"", true);

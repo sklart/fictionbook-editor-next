@@ -2065,7 +2065,7 @@ void CMainFrame::RebuildDocumentTree()
 	// reentrant change during reconstruction can set the flag again.
 	m_doc_changed = false;
 	tree.GetDocumentStructure(m_doc->m_body.Document(), initial && expansion == DocumentTreeExpansion::Full);
-	if (generation == m_document_session.OpenGeneration() && markupVersion >= 0 &&
+	if (tree.GetCount() > 0 && generation == m_document_session.OpenGeneration() && markupVersion >= 0 &&
 		m_doc->m_body.GetVersionNumber() == markupVersion) {
 		m_document_tree_markup_generation = generation;
 		m_document_tree_markup_version = markupVersion;
