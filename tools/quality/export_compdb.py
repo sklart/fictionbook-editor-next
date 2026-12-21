@@ -1,5 +1,6 @@
 """Convert actual MSVC CL tracking logs to a compilation database."""
 import argparse
+from collections import Counter
 import ctypes
 from ctypes import wintypes
 import json
@@ -89,10 +90,11 @@ def projects(root):
             yield project, tree
 
 
-def evaluate(project, configuration, platform):
+def evaluate(project, configuration, platform, build_commit, release_version):
     command = ["MSBuild.exe", str(project), "-nologo", f"-p:Configuration={configuration}",
                f"-p:Platform={platform}", "-p:PlatformToolset=v143",
-               "-getItem:ClCompile", "-getProperty:TLogLocation,IntDir,FbeBuildstampCompiler,FbeBuildReleaseDefine"]
+               f"-p:FbeBuildCommit={build_commit}", f"-p:FbeReleaseVersion={release_version}",
+               "-getItem:ClCompile,PreLinkEvent", "-getProperty:TLogLocation,IntDir,Platform,Configuration"]
     result = subprocess.run(command, cwd=project.parent, capture_output=True, encoding="utf-8",
                             errors="replace", timeout=60, check=False)
     if result.returncode:
@@ -100,21 +102,24 @@ def evaluate(project, configuration, platform):
     return json.loads(result.stdout)
 
 
-def tracked_commands(project, tree, configuration, platform, properties, log):
+def tracked_commands(project, evaluated, log):
     yield from ((sources, arguments, str(log)) for sources, arguments in read_log(log))
     # FBE compiles its C version stamp in PreLinkEvent, outside the CL tracker.
-    # Expand the actual project command with evaluated MSBuild properties.
-    for group in tree.findall("m:ItemDefinitionGroup", MSBUILD):
-        condition = group.get("Condition", "")
-        if condition and f"{configuration}|{platform}" not in condition:
-            continue
-        command = group.findtext("m:PreLinkEvent/m:Command", "", MSBUILD)
-        if command.strip().endswith(" buildstamp.c"):
-            source = (project.parent / "buildstamp.c").resolve(strict=True)
-            properties = dict(properties, FbeSanitizerCompileOptions="", FbeSanitizerBuildstampOptions="",
-                              FbeBuildCommit="static-analysis")
-            expanded = re.sub(r"\$\((\w+)\)", lambda match: properties[match[1]], command.strip())
-            yield [source], split_windows(expanded)[1:], f"{project}:PreLinkEvent"
+    # Query the evaluated event item rather than interpreting MSBuild conditions.
+    if project.stem == "FBE":
+        source = (project.parent / "buildstamp.c").resolve(strict=True)
+        commands = []
+        for event in evaluated["Items"].get("PreLinkEvent", []):
+            for command in event.get("Command", "").splitlines():
+                arguments = split_windows(command.strip())
+                if any(normalized(project.parent / arg) == normalized(source) for arg in arguments):
+                    commands.append(arguments)
+        if len(commands) != 1:
+            raise ValueError(f"{project.name}: expected one evaluated buildstamp command, found {len(commands)}")
+        arguments = commands[0]
+        if Path(arguments[0]).stem.casefold() != "cl" or "/c" not in arguments or "$(" in " ".join(arguments):
+            raise ValueError(f"{project.name}: invalid buildstamp compiler command: {arguments}")
+        yield [source], arguments[1:], f"{project}:PreLinkEvent"
 
 
 def generate(args):
@@ -126,6 +131,11 @@ def generate(args):
     if not version:
         raise ValueError(f"Missing MSVC compatibility version: VCToolsVersion={tools}")
     msvc_version = f"19.{version[1]}.{version[2]}"
+    expected_arch = "x64" if args.platform == "x64" else "x86"
+    if os.environ.get("VSCMD_ARG_TGT_ARCH", "").lower() != expected_arch:
+        raise ValueError(f"Visual Studio target architecture must be {expected_arch} for {args.platform}")
+    if args.msvc and args.msvc.parent.name.casefold() != expected_arch:
+        raise ValueError(f"MSVC compiler path does not match {args.platform}: {args.msvc}")
     if not includes or not any("Windows Kits" in entry for entry in includes):
         raise ValueError(f"Initialize the v143 {args.platform} Visual Studio environment (including Windows SDK INCLUDE)")
     if any(not (typedefs / directory / "msxml6.tlh").is_file()
@@ -136,28 +146,44 @@ def generate(args):
     missing = []
     wanted = {name.casefold() for name in args.component}
     found = set()
-    for project, tree in projects(root):
+    build_commit = subprocess.check_output(["git", "-C", str(root), "rev-parse", "--short=12", "HEAD"],
+                                           text=True).strip()
+    version_header = (root / "src/version.h").read_text(encoding="utf-8-sig")
+    version_match = re.search(r'#define\s+FBE_VERSION_STRING\s+"([^"\r\n]+)"', version_header)
+    if not version_match:
+        raise ValueError("Missing FBE_VERSION_STRING in src/version.h")
+    release_version = args.release_version or version_match[1]
+    for project, _ in projects(root):
         name = project.stem
         if wanted and name.casefold() not in wanted:
             continue
         found.add(name.casefold())
-        evaluated = evaluate(project, args.configuration, args.platform)
+        evaluated = evaluate(project, args.configuration, args.platform, build_commit, release_version)
         properties = evaluated["Properties"]
+        if properties["Platform"] != args.platform or properties["Configuration"] != args.configuration:
+            raise ValueError(f"{name}: MSBuild evaluated another configuration or platform")
         log = (project.parent / properties["TLogLocation"] / "CL.command.1.tlog").resolve()
         if not log.is_relative_to(tracking) or not log.is_file():
             missing.append(f"{name} ({log})")
             continue
-        active = {normalized(item["FullPath"]) for item in evaluated["Items"]["ClCompile"]
-                  if item.get("ExcludedFromBuild", "").lower() != "true" and owns(root, item["FullPath"])}
+        active = Counter(normalized(item["FullPath"]) for item in evaluated["Items"]["ClCompile"]
+                         if item.get("ExcludedFromBuild", "").lower() != "true" and owns(root, item["FullPath"]))
+        if name == "FBE":
+            active[normalized(project.parent / "buildstamp.c")] += 1
         translated = {}
-        recorded = set()
-        for sources, arguments, command_origin in tracked_commands(project, tree, args.configuration, args.platform, properties, log):
+        recorded = Counter()
+        seen_commands = set()
+        for sources, arguments, command_origin in tracked_commands(project, evaluated, log):
             flags = translate(project.parent, sources, arguments)
             for source in sources:
                 if source.suffix.lower() not in CPP or not owns(root, source):
                     continue
                 source = source.resolve(strict=True)
-                recorded.add(normalized(source))
+                recorded[normalized(source)] += 1
+                command_key = (normalized(source), tuple(flags))
+                if command_key in seen_commands:
+                    raise ValueError(f"{name}: duplicate compiler command for {source} ({command_origin})")
+                seen_commands.add(command_key)
                 relative = source.relative_to(root).as_posix()
                 if args.file and not any(relative.casefold() == item.casefold() or
                                          relative.casefold().startswith(item.casefold().rstrip("/") + "/")
@@ -171,13 +197,23 @@ def generate(args):
                                           f"/clang:-fms-compatibility-version={msvc_version}", *common,
                                           *("/imsvc" + entry for entry in includes), str(source)]
                 entry = dict(directory=str(project.parent), file=str(source), arguments=compiler_arguments)
-                translated[normalized(source)] = entry, command_origin
+                translated[command_key] = entry, command_origin
+        if name == "FBE" and sum(path == normalized(project.parent / "buildstamp.c")
+                                 for path, _ in seen_commands) != 1:
+            raise ValueError(f"{name}: expected exactly one recorded buildstamp command")
         if not translated and not args.file:
             missing.append(f"{name} (no first-party translation units)")
-        if active - recorded:
-            missing.extend(f"{name} ({path} lacks its {args.platform} command)" for path in sorted(active - recorded))
+        missing.extend(f"{name} ({path} lacks its {args.platform} command: expected {active[path]}, recorded {recorded[path]})"
+                       for path in sorted(active - recorded))
+        missing.extend(f"{name} ({path} has an unexpected {args.platform} command: expected {active[path]}, recorded {recorded[path]})"
+                       for path in sorted(recorded - active))
         entries.extend(entry for entry, _ in translated.values())
-        provenance.extend(dict(file=entry["file"], project=name, platform=args.platform, trackingLog=origin)
+        # ExportHTML historically includes its generated IID/CLSID source in
+        # this database. Retain the command but identify its provenance.
+        provenance.extend(dict(file=entry["file"], project=name, platform=args.platform,
+                               configuration=args.configuration, trackingLog=origin,
+                               sourceScope="generated-midl" if name == "ExportHTML" and
+                               Path(entry["file"]).name.casefold() == "exporthtml_i.c" else "first-party")
                           for entry, origin in translated.values())
     unmatched = [item for item in args.file if not any(
         Path(entry["file"]).relative_to(root).as_posix().casefold().startswith(item.casefold().rstrip("/") + "/")
@@ -203,12 +239,13 @@ def main():
     compiler.add_argument("--msvc", type=Path)
     parser.add_argument("--configuration", choices=["Release", "Debug"], default="Release")
     parser.add_argument("--platform", choices=["Win32", "x64"], default="Win32")
+    parser.add_argument("--release-version", help="Release version passed to the corresponding build; defaults to src/version.h")
     parser.add_argument("--component", action="append", default=[])
     parser.add_argument("--file", action="append", default=[])
     args = parser.parse_args()
     try:
         generate(args)
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
         return 2
     return 0
