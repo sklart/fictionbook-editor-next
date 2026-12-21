@@ -1494,8 +1494,8 @@ static bool	MergeEqualHTMLElements(MSHTML::IHTMLDOMNode *node, MSHTML::IHTMLDocu
 	}
 	return fRet;
 }
-static bool   RemoveUnk(MSHTML::IHTMLDOMNode *node, MSHTML::IHTMLDocument2 *doc) {
-	if (node->nodeType!=1) // Element node
+static bool   RemoveUnk(MSHTML::IHTMLDOMNode *node, MSHTML::IHTMLDocument2 *doc, long knownType = -1) {
+	if ((knownType < 0 ? node->nodeType : knownType) != MSXML2::NODE_ELEMENT)
 		return false;
 
 	bool	fRet=false;
@@ -1518,7 +1518,7 @@ restart:
 			cur = next;
 			continue;
 		}
-		if (RemoveUnk(cur,doc))
+		if (RemoveUnk(cur,doc,type))
 			goto restart;
 
 		MSHTML::IHTMLElementPtr	curelem(cur);

@@ -245,11 +245,8 @@ static void MergeDirectSectionTitles(MSHTML::IHTMLDOMNodePtr section) {
     current = next;
   }
 }
-static bool IsEmptyNode(MSHTML::IHTMLDOMNode *node) {
-  if (!node || node->nodeType != 1)
-    return false;
-  _bstr_t name(node->nodeName);
-  if (IsComment(node))
+static bool IsEmptyElement(MSHTML::IHTMLDOMNode *node, const _bstr_t& name) {
+  if (U::scmp(name, L"!") == 0)
     return false;
   // BR is converted to a paragraph boundary later in normalization; an empty
   // P is an author-visible empty line.  Neither is disposable whitespace.
@@ -275,10 +272,7 @@ static bool IsEmptyNode(MSHTML::IHTMLDOMNode *node) {
   }
   return U::is_whitespace(node->firstChild->nodeValue.bstrVal);
 }
-static bool RemoveEmptyNodes(MSHTML::IHTMLDOMNode *node) {
-  if (!node || node->nodeType != 1)
-    return false;
-  _bstr_t name(node->nodeName);
+static bool RemoveEmptyElementChildren(MSHTML::IHTMLDOMNode *node, const _bstr_t& name) {
   if (U::scmp(name, L"TABLE") == 0 || U::scmp(name, L"TBODY") == 0 ||
       U::scmp(name, L"TR") == 0 || U::scmp(name, L"TD") == 0 ||
       U::scmp(name, L"TH") == 0)
@@ -291,14 +285,20 @@ static bool RemoveEmptyNodes(MSHTML::IHTMLDOMNode *node) {
     } catch (...) {
       return true; // Keep the follow-up pass after an incomplete scan.
     }
-    removed |= RemoveEmptyNodes(current);
-    if (IsEmptyNode(current)) {
-      current->removeNode(VARIANT_TRUE);
-      removed = true;
+    if (current->nodeType == 1) {
+      const _bstr_t childName(current->nodeName);
+      removed |= RemoveEmptyElementChildren(current, childName);
+      if (IsEmptyElement(current, childName)) {
+        current->removeNode(VARIANT_TRUE);
+        removed = true;
+      }
     }
     current = next;
   }
   return removed;
+}
+static bool RemoveEmptyNodes(MSHTML::IHTMLDOMNode *node) {
+  return node && node->nodeType == 1 && RemoveEmptyElementChildren(node, _bstr_t(node->nodeName));
 }
 static void MoveUp(bool copyFormatting, MSHTML::IHTMLDOMNodePtr &node) {
   MSHTML::IHTMLDOMNodePtr parent(node->parentNode);

@@ -1439,17 +1439,27 @@ try {
     StartupTrace::HResult(L"document", L"D203", error.Error(), L"new book caret placement failed");
 }
 
-// indent something
-static void Indent(MSXML2::IXMLDOMNode *node, MSXML2::IXMLDOMDocument2 *xml, int len)
+// Reuse the indentation BSTR at each depth for this document only. MSXML
+// still creates a distinct text node for every insertion.
+class XmlIndentation
 {
-	// inefficient
-	CStringW indent(L"\r\n");
-	for (int i = 0; i < len; ++i)
-		indent.AppendChar(L' ');
-	MSXML2::IXMLDOMTextPtr text;
-	if(SUCCEEDED(xml->raw_createTextNode(_bstr_t(indent), &text)))
-		node->raw_appendChild(text, NULL);
-}
+public:
+	void Append(MSXML2::IXMLDOMNode* node, MSXML2::IXMLDOMDocument2* xml, int depth)
+	{
+		const size_t index = static_cast<size_t>(depth);
+		while (m_values.size() <= index)
+		{
+			CStringW indent(L"\r\n");
+			indent.Append(CStringW(L' ', static_cast<int>(m_values.size())));
+			m_values.emplace_back(static_cast<const wchar_t*>(indent));
+		}
+		MSXML2::IXMLDOMTextPtr text;
+		if (SUCCEEDED(xml->raw_createTextNode(m_values[index], &text)))
+			node->raw_appendChild(text, NULL);
+	}
+private:
+	std::vector<_bstr_t> m_values;
+};
 
 // MSXML formats a bin.base64 nodeTypedValue with line breaks. GetBinaries has
 // already converted the editor value to bytes, so remove only that formatting:
@@ -1563,11 +1573,11 @@ static void SetImageAlt(MSHTML::IHTMLElement* element, MSXML2::IXMLDOMElement* o
 }
 
 static MSXML2::IXMLDOMNodePtr SerializeBodyComment(MSHTML::IHTMLDOMNode* node,
-    MSXML2::IXMLDOMDocument2* document)
+    MSXML2::IXMLDOMDocument2* document, long nodeType, const _bstr_t& nodeName)
 {
-  if (node->nodeType == NODE_COMMENT)
+  if (nodeType == NODE_COMMENT)
     return document->createComment(_bstr_t(node->nodeValue));
-  if (U::scmp(node->nodeName, L"!") != 0)
+  if (U::scmp(nodeName, L"!") != 0)
     return {};
   // Legacy MSHTML document modes expose comments as elements named "!".
   const MSHTML::IHTMLCommentElementPtr comment(node);
@@ -1691,11 +1701,12 @@ static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
 
   // Modification by Pilgrim
   while ((bool)cn) {
-    if (cn->nodeType==NODE_TEXT/*3*/)
+    const long nodeType = cn->nodeType;
+    if (nodeType == NODE_TEXT)
       xinl->appendChild(MkText(cn,doc));
-    else if (const auto comment = SerializeBodyComment(cn, doc))
+    else if (const auto comment = SerializeBodyComment(cn, doc, nodeType, nodeType == NODE_COMMENT ? _bstr_t() : _bstr_t(cn->nodeName)))
       xinl->appendChild(comment);
-    else if ((cn->nodeType==NODE_ELEMENT/*1*/) && (!fImg)) // added by SeNS
+    else if (nodeType == NODE_ELEMENT && !fImg)
       xinl->appendChild(ProcessInline(cn,doc));
     cn=cn->nextSibling;
   }
@@ -1785,11 +1796,12 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
 
   // Modification by Pilgrim
   while ((bool)hp) {
-    if (hp->nodeType==NODE_TEXT/*3*/) // text segment
+    const long nodeType = hp->nodeType;
+    if (nodeType == NODE_TEXT)
       xp->appendChild(MkText(hp,doc));
-    else if (const auto comment = SerializeBodyComment(hp, doc))
+    else if (const auto comment = SerializeBodyComment(hp, doc, nodeType, nodeType == NODE_COMMENT ? _bstr_t() : _bstr_t(hp->nodeName)))
       xp->appendChild(comment);
-    else if (hp->nodeType==NODE_ELEMENT/*1*/)
+    else if (nodeType == NODE_ELEMENT)
       xp->appendChild(ProcessInline(hp,doc));
     hp=hp->nextSibling;
   }
@@ -1804,7 +1816,7 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
 // handle a div element with subelements
 static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
 					     MSXML2::IXMLDOMDocument2 *doc,
-					     int indent, bool readOnly = false)
+					     int indent, XmlIndentation& indentation, bool readOnly = false)
 {
   _bstr_t		    cls(div->className);
 
@@ -1852,17 +1864,18 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
   const wchar_t *bn=U::scmp(cls,L"stanza")==0 ? L"v" : L"p";
 
   while ((bool)fc) {
-    if (const auto comment = SerializeBodyComment(fc, doc)) {
-      Indent(xdiv,doc,indent+1);
+    const long nodeType = fc->nodeType;
+    const _bstr_t name(nodeType == NODE_COMMENT ? _bstr_t() : _bstr_t(fc->nodeName));
+    if (const auto comment = SerializeBodyComment(fc, doc, nodeType, name)) {
+      indentation.Append(xdiv,doc,indent+1);
       xdiv->appendChild(comment);
       fc=fc->nextSibling;
       continue;
     }
-    if (fc->nodeType != NODE_ELEMENT) {
+    if (nodeType != NODE_ELEMENT) {
       fc=fc->nextSibling;
       continue;
     }
-    _bstr_t	name(fc->nodeName);
     MSHTML::IHTMLElementPtr efc(fc);
 	// process empty lines
     if (!readOnly) MSHTML::IHTMLElement3Ptr(efc)->inflateBlock = VARIANT_TRUE;
@@ -1878,18 +1891,18 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
 			if (rowNode->nodeType != NODE_ELEMENT) continue;
 			MSHTML::IHTMLElementPtr row(rowNode);
 			if (U::scmp(row->tagName, L"TR") != 0) continue;
-			Indent(xdiv, doc, indent + 1);
-			xdiv->appendChild(ProcessDiv(row, doc, indent + 1, readOnly));
+			indentation.Append(xdiv, doc, indent + 1);
+			xdiv->appendChild(ProcessDiv(row, doc, indent + 1, indentation, readOnly));
 		}
 	} else if (U::scmp(name,L"DIV")==0 || U::scmp(name,L"TABLE")==0 || U::scmp(name,L"TR")==0) {
-      Indent(xdiv,doc,indent+1);
-	  MSXML2::IXMLDOMNodePtr nnp = ProcessDiv(efc,doc,indent+1,readOnly);
+      indentation.Append(xdiv,doc,indent+1);
+	  MSXML2::IXMLDOMNodePtr nnp = ProcessDiv(efc,doc,indent+1,indentation,readOnly);
       xdiv->appendChild(nnp);
     } else if (U::scmp(name,L"P")==0 || U::scmp(name,L"TD")==0 || U::scmp(name,L"TH")==0) {
 		MSXML2::IXMLDOMNodePtr  np;
 		np = ProcessP(efc,doc,bn,readOnly);
       if (np) {
-		Indent(xdiv,doc,indent+1);
+		indentation.Append(xdiv,doc,indent+1);
 		xdiv->appendChild(np);
       }
     }
@@ -1897,7 +1910,7 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
     fc=fc->nextSibling;
   }
 
-  Indent(xdiv,doc,indent);
+  indentation.Append(xdiv,doc,indent);
 
   return xdiv;
 }
@@ -1906,7 +1919,7 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
 static MSXML2::IXMLDOMNodePtr  GetDiv(MSHTML::IHTMLElementPtr body,
 				      MSXML2::IXMLDOMDocument2 *xml,
 				      const wchar_t *name,
-				      int indent, bool readOnly = false, bool* annotationPresent = nullptr)
+				      int indent, XmlIndentation& indentation, bool readOnly = false, bool* annotationPresent = nullptr)
 {
   MSHTML::IHTMLElementCollectionPtr children(body->children);
   long				    c_len=children->length;
@@ -1917,7 +1930,7 @@ static MSXML2::IXMLDOMNodePtr  GetDiv(MSHTML::IHTMLElementPtr body,
       continue;
     if (U::scmp(div->tagName,L"DIV")==0 && U::scmp(div->className,name)==0) {
       if (annotationPresent) *annotationPresent = U::scmp(AU::GetAttrB(div, L"data-fbe-annotation-present"), L"1") == 0;
-      return ProcessDiv(div,xml,indent,readOnly);
+      return ProcessDiv(div,xml,indent,indentation,readOnly);
     }
   }
 
@@ -2004,7 +2017,7 @@ static void EnsureMinimalFb2Body(MSXML2::IXMLDOMDocument2Ptr doc)
 }
 
 static void GetBodies(MSHTML::IHTMLElementPtr body,
-	MSXML2::IXMLDOMDocument2 *doc, FictionBookFileType targetType, bool normalizeVisualDom)
+	MSXML2::IXMLDOMDocument2 *doc, FictionBookFileType targetType, bool normalizeVisualDom, XmlIndentation& indentation)
 {
   MSHTML::IHTMLElementCollectionPtr children(body->children);
   long			      c_len=children->length;
@@ -2025,11 +2038,11 @@ static void GetBodies(MSHTML::IHTMLElementPtr body,
 		continue;
 	  if (synthetic && !pristineSynthetic && normalizeVisualDom)
 		div->removeAttribute(L"fbdsynthetic", 0);
-      MSXML2::IXMLDOMElementPtr	xb(ProcessDiv(div,doc,1,!normalizeVisualDom));
+      MSXML2::IXMLDOMElementPtr	xb(ProcessDiv(div,doc,1,indentation,!normalizeVisualDom));
       _bstr_t	  bn(AU::GetAttrB(div,L"fbname"));
       if (bn.length()>0)
 		SetAttr(xb,L"name",FBNS,bn,doc);
-      Indent(doc->documentElement,doc,1);
+      indentation.Append(doc->documentElement,doc,1);
       doc->documentElement->appendChild(xb);
     }
   }
@@ -2693,12 +2706,16 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
 
   if (normalizeDetached) fbw_body = visualRoot;
+  XmlIndentation indentation;
+  markTableSerializationPhase(L"annotation-history-start");
   bool annotationPresent = false;
-  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,analysisSnapshot && (!normalizeDetached || recoveryReadOnly),&annotationPresent));
+  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,indentation,analysisSnapshot && (!normalizeDetached || recoveryReadOnly),&annotationPresent));
 
   // fetch history
-  MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,analysisSnapshot && (!normalizeDetached || recoveryReadOnly)));
+  MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,indentation,analysisSnapshot && (!normalizeDetached || recoveryReadOnly)));
 
+  markTableSerializationPhase(L"annotation-history-complete");
+  markTableSerializationPhase(L"description-start");
   // fetch description
   CComDispatchDriver	body(m_editor.Script());
   CComVariant xmlDocument(ndoc.GetInterfacePtr());
@@ -2714,10 +2731,11 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   // These local snapshots correspond to the portions already serialized.
   // Later script callbacks must not turn newer live data into a savepoint.
   const bool capturedDescription = serializedDescription && CaptureDescriptionState(*serializedDescription, true);
+  markTableSerializationPhase(L"description-complete");
 
   // fetch body elements
   markTableSerializationPhase(L"get-bodies-start");
-	GetBodies(fbw_body, ndoc, targetType, normalizeVisualDom || cloneForRecovery);
+	GetBodies(fbw_body, ndoc, targetType, normalizeVisualDom || cloneForRecovery, indentation);
 	if (targetType == FictionBookFileType::Fb2 && (normalizeVisualDom || normalizeDetached))
 		EnsureMinimalFb2Body(ndoc);
   markTableSerializationPhase(L"get-bodies-complete");
@@ -2750,11 +2768,14 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 
 	if (compactBinaries)
 	{
+		markTableSerializationPhase(L"compact-binaries-start");
 		CompactBinaryTextContent(ndoc);
+		markTableSerializationPhase(L"compact-binaries-complete");
 	}
 
 	markTableSerializationPhase(L"complete");
 
+  markTableSerializationPhase(L"restore-comments-start");
   CComVariant commentError;
   CheckError(body.Invoke1(L"RestoreEditorXmlComments", &xmlDocument, &commentError));
   if (commentError.vt == VT_BSTR && ::SysStringLen(commentError.bstrVal) != 0)
@@ -2774,7 +2795,8 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
     }
     throw _com_error(E_FAIL, info.Detach());
   }
-  Indent(root,ndoc,0);
+  markTableSerializationPhase(L"restore-comments-complete");
+  indentation.Append(root,ndoc,0);
   return ndoc;
 }
 catch (const CAtlException& error) {
