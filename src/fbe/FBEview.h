@@ -1081,7 +1081,7 @@ public:
   MSHTML::IHTMLElementPtr   SelectionsVAlignB(_bstr_t& valign);
 
   void                NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr dom);
-  void			    Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false);
+  void			    Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false, long provedVersion = -1);
   MSHTML::IHTMLDOMNodePtr ResolveNormalizationScope();
   void			    NormalizeScope(MSHTML::IHTMLDOMNodePtr dom);
   MSHTML::IHTMLDOMNodePtr   GetChangedNode();
@@ -1179,7 +1179,7 @@ public:
 
 private:
 	void ResetPendingDrop();
-	HRESULT NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false);
+	HRESULT NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false, long provedVersion = -1);
 	// added by SeNS
 	int m_startMatch, m_endMatch;
 };

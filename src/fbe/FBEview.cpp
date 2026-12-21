@@ -2991,7 +2991,7 @@ static bool VerifyNormalizationByBranch(MSHTML::IHTMLDocument2Ptr document,
     return sawBody;
 }
 
-HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches)
+HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches, long provedVersion)
 {
   try {
     MSHTML::IHTMLElementPtr scope(dom);
@@ -3022,8 +3022,14 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
     const HRESULT parentStatus = manager->GetOpenParentState(&parentState);
     CheckError(parentStatus);
     const bool blocked = parentStatus == S_OK && (parentState & UAS_BLOCKED) != 0;
-    const auto savepoints = m_ownerDocument ? m_ownerDocument->CaptureUndoSavepoints() : FB::Doc::UndoSavepoints{};
     const long version = GetVersionNumber();
+    if (fullNormalization && !normalizeLinks && !preferBranches && !blocked && parentStatus == S_FALSE &&
+        provedVersion >= 0 && version == provedVersion) {
+      if (trace) StartupTrace::Event(L"normalization", L"N150", L"operation=source normalization proved unchanged");
+      // The tree cannot change; retain native selection and Undo history in place.
+      return S_OK;
+    }
+    const auto savepoints = m_ownerDocument ? m_ownerDocument->CaptureUndoSavepoints() : FB::Doc::UndoSavepoints{};
     MSHTML::IHTMLTxtRangePtr selection;
     DropSelectionEndpoint start, end;
     wchar_t reuseSetting[2] = {};
@@ -3190,9 +3196,9 @@ void CFBEView::NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr dom)
     FixupLinks(dom);
 }
 
-void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches)
+void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches, long provedVersion)
 {
-	CheckError(NormalizeWithoutUndo(dom, normalizeLinks, preferBranches));
+	CheckError(NormalizeWithoutUndo(dom, normalizeLinks, preferBranches, provedVersion));
 }
 
 LRESULT CFBEView::OnTableSelectionCommand(UINT, WPARAM param, LPARAM, BOOL& handled)

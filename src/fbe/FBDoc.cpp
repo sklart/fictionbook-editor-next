@@ -2466,6 +2466,20 @@ static bool CanReadOnlySerializeRecovery(MSHTML::IHTMLElementPtr root)
     catch (const std::bad_alloc&) { return false; }
 }
 
+// Source normalization can omit the orphan/live normalizer only after the
+// same conservative canonical-tree proof used by Recovery. Keep diagnostic
+// modes on the established path, including every Undo failure injection.
+static bool SourceNormalizationProofEnabled()
+{
+    wchar_t mode[2] = {};
+    if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", mode, _countof(mode)) != 1 || mode[0] != L'1')
+        return true;
+    for (const wchar_t* name : {L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", L"FBE_NEXT_TEST_NORMALIZATION_SCOPES",
+        L"FBE_NEXT_UNDO_FAILURE", L"FBE_NEXT_FAULT_INJECT"})
+        if (::GetEnvironmentVariableW(name, nullptr, 0) != 0) return false;
+    return true;
+}
+
 MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool compactBinaries,
 	FictionBookFileType targetType, bool normalizeVisualDom, bool analysisSnapshot,
 	CString* analysisError, bool normalizeLiveLinks, bool normalizeDetached,
@@ -2637,7 +2651,26 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
     markTableSerializationPhase(L"normalize-start", L"T312");
     const bool preferBranches = m_save_transaction_active && targetType == FictionBookFileType::Fb2 &&
         SaveUnderMemoryPressure();
-    m_editor.Normalize(m_editor.Document()->body, normalizeLiveLinks, preferBranches);
+    long provedVersion = -1;
+    if (!normalizeLiveLinks && !normalizeDetached && !analysisSnapshot && !m_save_transaction_active &&
+        targetType == FictionBookFileType::Fb2 && SourceNormalizationProofEnabled()) {
+      markTableSerializationPhase(L"source-normalization-proof-start", L"T329");
+      try {
+        const MSHTML::IHTMLDocument2Ptr document(m_editor.Document());
+        const MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
+        const long version = m_editor.GetVersionNumber();
+        // Re-read after descriptor cleanup. Only the ordinary, attached FB2
+        // body root (not an orphan, foreign class or alternate scope) qualifies.
+        if (version >= 0 && root && root == liveRoot && root->parentElement == document->body &&
+            !_bstr_t(root->className).length() && CanReadOnlySerializeRecovery(root) &&
+            m_editor.GetVersionNumber() == version)
+          provedVersion = version;
+      } catch (const _com_error&) {}
+      catch (const CAtlException&) {}
+      catch (const std::bad_alloc&) {}
+      markTableSerializationPhase(L"source-normalization-proof-complete", L"T330");
+    }
+    m_editor.Normalize(m_editor.Document()->body, normalizeLiveLinks, preferBranches, provedVersion);
     markTableSerializationPhase(L"normalize-complete", L"T313");
   }
 
