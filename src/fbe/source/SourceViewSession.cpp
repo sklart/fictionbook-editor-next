@@ -75,6 +75,7 @@ EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 	const auto& transferred = m_selection.BodySource();
 	if (!sourceChanged && m_serializedBufferCurrent && m_savedXml &&
 		m_serializedSourceCache.xml == m_savedXml && !m_document->DocRelChanged() &&
+		!m_document->SourceProjectionCheckpointDisplaced() &&
 		m_originalBodySelectionVersion >= 0 && m_document->m_body.GetVersionNumber() == m_originalBodySelectionVersion &&
 		transferred.bodyToSourceTransferred && m_selection.BodyRange() &&
 		m_source.SendMessage(SCI_GETSELECTIONSTART) == transferred.sourceStart &&
