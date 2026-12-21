@@ -182,7 +182,95 @@ if (IsFbeTestScenario(L"quality-icon-theme-runtime")) {
     DWORD written = 0; output.Write(report, report.GetLength(), &written); output.Close(); ::PostQuitMessage(passed ? 0 : 1); return 0;
 }
 if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
+    const auto guiResources = []() {
+        ::GdiFlush();
+        const HANDLE process = ::GetCurrentProcess();
+        return std::pair<DWORD, DWORD>(::GetGuiResources(process, GR_GDIOBJECTS),
+            ::GetGuiResources(process, GR_USEROBJECTS));
+    };
+    // Measure the idle control before exercising any menu operations. During
+    // startup, unrelated system components can still allocate USER objects.
+    // Require two seconds of unchanged counts, then enforce exact equality
+    // throughout the subsequent 100-cycle test. Idle changes are reported.
+    const auto settleResources = [&](CStringA& report) {
+        auto previous = guiResources();
+        const ULONGLONG started = ::GetTickCount64();
+        ULONGLONG stableSince = started;
+        report.AppendFormat("idle_start gdi=%lu user=%lu\n", previous.first, previous.second);
+        while(::GetTickCount64() - started < 10000) {
+            ::Sleep(25);
+            const auto current = guiResources();
+            const ULONGLONG now = ::GetTickCount64();
+            if(current != previous) {
+                report.AppendFormat("idle_change elapsed-ms=%llu gdi=%lu->%lu user=%lu->%lu\n",
+                    now - started, previous.first, current.first, previous.second, current.second);
+                previous = current;
+                stableSince = now;
+            }
+            if(now - stableSince >= 2000) {
+                report.AppendFormat("idle_stable elapsed-ms=%llu gdi=%lu user=%lu\n", now - started, current.first, current.second);
+                return true;
+            }
+        }
+        report.Append("idle_stability_timeout=1\n");
+        return false;
+    };
+    wchar_t resourcePhase[32] = {};
+    if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MENU_RESOURCE_PHASE", resourcePhase, _countof(resourcePhase))) {
+        CStringA report;
+        const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+        const HINSTANCE module = ATL::_AtlBaseModule.GetModuleInstance();
+        const auto phase = CStringW(resourcePhase);
+        bool known = phase == L"idle" || phase == L"standard" || phase == L"native" ||
+            phase == L"native-rebuild" || phase == L"fonts" || phase == L"setting" ||
+            phase == L"theme" || phase == L"combined";
+        auto refresh = [&]() {
+            if(phase == L"standard" || phase == L"combined") UpdateStandardSvgMenuIcons(m_MenuBar);
+            if(phase == L"native" || phase == L"combined") RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins, true);
+            if(phase == L"native-rebuild") {
+                RebuildOwnedNativeMenuBitmaps(module, dpi);
+                RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins);
+            }
+            if(phase == L"fonts") {
+                UiMetrics::InvalidateSystemFonts();
+                UiMetrics::UpdateForWindow(m_hWnd);
+                m_MenuBar.ApplyUiFont();
+            }
+            if(phase == L"setting") SendMessage(WM_SETTINGCHANGE, SPI_SETNONCLIENTMETRICS, 0);
+            if(phase == L"theme") SendMessage(WM_FBE_THEMECHANGED, 0, 0);
+        };
+        const bool settledMode = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MENU_RESOURCE_SETTLED", nullptr, 0) > 0;
+        const bool settledOk = !settledMode || settleResources(report);
+        const auto initial = guiResources();
+        auto previous = initial;
+        bool unchanged = true;
+        const ULONGLONG started = ::GetTickCount64();
+        report.AppendFormat("phase=%ls cycle=0 gdi=%lu user=%lu\n", resourcePhase, initial.first, initial.second);
+        for(int cycle = 1; known && settledOk && cycle <= 100; ++cycle) {
+            const auto before = guiResources();
+            refresh();
+            const auto after = guiResources();
+            ::Sleep(10);
+            const auto settled = guiResources();
+            unchanged = unchanged && before == initial && after == initial && settled == initial;
+            if(before != previous || after != before || settled != after)
+                report.AppendFormat("change cycle=%d before=%lu/%lu after=%lu/%lu settled=%lu/%lu\n",
+                    cycle, before.first, before.second, after.first, after.second, settled.first, settled.second);
+            previous = settled;
+            if(cycle == 10 || cycle == 30 || cycle == 60 || cycle == 100)
+                report.AppendFormat("phase=%ls cycle=%d gdi=%lu user=%lu elapsed-ms=%llu\n",
+                    resourcePhase, cycle, settled.first, settled.second, ::GetTickCount64() - started);
+        }
+        const bool passed = known && settledOk && unchanged;
+        report.AppendFormat("result=%s\n", passed ? "PASS" : "FAIL");
+        DWORD written = 0;
+        output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+        output.Close();
+        ::PostQuitMessage(passed ? 0 : 1);
+        return 0;
+    }
     CStringA report;
+    const bool idleReady = settleResources(report);
     const HMENU file = ::GetSubMenu(m_MenuBar.GetMenu(), 0);
     const FilePluginMenus positions = FindFilePluginMenus(file);
     const HMENU importMenu = positions.importPosition >= 0 ? ::GetSubMenu(file, positions.importPosition) : nullptr;
@@ -193,7 +281,7 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
     const bool importLayout = hasBatchCommand(importMenu, 2, ID_FILE_BATCH_IMPORT);
     const bool exportLayout = hasBatchCommand(exportMenu, 4, ID_FILE_BATCH_EXPORT);
     report.AppendFormat("import_layout=%d export_layout=%d\n", importLayout, exportLayout);
-    bool passed = importLayout && exportLayout;
+    bool passed = idleReady && importLayout && exportLayout;
     const HINSTANCE module = ATL::_AtlBaseModule.GetModuleInstance();
     for(UINT dpi : {96U, 120U, 144U, 168U, 192U}) {
         RebuildOwnedNativeMenuBitmaps(module, dpi);
@@ -259,21 +347,15 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
         UpdateStandardSvgMenuIcons(m_MenuBar);
         RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins, true);
     };
-    refreshMenus();
-    ::GdiFlush();
-    const DWORD initialMenuGdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
-    const DWORD initialMenuUser = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
-    for(int cycle = 0; cycle < 30; ++cycle) refreshMenus();
-    ::GdiFlush();
-    const DWORD menuGdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
-    const DWORD menuUser = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
-    report.AppendFormat("menu_warmup_gdi=%lu->%lu user=%lu->%lu\n", initialMenuGdi, menuGdi, initialMenuUser, menuUser);
-    for(int cycle = 0; cycle < 30; ++cycle) refreshMenus();
-    ::GdiFlush();
-    const DWORD refreshedGdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
-    const DWORD refreshedUser = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
-    report.AppendFormat("menu_refresh_gdi=%lu->%lu user=%lu->%lu\n", menuGdi, refreshedGdi, menuUser, refreshedUser);
-    passed = refreshedGdi == menuGdi && refreshedUser == menuUser && passed;
+    const auto menuInitial = guiResources();
+    for(int cycle = 1; cycle <= 100; ++cycle) {
+        refreshMenus();
+        const auto current = guiResources();
+        passed = current == menuInitial && passed;
+        if(cycle == 10 || cycle == 30 || cycle == 60 || cycle == 100 || current != menuInitial)
+            report.AppendFormat("menu_refresh cycle=%d gdi=%lu->%lu user=%lu->%lu\n",
+                cycle, menuInitial.first, current.first, menuInitial.second, current.second);
+    }
     wchar_t captures[MAX_PATH] = {};
     const DWORD captureLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_ARTIFACT_DIR", captures, _countof(captures));
     if(captureLength > 0 && captureLength < _countof(captures) && importMenu && exportMenu) {

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet('Win32','x64')][string]$Platform = 'Win32')
+param([ValidateSet('Win32','x64')][string]$Platform = 'Win32', [switch]$ChangeSystemFonts)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -12,5 +12,5 @@ $exe = Join-Path $out 'ui-metrics-runtime.exe'
     (Join-Path $PSScriptRoot 'ui-metrics-runtime.cpp') (Join-Path $root 'src/fbe/UiMetrics.cpp') `
     /link /SUBSYSTEM:CONSOLE comctl32.lib user32.lib gdi32.lib ole32.lib oleaut32.lib comsuppw.lib "/OUT:$exe"
 if ($LASTEXITCODE) { throw 'UiMetrics fixture compilation failed.' }
-& $exe
+if ($ChangeSystemFonts) { & $exe --change-system-fonts } else { & $exe }
 if ($LASTEXITCODE) { throw "UiMetrics fixture failed ($Platform)." }

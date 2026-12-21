@@ -4,6 +4,8 @@ param(
     [string]$ArtifactDirectory,
     [ValidateSet('automatic','light','dark')][string]$Theme = 'automatic',
     [switch]$MenuOnly,
+    [ValidateSet('idle','standard','native','native-rebuild','fonts','setting','theme','combined')][string]$ResourcePhase,
+    [switch]$SettledResourcePhase,
     [int]$TimeoutSeconds = 60,
     [switch]$AbandonedRuntimeSweepDone
 )
@@ -13,7 +15,8 @@ $ErrorActionPreference = 'Stop'
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'plugin-menu-icons' -AbandonedRuntimeSweepDone:$AbandonedRuntimeSweepDone
 $passed = $false
 $variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO',
-    'FBE_NEXT_TEST_PLUGIN_FILE_ICONS', 'FBE_NEXT_TEST_ARTIFACT_DIR')
+    'FBE_NEXT_TEST_PLUGIN_FILE_ICONS', 'FBE_NEXT_TEST_ARTIFACT_DIR', 'FBE_NEXT_TEST_MENU_RESOURCE_PHASE',
+    'FBE_NEXT_TEST_MENU_RESOURCE_SETTLED')
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 try {
@@ -30,6 +33,8 @@ try {
     $env:FBE_NEXT_TEST_MODE = '1'
     $env:FBE_NEXT_TEST_SCENARIO = 'plugin-menu-icons-runtime'
     $env:FBE_NEXT_TEST_PLUGIN_FILE_ICONS = if ($MenuOnly) { $null } else { '1' }
+    $env:FBE_NEXT_TEST_MENU_RESOURCE_PHASE = if ($ResourcePhase) { $ResourcePhase } else { $null }
+    $env:FBE_NEXT_TEST_MENU_RESOURCE_SETTLED = if ($SettledResourcePhase) { '1' } else { $null }
     $env:FBE_NEXT_TEST_ARTIFACT_DIR = if ($ArtifactDirectory) {
         (New-Item -ItemType Directory -Path $ArtifactDirectory -Force).FullName
     } else { $null }
