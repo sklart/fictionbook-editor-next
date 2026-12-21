@@ -1607,13 +1607,8 @@ static bool FixupLinks(MSHTML::IHTMLDOMNode *dom, bool inspectOnly = false) {
 			continue;
 
 		_variant_t	  href(a->getAttribute(L"href",2));
-		if (V_VT(&href)==VT_BSTR && V_BSTR(&href) &&
-			::SysStringLen(V_BSTR(&href))>11 &&
-			wcsncmp(V_BSTR(&href), L"file://", 7)==0)
+		if (const wchar_t* pos = FbeVisualDom::LocalLinkFragment(href))
 		{
-			wchar_t* pos = wcschr((wchar_t*)V_BSTR(&href), L'#'); 
-			if(!pos)
-				continue;
 			if (inspectOnly) return true;
 			a->setAttribute(L"href",pos,0);
 			changed = true;
@@ -2995,7 +2990,7 @@ static bool VerifyNormalizationByBranch(MSHTML::IHTMLDocument2Ptr document,
     return sawBody;
 }
 
-HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches, long provedVersion)
+HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches, long provedVersion, bool provedLinksClean)
 {
   try {
     MSHTML::IHTMLElementPtr scope(dom);
@@ -3042,7 +3037,7 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
           return S_OK;
         }
         try {
-          const bool needsLinks = FixupLinks(transform, true);
+          const bool needsLinks = !provedLinksClean && FixupLinks(transform, true);
           if (GetVersionNumber() == provedVersion) {
             if (!needsLinks) {
               if (trace) StartupTrace::Event(L"normalization", L"N155", L"operation=source import normalization proved unchanged");
@@ -3256,9 +3251,9 @@ void CFBEView::NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr dom)
     FixupLinks(dom);
 }
 
-void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches, long provedVersion)
+void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches, long provedVersion, bool provedLinksClean)
 {
-	CheckError(NormalizeWithoutUndo(dom, normalizeLinks, preferBranches, provedVersion));
+	CheckError(NormalizeWithoutUndo(dom, normalizeLinks, preferBranches, provedVersion, provedLinksClean));
 }
 
 LRESULT CFBEView::OnTableSelectionCommand(UINT, WPARAM param, LPARAM, BOOL& handled)
@@ -5442,6 +5437,12 @@ bool CFBEView::Init(bool normalizeDom, bool sourceTransition)
   hr = documentDispatch->QueryInterface(&document);
   StartupTrace::HResult(L"webbrowser", L"WB201", hr, L"QueryInterface(IHTMLDocument2)");
   if (FAILED(hr) || !document) return false;
+  // Source import replaces the contents of the hosted document, rather than
+  // navigating the browser. Reuse its external helper only after a successful
+  // previous Init on the identical COM document. The event and dirty-range
+  // registrations below still need to cover the rebuilt content.
+  const bool reuseExternal = sourceTransition && m_initialized &&
+      m_external_binding_document == MSHTML::IHTMLDocument2Ptr(document.p) && !IsSecondSetExternalFaultEnabled();
   m_hdoc = document.p;
 	// A full hosted-document reload replaces every source coordinate even when
 	// MSHTML happens to retain its internal version number. A newly created view
@@ -5548,22 +5549,28 @@ bool CFBEView::Init(bool normalizeDom, bool sourceTransition)
   if (FAILED(m_mkc->raw_RegisterForDirtyRange(static_cast<SearchRangeSink*>(this), &m_searchDirtyRangeCookie)))
     m_searchDirtyRangeCookie = 0;
 
-  IDispatchPtr helper = CreateHelper();
-  if (!helper)
+  if (reuseExternal)
+    StartupTrace::Event(L"webbrowser", L"WB271", L"Reuse external helper on the same hosted document");
+  else
   {
-    StartupTrace::Error(L"webbrowser", L"WB260", L"CreateHelper returned null");
-    return false;
+    IDispatchPtr helper = CreateHelper();
+    if (!helper)
+    {
+      StartupTrace::Error(L"webbrowser", L"WB260", L"CreateHelper returned null");
+      return false;
+    }
+    StartupTrace::Event(L"webbrowser", L"WB260", L"CreateHelper completed");
+    if (IsSecondSetExternalFaultEnabled())
+    {
+      hr = E_FAIL;
+      StartupTrace::HResult(L"fault", L"FI011", hr, L"second SetExternalDispatch injected failure");
+    }
+    else
+      hr = SetExternalDispatch(helper);
+    StartupTrace::HResult(L"webbrowser", L"WB270", hr, L"SetExternalDispatch #2");
+    if (FAILED(hr)) return false;
+    m_external_binding_document = document.p;
   }
-  StartupTrace::Event(L"webbrowser", L"WB260", L"CreateHelper completed");
-	if (IsSecondSetExternalFaultEnabled())
-	{
-		hr = E_FAIL;
-		StartupTrace::HResult(L"fault", L"FI011", hr, L"second SetExternalDispatch injected failure");
-	}
-	else
-		hr = SetExternalDispatch(helper);
-  StartupTrace::HResult(L"webbrowser", L"WB270", hr, L"SetExternalDispatch #2");
-  if (FAILED(hr)) return false;
 
   MSHTML::IHTMLElement2Ptr body2(body.p);
   MSHTML::IHTMLDOMNodePtr bodyNode(body.p);
@@ -5582,6 +5589,7 @@ bool CFBEView::Init(bool normalizeDom, bool sourceTransition)
     {
       StartupTrace::Event(L"webbrowser", L"WB290", L"Normalize");
       long provedVersion = -1;
+      bool provedLinksClean = false;
       if (sourceTransition && m_ownerDocument && m_ownerDocument->GetDocumentFileType() == FictionBookFileType::Fb2) {
         StartupTrace::Event(L"normalization", L"T341", L"operation=source import eligible");
         if (FB::Doc::SourceNormalizationProofEnabled(true)) {
@@ -5610,11 +5618,13 @@ bool CFBEView::Init(bool normalizeDom, bool sourceTransition)
                 StartupTrace::Event(L"normalization", L"T345", L"operation=source import COM parent matched");
               if (identityParent && !_bstr_t(root->className).length()) {
                 StartupTrace::Event(L"normalization", L"T346", L"operation=source import root class matched");
-                if (FB::Doc::HasCanonicalNormalizationTree(root, StartupTrace::Enabled())) {
+                bool needsLinkFixup = true;
+                if (FB::Doc::HasCanonicalNormalizationTree(root, StartupTrace::Enabled(), &needsLinkFixup)) {
                   StartupTrace::Event(L"normalization", L"T347", L"operation=source import canonical tree matched");
                   if (GetVersionNumber() == version) {
                     StartupTrace::Event(L"normalization", L"T348", L"operation=source import version matched");
                     provedVersion = version;
+                    provedLinksClean = !needsLinkFixup;
                   }
                 }
               }
@@ -5624,7 +5634,7 @@ bool CFBEView::Init(bool normalizeDom, bool sourceTransition)
           catch (const std::bad_alloc&) { StartupTrace::Event(L"normalization", L"T349", L"operation=source import proof error"); }
         }
       }
-      Normalize(bodyNode, true, false, provedVersion);
+      Normalize(bodyNode, true, false, provedVersion, provedLinksClean);
     }
   }
 

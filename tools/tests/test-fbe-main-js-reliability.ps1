@@ -161,10 +161,14 @@ var sectionB='<div class="section"><p><em>B</em></p></div>';
 var sectionC='<div class="section"><p>C</p></div>';
 whitespaceProc.output=annotation+'<div class="body" fbname="one">'+sectionA+'<!-- boundary -->'+sectionB+
   '</div><div class="body" fbname="notes">'+sectionC+'</div>';
+var restoredBoundaryComment = null;
+elements['\uE000fbe-comment-0']={parentNode:{replaceChild:function(comment){restoredBoundaryComment=comment.nodeValue;}}};
+document.createComment=function(value){return {nodeType:8,nodeValue:value};};
 TransformBodyPreservingSpaces(whitespaceProc, originalInput, chunkProbe, function(){released++;});
 assert(released==1 && inserted[0]==annotation && childGroups.length==2, "Large owned input releases XML and keeps separate body wrappers");
-assert(childGroups[0][0]==sectionA && childGroups[0][1]=='<!-- boundary -->'+sectionB &&
-  childGroups[1][0]==sectionC, "Chunk boundaries preserve complete sections, tables and intervening comments");
+assert(childGroups[0][0]==sectionA && childGroups[0][1]=='<span id="\uE000fbe-comment-0"></span>'+sectionB &&
+  childGroups[1][0]==sectionC && restoredBoundaryComment==" boundary ", "Chunk boundaries preserve complete sections, tables and intervening comments");
+delete elements['\uE000fbe-comment-0'];
 
 inserted.length=0;
 var unsupported=annotation+'<div class="body">'+sectionA+'<span>inline</span>'+sectionB+'</div>';

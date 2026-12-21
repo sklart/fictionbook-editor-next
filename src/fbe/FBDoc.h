@@ -21,6 +21,13 @@ namespace FbeScripts { struct BatchScriptInvocation; }
 
 namespace FB // put all FB2 related stuff into its own namespace
 {
+// Single-transition proof. Holding the root also prevents identity reuse while
+// validating that its markup revision has not changed.
+struct SourceCanonicalProof {
+  MSHTML::IHTMLElementPtr root;
+  long version = -1;
+  bool canonical = false;
+};
 // an fb2 document in-memory representation
 class Doc
 {
@@ -81,11 +88,11 @@ public:
   //bool	  LoadFromDOM(HWND hWndParent,MSXML2::IXMLDOMDocument2 *dom);
   bool	  LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource = NULL, bool newDocument = false,
           MSXML2::IXMLDOMDocument2* importedDocument = nullptr);
-  MSXML2::IXMLDOMDocument2Ptr CreateDOM(const CString& encoding, bool compactBinaries = true, bool normalizeLiveLinks = true);
+  MSXML2::IXMLDOMDocument2Ptr CreateDOM(const CString& encoding, bool compactBinaries = true, bool normalizeLiveLinks = true, const SourceCanonicalProof* sourceProof = nullptr);
   MSXML2::IXMLDOMDocument2Ptr CreateDOMForAnalysis(CString* errorMessage = NULL);
   MSXML2::IXMLDOMDocument2Ptr CreateScriptingSnapshot(const CString& encoding, CString& errorMessage);
-  bool CheckVisualNestingForConversion(bool nativeNestingProved = false);
-  static bool HasCanonicalNormalizationTree(MSHTML::IHTMLElementPtr root, bool traceFailure = false);
+  bool CheckVisualNestingForConversion(bool nativeNestingProved = false, SourceCanonicalProof* sourceProof = nullptr);
+  static bool HasCanonicalNormalizationTree(MSHTML::IHTMLElementPtr root, bool traceFailure = false, bool* needsLinkFixup = nullptr);
   static bool SourceNormalizationProofEnabled(bool linkImport = false);
   bool IsSerializationUnsafe() const { return m_serialization_unsafe; }
   bool IsSaveTransactionActive() const { return m_save_transaction_active; }
@@ -299,7 +306,7 @@ private:
                                            bool analysisSnapshot = false, CString* analysisError = NULL,
                                            bool normalizeLiveLinks = true, bool normalizeDetached = false,
                                            _bstr_t* serializedBody = NULL, CString* serializedDescription = NULL,
-                                           bool* capturedSerializedState = NULL, bool freeThreaded = false);
+                                           bool* capturedSerializedState = NULL, bool freeThreaded = false, const SourceCanonicalProof* sourceProof = nullptr);
 
   // loading support
 	void	  TransformXML(MSXML2::IXSLTemplatePtr tp,MSXML2::IXMLDOMDocument2Ptr doc,

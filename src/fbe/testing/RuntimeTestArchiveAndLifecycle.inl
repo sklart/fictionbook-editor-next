@@ -2810,6 +2810,10 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		const bool linkFaultCase = wcscmp(mode, L"link-fault") == 0;
 		const bool faultCase = linkFaultCase || wcscmp(mode, L"fault") == 0;
 		const bool legacyCase = wcscmp(mode, L"legacy") == 0;
+		const bool commentRoundtrip = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_COMMENT_ROUNDTRIP", nullptr, 0) != 0;
+		const bool importFailureProbe = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_IMPORT_FAILURE", nullptr, 0) != 0;
+		bool reopened = !commentRoundtrip;
+		bool importFailureSafe = !importFailureProbe;
 		try {
 			ShowView(SOURCE);
 			if (!IsSourceActive()) CheckError(E_FAIL);
@@ -2829,6 +2833,14 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			replaceSource("SOURCE_LINK_BEFORE", "SOURCE_LINK_AFTER");
 			replaceSource("#note\"", "file:///D:/FBE/main.html#note\"");
 			const std::string edited = readSource();
+			if (importFailureProbe) {
+				const MSHTML::IHTMLDocument2Ptr current(m_doc->m_body.Document());
+				CheckError(current->parentWindow->execScript(L"var fbeTestFailBeforeBodyAttach = true;", L"JScript"));
+				try { ShowView(BODY); } catch (const _com_error&) {}
+				importFailureSafe = IsSourceActive() && readSource() == edited;
+				if (!importFailureSafe) CheckError(E_FAIL);
+				CheckError(current->parentWindow->execScript(L"if(fbeTestFailBeforeBodyAttach) throw new Error('injected import failure was not reached');", L"JScript"));
+			}
 			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION", legacyCase ? L"legacy" : nullptr);
 			if (faultCase) ::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", linkFaultCase ? L"source-link-only-after" : L"normalize-live");
 			StartupTrace::Event(L"normalization", L"N157", L"operation=source import parity probe started");
@@ -2875,13 +2887,22 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 				const auto xml = m_doc->CreateDOM(m_doc->m_encoding, true, false);
 				if (!xml) CheckError(E_FAIL);
 				writeMarkup(L".xml", _bstr_t(xml->xml));
+				if (commentRoundtrip) {
+					const CString filename(m_doc->m_filename);
+					if (filename.IsEmpty() || !m_doc->Save() || LoadFile(filename) != OK)
+						CheckError(E_FAIL);
+					const auto loadedXml = m_doc->CreateDOM(m_doc->m_encoding, true, false);
+					if (!loadedXml) CheckError(E_FAIL);
+					writeMarkup(L".reopened.xml", _bstr_t(loadedXml->xml));
+					reopened = true;
+				}
 			}
 		} catch (...) {}
 		::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION", nullptr);
 		::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr);
-		const bool passed = faultCase ? fault : applied && undo && redo;
+		const bool passed = faultCase ? fault : applied && undo && redo && reopened && importFailureSafe;
 		CStringA report;
-		report.Format("applied=%d\nundo=%d\nredo=%d\nfault=%d\n", applied, undo, redo, fault);
+		report.Format("applied=%d\nundo=%d\nredo=%d\nfault=%d\nreopened=%d\nimport_failure_safe=%d\n", applied, undo, redo, fault, reopened, importFailureSafe);
 		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
 		output.Close();
 		::PostQuitMessage(passed ? 0 : 1);

@@ -48,11 +48,13 @@ public:
 
 	EditorSourceOperationResult CommitSourceDocument() override;
 	EditorSourceOperationResult PrepareSourceDocument(EditorView previous) override;
+	EditorSourceOperationResult PrepareSourceDocument(EditorView previous, const FB::SourceCanonicalProof* sourceProof);
 
 	void SetInterfaceLanguage(const CString& language);
 	void SetSourceEncoding(const CString& encoding);
 	void SetMemoryProfilingEnabled(bool enabled);
 	bool DocumentChanged() const;
+	bool NeedsSourceProjection() const;
 	// Read-only snapshot reuse for the native performance probe; no XML clone.
 	MSXML2::IXMLDOMDocumentPtr DiagnosticSelectionSnapshot() const { return m_savedXml; }
 	const SourceDocumentApplyResult& LastApplyResult() const;

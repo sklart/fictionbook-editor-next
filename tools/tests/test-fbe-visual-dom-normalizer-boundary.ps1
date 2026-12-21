@@ -25,7 +25,7 @@ foreach($legacy in @('static void PackText', 'static void RelocateParagraphs', '
     if($view -match [regex]::Escape($legacy)) { throw "FBEview.cpp всё ещё определяет $legacy" }
 }
 
-if($view -notmatch '(?s)void CFBEView::Normalize\([^)]*\)\s*\{\s*CheckError\(NormalizeWithoutUndo\(dom, normalizeLinks, preferBranches, provedVersion\)\);') {
+if($view -notmatch '(?s)void CFBEView::Normalize\([^)]*\)\s*\{\s*CheckError\(NormalizeWithoutUndo\(dom, normalizeLinks, preferBranches, provedVersion, provedLinksClean\)\);') {
     throw 'CFBEView::Normalize не вызывает общий путь нормализации.'
 }
 if($view -notmatch '(?s)if\s*\(fullNormalization\s*&&\s*!preferBranches\s*&&\s*!blocked\s*&&\s*parentStatus\s*==\s*S_FALSE\s*&&\s*provedVersion\s*>=\s*0\s*&&\s*version\s*==\s*provedVersion\)\s*\{.*?sameRoot\s*=\s*document\s*&&\s*scope\s*==\s*document->getElementById\(L"fbw_body"\)\s*&&\s*GetVersionNumber\(\)\s*==\s*provedVersion;.*?if\s*\(sameRoot\)\s*\{\s*if\s*\(!normalizeLinks\)\s*\{.*?return\s+S_OK;') {

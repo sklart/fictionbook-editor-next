@@ -8513,13 +8513,16 @@ bool CMainFrame::SourceToHTML()
 EditorSourceOperationResult CMainFrame::PrepareSourceDocument(EditorView previous)
 {
 	StartupTrace::Event(L"source-phase", L"SV090", L"visual nesting guard started");
-	if (!m_doc->CheckVisualNestingForConversion()) return EditorSourceOperationResult::Failed;
+	FB::SourceCanonicalProof sourceProof;
+	const bool needsProjection = m_source_view_session.NeedsSourceProjection();
+	if (!m_doc->CheckVisualNestingForConversion(false, needsProjection ? &sourceProof : nullptr))
+		return EditorSourceOperationResult::Failed;
 	StartupTrace::Event(L"source-phase", L"SV091", L"visual nesting guard completed");
 	CString sourceEncoding = m_doc->EffectiveSaveEncoding();
 	if (sourceEncoding.IsEmpty()) sourceEncoding = L"utf-8";
 	m_source_view_session.SetSourceEncoding(sourceEncoding);
 	m_source_view_session.SetMemoryProfilingEnabled(!AU::_ARGS.source_memory_benchmark_path.IsEmpty());
-	return m_source_view_session.PrepareSourceDocument(previous);
+	return m_source_view_session.PrepareSourceDocument(previous, &sourceProof);
 }
 
 

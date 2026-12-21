@@ -66,7 +66,7 @@ SourceTransitionResult SourceDocumentTransfer::ReadSourceText(CWindow& source, S
 
 SourceTransitionResult SourceDocumentTransfer::PrepareSerializedSource(FB::Doc& document,
 	MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& encoding,
-	SourceSerializedTextCache& serializedCache, CString& sourceText)
+	SourceSerializedTextCache& serializedCache, CString& sourceText, const FB::SourceCanonicalProof* sourceProof)
 {
 	FBE_TRACE_ZONE("Source.PrepareSerializedText");
 	if(document.DocRelChanged() || !(bool)cachedXml)
@@ -74,7 +74,7 @@ SourceTransitionResult SourceDocumentTransfer::PrepareSerializedSource(FB::Doc& 
 		// FB2 serialization already writes local anchor URLs as fragments. Avoid
 		// rewriting live href attributes just to display Source: that extra edit
 		// becomes an Undo step in front of the user's preceding text operation.
-		MSXML2::IXMLDOMDocument2Ptr candidate = document.CreateDOM(encoding, true, false);
+		MSXML2::IXMLDOMDocument2Ptr candidate = document.CreateDOM(encoding, true, false, sourceProof);
 		if(!(bool)candidate) return SourceTransitionResult::Failed;
 		cachedXml = candidate;
 		FBE_C41_POINT("source_cached_dom_created", 0);
@@ -95,13 +95,18 @@ SourceTransitionResult SourceDocumentTransfer::PrepareSerializedSource(FB::Doc& 
 				std::wstring(static_cast<const wchar_t*>(encoding)));
 			const size_t finalLength = rawXml.size() - edit.length + edit.replacement.size();
 			if (finalLength >= INT_MAX) return SourceTransitionResult::Failed;
-			wchar_t* output = preparedText.GetBufferSetLength(static_cast<int>(finalLength));
-			std::copy_n(rawXml.data(), edit.offset, output);
-			std::copy(edit.replacement.begin(), edit.replacement.end(), output + edit.offset);
-			const size_t suffix = edit.offset + edit.length;
-			std::copy_n(rawXml.data() + suffix, rawXml.size() - suffix,
-				output + edit.offset + edit.replacement.size());
-			preparedText.ReleaseBufferSetLength(static_cast<int>(finalLength));
+			if (rawXml.substr(edit.offset, edit.length) == std::wstring_view(edit.replacement))
+				preparedText.SetString(rawXml.data(), static_cast<int>(rawXml.size()));
+			else
+			{
+				wchar_t* output = preparedText.GetBufferSetLength(static_cast<int>(finalLength));
+				std::copy_n(rawXml.data(), edit.offset, output);
+				std::copy(edit.replacement.begin(), edit.replacement.end(), output + edit.offset);
+				const size_t suffix = edit.offset + edit.length;
+				std::copy_n(rawXml.data() + suffix, rawXml.size() - suffix,
+					output + edit.offset + edit.replacement.size());
+				preparedText.ReleaseBufferSetLength(static_cast<int>(finalLength));
+			}
 		}
 		serializedCache.text = preparedText;
 		serializedCache.xml = cachedXml;
