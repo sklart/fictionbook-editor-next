@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <metadata>
+    <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#">
+      <cc:Work rdf:about="">
+        <dc:creator>sklart на основе иконок FBE Team</dc:creator>
+        <dc:title>Стихотворение и строфа (перо и лист)</dc:title>
+        <dc:date>2026-12-21</dc:date>
+        <cc:license rdf:resource="https://creativecommons.org/licenses/by-sa/4.0/"/>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
   <defs>
     <linearGradient id="roll" gradientUnits="userSpaceOnUse" x1="4.85" y1="8.17" x2="11.51" y2="14.87"><stop stop-color="#fff3c9"/><stop offset=".29" stop-color="#edcd93"/><stop offset=".52" stop-color="#b58a54"/><stop offset=".8" stop-color="#e8c58d"/><stop offset="1" stop-color="#fff1c6"/></linearGradient>
     <linearGradient id="paper" x2=".64" y2="1"><stop stop-color="#fff5d2"/><stop offset=".52" stop-color="#fff9e4"/><stop offset="1" stop-color="#ddbc83"/></linearGradient>

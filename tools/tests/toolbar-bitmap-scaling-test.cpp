@@ -90,7 +90,7 @@ int wmain()
     HBITMAP source = CreateFixture();
     if(!source) return 1;
     bool passed = true;
-    for(UINT dpi : {96U, 120U, 144U, 192U, 240U, 288U, 336U, 384U}) passed = Check(source, dpi) && passed;
+    for(UINT dpi : {96U, 120U, 144U, 168U, 192U, 240U, 288U, 336U, 384U}) passed = Check(source, dpi) && passed;
     const DWORD gdiBefore = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
     const DWORD userBefore = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
     for(int iteration = 0; iteration < 20; ++iteration) passed = Check(source, 144, false) && passed;

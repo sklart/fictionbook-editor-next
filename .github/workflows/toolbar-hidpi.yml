@@ -1,0 +1,54 @@
+name: Toolbar SVG resources
+
+on:
+  pull_request:
+    paths:
+      - 'src/fbe/res/toolbar-hidpi/**'
+      - 'src/fbe/FBE.rc'
+      - 'src/fbe/resource.h'
+      - 'third_party/wtl/atlres.h'
+      - 'tools/build/generate-toolbar-hidpi.py'
+      - 'tools/build/toolbar-hidpi-tools.json'
+      - '.github/workflows/toolbar-hidpi.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'src/fbe/res/toolbar-hidpi/**'
+      - 'src/fbe/FBE.rc'
+      - 'src/fbe/resource.h'
+      - 'third_party/wtl/atlres.h'
+      - 'tools/build/generate-toolbar-hidpi.py'
+      - 'tools/build/toolbar-hidpi-tools.json'
+      - '.github/workflows/toolbar-hidpi.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproducibility:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.15.3'
+      - name: Install pinned tools and verify PNG bytes
+        shell: pwsh
+        run: |
+          $pins = Get-Content -Raw tools/build/toolbar-hidpi-tools.json | ConvertFrom-Json
+          python -m pip install "Pillow==$($pins.pillow)" "resvg-py==$($pins.'resvg-py')"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $archiveName = "oxipng-$($pins.oxipng)-x86_64-pc-windows-msvc"
+          $archive = Join-Path $env:RUNNER_TEMP "$archiveName.zip"
+          Invoke-WebRequest "https://github.com/oxipng/oxipng/releases/download/v$($pins.oxipng)/$archiveName.zip" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $pins.oxipng_windows_x64_sha256) {
+            throw 'OxiPNG archive checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+          $oxipng = Join-Path $env:RUNNER_TEMP "$archiveName/oxipng.exe"
+          python tools/build/generate-toolbar-hidpi.py --check --oxipng $oxipng
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

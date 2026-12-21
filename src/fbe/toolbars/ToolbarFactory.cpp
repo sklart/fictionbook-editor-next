@@ -431,7 +431,7 @@ bool ToolbarFactory::ApplyCommandToolbarMetrics(HWND toolbar, UINT toolbarResour
 	if(toolbar == NULL || toolbarData == NULL) return false;
 	const int imageSize = UiMetrics::ScaleForDpi(baseImageSize, dpi ? dpi : 96);
 	if(!::SendMessage(toolbar, TB_SETBITMAPSIZE, 0, MAKELONG(imageSize, imageSize))) return false;
-	const int buttonSize = UiMetrics::ScaleForDpi(baseImageSize + 7, dpi ? dpi : 96);
+	const int buttonSize = UiMetrics::ToolbarButtonSize(baseImageSize, dpi);
 	if(!::SendMessage(toolbar, TB_SETBUTTONSIZE, 0, MAKELONG(buttonSize, buttonSize))) return false;
 	AutoSizeToolbar(toolbar);
 	return true;
