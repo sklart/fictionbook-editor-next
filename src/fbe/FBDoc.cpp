@@ -2429,10 +2429,14 @@ static bool RecoveryCanonicalTableCell(MSHTML::IHTMLElementPtr element, const _b
 }
 
 static bool RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNode* node, const _bstr_t& name,
-    const _bstr_t& kind, unsigned depth)
+    const _bstr_t& kind, unsigned depth, bool traceFailure)
 {
+    const auto decline = [traceFailure](const wchar_t* code) {
+        if (traceFailure) StartupTrace::Event(L"normalization", code, L"operation=canonical tree proof declined");
+        return false;
+    };
     // Unusually deep or malformed DOMs continue through the established path.
-    if (depth > 256) return false;
+    if (depth > 256) return decline(L"T350");
     MSHTML::IHTMLDOMNodePtr first(node->firstChild);
     const bool div = U::scmp(name, L"DIV") == 0;
     const bool image = U::scmp(kind, L"image") == 0;
@@ -2440,85 +2444,85 @@ static bool RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNode* node, const _bstr_t&
     const bool tableBody = U::scmp(name, L"TBODY") == 0;
     const bool tableRow = U::scmp(name, L"TR") == 0;
     if (!first && U::scmp(name, L"P") != 0 && U::scmp(name, L"IMG") != 0 && !(div && image))
-        return false;
-    if (U::scmp(name, L"IMG") == 0) return !first;
+        return decline(L"T351");
+    if (U::scmp(name, L"IMG") == 0) return !first || decline(L"T352");
     if (RecoveryNameIn(name, {L"STRONG", L"EM"})) {
         const MSHTML::IHTMLDOMNodePtr next(node->nextSibling);
-        if (next && U::scmp(next->nodeName, name) == 0) return false;
+        if (next && U::scmp(next->nodeName, name) == 0) return decline(L"T353");
         if (next && next->nodeType == NODE_TEXT) {
             const MSHTML::IHTMLDOMNodePtr after(next->nextSibling);
-            if (after && U::scmp(after->nodeName, name) == 0) return false;
+            if (after && U::scmp(after->nodeName, name) == 0) return decline(L"T354");
         }
     }
     bool hasBody = false, hasSection = false;
     for (MSHTML::IHTMLDOMNodePtr child(first); child; child = child->nextSibling) {
         const long type = child->nodeType;
         if (type == NODE_TEXT) {
-            if ((div && !image) || table || tableBody || tableRow) return false;
+            if ((div && !image) || table || tableBody || tableRow) return decline(L"T355");
             continue;
         }
         if (type == NODE_COMMENT) {
-            if (table || tableBody || tableRow) return false;
+            if (table || tableBody || tableRow) return decline(L"T356");
             continue;
         }
         const _bstr_t tag(child->nodeName);
         if (U::scmp(tag, L"!") == 0) {
-            if (child->firstChild || table || tableBody || tableRow) return false;
+            if (child->firstChild || table || tableBody || tableRow) return decline(L"T357");
             continue;
         }
-        if (type != NODE_ELEMENT) return false;
+        if (type != NODE_ELEMENT) return decline(L"T358");
         _bstr_t cls;
         if (div) {
             if (image) {
-                if (U::scmp(tag, L"IMG") != 0) return false;
+                if (U::scmp(tag, L"IMG") != 0) return decline(L"T359");
             } else if (U::scmp(tag, L"P") == 0) {
-                if (!kind.length() || U::scmp(kind, L"body") == 0) return false;
+                if (!kind.length() || U::scmp(kind, L"body") == 0) return decline(L"T360");
                 cls = MSHTML::IHTMLElementPtr(child)->className;
-                if (cls.length() && !RecoveryNameIn(cls, {L"text-author", L"subtitle"})) return false;
+                if (cls.length() && !RecoveryNameIn(cls, {L"text-author", L"subtitle"})) return decline(L"T361");
                 hasBody = true;
             } else if (U::scmp(tag, L"DIV") == 0) {
                 cls = MSHTML::IHTMLElementPtr(child)->className;
-                if (!RecoveryCanonicalBlockChild(kind, cls)) return false;
+                if (!RecoveryCanonicalBlockChild(kind, cls)) return decline(L"T362");
                 if (RecoveryNameIn(cls, {L"cite", L"poem"})) hasBody = true;
                 if (U::scmp(cls, L"section") == 0) hasSection = true;
             } else if (U::scmp(tag, L"TABLE") == 0) {
                 if (!RecoveryNameIn(kind, {L"section", L"annotation", L"history", L"cite"}) ||
-                    U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"table") != 0) return false;
+                    U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"table") != 0) return decline(L"T363");
                 hasBody = true;
-            } else return false;
+            } else return decline(L"T364");
         } else if (table) {
             // MSHTML's canonical native table contains exactly one TBODY.
             if (child != first || U::scmp(tag, L"TBODY") != 0 || _bstr_t(MSHTML::IHTMLElementPtr(child)->className).length())
-                return false;
+                return decline(L"T365");
         } else if (tableBody) {
             if (U::scmp(tag, L"TR") != 0 || U::scmp(MSHTML::IHTMLElementPtr(child)->className, L"tr") != 0)
-                return false;
+                return decline(L"T366");
         } else if (tableRow) {
             if (!RecoveryNameIn(tag, {L"TD", L"TH"}) || !RecoveryCanonicalTableCell(MSHTML::IHTMLElementPtr(child), tag))
-                return false;
+                return decline(L"T367");
         } else {
             // No block is allowed beneath a paragraph, cell or inline element.
             // This proves the same native nesting invariant as the P scan.
             if (U::scmp(tag, L"IMG") == 0) {
-                if (U::scmp(name, L"SPAN") != 0 || !image) return false;
-            } else if (!RecoveryInlineName(tag)) return false;
+                if (U::scmp(name, L"SPAN") != 0 || !image) return decline(L"T368");
+            } else if (!RecoveryInlineName(tag)) return decline(L"T369");
             if (RecoveryNameIn(tag, {L"SPAN", L"A"})) {
                 cls = MSHTML::IHTMLElementPtr(child)->className;
-                if (U::scmp(tag, L"SPAN") == 0 && !RecoveryNameIn(cls, {L"code", L"image"})) return false;
-                if (U::scmp(tag, L"A") == 0 && cls.length() && U::scmp(cls, L"note")) return false;
+                if (U::scmp(tag, L"SPAN") == 0 && !RecoveryNameIn(cls, {L"code", L"image"})) return decline(L"T370");
+                if (U::scmp(tag, L"A") == 0 && cls.length() && U::scmp(cls, L"note")) return decline(L"T371");
             }
         }
-        if (!RecoveryNormalizationNoOp(child, tag, cls, depth + 1)) return false;
+        if (!RecoveryNormalizationNoOp(child, tag, cls, depth + 1, traceFailure)) return false;
     }
     // FlattenNestedContainers can unwrap a nested section in mixed content.
-    return U::scmp(kind, L"section") != 0 || !hasBody || !hasSection;
+    return U::scmp(kind, L"section") != 0 || !hasBody || !hasSection || decline(L"T372");
 }
 
-bool Doc::HasCanonicalNormalizationTree(MSHTML::IHTMLElementPtr root)
+bool Doc::HasCanonicalNormalizationTree(MSHTML::IHTMLElementPtr root, bool traceFailure)
 {
     try {
         return root && U::scmp(root->tagName, L"DIV") == 0 && U::scmp(root->id, L"fbw_body") == 0 &&
-            RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNodePtr(root), _bstr_t(L"DIV"), _bstr_t(), 0);
+            RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNodePtr(root), _bstr_t(L"DIV"), _bstr_t(), 0, traceFailure);
     } catch (const _com_error&) { return false; }
     catch (const CAtlException&) { return false; }
     catch (const std::bad_alloc&) { return false; }

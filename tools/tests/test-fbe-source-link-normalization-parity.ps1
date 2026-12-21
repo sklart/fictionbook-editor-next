@@ -46,6 +46,7 @@ try {
                 if ($inProbe -and $line -match 'code=(N110|N114|N115|N116|N117|N118|N119|N138|N156);') { $Matches[1] }
             })
             $checks = $result | ConvertFrom-StringData
+            $proof = @($trace | Select-String 'code=T3(4[1-9]|[56][0-9]|7[0-2]);' | ForEach-Object { [regex]::Match($_.Line, 'code=(T3(?:4[1-9]|[56][0-9]|7[0-2]));').Groups[1].Value })
             $expected = switch ($case) {
                 'optimized' { 'N156,N118,N117,N138' }
                 'fault' { 'N110,N118,N114,N115,N116,N117,N138,N119' }
@@ -56,7 +57,7 @@ try {
             if ($exit -ne 0 -or ($paths -join ',') -ne $expected -or
                 ($faultCase -and $checks.fault -ne '1') -or
                 (!$faultCase -and @('applied','undo','redo').Where({$checks[$_] -ne '1'}).Count -ne 0)) {
-                throw "Source link normalization $case failed, exit=$exit; $result; paths=$($paths -join ',')"
+                throw "Source link normalization $case failed, exit=$exit; $result; paths=$($paths -join ','); proof=$($proof -join ',')"
             }
             if ($case -eq 'legacy') {
                 foreach ($suffix in '.xml','.html') { $reference[$suffix] = Get-Content -LiteralPath ($report+$suffix) -Raw }

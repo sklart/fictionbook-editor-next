@@ -5582,18 +5582,47 @@ bool CFBEView::Init(bool normalizeDom, bool sourceTransition)
     {
       StartupTrace::Event(L"webbrowser", L"WB290", L"Normalize");
       long provedVersion = -1;
-      if (sourceTransition && m_ownerDocument && m_ownerDocument->GetDocumentFileType() == FictionBookFileType::Fb2 &&
-          FB::Doc::SourceNormalizationProofEnabled(true)) {
-        try {
-          const MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(document.p)->getElementById(L"fbw_body"));
-          const long version = GetVersionNumber();
-          const MSHTML::IHTMLElementPtr attachedParent(root ? root->parentElement : nullptr);
-          if (version >= 0 && root && attachedParent.GetInterfacePtr() == body.p && !_bstr_t(root->className).length() &&
-              FB::Doc::HasCanonicalNormalizationTree(root) && GetVersionNumber() == version)
-            provedVersion = version;
-        } catch (const _com_error&) {}
-        catch (const CAtlException&) {}
-        catch (const std::bad_alloc&) {}
+      if (sourceTransition && m_ownerDocument && m_ownerDocument->GetDocumentFileType() == FictionBookFileType::Fb2) {
+        StartupTrace::Event(L"normalization", L"T341", L"operation=source import eligible");
+        if (FB::Doc::SourceNormalizationProofEnabled(true)) {
+          StartupTrace::Event(L"normalization", L"T342", L"operation=source import proof enabled");
+          try {
+            const MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(document.p)->getElementById(L"fbw_body"));
+            // Preserve the actual pre-normalization tree on a focused test failure.
+            if (RuntimeTests::IsScenario(L"source-link-normalization-parity") && root) {
+              CAtlFile file;
+              const CString path = CString(AU::_ARGS.source_memory_benchmark_path) + L".pre-normalization.html";
+              CheckError(file.Create(path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS));
+              const CStringA markup(CW2A(static_cast<LPCWSTR>(_bstr_t(root->innerHTML)), CP_UTF8));
+              CheckError(file.Write(markup, static_cast<DWORD>(markup.GetLength())));
+            }
+            const long version = GetVersionNumber();
+            if (version >= 0 && root) {
+              StartupTrace::Event(L"normalization", L"T343", L"operation=source import root and version available");
+              const MSHTML::IHTMLElementPtr attachedParent(root->parentElement);
+              const bool rawParent = attachedParent.GetInterfacePtr() == body.p;
+              if (rawParent) StartupTrace::Event(L"normalization", L"T344", L"operation=source import raw parent matched");
+              // MSHTML returns different interface tear-offs for the body's
+              // get_body and get_parentElement. Compare COM object identity,
+              // as in the Body-to-Source proof, rather than raw pointers.
+              const bool identityParent = attachedParent == MSHTML::IHTMLElementPtr(body.p);
+              if (identityParent)
+                StartupTrace::Event(L"normalization", L"T345", L"operation=source import COM parent matched");
+              if (identityParent && !_bstr_t(root->className).length()) {
+                StartupTrace::Event(L"normalization", L"T346", L"operation=source import root class matched");
+                if (FB::Doc::HasCanonicalNormalizationTree(root, StartupTrace::Enabled())) {
+                  StartupTrace::Event(L"normalization", L"T347", L"operation=source import canonical tree matched");
+                  if (GetVersionNumber() == version) {
+                    StartupTrace::Event(L"normalization", L"T348", L"operation=source import version matched");
+                    provedVersion = version;
+                  }
+                }
+              }
+            }
+          } catch (const _com_error&) { StartupTrace::Event(L"normalization", L"T349", L"operation=source import proof error"); }
+          catch (const CAtlException&) { StartupTrace::Event(L"normalization", L"T349", L"operation=source import proof error"); }
+          catch (const std::bad_alloc&) { StartupTrace::Event(L"normalization", L"T349", L"operation=source import proof error"); }
+        }
       }
       Normalize(bodyNode, true, false, provedVersion);
     }
