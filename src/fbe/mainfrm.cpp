@@ -5841,6 +5841,8 @@ LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
 	RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
 	if (m_doc)
 	{
+		m_doc->m_body.InvalidateSoftHyphenGeometry();
+		m_doc->m_body.QueueNbspMarkerRefresh();
 		m_doc->m_body.RefreshSearchHighlights();
 		m_doc->m_body.RefreshSourceSearchPoint();
 	}
@@ -9500,7 +9502,10 @@ void CMainFrame::ApplyConfChanges(bool applyDocumentStyles, bool saveSettings)
 	}
 
 	_Settings.AcknowledgeNBSPChange();
-	if (m_doc && m_document_session.HasDocument()) m_doc->m_body.QueueNbspMarkerRefresh();
+	if (m_doc && m_document_session.HasDocument()) {
+		m_doc->m_body.InvalidateSoftHyphenGeometry();
+		m_doc->m_body.QueueNbspMarkerRefresh();
+	}
 	if(saveSettings) { _Settings.SaveHotkeyGroups(); _Settings.Save(); _Settings.SaveWords(); }
 	RebuildRuntimeHotkeys();
 	if (!m_document_session.HasDocument()) {

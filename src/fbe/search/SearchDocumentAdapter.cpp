@@ -302,10 +302,10 @@ CString SearchDocumentAdapter::ReadSelectionText(MSHTML::IHTMLTxtRangePtr select
 // MSHTML can find U+00AD itself, even when it occupies zero pixels. Use the
 // native bounded search rather than projecting every character of a long block.
 static void AppendVisibleSoftHyphenRects(const MSHTML::IHTMLTxtRangePtr& range,
-	const MSHTML::IHTMLRectPtr& bounds, long width, long height, std::vector<RECT>& rectangles)
+	const MSHTML::IHTMLRectPtr& bounds, long width, long height, std::vector<RECT>& rectangles, bool wholeBlock)
 {
 	const auto block = range->duplicate();
-	if (bounds->top < 0) {
+	if (!wholeBlock && bounds->top < 0) {
 		MSHTML::IHTMLTxtRangePtr first;
 		for (const long x : {(std::max)(1L, bounds->left), (std::min)(width - 1, bounds->right)}) {
 			auto point = range->duplicate();
@@ -320,7 +320,7 @@ static void AppendVisibleSoftHyphenRects(const MSHTML::IHTMLTxtRangePtr& range,
 	while (range->findText(L"\u00AD", 0, 0) == VARIANT_TRUE) {
 		const bool endOfBlock = range->compareEndPoints(L"EndToEnd", block) >= 0;
 		auto slot = MSHTML::IHTMLTextRangeMetrics2Ptr(range)->getBoundingClientRect();
-		if (slot && slot->top >= height) break;
+		if (!wholeBlock && slot && slot->top >= height) break;
 		// MSHTML may include phantom end-of-paragraph space in a SHY range.
 		// Coincident collapsed endpoints prove that the character has no advance.
 		// A rendered discretionary hyphen at a wrap has different endpoints.
@@ -333,9 +333,12 @@ static void AppendVisibleSoftHyphenRects(const MSHTML::IHTMLTxtRangePtr& range,
 			if (first && last && first->left == first->right && last->left == last->right &&
 				first->left == last->left && first->top == last->top) slot = first;
 		}
-		if (slot && _bstr_t(range->text) == _bstr_t(L"\u00AD") && slot->right == slot->left &&
-			slot->left > 0 && slot->left < width && slot->top >= 0 && slot->bottom > slot->top)
-			rectangles.push_back({slot->left, slot->top, slot->right, slot->bottom});
+		if (slot) {
+			const RECT rect = {slot->left, slot->top, slot->right, slot->bottom};
+			if (rect.left == rect.right && rect.bottom > rect.top &&
+				(wholeBlock || (rect.left > 0 && rect.left < width && rect.top >= 0)) &&
+				_bstr_t(range->text) == _bstr_t(L"\u00AD")) rectangles.push_back(rect);
+		}
 		if (range->compareEndPoints(L"StartToEnd", range) == 0 || endOfBlock) break;
 		range->collapse(VARIANT_FALSE);
 		range->setEndPoint(L"EndToEnd", block);
@@ -343,14 +346,42 @@ static void AppendVisibleSoftHyphenRects(const MSHTML::IHTMLTxtRangePtr& range,
 }
 
 void SearchDocumentAdapter::AppendVisibleCharacterRects(const MSHTML::IHTMLBodyElementPtr& body, const MSHTML::IHTMLTxtRangePtr& scratch,
-	const MSHTML::IHTMLElementPtr& block, long width, long height, std::vector<RECT>& rectangles, wchar_t character)
+	const MSHTML::IHTMLElementPtr& block, long width, long height, std::vector<RECT>& rectangles, wchar_t character, SoftHyphenRectCache* cache)
 {
 	MSHTML::IHTMLElement2Ptr layout(block);
 	const auto bounds = layout ? layout->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
 	if (!bounds || bounds->bottom <= 0 || bounds->top >= height) return;
 	if (character == L'\u00AD') {
-		scratch->moveToElementText(block);
-		AppendVisibleSoftHyphenRects(scratch, bounds, width, height, rectangles);
+		const RECT box = {bounds->left, bounds->top, bounds->right, bounds->bottom};
+		const long blockWidth = box.right - box.left, blockHeight = box.bottom - box.top;
+		// Cache coordinates relative to the paragraph, so ordinary scrolling only
+		// translates cached rectangles. Very large blocks retain bounded probing.
+		if (cache && blockHeight > 0 && blockHeight <= height * 2 && blockWidth <= width * 2) {
+			const long id = block->sourceIndex;
+			auto found = cache->blocks.find(id);
+			if (found != cache->blocks.end() && (found->second.width != blockWidth || found->second.height != blockHeight)) {
+				cache->rectCount -= found->second.relativeRects.size();
+				cache->blocks.erase(found);
+				found = cache->blocks.end();
+			}
+			if (found == cache->blocks.end()) {
+				scratch->moveToElementText(block);
+				std::vector<RECT> measured;
+				AppendVisibleSoftHyphenRects(scratch, bounds, width, height, measured, true);
+				if (cache->blocks.size() >= 256 || cache->rectCount + measured.size() > 32768) cache->Clear();
+				for (auto& rect : measured) ::OffsetRect(&rect, -box.left, -box.top);
+				cache->rectCount += measured.size();
+				found = cache->blocks.emplace(id, SoftHyphenRectCache::Block{blockWidth, blockHeight, std::move(measured)}).first;
+			}
+			for (auto rect : found->second.relativeRects) {
+				::OffsetRect(&rect, box.left, box.top);
+				if (rect.left > 0 && rect.left < width && rect.top >= 0 && rect.top < height) rectangles.push_back(rect);
+			}
+			if (cache->rectCount > 32768) cache->Clear();
+		} else {
+			scratch->moveToElementText(block);
+			AppendVisibleSoftHyphenRects(scratch, bounds, width, height, rectangles, false);
+		}
 		return;
 	}
 	const auto text = ReadLogicalBlock(block);

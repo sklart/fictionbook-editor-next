@@ -28,7 +28,7 @@ inline MSHTML::IHTMLDOMNodePtr NextNode(MSHTML::IHTMLDOMNodePtr node,
 }
 
 inline std::vector<RECT> MeasureViewport(MSHTML::IHTMLDocument2Ptr document,
-	MSHTML::IHTMLElementPtr root, long width, long height, wchar_t character = L'\u00A0')
+	MSHTML::IHTMLElementPtr root, long width, long height, wchar_t character = L'\u00A0', SearchDocumentAdapter::SoftHyphenRectCache* cache = nullptr)
 {
 	if (width < 2 || height < 2) return {};
 	MSHTML::IHTMLBodyElementPtr body(document->body);
@@ -84,7 +84,7 @@ inline std::vector<RECT> MeasureViewport(MSHTML::IHTMLDocument2Ptr document,
 				const auto bounds = MSHTML::IHTMLElement2Ptr(element)->getBoundingClientRect();
 				if (bounds && bounds->top >= height) break;
 			}
-			SearchDocumentAdapter::AppendVisibleCharacterRects(body, probe, element, width, height, rectangles, character);
+			SearchDocumentAdapter::AppendVisibleCharacterRects(body, probe, element, width, height, rectangles, character, cache);
 		}
 		node = NextNode(node, tree, !block);
 	}

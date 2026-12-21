@@ -24,7 +24,9 @@ try {
         if (-not ('FbeHiddenWindowsDesktop' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs') }
         $desktop = [FbeHiddenWindowsDesktop]::new()
     }
-    $null = New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'empty-scripts')
+    $seed = New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'empty-scripts')
+    $settings = [IO.File]::ReadAllText($seed).Replace('</Settings>', '<CustomDict>shy-regression.dic</CustomDict><CustomDictCodePage>65001</CustomDictCodePage></Settings>')
+    [IO.File]::WriteAllText($seed, $settings, [Text.UTF8Encoding]::new($false))
     $inputBook = Join-Path $isolation.DataPath 'soft-hyphens.fb2'
     Copy-Item -LiteralPath $fixture -Destination $inputBook
     if ($Capture) {
@@ -54,6 +56,9 @@ try {
         }
         if ($code -ne 0 -or $result -notmatch '(?m)^result=PASS\r?$') { throw $result }
         & (Join-Path $PSScriptRoot 'Compare-Fb2Semantic.ps1') -Expected $fixture -Actual $savedBook
+        $dictionary = Join-Path $isolation.DataPath 'Settings/shy-regression.dic'
+        $entries = [IO.File]::ReadAllLines($dictionary, [Text.UTF8Encoding]::new($false, $true))
+        if ($entries.Count -ne 1 -or $entries[0] -cne 'шзфвплщ') { throw 'Expected one canonical custom dictionary entry without SHY.' }
         Write-Output $result
     }
     if ($CheckProfileTransfer) {

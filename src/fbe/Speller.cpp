@@ -594,7 +594,7 @@ void CSpeller::IgnoreAll(CString word)
 	if (word.IsEmpty()) word = GetSelWord();
 	if (CheckWord(word) != SPELL_OK)
 	{
-		m_IgnoreWords.Add(word);
+		m_IgnoreWords.Add(FbeRemoveSoftHyphens(word));
 		m_yoUsageCache.clear();
 		// recheck page
 		ClearAllMarks();
@@ -605,43 +605,26 @@ void CSpeller::IgnoreAll(CString word)
 void CSpeller::AddToDictionary()
 {
 	CString word = GetSelWord();
-	if (CheckWord(word) != SPELL_OK)
-	{
-		Hunhandle* currDict = GetDictionary(word);
-		// add to Hunspell's runtime dictionary
-		// Match spell/suggest apostrophe preparation; Hunspell applies ICONV itself.
-		CStringA str = FbeEncodeDictionaryWord(FbePrepareDictionaryWord(word), m_codePage);
-		Hunspell_add(currDict, str);
-		m_dictionaryWordResults.clear();
-		// add to custom dictionary
-		m_CustomDict.Add(word);
-		m_yoUsageCache.clear();
-		CString canonical = FbePrepareDictionaryWord(word);
-		canonical.Replace(L"\u0301", L""); canonical.MakeLower();
-		if(canonical.Find(L'ё') >= 0) m_yoCustomExceptions.insert(canonical.GetString());
-		if(!SaveCustomDict()) U::MessageBox(m_frame, FbeLoadRuntimeStringByKey(L"fbe.spelling.custom_dictionary.save_failed", L"The word was added for this session, but the custom dictionary could not be saved."), FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_spell_check.caption", L"Spell Check"), MB_OK | MB_ICONERROR);
-		// recheck page
-		ClearAllMarks();
-		HighlightMisspells();
-	}
+	if (CheckWord(word) != SPELL_OK) AddToDictionary(word);
 }
 
 void CSpeller::AddToDictionary(CString word)
 {
+	word = FbeRemoveSoftHyphens(word);
+	if (word.IsEmpty() || FbeCustomDictionaryContains(m_CustomDict, word)) return;
 	Hunhandle* currDict = GetDictionary(word);
-	// add to Hunspell's runtime dictionary
-	// Keep the original spelling in the persisted list, but add the checked form.
-	CStringA str = FbeEncodeDictionaryWord(FbePrepareDictionaryWord(word), m_codePage);
-	Hunspell_add(currDict, str);
+	if (!currDict) return;
+	// Match spell/suggest apostrophe preparation; Hunspell applies ICONV itself.
+	const CStringA encoded = FbeEncodeDictionaryWord(FbePrepareDictionaryWord(word), m_codePage);
+	Hunspell_add(currDict, encoded);
 	m_dictionaryWordResults.clear();
-	// add to custom dictionary
+	// The persisted spelling retains every original character except SHY.
 	m_CustomDict.Add(word);
 	m_yoUsageCache.clear();
 	CString canonical = FbePrepareDictionaryWord(word);
 	canonical.Replace(L"\u0301", L""); canonical.MakeLower();
 	if(canonical.Find(L'ё') >= 0) m_yoCustomExceptions.insert(canonical.GetString());
 	if(!SaveCustomDict()) U::MessageBox(m_frame, FbeLoadRuntimeStringByKey(L"fbe.spelling.custom_dictionary.save_failed", L"The word was added for this session, but the custom dictionary could not be saved."), FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_spell_check.caption", L"Spell Check"), MB_OK | MB_ICONERROR);
-	// recheck page
 	ClearAllMarks();
 	HighlightMisspells();
 }
@@ -716,13 +699,15 @@ CStrings* CSpeller::GetSuggestions(CString word)
 SPELL_RESULT CSpeller::SpellCheck(CString word)
 {
 	SPELL_RESULT spellResult(SPELL_OK);
-	if (word.IsEmpty() || (word[0] == L'\u00AD' && word.SpanIncluding(L"\u00AD").GetLength() == word.GetLength())) return SPELL_OK;
+	const CString original(word);
+	word = FbeRemoveSoftHyphens(word);
+	if (word.IsEmpty()) return SPELL_OK;
 	Hunhandle* currDict = GetDictionary(word);
 
 	// do spell check
 	if (currDict)
 	{
-		m_CurrentSpellWord = word;
+		m_CurrentSpellWord = original;
 		const bool cacheable = word.GetLength() <= 64;
 		const auto found = cacheable ? m_dictionaryWordResults.find(word) : m_dictionaryWordResults.end();
 		if (found != m_dictionaryWordResults.end()) {
@@ -757,7 +742,7 @@ SPELL_RESULT CSpeller::SpellCheck(CString word)
 			else
 			{
 				// check auto-replacement list
-				nIdx = m_ChangeWords.Find(word);
+				nIdx = m_ChangeWords.Find(original);
 				if (nIdx > -1)
 				{
 					spellResult = SPELL_CHANGEALL;
@@ -788,7 +773,7 @@ bool CSpeller::CheckRussianYoUsage(CString word, CString* correction)
 		(word.Find(L'ё') < 0 && word.Find(L'Ё') < 0)) return false;
 	Hunhandle* dictionary = GetDictionary(word);
 	if(!dictionary || dictionary != m_Dictionaries[LANG_RU].handle ||
-		m_IgnoreWords.Find(word) >= 0 || FbeCustomDictionaryContains(m_CustomDict, word)) return false;
+		m_IgnoreWords.Find(FbeRemoveSoftHyphens(word)) >= 0 || FbeCustomDictionaryContains(m_CustomDict, word)) return false;
 	CString canonical = FbePrepareDictionaryWord(word);
 	canonical.Replace(L"\u0301", L"");
 	CString key(canonical);

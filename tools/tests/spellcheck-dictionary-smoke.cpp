@@ -111,6 +111,33 @@ static bool ProductionCustomDictionarySmoke() {
     return ok;
 }
 
+static bool SoftHyphenDictionaryEquivalence() {
+    CSimpleArray<CString> words;
+    words.Add(L"мяг\u00ADкий");
+    words.Add(L"мяг’кий");
+    words.Add(L"мяг-кий");
+    const bool equivalent = FbeCustomDictionaryContains(words, L"мягкий") &&
+        FbeCustomDictionaryContains(words, L"\u00ADмя\u00ADгкий\u00AD") &&
+        FbeCustomDictionaryContains(words, L"мяг’\u00ADкий") &&
+        FbeCustomDictionaryContains(words, L"мяг-\u00ADкий") &&
+        !FbeCustomDictionaryContains(words, L"Мягкий") &&
+        !FbeCustomDictionaryContains(words, L"мяг'кий") &&
+        !FbeCustomDictionaryContains(words, L"\u00AD");
+    wchar_t directory[MAX_PATH], path[MAX_PATH];
+    if (!GetTempPathW(_countof(directory), directory) || !GetTempFileNameW(directory, L"fbe", 0, path)) return false;
+    {
+        std::ofstream legacy(path, std::ios::binary | std::ios::trunc);
+        legacy << FbeEncodeDictionaryWord(L"мяг\u00ADкий", CP_UTF8) << '\n'
+            << FbeEncodeDictionaryWord(L"мяг’кий", CP_UTF8) << '\n'
+            << FbeEncodeDictionaryWord(L"\u00AD", CP_UTF8) << '\n';
+    }
+    CSimpleArray<CString> loaded;
+    const bool loadedOk = FbeLoadCustomDictionary(path, CP_UTF8, loaded) && loaded.GetSize() == 2 &&
+        loaded[0] == L"мягкий" && loaded[1] == L"мяг’кий";
+    DeleteFileW(path);
+    return equivalent && loadedOk;
+}
+
 static bool LongCustomDictionaryRoundTrip() {
     wchar_t directory[MAX_PATH], path[MAX_PATH];
     if (!GetTempPathW(_countof(directory), directory) || !GetTempFileNameW(directory, L"fbe", 0, path)) return false;
@@ -348,6 +375,7 @@ int main(int argc, char** argv) {
     bool ok = report("Production tokenizer", ProductionTokenizerSmoke());
     ok &= report("Apostrophe restoration", ProductionApostropheRestoreSmoke());
     ok &= report("Custom dictionary encoding", ProductionCustomDictionarySmoke());
+    ok &= report("Soft hyphen dictionary equivalence", SoftHyphenDictionaryEquivalence());
     ok &= report("Long custom dictionary entries", LongCustomDictionaryRoundTrip());
     ok &= report("Custom dictionary lock recovery", LockedCustomDictionaryIsPreserved());
     ok &= report("Hunspell ICONV add/remove", IconvAddRemoveSmoke());

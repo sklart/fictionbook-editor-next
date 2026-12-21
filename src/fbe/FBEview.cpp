@@ -839,6 +839,7 @@ LRESULT CFBEView::OnSize(UINT message, WPARAM wParam, LPARAM lParam, BOOL&)
 	// not a layered child window (unsupported by Windows 7).  Resize events are
 	// enough to reposition it without a permanent UI polling timer.
 	RefreshSearchHighlights();
+	InvalidateSoftHyphenGeometry();
 	QueueNbspMarkerRefresh();
 	return result;
 }
@@ -4052,7 +4053,10 @@ LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 {
 	m_nbspRefreshPending = false;
 	if (m_destroying_overlays) return 0;
-	if (!_Settings.ShowSoftHyphens()) DestroySearchHighlightOverlay(m_shy_overlay);
+	if (!_Settings.ShowSoftHyphens()) {
+		DestroySearchHighlightOverlay(m_shy_overlay);
+		InvalidateSoftHyphenGeometry();
+	}
 	const auto glyph = _Settings.GetNBSPChar().GetString()[0];
 	try {
 		if ((FbeNbsp::IsDisplayGlyph(glyph) || _Settings.ShowSoftHyphens()) && m_search_overlay_app_active && IsWindowVisible() && Document()) {
@@ -4063,9 +4067,14 @@ LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 			auto visible = layout ? layout->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
 			if (root && viewport && visible && visible->bottom > visible->top) {
 				const long width = viewport->clientWidth, height = viewport->clientHeight;
+				if (width != m_shyCacheWidth || height != m_shyCacheHeight) {
+					InvalidateSoftHyphenGeometry();
+					m_shyCacheWidth = width; m_shyCacheHeight = height;
+				}
 				const auto refresh = [&](CSearchHighlightOverlay*& overlay, bool enabled, wchar_t character, wchar_t marker) {
 					if (!enabled) { if (overlay) overlay->Clear(); return; }
-					auto slots = FbeNbsp::MeasureViewport(Document(), root, width, height, character);
+					auto slots = FbeNbsp::MeasureViewport(Document(), root, width, height, character,
+						character == L'\u00AD' ? &m_shyRectCache : nullptr);
 					if (slots.empty()) { if (overlay) overlay->Clear(); return; }
 					RECT client = {};
 					GetClientRect(&client);
@@ -4192,6 +4201,7 @@ void CFBEView::AdvanceSearchDocumentGeneration(bool refreshFindResultsPane, bool
 	// application's dirty UI notification; it must never preserve stale search
 	// offsets, replacement previews or highlight geometry.
 	m_design_search.Advance(waitForDirtyRange);
+	InvalidateSoftHyphenGeometry();
 	QueueNbspMarkerRefresh();
 	m_find_results_completion_status.Empty();
 	ClearSearchHighlights();
@@ -5824,7 +5834,6 @@ void  CFBEView::OnBeforeNavigate(IDispatch */* unused: pDisp */,VARIANT *vtUrl,V
 // HTMLDocumentEvents
 void  CFBEView::OnSelChange(IDispatch */* unused: evt */) {
 	ReportCaretFocusState(L"design-selection", m_hWnd, false);
-	if (_Settings.ShowSoftHyphens()) QueueNbspMarkerRefresh();
   if (!m_ignore_changes)
     ::SendMessage(m_frame,WM_COMMAND,MAKELONG(0,IDN_SEL_CHANGE),(LPARAM)m_hWnd);
   if (m_cur_sel)

@@ -163,7 +163,7 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 		pump();
 		const auto count = body.VisibleSoftHyphenMarkerCountForTest();
 		report.AppendFormat("visible=%Iu\nexpected-visible=%Iu\n", count, expectedVisible());
-		check("visible-real-shy", count > 0 && count <= 9 && aligned());
+		check("visible-real-shy", count > 0 && count <= 10 && aligned());
 		for (LPCWSTR id : {L"alone", L"trailing", L"leading"}) {
 			auto edge = documentBody->createTextRange();
 			edge->moveToElementText(html->getElementById(id));
@@ -221,11 +221,49 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 		m_Speller->AppendSpellMenu(menu);
 		check("spelling-popup-commands", menu.GetMenuState(IDC_SPELL_ADD2DICT, MF_BYCOMMAND) != static_cast<UINT>(-1) &&
 			menu.GetMenuState(IDC_SPELL_IGNOREALL, MF_BYCOMMAND) != static_cast<UINT>(-1));
+		const auto dictionaryPath = U::GetUserDataFile(_Settings.GetCustomDict(), body.m_file_path);
+		m_Speller->SetCustomDictionary(dictionaryPath, _Settings.GetCustomDictCodepage());
+		const auto dictionaryShy = html->getElementById(L"dictionary-shy");
+		const auto dictionaryPlain = html->getElementById(L"dictionary-plain");
+		const auto selectWord = [&](const MSHTML::IHTMLElementPtr& element) {
+			body.SetFocus();
+			selection->moveToElementText(element);
+			selection->collapse(VARIANT_TRUE);
+			selection->move(L"character", 2);
+			selection->select();
+			pump();
+		};
+		const auto dictionaryAccepted = [&] {
+			return m_Speller->CheckWord(L"шзфвплщ") == SPELL_OK &&
+				m_Speller->CheckWord(L"шзфв\u00ADплщ") == SPELL_OK;
+		};
+		if (restart) {
+			check("dictionary-persisted-both-forms", dictionaryAccepted());
+			check("ignore-session-ended", m_Speller->CheckWord(L"фывазщук") == SPELL_MISSPELL &&
+				m_Speller->CheckWord(L"фыва\u00ADзщук") == SPELL_MISSPELL);
+			selectWord(plainElement);
+		} else {
+			check("dictionary-initially-unknown", m_Speller->CheckWord(L"шзфвплщ") == SPELL_MISSPELL &&
+				m_Speller->CheckWord(L"шзфв\u00ADплщ") == SPELL_MISSPELL);
+			selectWord(dictionaryShy);
+			SendMessage(WM_COMMAND, IDC_SPELL_ADD2DICT, 0);
+			pump();
+			check("dictionary-command-both-forms", dictionaryAccepted());
+			selectWord(dictionaryPlain);
+			SendMessage(WM_COMMAND, IDC_SPELL_ADD2DICT, 0);
+			pump();
+			selectWord(unknownElement);
+		}
+		SendMessage(WM_COMMAND, IDC_SPELL_IGNOREALL, 0);
+		pump();
+		check("ignore-command-both-forms", m_Speller->CheckWord(L"фывазщук") == SPELL_OK &&
+			m_Speller->CheckWord(L"фыва\u00ADзщук") == SPELL_OK);
+		check("dictionary-and-ignore-preserve-book", xml() == before && aligned());
 		body.m_fo.pattern = L"\u00AD";
 		body.m_fo.flags = 0;
 		body.m_fo.fRegexp = false;
 		body.m_fo.scope = AU::Search::SearchScope::WholeDocument;
-		check("search-real-symbol", body.DoFindAll(true) && body.FindResultCount() == 9);
+		check("search-real-symbol", body.DoFindAll(true) && body.FindResultCount() == 10);
 		body.ClearSearchHighlights();
 		const auto replaceWord = [&](LPCWSTR pattern, LPCWSTR replacement) {
 			body.m_fo.pattern = pattern;
@@ -303,9 +341,33 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 		GetWindowRect(&frameBounds);
 		ShowWindow(SW_RESTORE);
 		SetWindowPos(nullptr, 0, 0, (frameBounds.right - frameBounds.left) * 3 / 4,
-			frameBounds.bottom - frameBounds.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+			(frameBounds.bottom - frameBounds.top) / 2, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 		pump();
 		check("resize-markers", aligned() && expectedVisible() > 0);
+		const MSHTML::IHTMLElement2Ptr scrollViewport(html->documentElement);
+		const MSHTML::IHTMLElement2Ptr bookRoot(html->getElementById(L"fbw_body"));
+		const auto bookRuntimeStyle = bookRoot->runtimeStyle;
+		const _variant_t originalHeight = bookRuntimeStyle->height;
+		// Guarantee overflow even on a large desktop without modifying book markup.
+		CString tallBook;
+		tallBook.Format(L"%ldpx", scrollViewport->clientHeight * 2);
+		bookRuntimeStyle->height = _variant_t(tallBook.GetString());
+		body.QueueNbspMarkerRefresh();
+		pump();
+		const long scrollMax = scrollViewport->scrollHeight - scrollViewport->clientHeight;
+		if (scrollMax > 0) {
+			scrollViewport->scrollTop = (std::min)(scrollMax, scrollViewport->clientHeight / 3);
+			body.QueueNbspMarkerRefresh();
+			pump();
+			check("scroll-cache-forward", scrollViewport->scrollTop > 0 && aligned());
+			scrollViewport->scrollTop = 0;
+			body.QueueNbspMarkerRefresh();
+			pump();
+			check("scroll-cache-return", aligned() && expectedVisible() > 0);
+		} else check("scroll-cache-overflow", false);
+		bookRuntimeStyle->height = originalHeight;
+		body.QueueNbspMarkerRefresh();
+		pump();
 		ShowWindow(SW_MAXIMIZE);
 		pump();
 		check("resize-restored", aligned() && expectedVisible() > 0);
