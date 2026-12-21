@@ -270,6 +270,40 @@ function Set-FrostViewport([IntPtr]$Dialog, [IntPtr]$Window, [int]$Width, [int]$
     }
     throw "Cannot reach viewport ${Width}x${Height}; actual $((Read-Scene $Window 24))x$((Read-Scene $Window 25))."
 }
+function Read-FrostResizeState([IntPtr]$Window) {
+    @{
+        Width = Read-Scene $Window 24
+        Height = Read-Scene $Window 25
+        MapWidth = Read-Scene $Window 22
+        MapHeight = Read-Scene $Window 23
+        Adoptions = Read-Scene $Window 35
+        Uncovered = Read-Scene $Window 36
+        Alpha = Read-Scene $Window 29
+        Uploads = Read-Scene $Window 30
+    }
+}
+function Assert-FrostResizeResult($Before, $After, [int]$Width, [int]$Height) {
+    $details = "viewport $($Before.Width)x$($Before.Height) -> $($After.Width)x$($After.Height) (target ${Width}x${Height}); map $($Before.MapWidth)x$($Before.MapHeight) -> $($After.MapWidth)x$($After.MapHeight); adoptions $($Before.Adoptions) -> $($After.Adoptions); uncovered $($After.Uncovered); alpha $($Before.Alpha) -> $($After.Alpha); uploads $($Before.Uploads) -> $($After.Uploads)"
+    Assert-Scene ($Before.Width -gt 0 -and $Before.Height -gt 0 -and
+        $Before.MapWidth -gt 0 -and $Before.MapHeight -gt 0 -and
+        $After.MapWidth -gt 0 -and $After.MapHeight -gt 0 -and
+        [Math]::Abs($After.Width - $Width) -le 2 -and
+        [Math]::Abs($After.Height - $Height) -le 2) "Invalid resize dimensions: $details."
+    $aspectError = [Math]::Abs(($After.MapWidth / $After.MapHeight) / ($After.Width / $After.Height) - 1)
+    # Keep the previous raster detail. A fixed texture limit can hold one
+    # dimension constant while the other shrinks. Allow one pixel for rounding.
+    $minScale = [Math]::Min($Before.MapWidth / $After.Width, $Before.MapHeight / $After.Height)
+    $maxScale = [Math]::Max($Before.MapWidth / $Before.Width, $Before.MapHeight / $Before.Height)
+    Assert-Scene (($After.MapWidth -ne $Before.MapWidth -or $After.MapHeight -ne $Before.MapHeight) -and
+        $aspectError -le 0.006 -and
+        $After.MapWidth -ge ($After.Width * $minScale - 1) -and
+        $After.MapHeight -ge ($After.Height * $minScale - 1) -and
+        $After.MapWidth -le ($After.Width * $maxScale + 1) -and
+        $After.MapHeight -le ($After.Height * $maxScale + 1) -and
+        $After.Adoptions -gt $Before.Adoptions -and $After.Uncovered -eq 0 -and
+        $After.Alpha -gt $Before.Alpha -and $After.Uploads -gt $Before.Uploads) "Resize did not refresh a correctly scaled, fully covering frost map: $details."
+    Write-Host "Frost small resize passed: $details."
+}
 function Test-FrostArrival([IntPtr]$Window, [int]$Seed) {
     [void](Wait-Scene { (Read-Scene $Window 33) -gt 0 } "Frost seed $Seed did not appear." 20000)
     Assert-Scene ((Read-Scene $Window 31) -le 100) "Seed $Seed appeared with over 1% coverage."
@@ -609,16 +643,20 @@ try {
         Wait-FrostTime $banner 5800
         Assert-Scene ((Read-Scene $banner 29) -eq $alphaAtPeak -and (Read-Scene $banner 30) -eq $uploadsAtPeak) 'Peak repeated alpha or texture work.'
         Write-Host 'Frost peak: 0 extra alpha passes, 0 extra uploads.'
-        $adoptions = Read-Scene $banner 35
+        $beforeResize = Read-FrostResizeState $banner
         Set-FrostDelay $banner 600
         Set-FrostViewport $about $banner 1224 900
-        Assert-Scene ((Read-Scene $banner 35) -eq $adoptions -and (Read-Scene $banner 36) -eq 0) 'Small pending resize exposed a strip or replaced the map too early.'
+        $pendingResize = Read-FrostResizeState $banner
+        Assert-Scene ($pendingResize.Adoptions -eq $beforeResize.Adoptions -and $pendingResize.Uncovered -eq 0) "Small pending resize exposed a strip or replaced the map too early. Before: $($beforeResize | ConvertTo-Json -Compress). Pending: $($pendingResize | ConvertTo-Json -Compress)."
         Save-Scene $banner 'frost-small-resize-pending'
-        [void](Wait-Scene { (Read-Scene $banner 35) -gt $adoptions } 'Small resize did not adopt its map.')
-        Assert-Scene ((Read-Scene $banner 22) -ge 1222 -and (Read-Scene $banner 36) -eq 0 -and
-            (Read-Scene $banner 29) -gt $alphaAtPeak -and (Read-Scene $banner 30) -gt $uploadsAtPeak) 'Small resize did not refresh the map and texture.'
+        try {
+            [void](Wait-Scene { (Read-Scene $banner 35) -gt $beforeResize.Adoptions } 'Small resize did not adopt its map.')
+        } catch {
+            Assert-FrostResizeResult $beforeResize (Read-FrostResizeState $banner) 1224 900
+            throw
+        }
+        Assert-FrostResizeResult $beforeResize (Read-FrostResizeState $banner) 1224 900
         Save-Scene $banner 'frost-small-resize-adopted'
-        Write-Host "Frost small resize: map $((Read-Scene $banner 22))x$((Read-Scene $banner 23)), uncovered 0; alpha and uploads resumed."
         Set-FrostDelay $banner 0
         [void](Wait-Scene { (Read-Scene $banner 12) -eq 0 } 'The storm did not finish.' 20000)
         $stormEndedAt = Read-Scene $banner 16
