@@ -2599,7 +2599,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
     return result;
   };
 
-  markTableSerializationPhase(L"native-before-normalize-start");
+  markTableSerializationPhase(L"native-before-normalize-start", L"T310");
   if (m_save_transaction_active && GetDiagnosticFaultInjection() == L"table-snapshot-atl-oom") {
     ::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", nullptr);
     throw CAtlException(E_OUTOFMEMORY);
@@ -2622,7 +2622,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   const bool cloneForRecovery = normalizeDetached && !recoveryReadOnly;
   const MSHTML::IHTMLElementPtr visualRoot(cloneForRecovery ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLDOMNodePtr(liveRoot)->cloneNode(VARIANT_TRUE)) : liveRoot);
   const TableSnapshot tablesBeforeNormalize = SnapshotNativeTables(visualRoot);
-  markTableSerializationPhase(L"native-before-normalize-complete");
+  markTableSerializationPhase(L"native-before-normalize-complete", L"T311");
 
   // Recovery normalizes only an orphan copy.
   if (normalizeDetached) {
@@ -2634,11 +2634,11 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
   if (normalizeVisualDom) {
     _EDMnr.CleanUpAll();
-    markTableSerializationPhase(L"normalize-start");
+    markTableSerializationPhase(L"normalize-start", L"T312");
     const bool preferBranches = m_save_transaction_active && targetType == FictionBookFileType::Fb2 &&
         SaveUnderMemoryPressure();
     m_editor.Normalize(m_editor.Document()->body, normalizeLiveLinks, preferBranches);
-    markTableSerializationPhase(L"normalize-complete");
+    markTableSerializationPhase(L"normalize-complete", L"T313");
   }
 
   // Source/Body switches are part of the normal editor transaction. This
@@ -2722,15 +2722,15 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 
   if (normalizeDetached) fbw_body = visualRoot;
   XmlIndentation indentation;
-  markTableSerializationPhase(L"annotation-history-start");
+  markTableSerializationPhase(L"annotation-history-start", L"T314");
   bool annotationPresent = false;
   MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,indentation,analysisSnapshot && (!normalizeDetached || recoveryReadOnly),&annotationPresent));
 
   // fetch history
   MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,indentation,analysisSnapshot && (!normalizeDetached || recoveryReadOnly)));
 
-  markTableSerializationPhase(L"annotation-history-complete");
-  markTableSerializationPhase(L"description-start");
+  markTableSerializationPhase(L"annotation-history-complete", L"T315");
+  markTableSerializationPhase(L"description-start", L"T316");
   // fetch description
   CComDispatchDriver	body(m_editor.Script());
   CComVariant xmlDocument(ndoc.GetInterfacePtr());
@@ -2746,14 +2746,14 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   // These local snapshots correspond to the portions already serialized.
   // Later script callbacks must not turn newer live data into a savepoint.
   const bool capturedDescription = serializedDescription && CaptureDescriptionState(*serializedDescription, true);
-  markTableSerializationPhase(L"description-complete");
+  markTableSerializationPhase(L"description-complete", L"T317");
 
   // fetch body elements
-  markTableSerializationPhase(L"get-bodies-start");
+  markTableSerializationPhase(L"get-bodies-start", L"T318");
 	GetBodies(fbw_body, ndoc, targetType, normalizeVisualDom || cloneForRecovery, indentation);
 	if (targetType == FictionBookFileType::Fb2 && (normalizeVisualDom || normalizeDetached))
 		EnsureMinimalFb2Body(ndoc);
-  markTableSerializationPhase(L"get-bodies-complete");
+  markTableSerializationPhase(L"get-bodies-complete", L"T319");
   if (capturedSerializedState) *capturedSerializedState = capturedDescription && serializedBody && CaptureBodyHtml(*serializedBody);
 	if (analysisSnapshot && GetDiagnosticFaultInjection() == L"drop-serialized-row-during-analysis")
 	{
@@ -2761,9 +2761,9 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 		if (row && row->parentNode) row->parentNode->removeChild(row);
 	}
 
-  markTableSerializationPhase(L"serialized-snapshot-start");
+  markTableSerializationPhase(L"serialized-snapshot-start", L"T320");
   const TableSnapshot serializedTables = SnapshotSerializedTables(ndoc, ann != NULL, hist != NULL, tablesBeforeNormalize);
-  markTableSerializationPhase(L"serialized-snapshot-complete");
+  markTableSerializationPhase(L"serialized-snapshot-complete", L"T321");
   if (!serializedTables.Matches(tablesBeforeNormalize))
   {
     if (!analysisSnapshot) m_serialization_unsafe = true;
@@ -2774,23 +2774,23 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
 
   // fetch binaries
-  markTableSerializationPhase(L"get-binaries-start");
+  markTableSerializationPhase(L"get-binaries-start", L"T322");
   // Bytes remain authoritative in MSHTML. A metadata reconciliation failure
   // must not prevent the established production serialization fallback.
   try { ReconcileBinaryStore(); } catch (...) { m_binaryStore.Invalidate(); }
   CheckError(body.Invoke1(L"GetBinaries",&xmlDocument));
-  markTableSerializationPhase(L"get-binaries-complete");
+  markTableSerializationPhase(L"get-binaries-complete", L"T323");
 
 	if (compactBinaries)
 	{
-		markTableSerializationPhase(L"compact-binaries-start");
+		markTableSerializationPhase(L"compact-binaries-start", L"T324");
 		CompactBinaryTextContent(ndoc);
-		markTableSerializationPhase(L"compact-binaries-complete");
+		markTableSerializationPhase(L"compact-binaries-complete", L"T325");
 	}
 
-	markTableSerializationPhase(L"complete");
+	markTableSerializationPhase(L"complete", L"T326");
 
-  markTableSerializationPhase(L"restore-comments-start");
+  markTableSerializationPhase(L"restore-comments-start", L"T327");
   CComVariant commentError;
   CheckError(body.Invoke1(L"RestoreEditorXmlComments", &xmlDocument, &commentError));
   if (commentError.vt == VT_BSTR && ::SysStringLen(commentError.bstrVal) != 0)
@@ -2810,7 +2810,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
     }
     throw _com_error(E_FAIL, info.Detach());
   }
-  markTableSerializationPhase(L"restore-comments-complete");
+  markTableSerializationPhase(L"restore-comments-complete", L"T328");
   indentation.Append(root,ndoc,0);
   return ndoc;
 }
