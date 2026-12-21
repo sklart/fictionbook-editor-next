@@ -160,7 +160,7 @@ static CString GetDiagnosticFaultInjection()
 		L"second-set-external", L"optional-diagnostic-api-missing", L"navigate-error",
 		L"document-complete-timeout", L"controlled-load-failure+css-restore-failure",
 		L"drop-row-after-normalize", L"change-colspan-after-normalize", L"table-snapshot-atl-oom",
-		L"drop-serialized-row-during-analysis", L"recovery-reentrant-new"
+		L"drop-serialized-row-during-analysis", L"recovery-reentrant-new", L"post-save-checkpoint-atl-oom"
 	};
 	for (UINT index = 0; index < _countof(allowed); ++index)
 		if (point.CompareNoCase(allowed[index]) == 0)
@@ -308,17 +308,8 @@ bool Doc::CaptureBodyHtml(_bstr_t& html) {
 		html = body->innerHTML;
 		return true;
 	} catch (const _com_error&) { return false; }
-}
-
-bool Doc::CaptureBodyHtml(CString& html, const CString* reusable) {
-	_bstr_t captured;
-	if (!CaptureBodyHtml(captured)) return false;
-	const wchar_t* text = static_cast<LPCWSTR>(captured);
-	if (reusable && reusable->Compare(text ? text : L"") == 0)
-		html = *reusable;
-	else
-		html = text;
-	return true;
+	catch (const CAtlException&) { return false; }
+	catch (const std::bad_alloc&) { return false; }
 }
 
 static bool SameCapturedBodyHtml(const _bstr_t& left, const _bstr_t& right)
@@ -326,6 +317,17 @@ static bool SameCapturedBodyHtml(const _bstr_t& left, const _bstr_t& right)
 	const unsigned int length = left.length();
 	return length == right.length() && (length == 0 ||
 		std::char_traits<wchar_t>::compare(static_cast<LPCWSTR>(left), static_cast<LPCWSTR>(right), length) == 0);
+}
+
+bool Doc::CaptureBodyCheckpoint(_bstr_t& html, const _bstr_t* reusable) {
+	_bstr_t captured;
+	if (!CaptureBodyHtml(captured)) {
+		html = _bstr_t();
+		return false;
+	}
+	// Adopt the MSHTML BSTR rather than allocating and copying another full HTML document.
+	html = reusable && SameCapturedBodyHtml(*reusable, captured) ? *reusable : captured;
+	return true;
 }
 
 bool Doc::CaptureDescriptionState(CString& state, bool allowLegacy) {
@@ -356,6 +358,7 @@ bool Doc::CaptureDescriptionState(CString& state, bool allowLegacy) {
 		append(_bstr_t(description->innerHTML));
 		return true;
 	} catch (const _com_error&) { state.Empty(); return false; }
+	catch (const CAtlException&) { state.Empty(); return false; }
 	catch (const std::bad_alloc&) { state.Empty(); return false; }
 }
 
@@ -369,8 +372,8 @@ bool Doc::DocChanged(bool reconcileTemplate) {
 		// before accepting a new savepoint; never hide a real edit.
 		const CString baseline = m_newTemplateXml;
 		m_newTemplateEdited = true;
-		CString currentBody;
-		if (!formChanged && m_hasSavedBodyHtml && CaptureBodyHtml(currentBody) && currentBody == m_savedBodyHtml) {
+		_bstr_t currentBody;
+		if (!formChanged && m_hasSavedBodyHtml && CaptureBodyHtml(currentBody) && SameCapturedBodyHtml(currentBody, m_savedBodyHtml)) {
 			try {
 				const auto snapshot = CreateDOMForAnalysis();
 				if (snapshot && CString(static_cast<LPCWSTR>(snapshot->xml)) == baseline) {
@@ -426,8 +429,8 @@ void Doc::ReconcileNewTemplateAfterUndo() {
 	if (!m_hasNewTemplateBaseline) return;
 	// Form-change tracking is sticky across Undo. Clear it only after both the
 	// visual body and the complete saved template, including binaries, match.
-	CString current;
-	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(current) || current != m_savedBodyHtml) return;
+	_bstr_t current;
+	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(current) || !SameCapturedBodyHtml(current, m_savedBodyHtml)) return;
 	try {
 		const auto snapshot = CreateDOMForAnalysis();
 		if (!snapshot || CString(static_cast<LPCWSTR>(snapshot->xml)) != m_newTemplateXml) return;
@@ -451,21 +454,35 @@ void Doc::ProtectSavedBinaries(RecoveryBinarySnapshot& snapshot) {
 }
 
 void Doc::MarkSavePoint() {
+	SetSavePoint(nullptr, nullptr, nullptr);
+}
+
+void Doc::SetSavePoint(const _bstr_t* verifiedBody, const CString* verifiedDescription, RecoveryBinarySnapshot* persistedBinaries) {
 	m_saved_script_encoding = m_encoding;
 	m_hasNewTemplateBaseline = false;
 	m_newTemplateEdited = false;
 	m_newTemplateXml.Empty();
-	m_hasSavedBodyHtml = CaptureBodyHtml(m_savedBodyHtml, m_hasRecoveryBodyHtml ? &m_recoveryBodyHtml : nullptr);
+	if (verifiedBody) {
+		m_savedBodyHtml = m_hasRecoveryBodyHtml && SameCapturedBodyHtml(*verifiedBody, m_recoveryBodyHtml) ? m_recoveryBodyHtml : *verifiedBody;
+		m_hasSavedBodyHtml = true;
+	} else {
+		m_hasSavedBodyHtml = CaptureBodyCheckpoint(m_savedBodyHtml, m_hasRecoveryBodyHtml ? &m_recoveryBodyHtml : nullptr);
+	}
 	m_reconcilePasteHistoryClean = false;
 	m_editor.ResetFormChanged();
     // A save may have serialized earlier bytes than a reentrant callback left
     // in memory. Preserve that checkpoint until the current payload matches.
-    if (!m_preserveSavedBinarySnapshot || SavedBinaryMatches()) {
+    if (persistedBinaries) {
+        ProtectSavedBinaries(*persistedBinaries);
+    } else if (!m_preserveSavedBinarySnapshot || SavedBinaryMatches()) {
         m_savedBinarySnapshot.clear();
         m_savedBinarySnapshotValid = CaptureRecoveryBinaries(m_savedBinarySnapshot);
         m_preserveSavedBinarySnapshot = false;
     }
-	m_hasDescriptionSavepoint = CaptureDescriptionState(m_savedDescriptionState);
+	if (verifiedDescription) {
+		m_savedDescriptionState = *verifiedDescription;
+		m_hasDescriptionSavepoint = true;
+	} else m_hasDescriptionSavepoint = CaptureDescriptionState(m_savedDescriptionState);
 	m_savedBinaryRevision = m_binaryStore.payloads.Revision();
 	m_savedLegacyEpoch = m_binaryLegacyEpoch;
 	m_body_ver = m_editor.GetVersionNumber();
@@ -478,21 +495,22 @@ void Doc::ReconcileDescriptionSavepoint() {
 	// infer a clean state across script execution or a payload revision change.
 	if (m_binaryStore.Dirty() || !SavedBinaryMatches() ||
 		m_savedBinaryRevision != m_binaryStore.payloads.Revision() || m_savedLegacyEpoch != m_binaryLegacyEpoch) return;
-	CString body, description;
-	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(body) || body != m_savedBodyHtml ||
+	_bstr_t body;
+	CString description;
+	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(body) || !SameCapturedBodyHtml(body, m_savedBodyHtml) ||
 		!CaptureDescriptionState(description) || description != m_savedDescriptionState) return;
 	MarkSavePoint();
 }
 
 void Doc::ReconcileUnchangedStartupTemplate() {
-	CString current;
-	if (m_hasSavedBodyHtml && !m_editor.IsFormChanged() && CaptureBodyHtml(current) && current == m_savedBodyHtml && SavedBinaryMatches())
+	_bstr_t current;
+	if (m_hasSavedBodyHtml && !m_editor.IsFormChanged() && CaptureBodyHtml(current) && SameCapturedBodyHtml(current, m_savedBodyHtml) && SavedBinaryMatches())
 		MarkSavePoint();
 }
 
 void Doc::MarkDocCP() {
 	m_body_cp = m_editor.GetVersionNumber();
-	m_hasRecoveryBodyHtml = CaptureBodyHtml(m_recoveryBodyHtml, m_hasSavedBodyHtml ? &m_savedBodyHtml : nullptr);
+	m_hasRecoveryBodyHtml = CaptureBodyCheckpoint(m_recoveryBodyHtml, m_hasSavedBodyHtml ? &m_savedBodyHtml : nullptr);
 	m_editor.ResetFormCP();
 }
 
@@ -504,14 +522,14 @@ void Doc::MarkDocCPIfChanged(bool force) {
 
 void Doc::RestoreCleanIfBodyMatches() {
 	if (!m_reconcilePasteHistoryClean) return;
-	CString current;
+	_bstr_t current;
 	if (!CaptureBodyHtml(current)) return;
-	if (m_hasSavedBodyHtml && !m_editor.IsFormChanged() && current == m_savedBodyHtml && SavedBinaryMatches())
+	if (m_hasSavedBodyHtml && !m_editor.IsFormChanged() && SameCapturedBodyHtml(current, m_savedBodyHtml) && SavedBinaryMatches())
 		MarkSavePoint();
-	if (m_hasRecoveryBodyHtml && !m_editor.IsFormCP() && current == m_recoveryBodyHtml)
+	if (m_hasRecoveryBodyHtml && !m_editor.IsFormCP() && SameCapturedBodyHtml(current, m_recoveryBodyHtml))
 		MarkDocCP();
-	if ((!m_hasSavedBodyHtml || current == m_savedBodyHtml) &&
-		(!m_hasRecoveryBodyHtml || current == m_recoveryBodyHtml))
+	if ((!m_hasSavedBodyHtml || SameCapturedBodyHtml(current, m_savedBodyHtml)) &&
+		(!m_hasRecoveryBodyHtml || SameCapturedBodyHtml(current, m_recoveryBodyHtml)))
 		m_reconcilePasteHistoryClean = false;
 }
 
@@ -2695,7 +2713,8 @@ static CString CreateTemporaryFileName(const CString& directory, const wchar_t* 
 	return CString(temporaryPath);
 }
 bool  Doc::SaveToFile(const CString& filename,bool fValidateOnly,
-		      int *errline,int *errcol,bool reportAccessDenied, bool *contentChangedAfterSerialization)
+		      int *errline,int *errcol,bool reportAccessDenied, bool *contentChangedAfterSerialization,
+		      _bstr_t* verifiedBody, CString* verifiedDescription)
 {
     FBE_TRACE_ZONE("FB2.SaveFile");
     FBE_BINARY_DIAG_SCOPE(Save);
@@ -2880,11 +2899,25 @@ forcesave:
   }
 
   if (contentChangedAfterSerialization) {
-    _bstr_t currentBody;
-    CString currentDescription;
-    *contentChangedAfterSerialization = !capturedSerializedState ||
-        !CaptureBodyHtml(currentBody) || !CaptureDescriptionState(currentDescription, true) ||
-        !SameCapturedBodyHtml(currentBody, serializedBody) || currentDescription != serializedDescription;
+    // The file is already committed. Failure to allocate optional verification
+    // snapshots must leave the live document dirty, while returning save success.
+    try {
+      if (GetDiagnosticFaultInjection() == L"post-save-checkpoint-atl-oom")
+        throw CAtlException(E_OUTOFMEMORY);
+      _bstr_t currentBody;
+      CString currentDescription;
+      if (capturedSerializedState && CaptureBodyHtml(currentBody) &&
+          CaptureDescriptionState(currentDescription, true) &&
+          SameCapturedBodyHtml(currentBody, serializedBody) && currentDescription == serializedDescription) {
+        if (verifiedBody) *verifiedBody = serializedBody;
+        if (verifiedDescription) *verifiedDescription = serializedDescription;
+        *contentChangedAfterSerialization = false;
+      }
+    } catch (const CAtlException& error) {
+      StartupTrace::HResult(L"document", L"D228", error.m_hr, L"post-commit savepoint verification");
+    } catch (const std::bad_alloc&) {
+      StartupTrace::HResult(L"document", L"D228", E_OUTOFMEMORY, L"post-commit savepoint verification");
+    }
   }
   operation.Succeeded();
   return true;
@@ -3291,11 +3324,17 @@ bool  Doc::Save() {
   RecoveryBinarySnapshot before; if (!CaptureRecoveryBinaries(before)) return false;
   AU::CPersistentWaitCursor wc;
   bool changedAfterSerialization = true;
-  if (SaveToFile(m_filename, false, NULL, NULL, false, &changedAfterSerialization)) {
+  _bstr_t verifiedBody;
+  CString verifiedDescription;
+  if (SaveToFile(m_filename, false, NULL, NULL, false, &changedAfterSerialization, &verifiedBody, &verifiedDescription)) {
     m_postSaveChanges = changedAfterSerialization;
-    if (changedAfterSerialization) { ResetSavePoint(); m_body.MarkDescriptionFormChanged(); }
-    else MarkSavePoint();
-    ProtectSavedBinaries(before);
+    if (changedAfterSerialization) {
+      ResetSavePoint();
+      m_savedBodyHtml = _bstr_t();
+      m_hasSavedBodyHtml = false;
+      m_body.MarkDescriptionFormChanged();
+      ProtectSavedBinaries(before);
+    } else SetSavePoint(&verifiedBody, &verifiedDescription, &before);
     return true;
   }
   return false;
@@ -3316,11 +3355,17 @@ bool  Doc::Save(const CString& filename) {
   }
   AU::CPersistentWaitCursor wc;
   bool changedAfterSerialization = true;
-  if (SaveToFile(filename, false, NULL, NULL, true, &changedAfterSerialization)) {
+  _bstr_t verifiedBody;
+  CString verifiedDescription;
+  if (SaveToFile(filename, false, NULL, NULL, true, &changedAfterSerialization, &verifiedBody, &verifiedDescription)) {
     m_postSaveChanges = changedAfterSerialization;
-    if (changedAfterSerialization) { ResetSavePoint(); m_body.MarkDescriptionFormChanged(); }
-    else MarkSavePoint();
-    ProtectSavedBinaries(before);
+    if (changedAfterSerialization) {
+      ResetSavePoint();
+      m_savedBodyHtml = _bstr_t();
+      m_hasSavedBodyHtml = false;
+      m_body.MarkDescriptionFormChanged();
+      ProtectSavedBinaries(before);
+    } else SetSavePoint(&verifiedBody, &verifiedDescription, &before);
     m_filename=filename;
 	m_file_type=DetectFictionBookFileType(filename);
 	U::SetCurrentDirectoryToFile(filename);

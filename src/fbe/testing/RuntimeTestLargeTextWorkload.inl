@@ -587,6 +587,14 @@ __declspec(noinline) LRESULT CMainFrame::RunLargeTextWorkload(CAtlFile& output)
 	{
 		report.AppendFormat("ERROR\t%s\t0x%08lX\r\n", operation, static_cast<unsigned long>(error.Error()));
 	}
+	catch (const CAtlException& error)
+	{
+		report.AppendFormat("ERROR\t%s\tATL 0x%08lX\r\n", operation, static_cast<unsigned long>(error.m_hr));
+	}
+	catch (const std::bad_alloc&)
+	{
+		report.AppendFormat("ERROR\t%s\tstd::bad_alloc\r\n", operation);
+	}
 	catch (...)
 	{
 		report.AppendFormat("ERROR\t%s\tnative exception\r\n", operation);

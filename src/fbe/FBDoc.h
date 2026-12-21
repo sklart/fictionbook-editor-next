@@ -146,7 +146,7 @@ public:
 	void ReconcileUnchangedStartupTemplate();
 	struct UndoSavepoints {
 		long savedVersion, recoveryVersion;
-		CString savedHtml, recoveryHtml;
+		_bstr_t savedHtml, recoveryHtml;
 		bool hasSaved, hasRecovery, reconcile, clean, recoveryClean;
 	};
 	UndoSavepoints CaptureUndoSavepoints() {
@@ -233,7 +233,7 @@ private:
   long		    m_body_ver;
   //long		    m_desc_cp;
   long		    m_body_cp;
-	CString m_savedBodyHtml, m_recoveryBodyHtml;
+	_bstr_t m_savedBodyHtml, m_recoveryBodyHtml;
 	bool m_hasSavedBodyHtml = false, m_hasRecoveryBodyHtml = false;
 	CString m_newTemplateXml;
 	bool m_hasNewTemplateBaseline = false, m_newTemplateEdited = false;
@@ -241,7 +241,8 @@ private:
 	CString m_savedDescriptionState;
 	unsigned long long m_savedBinaryRevision = 0, m_savedLegacyEpoch = 0, m_binaryLegacyEpoch = 0;
 	bool m_hasDescriptionSavepoint = false;
-	bool CaptureBodyHtml(CString& html, const CString* reusable = nullptr);
+	bool CaptureBodyCheckpoint(_bstr_t& html, const _bstr_t* reusable = nullptr);
+	void SetSavePoint(const _bstr_t* verifiedBody, const CString* verifiedDescription, RecoveryBinarySnapshot* persistedBinaries);
 	bool CaptureBodyHtml(_bstr_t& html);
 	bool CaptureDescriptionState(CString& state, bool allowLegacy = false);
 
@@ -271,7 +272,8 @@ private:
   RecoveryDocumentSnapshot CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded);
   bool RecoveryDocumentMatches(const RecoveryDocumentSnapshot& snapshot);
   bool	  SaveToFile(const CString& filename,bool fValidateOnly=false,int *errline=NULL,int *errcol=NULL,
-                   bool reportAccessDenied=true, bool *contentChangedAfterSerialization=NULL);
+                   bool reportAccessDenied=true, bool *contentChangedAfterSerialization=NULL,
+                   _bstr_t* verifiedBody = nullptr, CString* verifiedDescription = nullptr);
   MSXML2::IXMLDOMDocument2Ptr CreateDOMImp(const CString& encoding, bool compactBinaries,
                                            FictionBookFileType targetType, bool normalizeVisualDom = true,
                                            bool analysisSnapshot = false, CString* analysisError = NULL,
