@@ -3025,10 +3025,20 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
     const long version = GetVersionNumber();
     if (fullNormalization && !normalizeLinks && !preferBranches && !blocked && parentStatus == S_FALSE &&
         provedVersion >= 0 && version == provedVersion) {
-      if (trace) StartupTrace::Event(L"normalization", L"N150", L"operation=source normalization proved unchanged");
-      // The tree cannot change; retain native selection and Undo history in place.
-      return S_OK;
+      bool sameRoot = false;
+      try {
+        const MSHTML::IHTMLDocument3Ptr document(Document());
+        sameRoot = document && scope == document->getElementById(L"fbw_body") && GetVersionNumber() == provedVersion;
+      } catch (const _com_error&) {}
+      if (sameRoot) {
+        if (trace) StartupTrace::Event(L"normalization", L"N150", L"operation=source normalization proved unchanged");
+        // The tree cannot change; retain native selection and Undo history in place.
+        return S_OK;
+      }
     }
+    if (trace && provedVersion >= 0)
+      StartupTrace::Event(L"normalization", version == provedVersion ? L"N152" : L"N153",
+        version == provedVersion ? L"operation=source proof declined by scope or Undo parent" : L"operation=source proof version changed");
     const auto savepoints = m_ownerDocument ? m_ownerDocument->CaptureUndoSavepoints() : FB::Doc::UndoSavepoints{};
     MSHTML::IHTMLTxtRangePtr selection;
     DropSelectionEndpoint start, end;

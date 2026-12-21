@@ -25,7 +25,7 @@ try {
   <binary id="image" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL5sAAAAASUVORK5CYII=</binary>
 </FictionBook>
 '@ | Set-Content -LiteralPath $fixture -Encoding utf8
-    foreach ($name in $variables) { [Environment]::SetEnvironmentVariable($name, $null) }
+    foreach ($name in $variables) { Remove-Item -LiteralPath ('Env:' + $name) -ErrorAction SilentlyContinue }
     $env:FBE_NEXT_TEST_MODE = '1'
     $env:FBE_NEXT_TEST_SCENARIO = 'source-normalization-parity'
     $env:FBE_NEXT_TRACE = '1'
@@ -35,24 +35,26 @@ try {
     $exit = Wait-IsolatedFbeProcess -Process $process -Isolation $run -Scenario 'source-normalization-parity' -Report $report -TimeoutSeconds 90
     $result = if (Test-Path -LiteralPath $report) { (Get-Content -LiteralPath $report -Raw).Trim() } else { '' }
     $trace = @(Get-ChildItem -LiteralPath (Join-Path $run.DataPath 'Diagnostics') -Filter 'fbe-trace-*.log' -File | ForEach-Object { Get-Content -LiteralPath $_.FullName })
-    $probeStart = -1
-    for ($index = 0; $index -lt $trace.Count; ++$index) {
-        if ($trace[$index] -match 'code=N151;') { $probeStart = $index; break }
-    }
-    $paths = if ($probeStart -ge 0) {
-        @($trace | Select-Object -Skip ($probeStart + 1) | Select-String 'code=N150;|code=N110;' |
-            ForEach-Object { [regex]::Match($_.Line, 'code=(N150|N110);').Groups[1].Value })
-    } else { @() }
+    $probeStarted = $false
+    $paths = @(foreach ($line in $trace) {
+        if ($line -match 'code=N154;') { $probeStarted = $true; continue }
+        if ($probeStarted -and $line -match 'code=(N150|N110);') { $Matches[1] }
+    })
+    $details = @($trace | Select-String 'code=(T33[1-8]|N15[2-4]);' | ForEach-Object { [regex]::Match($_.Line, 'code=(T33[1-8]|N15[2-4]);').Groups[1].Value })
+    $checks = $result | ConvertFrom-StringData
     # The canonical probe must actually take the optimized branch. Forced
     # legacy, B conversion, adjacent STRONG merge and injected failure all
     # take the established orphan-normalization route.
-    if ($exit -ne 0 -or (($result -split '\r?\n') -join ',') -ne 'parity=1,history=1,fallback=1,merge=1,fault=1' -or
+    if ($exit -ne 0 -or !$probeStarted -or @('parity','history','fallback','merge','fault').Where({$checks[$_] -ne '1'}).Count -ne 0 -or
         ($paths -join ',') -ne 'N150,N110,N110,N110,N110,N110') {
-        throw "Source normalization parity failed with exit code $exit. $result; paths=$($paths -join ',')"
+        throw "Source normalization parity failed with exit code $exit. $result; paths=$($paths -join ','); proof=$($details -join ',')"
     }
     Write-Host 'Source normalization proof/legacy parity, Undo/Redo and failure fallback passed.'
     $passed = $true
 } finally {
-    foreach ($name in $variables) { [Environment]::SetEnvironmentVariable($name, $previous[$name]) }
+    foreach ($name in $variables) {
+        if ($null -eq $previous[$name]) { Remove-Item -LiteralPath ('Env:' + $name) -ErrorAction SilentlyContinue }
+        else { [Environment]::SetEnvironmentVariable($name, $previous[$name]) }
+    }
     Complete-IsolatedFbeRuntime -Isolation $run -Passed $passed
 }

@@ -2782,6 +2782,10 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 	{
 		DWORD written = 0;
 		bool parity = false, history = false, fallback = false, merge = false, fault = false;
+		bool xmlEqual = false, htmlEqual = false, namespacedRoot = false, localRoot = false;
+		bool comment = false, table = false, emptyLine = false, binary = false, fallbackXmlEqual = false, fallbackStrong = false;
+		long mergedCount = -1;
+		bool mergedText = false;
 		try {
 			ShowView(BODY);
 			const MSHTML::IHTMLDocument2Ptr document(m_doc->m_body.Document());
@@ -2795,37 +2799,53 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 				L"r.moveToElementText(p);if(!r.findText('Note before',0,0))throw new Error('history fixture');"
 				L"window.external.BeginUndoUnit(document,'before Source normalization');"
 				L"try{r.select();r.text='Note after';}finally{window.external.EndUndoUnit(document);}", L"JScript"));
-			auto capture = [&](bool legacy) {
+			auto writeMarkup = [&](const CString& suffix, const _bstr_t& markup) {
+				CAtlFile file;
+				const CString path = CString(AU::_ARGS.source_memory_benchmark_path) + suffix;
+				CheckError(file.Create(path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS));
+				const CStringA bytes(CW2A(static_cast<const wchar_t*>(markup), CP_UTF8));
+				CheckError(file.Write(bytes, static_cast<DWORD>(bytes.GetLength())));
+			};
+			auto capture = [&](bool legacy, const wchar_t* name) {
 				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", legacy ? L"legacy" : nullptr);
 				const auto result = m_doc->CreateDOM(m_doc->m_encoding, true, false);
 				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", nullptr);
 				if (!result) CheckError(E_FAIL);
+				writeMarkup(CString(name) + L".xml", _bstr_t(result->xml));
+				writeMarkup(CString(name) + L".html", _bstr_t(root->innerHTML));
 				return result;
 			};
+			StartupTrace::Event(L"normalization", L"N154", L"operation=source proof parity probe started");
 			// Use the exact serialization entry point of SourceDocumentTransfer,
 			// including the normal description, body, table and binary paths.
-			StartupTrace::Event(L"normalization", L"N151", L"Source normalization parity probes started");
-			const auto optimized = capture(false);
+			const auto optimized = capture(false, L".optimized");
 			const _bstr_t optimizedXml(optimized->xml), optimizedHtml(root->innerHTML);
-			const auto legacy = capture(true);
-			parity = optimizedXml == _bstr_t(legacy->xml) && optimizedHtml == _bstr_t(root->innerHTML) &&
-				optimized->selectSingleNode(L"//comment()[contains(.,'retained')]") &&
-				optimized->selectSingleNode(L"//fb:table/fb:tr/fb:th") &&
-				optimized->selectSingleNode(L"//fb:empty-line") &&
-				optimized->selectSingleNode(L"//fb:binary[@id='image']");
+			const auto legacy = capture(true, L".legacy");
+			xmlEqual = optimizedXml == _bstr_t(legacy->xml);
+			htmlEqual = optimizedHtml == _bstr_t(root->innerHTML);
+			namespacedRoot = !!optimized->selectSingleNode(L"/fb:FictionBook");
+			localRoot = !!optimized->selectSingleNode(L"/*[local-name()='FictionBook']");
+			comment = !!optimized->selectSingleNode(L"//comment()[contains(.,'retained')]");
+			table = !!optimized->selectSingleNode(L"//fb:table/fb:tr/fb:th");
+			emptyLine = !!optimized->selectSingleNode(L"//fb:empty-line");
+			binary = !!optimized->selectSingleNode(L"//fb:binary[@id='image']");
+			parity = xmlEqual && htmlEqual && namespacedRoot && localRoot && comment && table && emptyLine && binary;
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0);
 			const bool undone = _bstr_t(note->innerText) == _bstr_t(L"Note before");
 			SendMessage(WM_COMMAND, ID_EDIT_REDO, 0);
 			history = undone && _bstr_t(note->innerText) == _bstr_t(L"Note after");
 			paragraph->innerHTML = L"<B>Fallback formatting</B>";
-			const auto normalized = capture(false);
-			const auto normalizedLegacy = capture(true);
-			fallback = _bstr_t(normalized->xml) == _bstr_t(normalizedLegacy->xml) &&
-				!!normalized->selectSingleNode(L"//fb:p[@id='probe-paragraph']/fb:strong[text()='Fallback formatting']");
+			const auto normalized = capture(false, L".fallback");
+			const auto normalizedLegacy = capture(true, L".fallback-legacy");
+			fallbackXmlEqual = _bstr_t(normalized->xml) == _bstr_t(normalizedLegacy->xml);
+			fallbackStrong = !!normalized->selectSingleNode(L"//fb:p[@id='probe-paragraph']/fb:strong[text()='Fallback formatting']");
+			fallback = fallbackXmlEqual && fallbackStrong;
 			paragraph->innerHTML = L"<STRONG>first</STRONG> <STRONG>second</STRONG>";
-			const auto merged = capture(false);
+			const auto merged = capture(false, L".merged");
 			const auto format = merged->selectNodes(L"//fb:p[@id='probe-paragraph']/fb:strong");
-			merge = format && format->length == 1 && _bstr_t(format->item[0]->text) == _bstr_t(L"first second");
+			mergedCount = format ? format->length : -1;
+			mergedText = mergedCount == 1 && _bstr_t(format->item[0]->text) == _bstr_t(L"first second");
+			merge = mergedCount == 1 && mergedText;
 			const _bstr_t beforeFault(root->innerHTML);
 			::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", L"normalize-remove");
 			const auto rejected = m_doc->CreateDOM(m_doc->m_encoding, true, false);
@@ -2836,7 +2856,11 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr);
 		const bool passed = parity && history && fallback && merge && fault;
 		CStringA report;
-		report.Format("parity=%d\nhistory=%d\nfallback=%d\nmerge=%d\nfault=%d\n", parity, history, fallback, merge, fault);
+		report.Format("parity=%d\nhistory=%d\nfallback=%d\nmerge=%d\nfault=%d\n"
+			"xml_equal=%d\nhtml_equal=%d\nnamespace_root=%d\nlocal_root=%d\ncomment=%d\ntable=%d\nempty_line=%d\nbinary=%d\n"
+			"fallback_xml_equal=%d\nfallback_strong=%d\nmerge_count=%ld\nmerge_text=%d\n",
+			parity, history, fallback, merge, fault, xmlEqual, htmlEqual, namespacedRoot, localRoot,
+			comment, table, emptyLine, binary, fallbackXmlEqual, fallbackStrong, mergedCount, mergedText);
 		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
 		output.Close();
 		::PostQuitMessage(passed ? 0 : 1);

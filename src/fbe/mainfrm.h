@@ -1218,9 +1218,10 @@ public:
       return 0;
     }
     const auto& notification = *reinterpret_cast<const SCNotification*>(hdr);
+    if (notification.modificationType & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT))
+      m_source_view_session.InvalidateSerializedBuffer();
     SciModified(notification);
     if (notification.modificationType & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT)) {
-      m_source_view_session.InvalidateSerializedBuffer();
       if (m_doc) m_doc->m_body.InvalidateSourceSearch();
       ClearSourceValidationAnnotations();
       if (IsSourceActive()) ResetValidationStatus();
