@@ -1920,6 +1920,7 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 		}
 		parts.push(tag); pos = end;
 	}
+	TraceScript("J585", "operation=HTML whitespace protection complete");
 	var protectedHtml = null;
 	var insertChunks = chunks && cuts && canInsertChunks && divDepth == 0;
 	if(chunks) {
@@ -1931,29 +1932,71 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 	}
 	if(!insertChunks) {
 		protectedHtml = parts.join("");
+		TraceScript("J586", "operation=protected HTML assembled");
 		if(releaseTransformBuffers) {
 			html = parts = chars = text = tag = match = null;
 			if(typeof CollectGarbage == "function") CollectGarbage();
 		}
 	}
 	else {
+		TraceScript("J586", "operation=protected HTML chunks assembled");
 		html = parts = chars = text = tag = match = null;
 		// During a Source transition, retain the input DOM for selection mapping.
 		if(releaseInput) releaseInput(proc);
 		if(typeof CollectGarbage == "function") CollectGarbage();
 	}
 	TraceScript("J590", "operation=body.innerHTML");
+	var nativeRangeRestore = typeof window.external._RestoreBodySpacesFrom;
+	var incrementalRestore = sourceTransition && insertChunks && marker.length == 1 &&
+		(nativeRangeRestore == "unknown" || nativeRangeRestore == "function");
+	function appendBodyChunk(parent, entry) {
+		if(incrementalRestore && entry.kind == "children") {
+			// Parse the complete block children in the same DIV context, but
+			// restore text while the new subtree is still detached. Moving the
+			// nodes into the live body avoids parsing the restored spaces again.
+			var staging = document.createElement("DIV");
+			TraceScript("J590", "operation=parse detached body HTML chunk");
+			staging.innerHTML = entry.html;
+			entry.html = null;
+			TraceScript("J591", "operation=restore detached body spaces");
+			window.external._RestoreBodySpaces(staging, marker);
+			TraceScript("J592", "operation=detached body spaces restored");
+			TraceScript("J587", "operation=attach restored body HTML chunk");
+			while(staging.firstChild) parent.appendChild(staging.firstChild);
+			TraceScript("J588", "operation=restored body HTML chunk attached");
+			return;
+		}
+		var previous = incrementalRestore ? parent.lastChild : null;
+		if(incrementalRestore) TraceScript("J590", "operation=append body HTML chunk");
+		parent.insertAdjacentHTML("beforeEnd", entry.html);
+		var first = null;
+		if(incrementalRestore) {
+			// Chunks end at complete block boundaries. Include the old last text
+			// node if the parser merged adjacent text while appending the chunk.
+			if(previous && previous.parentNode != parent) incrementalRestore = false;
+			else {
+				first = previous ? (previous.nodeType == 3 ? previous : previous.nextSibling) : parent.firstChild;
+				if(!first && entry.html.indexOf(marker) >= 0) incrementalRestore = false;
+			}
+		}
+		entry.html = null;
+		if(incrementalRestore && first) {
+			TraceScript("J591", "operation=restore appended body spaces");
+			window.external._RestoreBodySpacesFrom(first, marker);
+			TraceScript("J592", "operation=appended body spaces restored");
+		}
+	}
 	if(insertChunks) {
 		TraceScript("J589", "operation=chunked body insertion; count=" + chunks.length);
 		body.innerHTML = "";
 		var target = null;
 		for(i = 0; i < chunks.length; i++) {
 			var entry = chunks[i];
-			if(entry.kind == "children") target.insertAdjacentHTML("beforeEnd", entry.html);
+			if(entry.kind == "children") appendBodyChunk(target, entry);
 			else if(entry.kind == "open") {
 				body.insertAdjacentHTML("beforeEnd", entry.html + "</div>");
 				target = body.lastChild;
-			} else if(entry.kind == "outer") body.insertAdjacentHTML("beforeEnd", entry.html);
+			} else if(entry.kind == "outer") appendBodyChunk(body, entry);
 			entry.html = null;
 		}
 	} else body.innerHTML = protectedHtml;
@@ -1962,6 +2005,10 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 		var placeholder = document.getElementById(marker + "fbe-comment-" + i);
 		if(!placeholder) throw new Error(0, "Cannot restore the leading body comment.");
 		placeholder.parentNode.replaceChild(document.createComment(leadingComments[i]), placeholder);
+	}
+	if(incrementalRestore) {
+		TraceScript("J594", "operation=body spaces restored during chunk insertion");
+		return;
 	}
 	var nativeRestore = typeof window.external._RestoreBodySpaces;
 	if(insertChunks && stages && marker.length == 1 && (nativeRestore == "unknown" || nativeRestore == "function")) {

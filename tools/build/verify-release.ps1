@@ -498,6 +498,7 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-fbe-body-source-transition-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-source-normalization-parity.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-source-link-normalization-parity.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
+& (Join-Path $repoRoot "tools\tests\test-fbe-source-link-normalization-parity.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -WhitespaceChunkParity
 & (Join-Path $repoRoot "tools\tests\test-fbe-body-source-transition-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -ValidationOnly
 & (Join-Path $repoRoot "tools\tests\test-language-packs-inventory.ps1")
 & (Join-Path $repoRoot "tools\tests\test-nsis-language-pack-plan.ps1")
