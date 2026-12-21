@@ -125,19 +125,48 @@ Assert-Contains $utilsHeader "type != REG_BINARY || len != sizeof(T)" `
 Assert-NotContains $utilsHeader "BYTE* buff = new BYTE[sizeof(T)]" `
     "QueryBV must not allocate an unchecked registry buffer"
 
-$saveSources = @(
-    Read-SourceFile "src\fbe\FBDoc.cpp"
-    Read-SourceFile "src\fbe\mainfrm.cpp"
-) -join "`n"
+$documentSource = Read-SourceFile "src\fbe\FBDoc.cpp"
+$frameSource = Read-SourceFile "src\fbe\mainfrm.cpp"
+$saveSources = $documentSource + "`n" + $frameSource
 
 Assert-NotContains $saveSources "wchar_t str[MAX_PATH]" `
     "save paths must not be copied into fixed MAX_PATH buffers"
 
-$helperCalls = ([regex]::Matches(
-    $saveSources,
-    "U::SetCurrentDirectoryToFile\(")).Count
-if ($helperCalls -ne 3) {
-    throw "Ожидалось 3 безопасных вызова helper-а для каталога сохранения, найдено: $helperCalls."
+# Verify the native Save As transaction, rather than counting helper calls.
+$nativeSaveAs = [regex]::Match($documentSource, '(?ms)^bool\s+Doc::Save\(const CString& filename\)\s*\{.*?^\}')
+if (!$nativeSaveAs.Success) { throw 'Native Save As implementation was not found.' }
+$commit = [regex]::Match($nativeSaveAs.Value, '(?m)^\s*if\s*\(SaveToFile\(filename,[^\r\n]*\)\)\s*\{')
+if (!$commit.Success) { throw 'Save As must commit through SaveToFile.' }
+$beforeCommit = $nativeSaveAs.Value.Substring(0, $commit.Index)
+$afterCommit = $nativeSaveAs.Value.Substring($commit.Index)
+if ($beforeCommit -notmatch 'CString targetDirectory\(filename\);\s*const BOOL hasDirectory = ::PathRemoveFileSpec\(targetDirectory\.GetBuffer\(MAX_PATH\)\);\s*targetDirectory\.ReleaseBuffer\(\);') {
+    throw 'Save As must prepare and release the owned directory buffer before committing the file.'
+}
+Assert-NotContains $beforeCommit '::SetCurrentDirectory' 'Save As must not change the working directory before a successful commit'
+$successBranch = [regex]::Match($afterCommit, '(?ms)^\s*if\s*\(SaveToFile\(filename,[^\r\n]*\)\)\s*\{(?<body>.*?)^  \}')
+if (!$successBranch.Success) { throw 'Save As success branch was not found.' }
+Assert-Contains $successBranch.Groups['body'].Value 'if (hasDirectory && !targetDirectory.IsEmpty()) ::SetCurrentDirectoryW(targetDirectory);' `
+    'Save As must apply only the successfully prepared directory after commit'
+Assert-NotContains $afterCommit.Substring($successBranch.Length) '::SetCurrentDirectory' `
+    'Save As must not change the working directory after a failed commit'
+foreach ($allocatingPathOperation in 'GetBuffer(', 'PathRemoveFileSpec', 'SetCurrentDirectoryToFile(') {
+    Assert-NotContains $afterCommit $allocatingPathOperation 'Save As directory preparation must not be repeated after commit'
+}
+
+$frameSave = [regex]::Match($frameSource, '(?ms)^CMainFrame::FILE_OP_STATUS\s+CMainFrame::SaveFile\(bool askname\)\s*\{.*?^\}')
+if (!$frameSave.Success) { throw 'Main frame Save entry point was not found.' }
+Assert-Contains $frameSave.Value 'saveController.SaveAsNormal(*m_doc, m_document_session, request).Succeeded()' `
+    'UI Save As must delegate to the native save controller'
+foreach ($duplicateOperation in 'SetCurrentDirectoryToFile(', 'SetCurrentDirectoryW(', 'PathRemoveFileSpec') {
+    Assert-NotContains $frameSave.Value $duplicateOperation 'UI Save As must reuse the directory already applied by native Save As'
+}
+
+# Import still uses the shared safe directory helper, which owns its path buffer.
+Assert-Contains $frameSource 'if (!execution.suggestedFilename.IsEmpty()) U::SetCurrentDirectoryToFile(execution.suggestedFilename);' `
+    'import must retain the safe working directory update'
+$directoryHelper = [regex]::Match((Read-SourceFile 'src\fbe\utils\Utils.cpp'), '(?ms)^void SetCurrentDirectoryToFile\(const CString& filename\)\s*\{.*?^\}')
+if ($directoryHelper.Value -notmatch 'CString directory\(filename\);\s*TCHAR\* path = directory\.GetBuffer\(MAX_PATH\);\s*const BOOL removed = ::PathRemoveFileSpec\(path\);\s*directory\.ReleaseBuffer\(\);\s*if \(removed && !directory\.IsEmpty\(\)\)\s*::SetCurrentDirectory\(directory\);') {
+    throw 'The shared directory helper must own the path and apply it only after successful preparation.'
 }
 
 $elementDescriptor = Read-SourceFile "src\fbe\ElementDescriptor.cpp"
