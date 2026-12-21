@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$FbeExe,
     [string]$Evidence,
+    [string]$DiagnosticOutput,
     [ValidateRange(1, 200)][int]$Cycles = 100,
     [switch]$SkipAnimationCapture,
     [switch]$Quick,
@@ -16,6 +17,49 @@ if ($Quick) {
     if (!$PSBoundParameters.ContainsKey('Cycles')) { $Cycles = 3 }
     $SkipAnimationCapture = $true
 }
+$script:aboutDiagnostic = $null
+$script:aboutDiagnosticClock = [Diagnostics.Stopwatch]::StartNew()
+if ($DiagnosticOutput) {
+    $DiagnosticOutput = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DiagnosticOutput)
+    $null = New-Item -ItemType Directory -Force (Split-Path -Parent $DiagnosticOutput)
+    $script:aboutDiagnostic = [ordered]@{
+        schemaVersion=1; status='RUNNING'; stage='start'; checkSource='test-about-scenes-runtime.ps1'; checkSourceLine=$null; failureSource=$null; failureSourceLine=$null
+        requestedCycles=$Cycles; warmupCycles=$null; cycle=$null; warmup=$null; renderer=$null
+        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); elapsedMs=0
+    }
+}
+function Save-AboutDiagnostic {
+    if (!$script:aboutDiagnostic) { return }
+    try {
+        $script:aboutDiagnostic.elapsedMs=$script:aboutDiagnosticClock.ElapsedMilliseconds
+        $temporary="$DiagnosticOutput.$([guid]::NewGuid().ToString('N')).tmp"
+        $script:aboutDiagnostic | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $temporary -Encoding utf8NoBOM
+        [IO.File]::Move($temporary, $DiagnosticOutput, $true)
+    } catch { Write-Warning 'Safe About diagnostic report could not be written.' }
+}
+function Set-AboutDiagnosticStage([string]$Stage, [Diagnostics.Process]$EditorProcess) {
+    if (!$script:aboutDiagnostic) { return }
+    $script:aboutDiagnostic.stage=$Stage
+    if ($Stage -ne 'failure') { $script:aboutDiagnostic.checkSourceLine=$MyInvocation.ScriptLineNumber }
+    if ($EditorProcess) {
+        try {
+            $EditorProcess.Refresh()
+            if (!$EditorProcess.HasExited) {
+                $script:aboutDiagnostic.gdi=[AboutSceneWindow]::GetGuiResources($EditorProcess.Handle, 0)
+                $script:aboutDiagnostic.user=[AboutSceneWindow]::GetGuiResources($EditorProcess.Handle, 1)
+                $script:aboutDiagnostic.handles=$EditorProcess.HandleCount
+            }
+        } catch { }
+    }
+    Save-AboutDiagnostic
+}
+Save-AboutDiagnostic
+$passed = $false
+$process = $null
+$isolation = $null
+$previousFailureArtifacts = $env:FBE_RUNTIME_FAILURE_ARTIFACTS
+$reports = [Collections.Generic.List[object]]::new()
+try {
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 Add-Type -TypeDefinition @'
 using System;
@@ -77,6 +121,12 @@ public static class AboutSceneWindow {
         } finally {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
+    }
+    public static bool HasAppIcon(IntPtr dialog) {
+        IntPtr control = GetDlgItem(dialog, 1060); // IDC_STATIC_AB_APPICON
+        return control != IntPtr.Zero && IsWindowVisible(control) &&
+            SendMessageTimeout(control, 0x0171, IntPtr.Zero, IntPtr.Zero, 2, 4000, out IntPtr icon) != IntPtr.Zero &&
+            icon != IntPtr.Zero; // STM_GETICON
     }
     public static IntPtr FindVisibleChild(IntPtr parent, string className) {
         IntPtr found = IntPtr.Zero;
@@ -147,9 +197,11 @@ public static class AboutSceneWindow {
 '@
 
 function Assert-Scene($Condition, [string]$Message) {
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.checkSourceLine=$MyInvocation.ScriptLineNumber }
     if (-not $Condition) { throw $Message }
 }
 function Wait-Scene([scriptblock]$Probe, [string]$Message, [int]$Milliseconds = 7000) {
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.checkSourceLine=$MyInvocation.ScriptLineNumber }
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         $result = & $Probe
@@ -196,7 +248,9 @@ function Wait-EditorFrame($Process) {
 }
 function Open-Scene($Process, [IntPtr]$Frame) {
     [void][AboutSceneWindow]::PostMessage($Frame, 0x0111, [IntPtr]0xE140, [IntPtr]::Zero)
-    Wait-Scene { [AboutSceneWindow]::Find($Process.Id, $true) } 'About did not open.' 25000
+    $dialog = Wait-Scene { [AboutSceneWindow]::Find($Process.Id, $true) } 'About did not open.' 25000
+    [void](Wait-Scene { [AboutSceneWindow]::HasAppIcon($dialog) } 'About application icon missing.')
+    return $dialog
 }
 function Close-Scene([IntPtr]$Window) {
     [void][AboutSceneWindow]::PostMessage($Window, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
@@ -478,15 +532,10 @@ if ($Evidence) {
     Assert-Scene ($Evidence.StartsWith($localOutput, [StringComparison]::OrdinalIgnoreCase)) 'Use the local out directory for visual test evidence.'
     Assert-Scene ($env:GITHUB_ACTIONS -ne 'true') 'Visual test evidence is disabled in CI.'
 }
-$previousFailureArtifacts = $env:FBE_RUNTIME_FAILURE_ARTIFACTS
 $privateOutput = if ($env:GITHUB_ACTIONS -eq 'true') { $env:RUNNER_TEMP } else { Join-Path $repo 'out/tests' }
 Assert-Scene (![string]::IsNullOrWhiteSpace($privateOutput)) 'Private runtime output directory is unavailable.'
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'about-scenes' -AbandonedRuntimeSweepDone
 $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-private'
-$passed = $false
-$process = $null
-$reports = [Collections.Generic.List[object]]::new()
-try {
     if ($Evidence) {
         $Evidence = [IO.Path]::GetFullPath($Evidence)
         New-Item -ItemType Directory -Force -Path $Evidence | Out-Null
@@ -497,12 +546,14 @@ try {
         ('<Settings ID="0"><ViewDocumentTree>false</ViewDocumentTree><IntefaceLangID>' + 0xFBE002 + '</IntefaceLangID>'))
     [IO.File]::WriteAllText($seed, $settings)
     $process = Start-SceneEditor $isolation.Exe '2026-11-30' ''
+    Set-AboutDiagnosticStage 'first-editor-started' $process
     $frame = Wait-EditorFrame $process
     $documentCaption = if ($FullEditor) { [AboutSceneWindow]::Caption($frame) } else { '' }
     $fixture = Join-Path $PSScriptRoot 'fb2-validate-valid-smoke.fb2'
     $documentHash = if ($FullEditor) { (Get-FileHash -LiteralPath $fixture).Hash } else { '' }
     $about = Open-Scene $process $frame
     $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
+    Set-AboutDiagnosticStage 'classic-open' $process
     $ok = [AboutSceneWindow]::GetDlgItem($about, 1)
     [void][AboutSceneWindow]::SetForegroundWindow($about)
     Assert-Scene ((Read-Scene $banner) -eq 1) 'Classic mode expected on November 30.'
@@ -544,7 +595,10 @@ try {
     Assert-Scene ((Read-Scene $banner) -eq 2) 'N did not open the winter scene.'
     Assert-Scene ((Read-Scene $banner 11) -eq 1) 'The turning page texture did not load.'
     $hasCharacter = (Read-Scene $banner 8) -eq 1
-    Write-Host "Default OpenGL software renderer: $((Read-Scene $banner 6) -eq 1)"
+    $softwareRenderer = (Read-Scene $banner 6) -eq 1
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.renderer=if($softwareRenderer){'software'}else{'other'} }
+    Set-AboutDiagnosticStage 'winter-open' $process
+    Write-Host "Default OpenGL software renderer: $softwareRenderer"
     if ($Character) { Assert-Scene $hasCharacter 'The character resource did not load.' }
     if ($hasCharacter) {
         Send-Key $banner 0x20
@@ -835,13 +889,18 @@ try {
     Assert-Scene ((Read-Scene $banner) -eq 1) 'N did not return to classic.'
     Close-Scene $about
     Write-Host 'Classic and winter visual controls, star interaction and minimize/restore passed.'
+    Set-AboutDiagnosticStage 'visual-complete' $process
 
     $resources = [Collections.Generic.List[object]]::new()
     $gdiBeforeWarmup = [AboutSceneWindow]::GetGuiResources($process.Handle, 0)
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.gdiBeforeWarmup=$gdiBeforeWarmup }
     # Font, WGL and the main editor can allocate lazy caches on early opens.
     # Record that initial change separately, then measure the requested cycles.
     $warmupCycles = if ($Quick) { 0 } else { 10 }
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.warmupCycles=$warmupCycles }
+    Set-AboutDiagnosticStage 'lifecycle' $process
     for ($i = -$warmupCycles; $i -lt $Cycles; ++$i) {
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.cycle=$i; $script:aboutDiagnostic.warmup=$i -lt 0 }
         $about = Open-Scene $process $frame
         $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
         Assert-Scene ((Read-Scene $banner) -eq 1) "New About session did not reset the override ($i)."
@@ -858,6 +917,12 @@ try {
             $process.Refresh()
             $resources.Add([ordered]@{ cycle = $i + 1; gdi = [AboutSceneWindow]::GetGuiResources($process.Handle, 0);
                 user = [AboutSceneWindow]::GetGuiResources($process.Handle, 1); handles = $process.HandleCount; private = $process.PrivateMemorySize64 })
+            if ($script:aboutDiagnostic) {
+                $sample=$resources[-1]
+                $script:aboutDiagnostic.samples+=@{cycle=$sample.cycle; gdi=$sample.gdi; user=$sample.user; handles=$sample.handles}
+                $script:aboutDiagnostic.gdi=$sample.gdi; $script:aboutDiagnostic.user=$sample.user; $script:aboutDiagnostic.handles=$sample.handles
+                Save-AboutDiagnostic
+            }
         }
     }
     $reports.Add([ordered]@{ mode = 'lifecycle'; warmupCycles = $warmupCycles; gdiBeforeWarmup = $gdiBeforeWarmup; samples = $resources })
@@ -872,6 +937,7 @@ try {
         Assert-Scene ((Get-FileHash -LiteralPath $fixture).Hash -eq $documentHash) 'About modified the book on disk.'
     }
     Write-Host "About lifecycle stress passed: $Cycles cycles."
+    Set-AboutDiagnosticStage 'lifecycle-complete' $process
     Close-Scene $frame
     Assert-Scene ($process.WaitForExit(7000) -and $process.ExitCode -eq 0) 'FBE did not close cleanly.'
     $process.Dispose()
@@ -902,6 +968,11 @@ try {
     $resourceDll = Join-Path $isolation.Runtime 'Resources/easter_egg.dll'
     $resourceBackup = Join-Path $isolation.Root 'easter-egg-test-backup.dll'
     foreach ($case in $cases) {
+        if ($script:aboutDiagnostic) {
+            $script:aboutDiagnostic.resourceCase=@{date=$case.date; failure=$case.fail; resource=$case['resource']; bundle=$case['bundle']; character=[bool]$case['character']; theme=$case['theme']; expected=$case.expected}
+            $script:aboutDiagnostic.cycle=$null; $script:aboutDiagnostic.warmup=$null
+        }
+        Set-AboutDiagnosticStage 'resource-case-start' $process
         $path = $isolation.Exe
         $changeResource = $case.ContainsKey('resource') -or $case.ContainsKey('bundle')
         if ($changeResource) { Move-Item -LiteralPath $resourceDll -Destination $resourceBackup }
@@ -920,6 +991,7 @@ try {
         $frame = Wait-EditorFrame $process
         $about = Open-Scene $process $frame
         $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
+        Set-AboutDiagnosticStage 'resource-case-open' $process
         if ($case.ContainsKey('character') -and $case.resource -eq 'missing') {
             Send-Key $banner ([int][char]'N')
             Send-Key $banner 0x20
@@ -987,18 +1059,39 @@ try {
         $process = $null
         if ($changeResource) { Move-Item -LiteralPath $resourceBackup -Destination $resourceDll -Force }
         $reports.Add($case)
+        Set-AboutDiagnosticStage 'resource-case-complete' $null
     }
     $passed = $true
     Write-Host 'About seasonal scene, switching and fallbacks passed.'
 } catch {
+    if ($script:aboutDiagnostic) {
+        $script:aboutDiagnostic.status='FAIL'
+        $script:aboutDiagnostic.failureSourceLine=$_.InvocationInfo.ScriptLineNumber
+        $sourceName = if ($_.InvocationInfo.ScriptName) { Split-Path -Leaf $_.InvocationInfo.ScriptName } else { '' }
+        $script:aboutDiagnostic.failureSource=if($sourceName -in 'test-about-scenes-runtime.ps1','RuntimeTestIsolation.ps1'){$sourceName}else{'external'}
+        $script:aboutDiagnostic.failureStage=$script:aboutDiagnostic.stage
+        Set-AboutDiagnosticStage 'failure' $process
+    }
     Write-Host "Scenario error: $($_.Exception.Message)"
     throw
 } finally {
-    if ($Evidence) { $reports | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $Evidence 'runtime.json') }
-    if ($process) {
-        if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
-        $process.Dispose()
+    try {
+        if ($Evidence) { $reports | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $Evidence 'runtime.json') }
+        if ($process) {
+            if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+            $process.Dispose()
+        }
+        if ($isolation) { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed }
+    } catch {
+        if ($passed -and $script:aboutDiagnostic) { $script:aboutDiagnostic.failureStage='cleanup'; $script:aboutDiagnostic.failureSourceLine=$_.InvocationInfo.ScriptLineNumber }
+        $passed=$false
+        throw
+    } finally {
+        $env:FBE_RUNTIME_FAILURE_ARTIFACTS = $previousFailureArtifacts
+        if ($script:aboutDiagnostic) {
+            $script:aboutDiagnostic.status=if($passed){'PASS'}else{'FAIL'}
+            if ($passed) { $script:aboutDiagnostic.stage='complete' }
+            Save-AboutDiagnostic
+        }
     }
-    try { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed }
-    finally { $env:FBE_RUNTIME_FAILURE_ARTIFACTS = $previousFailureArtifacts }
 }
