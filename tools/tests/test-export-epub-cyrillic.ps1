@@ -3,8 +3,9 @@
 Проверяет, что ExportEPUB корректно экспортирует кириллические строки в EPUB без mojibake.
 
 .DESCRIPTION
-Скрипт вызывает экспортируемую функцию ExportEpubFileW из собранного ExportEPUB.dll,
-создаёт EPUB из тестовой кириллической FB2-книги и проверяет content.opf, nav.xhtml,
+По умолчанию скрипт вызывает ExportEpubFileW из собранного ExportEPUB.dll.
+Для fixture тестов можно использовать нативный FBEConvertCLI той же архитектуры. Оба пути
+создают EPUB из тестовой кириллической FB2-книги и проверяют content.opf, nav.xhtml,
 toc.ncx и XHTML-главы на ожидаемые русские строки и типичные признаки двойной/ошибочной
 кодировки с CP1251-style сигнатурами U+0420/U+0421.
 #>
@@ -15,15 +16,16 @@ param(
     [string]$DllPath = "",
     [string]$FixturePath = "",
     [string]$OutputPath = "",
+    [string]$ConvertExecutable = "",
     [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = "Stop"
 
-if ($Platform -eq 'x64' -and -not [Environment]::Is64BitProcess) {
+if (!$ConvertExecutable -and $Platform -eq 'x64' -and -not [Environment]::Is64BitProcess) {
     throw 'The x64 EPUB plug-in requires a 64-bit PowerShell host.'
 }
-if ($Platform -eq 'Win32' -and [Environment]::Is64BitProcess) {
+if (!$ConvertExecutable -and $Platform -eq 'Win32' -and [Environment]::Is64BitProcess) {
     $x86PowerShell = Join-Path $env:WINDIR "SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
     if (Test-Path -LiteralPath $x86PowerShell) {
         $arguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $PSCommandPath, "-Configuration", $Configuration, "-Platform", $Platform)
@@ -65,6 +67,23 @@ if (Test-Path -LiteralPath $OutputPath) {
     Remove-Item -LiteralPath $OutputPath -Force
 }
 
+if ($ConvertExecutable) {
+    # Under a sanitizer the fixture must use a native instrumented process,
+    # never inject an instrumented DLL into an uninstrumented PowerShell host.
+    $ConvertExecutable = (Resolve-Path -LiteralPath $ConvertExecutable).Path
+    $expectedDll = Join-Path (Split-Path -Parent $ConvertExecutable) 'Plugins/ExportEPUB.dll'
+    if ($DllPath -ine [IO.Path]::GetFullPath($expectedDll)) { throw 'The EPUB converter and export plugin must belong to the same runtime.' }
+    . (Join-Path $repoRoot 'tools/build/PeBinaryMetrics.ps1')
+    $expectedMachine = if ($Platform -eq 'x64') { '0x8664' } else { '0x014c' }
+    foreach ($module in @($ConvertExecutable, $DllPath)) {
+        if ((Get-FbePeMetrics -Path $module).machine -ne $expectedMachine) {
+            throw "EPUB converter architecture mismatch: $module"
+        }
+    }
+    # Match the direct probe's EPUB 3 settings, independently of user preferences.
+    & $ConvertExecutable export $FixturePath --format epub --output-file $OutputPath --epub-version 3 --set export-epub.IncludeNcxFallbackInEpub3=1 --set export-epub.IncludeCoverPage=1 --set export-epub.IncludeAnnotationPage=1 --no-report --quiet
+    if ($LASTEXITCODE -ne 0) { throw "FBEConvertCLI EPUB export failed: $LASTEXITCODE" }
+} else {
 $nativeSource = @"
 using System;
 using System.Runtime.InteropServices;
@@ -127,6 +146,7 @@ $errorBuffer = [System.Text.StringBuilder]::new(4096)
 $result = [ExportEpubNativeSmoke]::Export($DllPath, $FixturePath, $OutputPath, 3, [uint32]$flags, $errorBuffer)
 if ($result -ne 0) {
     throw "ExportEpubFileW завершился с кодом $result. $($errorBuffer.ToString())"
+}
 }
 
 if (-not (Test-Path -LiteralPath $OutputPath -PathType Leaf)) {
@@ -199,6 +219,7 @@ foreach ($marker in $mojibakeMarkers) {
 }
 
 Write-Host "Smoke-тест ExportEPUB для кириллицы прошёл успешно."
+if ($ConvertExecutable) { Write-Host "  Converter: $ConvertExecutable" }
 Write-Host "  DLL: $DllPath"
 Write-Host "  FB2: $FixturePath"
 Write-Host "  EPUB: $OutputPath"
