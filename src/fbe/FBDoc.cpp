@@ -2514,12 +2514,8 @@ static bool RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNode* node, const _bstr_t&
     return U::scmp(kind, L"section") != 0 || !hasBody || !hasSection;
 }
 
-static bool CanReadOnlySerializeRecovery(MSHTML::IHTMLElementPtr root)
+bool Doc::HasCanonicalNormalizationTree(MSHTML::IHTMLElementPtr root)
 {
-    wchar_t mode[8] = {}, test[2] = {};
-    if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", test, _countof(test)) == 1 && test[0] == L'1' &&
-        ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", mode, _countof(mode)) == 6 && wcscmp(mode, L"legacy") == 0)
-        return false;
     try {
         return root && U::scmp(root->tagName, L"DIV") == 0 && U::scmp(root->id, L"fbw_body") == 0 &&
             RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNodePtr(root), _bstr_t(L"DIV"), _bstr_t(), 0);
@@ -2528,15 +2524,25 @@ static bool CanReadOnlySerializeRecovery(MSHTML::IHTMLElementPtr root)
     catch (const std::bad_alloc&) { return false; }
 }
 
+static bool CanReadOnlySerializeRecovery(MSHTML::IHTMLElementPtr root)
+{
+    wchar_t mode[8] = {}, test[2] = {};
+    if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", test, _countof(test)) == 1 && test[0] == L'1' &&
+        ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", mode, _countof(mode)) == 6 && wcscmp(mode, L"legacy") == 0)
+        return false;
+    return Doc::HasCanonicalNormalizationTree(root);
+}
+
 // Source normalization can omit the orphan/live normalizer only after the
 // same conservative canonical-tree proof used by Recovery. Keep diagnostic
 // modes on the established path, including every Undo failure injection.
-static bool SourceNormalizationProofEnabled()
+bool Doc::SourceNormalizationProofEnabled()
 {
     wchar_t mode[2] = {};
     if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", mode, _countof(mode)) != 1 || mode[0] != L'1')
         return true;
-    for (const wchar_t* name : {L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", L"FBE_NEXT_TEST_NORMALIZATION_SCOPES",
+    for (const wchar_t* name : {L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION",
+        L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", L"FBE_NEXT_TEST_NORMALIZATION_SCOPES",
         L"FBE_NEXT_UNDO_FAILURE", L"FBE_NEXT_FAULT_INJECT"})
         if (::GetEnvironmentVariableW(name, nullptr, 0) > 1) return false;
     return true;

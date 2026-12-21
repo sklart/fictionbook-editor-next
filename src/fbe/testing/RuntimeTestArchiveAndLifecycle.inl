@@ -2793,6 +2793,91 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		::PostQuitMessage(saved ? 0 : 1);
 		return 0;
 	}
+	if (IsFbeTestScenario(L"source-link-normalization-parity"))
+	{
+		DWORD written = 0;
+		bool applied = false, undo = false, redo = false, fault = false;
+		wchar_t mode[12] = {};
+		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_CASE", mode, _countof(mode));
+		const bool faultCase = wcscmp(mode, L"fault") == 0;
+		const bool legacyCase = wcscmp(mode, L"legacy") == 0;
+		try {
+			ShowView(SOURCE);
+			if (!IsSourceActive()) CheckError(E_FAIL);
+			auto readSource = [&]() {
+				const auto length = m_source.SendMessage(SCI_GETLENGTH);
+				std::vector<char> bytes(static_cast<size_t>(length) + 1);
+				m_source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(bytes.data()));
+				return std::string(bytes.data(), static_cast<size_t>(length));
+			};
+			auto replaceSource = [&](const char* oldText, const char* newText) {
+				const auto source = readSource();
+				const size_t index = source.find(oldText);
+				if (index == std::string::npos) CheckError(E_FAIL);
+				m_source.SendMessage(SCI_SETSEL, index, index + strlen(oldText));
+				m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(newText));
+			};
+			replaceSource("SOURCE_LINK_BEFORE", "SOURCE_LINK_AFTER");
+			replaceSource("#note\"", "file:///D:/FBE/main.html#note\"");
+			const std::string edited = readSource();
+			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION", legacyCase ? L"legacy" : nullptr);
+			if (faultCase) ::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", L"normalize-live");
+			StartupTrace::Event(L"normalization", L"N157", L"operation=source import parity probe started");
+			bool rejected = false;
+			try { ShowView(BODY); }
+			catch (const _com_error&) { if (!faultCase) throw; rejected = true; }
+			StartupTrace::Event(L"normalization", L"N158", L"operation=source import parity probe ended");
+			const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+			auto links = [&]() {
+				const MSHTML::IHTMLElement2Ptr paragraph(html->getElementById(L"link-probe"));
+				if (!paragraph) CheckError(E_FAIL);
+				const MSHTML::IHTMLElementCollectionPtr anchors(paragraph->getElementsByTagName(L"A"));
+				if (!anchors || anchors->length != 2) CheckError(E_FAIL);
+				const MSHTML::IHTMLElementPtr internal(anchors->item(_variant_t(0L), _variant_t()));
+				const MSHTML::IHTMLElementPtr external(anchors->item(_variant_t(1L), _variant_t()));
+				if (!internal || !external) CheckError(E_FAIL);
+				return std::make_pair(_bstr_t(internal->getAttribute(L"href", 2)), _bstr_t(external->getAttribute(L"href", 2)));
+			};
+			const _bstr_t original(L"file:///D:/FBE/main.html#note"), fixed(L"#note"), remote(L"https://example.test/a#external");
+			const auto after = links();
+			if (faultCase) {
+				fault = (rejected || IsSourceActive()) && IsSourceActive() && readSource() == edited &&
+					!::GetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr, 0) && after.first == original && after.second == remote;
+			} else {
+				const MSHTML::IHTMLElementPtr root(html->getElementById(L"fbw_body")), paragraph(html->getElementById(L"link-probe"));
+				if (!root || !paragraph) CheckError(E_FAIL);
+				const _bstr_t normalizedMarkup(root->innerHTML);
+				applied = !IsSourceActive() && after.first == fixed && after.second == remote &&
+					CString(static_cast<const wchar_t*>(_bstr_t(paragraph->innerText))).Find(L"SOURCE_LINK_AFTER") >= 0;
+				m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0);
+				const auto undone = links();
+				undo = undone.first == original && undone.second == remote;
+				SendMessage(WM_COMMAND, ID_EDIT_REDO, 0);
+				const auto redone = links();
+				redo = redone.first == fixed && redone.second == remote && normalizedMarkup == _bstr_t(root->innerHTML);
+				auto writeMarkup = [&](const wchar_t* suffix, const _bstr_t& markup) {
+					CAtlFile file;
+					const CString path = CString(AU::_ARGS.source_memory_benchmark_path) + suffix;
+					CheckError(file.Create(path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS));
+					const CStringA bytes(CW2A(static_cast<const wchar_t*>(markup), CP_UTF8));
+					CheckError(file.Write(bytes, static_cast<DWORD>(bytes.GetLength())));
+				};
+				writeMarkup(L".html", normalizedMarkup);
+				const auto xml = m_doc->CreateDOM(m_doc->m_encoding, true, false);
+				if (!xml) CheckError(E_FAIL);
+				writeMarkup(L".xml", _bstr_t(xml->xml));
+			}
+		} catch (...) {}
+		::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION", nullptr);
+		::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr);
+		const bool passed = faultCase ? fault : applied && undo && redo;
+		CStringA report;
+		report.Format("applied=%d\nundo=%d\nredo=%d\nfault=%d\n", applied, undo, redo, fault);
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"source-normalization-parity"))
 	{
 		DWORD written = 0;

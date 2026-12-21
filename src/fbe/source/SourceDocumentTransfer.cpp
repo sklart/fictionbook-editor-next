@@ -191,7 +191,7 @@ SourceDocumentApplyResult SourceDocumentTransfer::ApplySourceDocument(FB::Doc& d
 	FbeSourceDiagnostics::TraceLargeTextMemory(L"SM102");
 	if (applied.vt != VT_BOOL || applied.boolVal != VARIANT_TRUE)
 		return result;
-	if (!document.m_body.Init())
+	if (!document.m_body.Init(true, document.GetDocumentFileType() == FictionBookFileType::Fb2))
 		return result;
 	if (!encoding.IsEmpty()) {
 		document.SetScriptSaveEncoding(encoding);
