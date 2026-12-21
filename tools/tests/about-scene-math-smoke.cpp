@@ -1,6 +1,8 @@
 #include "AboutSceneMath.h"
 #include "AboutFrost.h"
 #include <cassert>
+#include <chrono>
+#include <cstdio>
 
 int main()
 {
@@ -21,7 +23,7 @@ int main()
 		assert(ForDate(1, 15) == Season::Classic);
 	}
 
-	for (float step : {0.01f, 1.0f/60, 0.02f, 0.1f})
+	for (float step : {0.01f, 1.0f/60, 1.0f/30, 0.02f, 0.1f})
 	{
 		float glow = 1.0f;
 		double glowElapsed = 0;
@@ -48,94 +50,74 @@ int main()
 		cycle.Reset();
 		assert(cycle.Clean());
 	}
-	FrostPattern pattern, same, other, third;
-	pattern.Generate(123); same.Generate(123); other.Generate(456); third.Generate(789);
-	assert(!pattern.Strokes().empty() && pattern.Strokes().size() == same.Strokes().size());
-	const auto& first = pattern.Strokes().front();
-	const auto& second = other.Strokes().front();
-	const auto& last = third.Strokes().front();
-	assert(first.x1 != second.x1 && first.x1 != last.x1 && second.x1 != last.x1);
-	assert(first.y1 != second.y1 && first.y1 != last.y1 && second.y1 != last.y1);
-	for (const auto* variant : {&pattern, &other, &third})
-		for (const auto& stroke : variant->Strokes())
-			assert(stroke.Visibility(FrostStartSeconds) == 0 && stroke.Visibility(FrostFullSeconds) == 1);
-	// Each curved needle has a translucent chord followed by three connected
-	// ridge pieces that turn and freeze progressively from its base to its tip.
-	unsigned curvedNeedles = 0;
-	const auto& strokes = pattern.Strokes();
-	for (size_t i = 0; i+3 < strokes.size(); ++i)
+	StormCycle uneven;
+	assert(uneven.Start());
+	unsigned frame = 0;
+	while (!uneven.Clean())
 	{
-		const auto& base = strokes[i];
-		const auto& a = strokes[i+1];
-		const auto& b = strokes[i+2];
-		const auto& c = strokes[i+3];
-		if (base.detail || a.detail || b.detail || c.detail || base.width <= a.width ||
-			base.x0 != a.x0 || base.y0 != a.y0 || a.x1 != b.x0 || a.y1 != b.y0 ||
-			b.x1 != c.x0 || b.y1 != c.y0 || base.x1 != c.x1 || base.y1 != c.y1) continue;
-		const float turn = (a.x1-a.x0)*(c.y1-c.y0)-(a.y1-a.y0)*(c.x1-c.x0);
-		assert(std::abs(turn) > 0.00000001f && a.birth < b.birth && b.birth < c.birth);
-		++curvedNeedles;
+		const float step = frame++ % 2 ? 0.013f : 0.035f;
+		uneven.Advance(step);
+		const double before = uneven.elapsed;
+		uneven.Advance(0); uneven.Advance(0);
+		assert(uneven.elapsed == before);
 	}
-	assert(curvedNeedles > 4000);
+	assert(uneven.elapsed == FrostEndSeconds);
 
-	// The feather colonies must cover the whole viewport, including the center,
-	// independently of its aspect ratio. Count the visible main geometry in cells.
-	for (const auto* variant : {&pattern, &other, &third})
+	// The raster is the isolated frost layer, so coverage excludes all snow and scene pixels.
+	double mean = 0;
+	constexpr double reference[][3] = {{17.57, 64.64, 37.31}, {17.63, 62.45, 37.14}, {17.22, 58.91, 36.56}};
+	unsigned referenceIndex = 0;
+	for (std::uint32_t seed : {2412u, 234u, 98u})
 	{
-		for (float aspect : {1.0f, 1.4f, 110.0f/302.0f})
-		{
-			constexpr unsigned cells = 8;
-			unsigned coverage[cells][cells]{};
-			const float sx = (std::min)(1.0f, 1.0f/aspect);
-			const float sy = (std::min)(1.0f, aspect);
-			for (const auto& stroke : variant->Strokes())
-			{
-				if (stroke.detail || std::hypot(stroke.x1-stroke.x0, stroke.y1-stroke.y0) < 0.006f) continue;
-				const float x = stroke.anchorX+(stroke.x0+stroke.x1)*0.5f*sx;
-				const float y = stroke.anchorY+(stroke.y0+stroke.y1)*0.5f*sy;
-				if (x >= 0 && x < 1 && y >= 0 && y < 1)
-					++coverage[static_cast<unsigned>(y*cells)][static_cast<unsigned>(x*cells)];
-			}
-			for (const auto& row : coverage)
-				for (const auto cell : row) assert(cell >= 3);
-		}
-		// By the middle of thaw the last crystals in the corners are more visible
-		// than the colonies that originated in the center of the glass.
-		float innerVisibility = 0, outerVisibility = 0;
-		unsigned innerCount = 0, outerCount = 0;
-		for (const auto& stroke : variant->Strokes())
-		{
-			if (stroke.anchorX > 0.35f && stroke.anchorX < 0.65f && stroke.anchorY > 0.35f && stroke.anchorY < 0.65f)
-			{
-				innerVisibility += stroke.Visibility(8.5); ++innerCount;
-			}
-			else if (stroke.anchorX < 0.10f || stroke.anchorX > 0.90f || stroke.anchorY < 0.10f || stroke.anchorY > 0.90f)
-			{
-				outerVisibility += stroke.Visibility(8.5); ++outerCount;
-			}
-		}
-		assert(innerCount && outerCount);
-		assert(innerVisibility/innerCount < 0.2f && outerVisibility/outerCount > innerVisibility/innerCount);
+		FrostPattern pattern;
+		const auto start = std::chrono::steady_clock::now();
+		assert(pattern.Generate(seed));
+		const auto milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count();
+		pattern.Draw(0); assert(!pattern.Visible());
+		pattern.Draw(0.6); assert(!pattern.Visible());
+		pattern.Draw(2); const double growth = pattern.Coverage();
+		pattern.Draw(5.5); const double peak = pattern.Coverage();
+		assert(peak >= 55 && peak <= 72 && growth > 10 && growth < peak);
+		assert(std::abs(peak-pattern.PeakCoverage()) < 0.1);
+		const auto peakPixels = pattern.Pixels();
+		pattern.Draw(5.5); assert(pattern.Pixels() == peakPixels);
+		pattern.Draw(7); assert(pattern.Pixels() == peakPixels);
+		pattern.Draw(8.5); const double thaw = pattern.Coverage();
+		assert(thaw > 15 && thaw < peak);
+		assert(std::abs(growth-reference[referenceIndex][0]) < 0.5);
+		assert(std::abs(peak-reference[referenceIndex][1]) < 0.5);
+		assert(std::abs(thaw-reference[referenceIndex][2]) < 0.5);
+		++referenceIndex;
+		const auto remaining = pattern.Pixels();
+		pattern.Resume(8.5); pattern.Draw(0); assert(pattern.Pixels() == remaining);
+		pattern.Draw(5.5); assert(pattern.Pixels() == peakPixels);
+		pattern.Draw(10); assert(!pattern.Visible() && pattern.Coverage() == 0);
+		FrostPattern same;
+		assert(same.Generate(seed)); same.Draw(5.5); assert(same.Pixels() == peakPixels);
+		std::printf("seed %u: 2s %.2f%%, 5.5s %.2f%%, 8.5s %.2f%%, preparation %lld ms\n", seed, growth, peak, thaw, static_cast<long long>(milliseconds));
+		mean += peak;
+	}
+	assert(mean/3 >= 60 && mean/3 <= 68);
+	FrostPattern first, second, third;
+	assert(first.Generate(2412, 800, 450) && second.Generate(234, 800, 450) && third.Generate(98, 800, 450));
+	first.Draw(5.5); second.Draw(5.5); third.Draw(5.5);
+	assert(first.Pixels() != second.Pixels() && first.Pixels() != third.Pixels() && second.Pixels() != third.Pixels());
+	assert(FrostExtent(2412) >= 1.7 && FrostExtent(2412) <= 2.3 && FrostExtent(2412) != FrostExtent(234));
+	double minRandomCoverage = 100, maxRandomCoverage = 0;
+	for (std::uint32_t seed : {17u, 24u, 521u})
+	{
+		double spread = FrostExtent(seed);
+		FrostPattern varied;
+		assert(varied.GenerateVariable(seed, 1600, 900, spread));
+		assert(varied.PeakCoverage() >= 55 && varied.PeakCoverage() <= 80);
+		minRandomCoverage = (std::min)(minRandomCoverage, varied.PeakCoverage());
+		maxRandomCoverage = (std::max)(maxRandomCoverage, varied.PeakCoverage());
+		std::printf("random seed %u: extent %.3f, coverage %.2f%%\n", seed, spread, varied.PeakCoverage());
 	}
 
-	for (size_t i = 0; i < pattern.Strokes().size(); ++i)
-	{
-		const auto& a = pattern.Strokes()[i];
-		const auto& b = same.Strokes()[i];
-		assert(a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1 && a.birth == b.birth && a.melt == b.melt);
-		assert(a.Visibility(0) == 0 && a.Visibility(FrostFullSeconds) == 1 && a.Visibility(FrostEndSeconds) == 0);
-	}
-	pattern.Resume(8.5);
-	for (size_t i = 0; i < pattern.Strokes().size(); ++i)
-	{
-		const auto& a = pattern.Strokes()[i];
-		const auto& b = same.Strokes()[i];
-		assert(a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1);
-		assert(a.Visibility(0) == b.Visibility(8.5));
-		assert(a.Visibility(FrostFullSeconds) == 1);
-	}
-	pattern.Clear();
-	assert(pattern.Strokes().empty());
+	assert(maxRandomCoverage-minRandomCoverage > 5);
+	FrostPattern resized; assert(resized.Generate(2412, 520, 800)); resized.Draw(5.5); assert(resized.Visible());
+	std::atomic_bool cancelled{true}; FrostPattern aborted; assert(!aborted.Generate(2412, 800, 450, 1.8, &cancelled));
 
 	const float light[] = {2, 8, -3, 1};
 	const float plane[] = {0, 1, 2, 2.3f};

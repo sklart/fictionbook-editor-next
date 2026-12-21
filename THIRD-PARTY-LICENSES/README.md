@@ -19,6 +19,7 @@ Portable and Installer consume that Core unchanged. The files are:
 | `PlutoVG.txt` | `third_party/lunasvg/plutovg/LICENSE` |
 | `Theme-palettes-MIT.txt` | adapted interface and XML palette attribution and MIT text |
 | `Bootstrap-Icons-MIT.txt` | `twbs/icons` v1.13.1 MIT license for the Gear fill and Terminal fill icons |
+| `FrostFern-MIT.txt` | FrostFern procedural ice geometry and optical-density algorithm, MIT permission text |
 | `UAC.txt` | `third_party/uac/License.txt` |
 | `WTL-MS-PL.txt` | license identifier and canonical source for WTL |
 | `Dictionary-en_US.txt` | English Speller Database / SCOWL 2026.02.25 release notice and license |

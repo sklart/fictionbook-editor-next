@@ -3,6 +3,7 @@
 #include "AboutSceneMath.h"
 #include "AboutFrost.h"
 #include "AboutWinterModel.h"
+#include <memory>
 
 namespace AboutScene
 {
@@ -27,9 +28,14 @@ namespace AboutScene
 		bool StaffGlowActive() const { return magic > 0; }
 		bool HasPageInk() const { return pageInk != 0; }
 		bool SnowBoostActive() const { return storm.Active(); }
-		bool HasFrost() const { return frost.Visible(storm.elapsed); }
+		bool HasFrost() const { return frostDrawn; }
 		unsigned SceneMilliseconds() const { return static_cast<unsigned>(clock*1000); }
 		unsigned FrostSeed() const { return frostSeed; }
+		unsigned FrostCoverage() const { return frostDrawn ? static_cast<unsigned>(frost.Coverage()*100+0.5) : 0; }
+		unsigned FrostMapWidth() const { return static_cast<unsigned>(frost.Width()); }
+		unsigned FrostMapHeight() const { return static_cast<unsigned>(frost.Height()); }
+		unsigned FrostPreparationMilliseconds() const { return frostPreparationMilliseconds; }
+		unsigned FrostExtentHundredths() const { return static_cast<unsigned>(frostExtent*100+0.5); }
 		void SetFrostSeed(unsigned seed) { testFrostSeed = seed; }
 		unsigned StormMilliseconds() const { return static_cast<unsigned>(storm.elapsed*1000); }
 		bool HasSettledSnow() const { return settledSnow > 0.1f; }
@@ -61,7 +67,9 @@ namespace AboutScene
 		void DrawWorld(GLuint logo, int width, int height, PickPixel* pick = nullptr) const;
 		void DrawSnow() const;
 		void DrawScreenSnow(int width, int height) const;
-		void DrawFrost(int width, int height) const;
+		void DrawFrost(int width, int height, float seconds);
+		void PrepareFrost(int width, int height);
+		void ResetFrost();
 		void DrawBackdrop(int width, int height) const;
 		void Click(Object object);
 
@@ -76,7 +84,14 @@ namespace AboutScene
 		float magic = 0;
 		float snowFallTime = 0;
 		StormCycle storm;
+		struct FrostJob;
+		std::shared_ptr<FrostJob> frostJob;
 		FrostPattern frost;
+		GLuint frostTexture = 0;
+		int frostTextureWidth = 0, frostTextureHeight = 0, frostTextureLimit = 0;
+		bool frostDrawn = false, frostDisabled = false, frostReduced = false, softwareFrost = false;
+		double frostExtent = FrostReferenceExtent, frostResumeTime = -1, uploadedFrostTime = -1;
+		unsigned frostPreparationMilliseconds = 0;
 		unsigned frostSeed = 0, testFrostSeed = 0, launchCount = 0;
 		float snowDrift = 0, settledSnow = 0;
 		unsigned lights = 0;

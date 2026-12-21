@@ -1,172 +1,326 @@
 #pragma once
 
+/*
+SPDX-License-Identifier: MIT
+Copyright (c) 2026 FrostFern contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
 #include "AboutSceneMath.h"
+#include <atomic>
 #include <cstdint>
-#include <utility>
 #include <vector>
 
 namespace AboutScene
 {
-	// Geometry is anchored on the viewport, with distances measured
-	// in fractions of the short side. No viewport or frame rate enters the seed.
-	struct FrostStroke
-	{
-		float anchorX, anchorY, x0, y0, x1, y1;
-		float width, opacity, birth, melt, residual = 0;
-		bool detail;
+	constexpr int FrostReferenceWidth = 1600;
+	constexpr int FrostReferenceHeight = 900;
+	constexpr double FrostReferenceExtent = 1.8;
 
-		float Visibility(double elapsed) const
+	inline double FrostClamp(double value) { return std::clamp(value, 0.0, 1.0); }
+
+	// These are independent from the snow simulation and consumed in a fixed order.
+	class FrostRandom
+	{
+	public:
+		explicit FrostRandom(std::uint32_t seed) : state(seed ^ 0x9e3779b9u)
 		{
-			if (elapsed < FrostFullSeconds)
-				return residual + (1-residual)*SmoothProgress(static_cast<float>((elapsed-birth)/0.38));
-			if (elapsed < StormSeconds) return 1;
-			const float finish = (std::min)(FrostEndSeconds, melt + (detail ? 0.8f : 1.25f));
-			return 1-SmoothProgress(static_cast<float>((elapsed-melt)/(finish-melt)));
+			if (!state) state = 0x6d2b79f5u;
 		}
+		double Next()
+		{
+			state ^= state << 13; state ^= state >> 17; state ^= state << 5;
+			return static_cast<double>(state)/4294967296.0;
+		}
+		double Range(double a, double b) { return a+(b-a)*Next(); }
+		double Sign() { return Next() < 0.5 ? -1.0 : 1.0; }
+	private:
+		std::uint32_t state;
 	};
 
+	inline double FrostExtent(std::uint32_t seed)
+	{
+		// Mix the cycle number before mapping it to the scale so consecutive
+		// seeds do not produce almost identical coverage.
+		seed ^= seed >> 16; seed *= 0x7feb352du;
+		seed ^= seed >> 15; seed *= 0x846ca68bu;
+		seed ^= seed >> 16;
+		FrostRandom random(seed ^ 0x85ebca6bu);
+		return random.Range(1.70, 2.30);
+	}
+
+	// Rasterized optical density and the first/last visibility time of each crystal.
+	// The reference geometry is independent of the actual raster dimensions.
 	class FrostPattern
 	{
 	public:
-		const std::vector<FrostStroke>& Strokes() const { return strokes; }
-		void Clear() { strokes.clear(); }
-		bool Visible(double elapsed) const
+		int Width() const { return width; }
+		int Height() const { return height; }
+		const std::vector<std::uint8_t>& Pixels() const { return rgba; }
+		double PeakCoverage() const { return peakCoverage; }
+		double Coverage() const { return coverage; }
+		bool Visible() const { return visible; }
+		bool Empty() const { return active.empty(); }
+		double LastTime() const { return lastTime; }
+
+		bool Generate(std::uint32_t seed, int w = FrostReferenceWidth, int h = FrostReferenceHeight,
+			double spread = FrostReferenceExtent, const std::atomic_bool* cancel = nullptr)
 		{
-			return std::any_of(strokes.begin(), strokes.end(), [elapsed](const FrostStroke& stroke) {
-				return stroke.Visibility(elapsed) > 0;
-			});
-		}
-		void Resume(double elapsed)
-		{
-			for (auto& stroke : strokes) stroke.residual = stroke.Visibility(elapsed);
+			if (w <= 0 || h <= 0 || (cancel && cancel->load(std::memory_order_relaxed))) return false;
+			width = w; height = h;
+			const auto count = static_cast<size_t>(w)*static_cast<size_t>(h);
+			cells.assign(count, {});
+			rgba.assign(count*4, 0);
+			residual.assign(count, 0);
+			active.clear(); active.reserve(count);
+			visible = false; coverage = peakCoverage = 0; lastTime = -1;
+			Generator generator(*this, seed, spread, cancel);
+			return generator.Generate();
 		}
 
-		void Generate(std::uint32_t seed)
+		bool GenerateVariable(std::uint32_t seed, int w, int h, double& spread, const std::atomic_bool* cancel = nullptr)
 		{
-			Clear();
-			strokes.reserve(64000);
-			// xorshift32 gives the same geometry on both native architectures.
-			std::uint32_t state = seed ? seed : 0x9e3779b9u;
-			const auto random = [&state]() {
-				state ^= state << 13; state ^= state >> 17; state ^= state << 5;
-				return static_cast<float>(state >> 8) / 16777216.0f;
-			};
-			constexpr float pi = 3.14159265358979323846f;
-			// The outer fans grow first; smaller feather colonies crystallize between
-			// them across the glass. Their anchor positions are independent of aspect.
-			const auto feather = [&](float ax, float ay, float length, float angle, float delay, float retention)
+			for (unsigned attempt = 0; attempt < 3; ++attempt)
 			{
-				const float bend = (random() < 0.5f ? -1.0f : 1.0f)*(0.35f+0.82f*random());
-				const float duration = (std::min)(1.65f + random()*0.85f, FrostFullSeconds-delay-0.95f);
-				const unsigned steps = 24u + static_cast<unsigned>(random()*8);
-				float x = 0, y = 0;
-				for (unsigned step = 0; step < steps; ++step)
-				{
-					const float t = static_cast<float>(step)/static_cast<float>(steps);
-					const float direction = angle+bend*t;
-					const float nx = x + length/static_cast<float>(steps)*std::cos(direction);
-					const float ny = y + length/static_cast<float>(steps)*std::sin(direction);
-					const float birth = delay + duration*t;
-					const float melt = StormSeconds + retention*(1.15f+(1-t)*0.85f) + random()*0.22f;
-					// A broad translucent base links the needles into a frosted plume.
-					strokes.push_back({ax, ay, x, y, nx, ny, 0.025f*(1-0.75f*t), 0.18f, birth, melt, 0, false});
-					strokes.push_back({ax, ay, x, y, nx, ny, 0.0030f*(1-0.7f*t), 0.63f, birth, melt, 0, false});
-					for (float sign : {-1.0f, 1.0f})
-					{
-						const float reach = length*(0.14f+0.18f*std::sin(pi*t))*(0.8f+0.4f*random())*(1-0.70f*t);
-						const float needle = direction + sign*(0.43f+0.43f*random());
-						// A shallow quadratic arc rounds each feather needle. The ridge
-						// grows in successive pieces while the fine barbs follow its curve.
-						const float sweep = sign*(0.20f+0.25f*random());
-						const float cx = x+reach*0.53f*std::cos(needle), cy = y+reach*0.53f*std::sin(needle);
-						const float tx = x+reach*std::cos(needle+sweep), ty = y+reach*std::sin(needle+sweep);
-						const auto needlePoint = [&](float u) {
-							const float v = 1-u;
-							return std::pair<float, float>{v*v*x+2*v*u*cx+u*u*tx, v*v*y+2*v*u*cy+u*u*ty};
-						};
-						const float appear = birth+0.18f+0.17f*random();
-						const float needleMelt = (std::max)(StormSeconds, melt-0.28f);
-						strokes.push_back({ax, ay, x, y, tx, ty, 0.0090f*(1-0.6f*t), 0.15f, appear, needleMelt, 0, false});
-						auto previous = needlePoint(0);
-						for (unsigned part = 1; part <= 3; ++part)
-						{
-							const float u = static_cast<float>(part)/3;
-							const auto next = needlePoint(u);
-							strokes.push_back({ax, ay, previous.first, previous.second, next.first, next.second,
-								0.0020f*(1-0.6f*t)*(1-0.40f*u), 0.50f, appear+0.12f*(u-1.0f/3), needleMelt, 0, false});
-							previous = next;
-						}
-						for (unsigned barb = 1; barb <= 4; ++barb)
-						{
-							const float u = static_cast<float>(barb)/5;
-							const auto point = needlePoint(u);
-							const float bx = point.first, by = point.second;
-							const float barbLength = reach*(1-u)*(0.22f+0.24f*random());
-							const float tangent = std::atan2((1-u)*(cy-y)+u*(ty-cy), (1-u)*(cx-x)+u*(tx-cx));
-							const float a = tangent-sign*(0.55f+random()*0.65f);
-							strokes.push_back({ax, ay, bx, by, bx+barbLength*std::cos(a), by+barbLength*std::sin(a),
-								0.0009f, 0.26f+0.21f*random(), appear+0.22f*u, (std::max)(StormSeconds, melt-0.55f), 0, true});
-						}
-					}
-					// Grains fill the spaces between the feather ridges.
-					for (unsigned grain = 0; grain < 2; ++grain)
-					{
-						const float gx = x+(random()-0.5f)*0.065f, gy = y+(random()-0.5f)*0.065f;
-						strokes.push_back({ax, ay, gx, gy, gx+0.002f, gy+0.003f, 0.0022f,
-							0.13f+0.20f*random(), birth, (std::min)(FrostEndSeconds-0.10f, melt+0.18f), 0, true});
-					}
-					x = nx; y = ny;
-				}
-			};
-			for (unsigned side = 0; side < 4; ++side)
-			{
-				const float normal = static_cast<float>(side)*pi/2;
-				const bool vertical = side % 2 == 0;
-				constexpr float anchors[] = {0.0f, 0.045f, 0.15f, 0.29f, 0.46f, 0.63f, 0.79f, 0.92f, 1.0f};
-				for (unsigned branch = 0; branch < sizeof(anchors)/sizeof(anchors[0]); ++branch)
-				{
-					const bool corner = branch < 2 || branch > 6;
-					const float along = std::clamp(anchors[branch] + (random()-0.5f)*0.07f, 0.01f, 0.99f);
-					const float ax = vertical ? (side == 0 ? 0.0f : 1.0f) : along;
-					const float ay = vertical ? along : (side == 1 ? 0.0f : 1.0f);
-					const float length = (corner ? 0.36f : 0.29f)*(0.85f+0.30f*random());
-					const float turn = ((side == 0 || side == 3) == (along < 0.5f)) ? 1.0f : -1.0f;
-					const float angle = normal + turn*(0.15f+0.48f*random()) + (random()-0.5f)*0.42f;
-					feather(ax, ay, length, angle, FrostStartSeconds+random()*0.95f, corner ? 1.0f : 0.85f);
-				}
+				if (!Generate(seed, w, h, spread, cancel)) return false;
+				const double area = PeakCoverage();
+				if (area >= 55 && area <= 80) break;
+				if (attempt < 2)
+					spread = std::clamp(spread + ((area < 55 ? 57.0 : 78.0)-area)/35.0, 1.5, 2.4);
 			}
-			constexpr unsigned colonies = 8;
-			for (unsigned row = 0; row < colonies; ++row)
-			{
-				for (unsigned column = 0; column < colonies; ++column)
-				{
-					const float ax = (static_cast<float>(column)+0.5f+(random()-0.5f)*0.7f)/colonies;
-					const float ay = (static_cast<float>(row)+0.5f+(random()-0.5f)*0.7f)/colonies;
-					const float proximity = 1-2*(std::min)({ax, ay, 1-ax, 1-ay});
-					const float length = 0.205f*(0.85f+0.30f*random());
-					const float angle = pi*(0.22f+0.85f*ay+0.52f*std::sin((ax+ay)*pi)) + (random()-0.5f)*0.75f;
-					// Center colonies appear later and melt first, opening the view outwards.
-					feather(ax, ay, length, angle, 1.35f+(1-proximity)*0.65f+random()*0.30f, proximity*0.68f);
-				}
-			}
-			// Fine granular ice covers the gaps without crossing the delicate feathers.
-			// Its faint opacity and independent melt times resemble diffuse frozen glass.
-			constexpr unsigned grainCells = 18;
-			for (unsigned row = 0; row < grainCells; ++row)
-				for (unsigned column = 0; column < grainCells; ++column)
-					for (unsigned grain = 0; grain < 7; ++grain)
-					{
-						const float ax = (static_cast<float>(column)+random())/grainCells;
-						const float ay = (static_cast<float>(row)+random())/grainCells;
-						const float proximity = 1-2*(std::min)({ax, ay, 1-ax, 1-ay});
-						const float radius = 0.0025f+0.0030f*random();
-						const float angle = 2*pi*random();
-						strokes.push_back({ax, ay, 0, 0, radius*std::cos(angle), radius*std::sin(angle),
-							0.0015f+0.0030f*random(), 0.10f+0.16f*random(),
-							1.1f+(1-proximity)*1.8f+random(), StormSeconds+proximity*1.6f+random()*0.22f, 0, false});
-					}
+			return true;
 		}
+
+		// Store the actual alpha at the start of a renewed storm. This makes its
+		// first rendered frame identical to the last frame of the previous thaw.
+		void Resume(double time)
+		{
+			Draw(time);
+			for (auto i : active) residual[i] = rgba[static_cast<size_t>(i)*4+3];
+			lastTime = -1;
+		}
+
+		void Draw(double time)
+		{
+			if (time == lastTime) return;
+			lastTime = time;
+			size_t covered = 0;
+			visible = false;
+			for (auto i : active)
+			{
+				const auto& cell = cells[i];
+				const double growth = FrostClamp((time-cell.birth)*4);
+				const double remaining = FrostClamp((cell.thaw+0.45-time)/0.45);
+				const double alpha = (residual[i]+(cell.ice-residual[i])*growth)*remaining;
+				const auto quantized = Byte(alpha);
+				rgba[static_cast<size_t>(i)*4+3] = quantized;
+				visible = visible || quantized != 0;
+				covered += quantized >= 26;
+			}
+			coverage = cells.empty() ? 0 : 100.0*static_cast<double>(covered)/static_cast<double>(cells.size());
+		}
+
 	private:
-		std::vector<FrostStroke> strokes;
+		struct Cell { float ice = 0, birth = 10, thaw = 0; };
+		static std::uint8_t Byte(double value)
+		{
+			return static_cast<std::uint8_t>(std::clamp(value, 0.0, 255.0)+0.5);
+		}
+		int width = 0, height = 0;
+		std::vector<Cell> cells;
+		std::vector<std::uint32_t> active;
+		std::vector<std::uint8_t> rgba, residual;
+		double coverage = 0, peakCoverage = 0, lastTime = -1;
+		bool visible = false;
+
+		class Generator
+		{
+		public:
+			Generator(FrostPattern& target, std::uint32_t seed, double spread, const std::atomic_bool* cancel)
+				: map(target), random(seed), spread(spread), cancel(cancel),
+				unit(static_cast<double>((std::min)(target.width, target.height))/FrostReferenceHeight) {}
+
+			bool Generate()
+			{
+				constexpr int dx[] = {1, 0, -1, 0}, dy[] = {0, 1, 0, -1};
+				constexpr int x0[] = {0, FrostReferenceWidth-1, FrostReferenceWidth-1, 0};
+				constexpr int y0[] = {0, 0, FrostReferenceHeight-1, FrostReferenceHeight-1};
+				for (unsigned k = 0; k < 4; ++k)
+				{
+					const int length = k%2 ? FrostReferenceHeight : FrostReferenceWidth;
+					const auto root = [&](double s, double angle, double bend, double len) {
+						baseX = x0[k]+s*dx[k]; baseY = y0[k]+s*dy[k];
+						const double corner = FrostClamp((std::min)(s, length-s)/180);
+						zoom = 1+(spread-1)*(0.68+0.32*corner);
+						strokeScale = 1+0.56*(zoom-1);
+						const double start = random.Range(0.60, 1.55);
+						const double duration = len/125+random.Range(0.45, 0.87);
+						const double power = random.Range(0.68, 1.18);
+						Plume(baseX, baseY, k*Pi/2+angle, bend, len, 0, start, duration, power);
+					};
+					const double sweep = random.Range(0.65, 1.37);
+					for (unsigned j = 0; j < 5; ++j)
+					{
+						const double s = random.Range(1, 35);
+						const double angle = 0.12+j*0.29+random.Range(-0.09, 0.09);
+						const double len = random.Range(190, 368);
+						root(s, angle, (0.57-j*0.30)*sweep, len);
+					}
+					for (double s = random.Range(85, 160); s < length-68; s += random.Range(67, 157))
+					{
+						if (Cancelled()) return false;
+						const double flip = random.Sign();
+						const double angle = Pi/2+flip*random.Range(0.12, 1.12);
+						const double bend = -flip*random.Range(0.60, 1.95);
+						const double len = random.Range(107, 244);
+						root(s, angle, bend, len);
+						for (unsigned j = 0; j < 3; ++j)
+						{
+							const double at = s+random.Range(-45, 45);
+							const double direction = random.Range(0.27, 2.88);
+							const double curve = random.Range(-1.3, 1.3);
+							const double size = random.Range(34, 107);
+							root(at, direction, curve, size);
+						}
+					}
+					for (int s = 0; s < length; ++s)
+					{
+						const double radius = 7+6*std::sin(s*0.017)+13*(1+std::sin(s*0.038+k))+random.Range(0, 9);
+						for (unsigned j = 0; j < radius*1.6; ++j)
+						{
+							const double r = random.Next();
+							const int h = static_cast<int>(std::floor(r*r*radius*1.6));
+							const double amount = random.Range(0.05, 0.52);
+							const double at = random.Range(0.6, 1.9)+h*0.022;
+							const double x = RootX(x0[k]+s*dx[k])-h*dy[k]*unit;
+							const double y = RootY(y0[k]+s*dy[k])+h*dx[k]*unit;
+							Touch(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), amount, at);
+						}
+					}
+				}
+				if (Cancelled()) return false;
+				Finish();
+				return !Cancelled();
+			}
+
+		private:
+			static constexpr double Pi = 3.14159265358979323846;
+			FrostPattern& map;
+			FrostRandom random;
+			double spread;
+			const std::atomic_bool* cancel;
+			double unit, baseX = 0, baseY = 0, zoom = 1, strokeScale = 1;
+			bool Cancelled() const { return cancel && cancel->load(std::memory_order_relaxed); }
+			double RootX(double x) const { return x*static_cast<double>(map.width-1)/(FrostReferenceWidth-1); }
+			double RootY(double y) const { return y*static_cast<double>(map.height-1)/(FrostReferenceHeight-1); }
+
+			void Touch(int x, int y, double amount, double at)
+			{
+				if (x < 0 || x >= map.width || y < 0 || y >= map.height || amount <= 0) return;
+				const auto i = static_cast<std::uint32_t>(y*map.width+x);
+				auto& cell = map.cells[i];
+				if (cell.ice == 0) map.active.push_back(i);
+				cell.ice = static_cast<float>(cell.ice+amount);
+				cell.birth = static_cast<float>((std::min)(static_cast<double>(cell.birth), at));
+			}
+
+			void Dot(double x, double y, double w, double b, double t)
+			{
+				x = RootX(baseX)+(x-baseX)*zoom*unit;
+				y = RootY(baseY)+(y-baseY)*zoom*unit;
+				w *= strokeScale*unit;
+				const int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y)), r = static_cast<int>(std::ceil(w));
+				const double radius2 = w*w;
+				for (int v = iy-r; v <= iy+r; ++v)
+					for (int u = ix-r; u <= ix+r; ++u)
+					{
+						const double d = (x-u)*(x-u)+(y-v)*(y-v);
+						if (d < radius2) Touch(u, v, b*(1-d/radius2), t);
+					}
+			}
+
+			void Plume(double x, double y, double angle, double bend, double len, unsigned depth,
+				double start, double duration, double power)
+			{
+				if (depth == 0 && Cancelled()) return;
+				constexpr double step = 0.84;
+				const double curl = bend/len, sideBias = random.Range(-0.34, 0.34);
+				double branchAt = random.Range(1, 6), side = random.Sign(), a = angle;
+				const double tilt = random.Range(0.62, 1.08), phase = random.Range(0, 6.28), grain = random.Range(0.65, 1.3);
+				for (double d = 0; d < len; d += step)
+				{
+					const double f = d/len, t = start+f*duration;
+					a += step*curl*(1+0.48*std::sin(6*f+phase))+random.Range(-0.009, 0.009);
+					x += step*std::cos(a); y += step*std::sin(a);
+					if (x < -5 || y < -5 || x > FrostReferenceWidth+5 || y > FrostReferenceHeight+5) break;
+					constexpr double widths[] = {2.6, 1.45, 0.91};
+					const double w = widths[depth]*(1-0.52*f)+0.36;
+					Dot(x, y, w, power*random.Range(0.33, 0.86), t);
+					if (depth < 2) Dot(x, y, w*3.1, power*0.026, t+0.07);
+					if (random.Next() < 0.42)
+					{
+						const double off = random.Range(-1, 1)*w*3;
+						const double radius = random.Range(0.6, 1.55);
+						const double brightness = random.Range(0.03, 0.46);
+						Dot(x+std::cos(a+Pi/2)*off, y+std::sin(a+Pi/2)*off, radius, brightness, t+0.1);
+					}
+					if (depth == 2 || d < branchAt) continue;
+					side = -side;
+					const double shape = (0.36+0.64*std::sqrt(std::sin(f*Pi)))*(1-0.68*f);
+					const double rib = len*(depth == 0 ? 0.34 : 0.32)*shape*random.Range(0.49, 1.23)*(1+sideBias*side);
+					const double turn = tilt+0.14*std::sin(phase+f*5)+random.Range(-0.095, 0.095);
+					if (rib > 2)
+					{
+						const double curve = -side*random.Range(0.12, 0.67)+curl*rib*0.5;
+						const double brightness = power*random.Range(0.48, 1);
+						Plume(x, y, a+side*turn, curve, rib, depth+1, t+0.02, duration*rib/len*0.92, brightness);
+					}
+					branchAt += random.Range(1.3, 3.8)*grain;
+				}
+			}
+
+			void Finish()
+			{
+				size_t covered = 0;
+				const double reach = 250*spread;
+				for (auto i : map.active)
+				{
+					const double x = static_cast<double>(i%static_cast<unsigned>(map.width))/unit;
+					const double y = static_cast<double>(i/static_cast<unsigned>(map.width))/unit;
+					const double w = map.width/unit, h = map.height/unit;
+					const double edge = (std::min)({x, y, w-x, h-y});
+					const double m = FrostClamp((reach-edge)/reach);
+					const double noise = 0.12*std::sin(x*0.047+y*0.03)+0.08*std::cos(y*0.11-x*0.04);
+					const double center = std::hypot((x-w/2)/(335*w/FrostReferenceWidth), (y-h/2)/(138*h/FrostReferenceHeight));
+					const double mask = FrostClamp((center-0.64)/0.61);
+					auto& cell = map.cells[i];
+					const double ice = (1-std::exp(-cell.ice*0.39))*FrostClamp((358*spread-edge)/69)*mask;
+					cell.birth = static_cast<float>((std::min)(5.25, 0.6+4.65*std::pow(FrostClamp((cell.birth-0.6)/4.80), 0.75)));
+					cell.thaw = static_cast<float>(7+2.55*FrostClamp(0.58*m*m+0.33*ice+noise+random.Range(-0.075, 0.075)));
+					const auto offset = static_cast<size_t>(i)*4;
+					map.rgba[offset] = Byte(163+ice*89); map.rgba[offset+1] = Byte(210+ice*44); map.rgba[offset+2] = 255;
+					cell.ice = static_cast<float>(244*ice);
+					covered += Byte(cell.ice) >= 26;
+				}
+				map.peakCoverage = 100.0*static_cast<double>(covered)/static_cast<double>(map.cells.size());
+			}
+		};
 	};
 }

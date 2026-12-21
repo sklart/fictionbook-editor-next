@@ -31,6 +31,14 @@ is needed to build the project but is not shipped as a separate component.
 | UPX | 5.3.1 | GPL-2.0-or-later with UPX exception | Optional build-time executable packer; disabled for standard builds | <https://github.com/upx/upx> |
 | UAC plugin helper | 0.2.4c (source snapshot; manual review) | zlib/libpng license | Build-time UAC support for the NSIS installer | <https://nsis.sourceforge.io/UAC_plug-in> |
 
+## FrostFern procedural winter glass
+
+FrostFern contributors (Copyright (c) 2026) supplied the MIT-licensed
+FrostFern demonstration. FBE adapts its procedural feather generator,
+optical-density accumulation, and per-pixel growth/thaw functions in
+`src/fbe/AboutFrost.h`. The complete permission notice is shipped with
+`THIRD-PARTY-LICENSES/FrostFern-MIT.txt`.
+
 ## Bundled 3D assets
 
 The bundled 3D assets by Tevy (`tevy.dev`) are adapted from v1 models and

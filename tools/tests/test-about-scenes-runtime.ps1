@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$FbeExe,
     [string]$Evidence,
@@ -531,7 +531,7 @@ try {
     Save-Scene $banner 'winter-before-click'
     Click-ScenePoint $banner 0 0.08 0
     if ($hasCharacter) {
-        Set-FrostSeed $banner 123
+        Set-FrostSeed $banner 2412
         Save-Scene $banner 'frost-cycle-0000'
         Click-ScenePoint $banner -0.118 0.500 6
         Assert-Scene ((Read-Scene $banner 10) -eq 1) 'Click on the character did not light the staff.'
@@ -539,19 +539,24 @@ try {
         [void](Wait-Scene { (Read-Scene $banner 13) -eq 1 } 'Snow did not settle on the screen.')
         Wait-FrostTime $banner 2000
         Save-Scene $banner 'frost-cycle-2000'
+        Write-Host "Frost growth coverage: $((Read-Scene $banner 19)/100)% at 2 s; preparation $((Read-Scene $banner 20)) ms."
         [void](Wait-Scene { (Read-Scene $banner 10) -eq 0 } 'The staff glow did not fade.' 12000)
         $glowEndedAt = Read-Scene $banner 16
         Write-Host "Staff glow ended at $glowEndedAt ms of scene animation."
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'The storm ended with the staff glow.'
         Assert-Scene ((Read-Scene $banner 14) -eq 1) 'Frost did not grow.'
         Wait-FrostTime $banner 5500
-        Save-Scene $banner 'frost-seed-123-5500'
+        Save-Scene $banner 'frost-seed-2412-5500'
+        $peakCoverage = (Read-Scene $banner 19)/100
+        Assert-Scene ($peakCoverage -gt 40 -and $peakCoverage -lt 90) 'Frost coverage is outside the viewport tolerance.'
+        Write-Host "Frost seed 2412: $peakCoverage% at peak, extent $((Read-Scene $banner 21)/100), preparation $((Read-Scene $banner 20)) ms."
         [void](Wait-Scene { (Read-Scene $banner 12) -eq 0 } 'The storm did not finish.' 20000)
         $stormEndedAt = Read-Scene $banner 16
         Write-Host "Storm ended at $stormEndedAt ms of scene animation."
         Assert-Scene ((Read-Scene $banner 14) -eq 1) 'Frost vanished with the storm.'
         Wait-FrostTime $banner 8500
         Save-Scene $banner 'frost-cycle-8500'
+        Write-Host "Frost thaw coverage: $((Read-Scene $banner 19)/100)% at 8.5 s."
         Wait-FrostTime $banner 10000
         Assert-Scene ((Read-Scene $banner 14) -eq 0) 'The glass did not clear.'
         Assert-Scene ((Read-Scene $banner 13) -eq 0) 'Snow deposits did not clear.'
@@ -559,7 +564,7 @@ try {
         $clearedAt = Read-Scene $banner 18
         [void](Wait-Scene { (Read-Scene $banner 18) -ge ($clearedAt + 200) } 'The clean glass did not present for 0.2 s.' 12000)
         Save-Scene $banner 'frost-cycle-10200'
-        Set-FrostSeed $banner 456
+        Set-FrostSeed $banner 234
         Send-Key $banner 0x24
         Click-ScenePoint $banner -0.175 0.400 7
         Assert-Scene ((Read-Scene $banner 10) -eq 1) 'Click on the staff did not light it.'
@@ -579,8 +584,12 @@ try {
         }
         [void](Wait-Scene { (Read-Scene $banner 10) -eq 0 } 'The staff glow did not fade after a direct click.' 12000)
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'The storm ended with the direct staff glow.'
+        Assert-Scene ((Read-Scene $banner 14) -eq 1) 'Frost was not visible after the direct staff glow.'
         Wait-FrostTime $banner 5500
-        Save-Scene $banner 'frost-seed-456-5500'
+        Save-Scene $banner 'frost-seed-234-5500'
+        $peakCoverage = (Read-Scene $banner 19)/100
+        Assert-Scene ($peakCoverage -gt 40 -and $peakCoverage -lt 90) 'Frost coverage is outside the viewport tolerance.'
+        Write-Host "Frost seed 234: $peakCoverage% at peak, extent $((Read-Scene $banner 21)/100), preparation $((Read-Scene $banner 20)) ms."
         Wait-FrostClear $banner
         if ($Evidence -and $CaptureOpenGL) {
             Save-Scene $banner 'snow-zoomed-out-normal'
@@ -590,37 +599,40 @@ try {
         Click-ScenePoint $banner -0.053 0.593 8
         Assert-Scene ((Read-Scene $banner 10) -eq 0) 'Click on the sack lit the staff.'
         Assert-Scene ((Read-Scene $banner 12) -eq 0) 'Click on the sack triggered a storm.'
-        Set-FrostSeed $banner 789
+        Set-FrostSeed $banner 98
         Send-Key $banner 0x24
         Click-ScenePoint $banner -0.118 0.500 6
         Wait-FrostTime $banner 2000
         Click-ScenePoint $banner -0.175 0.400 7
         Assert-Scene ((Read-Scene $banner 16) -ge 2000) 'A repeated click reset the active storm.'
         Wait-FrostTime $banner 5500
-        Save-Scene $banner 'frost-seed-789-5500'
+        Save-Scene $banner 'frost-seed-98-5500'
+        $peakCoverage = (Read-Scene $banner 19)/100
+        Assert-Scene ($peakCoverage -gt 40 -and $peakCoverage -lt 90) 'Frost coverage is outside the viewport tolerance.'
+        Write-Host "Frost seed 98: $peakCoverage% at peak, extent $((Read-Scene $banner 21)/100), preparation $((Read-Scene $banner 20)) ms."
         Click-ScenePoint $banner -0.053 0.593 8
-        Assert-Scene ((Read-Scene $banner 16) -ge 5500 -and (Read-Scene $banner 17) -eq 789) 'Picking through frost reset the pattern.'
+        Assert-Scene ((Read-Scene $banner 16) -ge 5500 -and (Read-Scene $banner 17) -eq 98) 'Picking through frost reset the pattern.'
         if ($Evidence) {
             Move-SceneCamera $banner 18 10 -2
-            Assert-Scene ((Read-Scene $banner 14) -eq 1 -and (Read-Scene $banner 17) -eq 789) 'Camera movement changed the frost.'
+            Assert-Scene ((Read-Scene $banner 14) -eq 1 -and (Read-Scene $banner 17) -eq 98) 'Camera movement changed the frost.'
             Save-Scene $banner 'frost-camera-moved'
             $beforeResize = Read-Scene $banner 16
             [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 740, 540, 0x14)
             $framesBeforeResize = Read-Scene $banner 1
             [void](Wait-Scene { (Read-Scene $banner 1) -gt $framesBeforeResize } 'Resized frosty scene did not present.')
-            Assert-Scene ((Read-Scene $banner 16) -ge $beforeResize -and (Read-Scene $banner 17) -eq 789) 'Resize changed the phase or seed of the frost.'
+            Assert-Scene ((Read-Scene $banner 16) -ge $beforeResize -and (Read-Scene $banner 17) -eq 98) 'Resize changed the phase or seed of the frost.'
             Save-Scene $banner 'frost-resized'
             [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 810, 605, 0x14)
             Send-Key $banner 0x24
         }
-        Wait-FrostTime $banner 8000
+        Wait-FrostTime $banner 8500
         Set-FrostSeed $banner 999
         Send-Key $banner 0x24
         Click-ScenePoint $banner -0.118 0.500 6
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'Thawing could not restart the storm.'
         Assert-Scene ((Read-Scene $banner 14) -eq 1) 'Restart removed the remaining frost.'
-        Assert-Scene ((Read-Scene $banner 17) -eq 789) 'Restart generated a different pattern.'
-        Save-Scene $banner 'frost-resumed-789'
+        Assert-Scene ((Read-Scene $banner 17) -eq 98) 'Restart generated a different pattern.'
+        Save-Scene $banner 'frost-resumed-98'
         Send-Key $banner 0x48
         Assert-Scene ((Read-Scene $banner 12) -eq 0 -and (Read-Scene $banner 13) -eq 0 -and (Read-Scene $banner 14) -eq 0) 'H did not immediately clear the glass.'
         Click-ScenePoint $banner -0.175 0.400 7
@@ -820,7 +832,7 @@ try {
                 Send-Key $banner 0x24
                 if ($hasCharacter) {
                     Send-Key $banner 0x20
-                    Set-FrostSeed $banner 123
+                    Set-FrostSeed $banner 2412
                     Click-ScenePoint $banner -0.118 0.500 6
                     Wait-FrostTime $banner 5500
                     Save-Scene $banner 'frost-software-5500'

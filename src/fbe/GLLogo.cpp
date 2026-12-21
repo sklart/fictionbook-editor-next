@@ -986,6 +986,17 @@ LRESULT CGLLogoView::OnTestQuery(UINT, WPARAM query, LPARAM value, BOOL&)
 	case 16: return m_winter ? m_winterScene.StormMilliseconds() : 0;
 	case 17: return m_winter ? m_winterScene.FrostSeed() : 0;
 	case 18: return m_winter ? m_winterScene.SceneMilliseconds() : 0;
+	case 19: return m_winter ? m_winterScene.FrostCoverage() : 0;
+	case 20: return m_winter ? m_winterScene.FrostPreparationMilliseconds() : 0;
+	case 21: return m_winter ? m_winterScene.FrostExtentHundredths() : 0;
+	case 22: return m_winter ? m_winterScene.FrostMapWidth() : 0;
+	case 23: return m_winter ? m_winterScene.FrostMapHeight() : 0;
+	case 24:
+	case 25: {
+		RECT client{};
+		GetClientRect(&client);
+		return query == 24 ? client.right : client.bottom;
+	}
 	default: return 0;
 	}
 }
