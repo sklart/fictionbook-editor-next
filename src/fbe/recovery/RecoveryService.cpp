@@ -94,16 +94,16 @@ BackgroundResult RecoveryService::FinishBackground(bool applicable, const Docume
 		return BackgroundResult::Discarded;
 	try {
 		if (!job->written || (!m_written && ::GetFileAttributesW(job->path) != INVALID_FILE_ATTRIBUTES) ||
-			!m_store.ReplacePreparedSnapshot(job->temporaryFile, job->path))
+			!CommitPreparedSnapshot(job->temporaryFile, job->path, location, &job->archiveDigest))
 			return BackgroundResult::Failed;
 		job->temporaryFile.Empty();
-		return FinishWrittenSnapshot(location, &job->archiveDigest) ? BackgroundResult::Saved : BackgroundResult::Failed;
+		return BackgroundResult::Saved;
 	} catch (...) {
 		return BackgroundResult::Failed;
 	}
 }
 
-bool RecoveryService::SaveSourceSnapshot(const CString& filename, const char* sourceText, size_t sourceTextLength) const
+bool RecoveryService::SaveSourceSnapshot(const CString& filename, const char* sourceText, size_t sourceTextLength, const DocumentLocation& location)
 {
 	CString temporaryFile;
 	HANDLE file = INVALID_HANDLE_VALUE;
@@ -123,7 +123,7 @@ bool RecoveryService::SaveSourceSnapshot(const CString& filename, const char* so
 		if (sourceTextLength > 0 && (!::WriteFile(file, sourceText, static_cast<DWORD>(sourceTextLength), &written, NULL) || written != static_cast<DWORD>(sourceTextLength))) throw ::GetLastError();
 		if (!::FlushFileBuffers(file)) throw ::GetLastError();
 		::CloseHandle(file); file = INVALID_HANDLE_VALUE;
-		if (!m_store.ReplacePreparedSnapshot(temporaryFile, filename)) throw E_FAIL;
+		if (!CommitPreparedSnapshot(temporaryFile, filename, location)) throw E_FAIL;
 		StartupTrace::Event(L"recovery", L"R110", L"source recovery completed");
 		return true;
 	}
@@ -185,18 +185,29 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
 		sourceText = reinterpret_cast<const char*>(encoded.data());
 		sourceTextLength = encoded.size();
 	}
-	// The store moves the old identity only at the actual commit boundary
-    // and restores it if replacing the snapshot fails.
-	const bool saved = sourceActive ? SaveSourceSnapshot(snapshotPath, sourceText, sourceTextLength) :
-        (!sourceXmlInvalid && document->SaveRecoveryCopy(snapshotPath, [this](const CString& temporary, const CString& destination) {
-            return m_store.ReplacePreparedSnapshot(temporary, destination);
+	// Both synchronous and background writes share the same commit boundary.
+    // Archive metadata is prepared before replacing the old recovery pair.
+	const bool saved = sourceActive ? SaveSourceSnapshot(snapshotPath, sourceText, sourceTextLength, location) :
+        (!sourceXmlInvalid && document->SaveRecoveryCopy(snapshotPath, [this, &location](const CString& temporary, const CString& destination) {
+            return CommitPreparedSnapshot(temporary, destination, location);
         }));
 	if (!saved && sourceXmlInvalid) StartupTrace::Warning(L"recovery", L"R130", L"source recovery skipped because source XML is invalid");
-	if (!saved) return false;
-	return FinishWrittenSnapshot(location);
+	return saved;
 }
 
-bool RecoveryService::FinishWrittenSnapshot(const DocumentLocation& location, const CString* preparedDigest)
+bool RecoveryService::CommitPreparedSnapshot(const CString& temporaryFile, const CString& destination,
+    const DocumentLocation& location, const CString* preparedDigest)
+{
+    if (!location.IsArchive()) {
+        return m_store.ReplacePreparedSnapshot(temporaryFile, destination) && FinishWrittenSnapshot();
+    }
+    bool published = false;
+    const bool committed = m_store.ReplacePreparedArchiveSnapshot(temporaryFile, destination, location, preparedDigest, published);
+    if (published) m_written = true;
+    return committed;
+}
+
+bool RecoveryService::FinishWrittenSnapshot()
 {
 	m_written = true;
 	wchar_t testMode[4] = {}, testFault[40] = {};
@@ -205,9 +216,7 @@ bool RecoveryService::FinishWrittenSnapshot(const DocumentLocation& location, co
 		::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_FAILURE", nullptr);
 		return false;
 	}
-	// A failed sidecar write leaves a usable standalone snapshot, never a
-	// confirmed archive pair; report the incomplete update to the caller.
-	return !location.IsArchive() || m_store.WriteArchiveLocation(location, preparedDigest);
+	return true;
 }
 
 void RecoveryService::DeleteIfWritten()
@@ -220,7 +229,10 @@ void RecoveryService::DeleteIfWritten()
 
 bool RecoveryService::GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const
 {
-	if (hasCommandLineArguments || !m_store.HasSnapshot()) return false;
+	if (hasCommandLineArguments) return false;
+	if (!m_store.RecoverInterruptedArchiveCommit())
+		StartupTrace::Warning(L"recovery", L"R132", L"interrupted archive recovery commit retained for retry");
+	if (!m_store.HasSnapshot()) return false;
 	candidate.snapshotPath = m_store.SnapshotPath();
 	candidate.archiveBacked = m_store.ReadArchiveLocation(candidate.archiveLocation);
 	return true;

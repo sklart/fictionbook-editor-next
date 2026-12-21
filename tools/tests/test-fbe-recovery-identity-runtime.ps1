@@ -36,20 +36,15 @@ try {
   $snapshotHash=(Get-FileHash $snapshot).Hash; $sidecarHash=if(Test-Path $sidecar){(Get-FileHash $sidecar).Hash}else{'missing'}
   $oldSnapshotHash=(Get-FileHash ($second+'.previous-snapshot')).Hash
   $oldSidecarHash=(Get-FileHash ($second+'.previous-sidecar')).Hash
-  if ($LockedOldSidecar) {
-    if ($snapshotHash -ne (Get-FileHash ($normal+'.previous-snapshot')).Hash -or $sidecarHash -eq 'missing' -or $sidecarHash -ne (Get-FileHash ($normal+'.previous-sidecar')).Hash) { throw 'Old snapshot and sidecar were not preserved' }
-    $env:FBE_NEXT_TEST_SCENARIO='recovery-mismatch-verify-old'
-  } elseif ($LockedSnapshot) {
-    if ($snapshotHash -ne (Get-FileHash ($bookB+'.previous-snapshot')).Hash -or $sidecarHash -ne 'missing') { throw 'Failed snapshot replacement was not preserved safely' }
-    $env:FBE_NEXT_TEST_SCENARIO='recovery-mismatch-verify-old-standalone'
-  } else { $env:FBE_NEXT_TEST_SCENARIO='recovery-mismatch-verify' }
+  if ($snapshotHash -ne $oldSnapshotHash -or $sidecarHash -ne $oldSidecarHash) { throw 'Recovery failure did not preserve the previous snapshot and its verified identity' }
+  $env:FBE_NEXT_TEST_SCENARIO='recovery-mismatch-verify-old'
   $reportB=Join-Path $iso.Root 'verify.txt'
   $p=Start-Process $iso.Exe -ArgumentList ('--portable -b "{0}"' -f $reportB) -WorkingDirectory $iso.Root -WindowStyle Hidden -PassThru
   $code=Wait-IsolatedFbeProcess -Process $p -Isolation $iso -Scenario 'recovery-mismatch-verify' -Report $reportB -TimeoutSeconds 180
   $verify=Get-Content $reportB -Raw
   $afterA=(Get-FileHash $bookA).Hash; $afterB=(Get-FileHash $bookB).Hash
   "create=$create verify=$verify exit=$code snapshot_before=$oldSnapshotHash snapshot_after=$snapshotHash sidecar_before=$oldSidecarHash sidecar_after=$sidecarHash A_before=$beforeA A_after=$afterA B_before=$beforeB B_after=$afterB"
-  if ($code -ne 0 -or $beforeA -ne $afterA -or $beforeB -ne $afterB -or (!$LockedOldSidecar -and $sidecarHash -ne 'missing') -or ($LockedOldSidecar -and (Get-FileHash $normal).Hash -ne $normalBefore)) {throw 'verify failed or an original changed'}
+  if ($code -ne 0 -or $beforeA -ne $afterA -or $beforeB -ne $afterB -or ($LockedOldSidecar -and (Get-FileHash $normal).Hash -ne $normalBefore)) {throw 'verify failed or an original changed'}
   $ok=$true
 } finally {
   Remove-Item Env:FBE_NEXT_TEST_MODE,Env:FBE_NEXT_TEST_SCENARIO,Env:FBE_NEXT_TEST_RECOVERY_SECOND,Env:FBE_NEXT_TEST_RECOVERY_LOCK_OLD,Env:FBE_NEXT_TEST_RECOVERY_LOCK_SNAPSHOT,Env:FBE_NEXT_TEST_RECOVERY_INJECT -ErrorAction SilentlyContinue

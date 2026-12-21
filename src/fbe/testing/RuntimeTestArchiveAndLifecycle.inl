@@ -2527,7 +2527,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			const bool stale = present && candidate.archiveBacked && candidate.archiveLocation.storagePath.CompareNoCase(firstPath) == 0;
 			CStringA report; report.Format("first=%d loaded=%d second=%d candidate=%d stale=%d consumed=%d\n", firstSaved, loaded, secondSaved, present, stale, consumed);
 			output.Write(report, report.GetLength(), &written); output.Close();
-			::TerminateProcess(::GetCurrentProcess(), firstSaved && loaded && !secondSaved && present && consumed && (lockOld ? stale : !candidate.archiveBacked) ? 0 : 1);
+			::TerminateProcess(::GetCurrentProcess(), firstSaved && loaded && !secondSaved && present && consumed && stale ? 0 : 1);
 		} catch (const _com_error& e) { CStringA report; report.Format("error=0x%08lX\n", static_cast<unsigned long>(e.Error())); output.Write(report, report.GetLength(), &written); output.Close(); ::TerminateProcess(::GetCurrentProcess(), 2); }
 		return 0;
 	}

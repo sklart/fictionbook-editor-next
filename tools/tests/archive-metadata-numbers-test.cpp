@@ -133,7 +133,80 @@ int wmain(int argc, wchar_t** argv) {
     WriteSidecar(store.ArchiveSidecarPath(), valid);
     Check(store.ReadArchiveLocation(parsed) && parsed.entryOccurrence == 0 && parsed.containerLastWriteTime == 0 &&
         parsed.containerFileSize == (std::numeric_limits<unsigned __int64>::max)(), "read valid zero and maximum metadata after invalid records");
-    ::DeleteFileW(store.ArchiveSidecarPath());
+    // The full archive transaction must preserve the previous pair for every
+    // write fault, even after publishing the prepared FB2.
+    const CString oldDigest(L"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    const CString newLocationPath(L"C:\\fixture\\new-book.zip");
+    DocumentLocation newer = original;
+    newer.storagePath = newLocationPath;
+    auto writeSnapshot = [&](const CString& path, const char* text) {
+        HANDLE file = ::CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return false;
+        DWORD written = 0;
+        const DWORD length = static_cast<DWORD>(strlen(text));
+        const bool ok = ::WriteFile(file, text, length, &written, nullptr) && written == length && ::FlushFileBuffers(file);
+        ::CloseHandle(file);
+        return ok;
+    };
+    auto previousPair = [&]() {
+        CString hash;
+        return FbeRecovery::RecoveryStore::HashSnapshot(store.SnapshotPath(), hash) && hash == oldDigest &&
+            store.ReadArchiveLocation(parsed) && FbeArchiveRecentDocuments::SameIdentity(original, parsed);
+    };
+    const CString backupSnapshot = store.SnapshotPath() + L".previous";
+    const CString backupIdentity = store.ArchiveSidecarPath() + L".previous";
+    for (const wchar_t* fault : {L"sidecar-create", L"sidecar-write", L"sidecar-flush", L"sidecar-rename", L"after-snapshot"}) {
+        store.DeleteFiles();
+        Check(writeSnapshot(store.SnapshotPath(), "abc") && store.WriteArchiveLocation(original) &&
+            writeSnapshot(prepared, "new data"), "prepare archive transaction fault fixture");
+        ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_FAILURE", fault);
+        bool published = false;
+        Check(!store.ReplacePreparedArchiveSnapshot(prepared, store.SnapshotPath(), newer, nullptr, published) &&
+            !published && previousPair(), "archive transaction fault preserves previous snapshot and identity");
+        Check(!::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_FAILURE", nullptr, 0), "fault consumed");
+        Check(::GetFileAttributesW(backupSnapshot) == INVALID_FILE_ATTRIBUTES &&
+            ::GetFileAttributesW(backupIdentity) == INVALID_FILE_ATTRIBUTES, "successful rollback removes backups");
+        ::DeleteFileW(prepared);
+    }
+    store.DeleteFiles();
+    Check(writeSnapshot(prepared, "new data"), "prepare fresh archive recovery");
+    ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_FAILURE", L"sidecar-create");
+    bool freshPublished = false;
+    Check(!store.ReplacePreparedArchiveSnapshot(prepared, store.SnapshotPath(), newer, nullptr, freshPublished) &&
+        freshPublished && store.HasSnapshot() && !store.ReadArchiveLocation(parsed),
+        "fresh archive identity failure retains usable standalone recovery");
+
+    // Simulate process loss after replacing the FB2, before publishing its
+    // identity. The previous pair remains recoverable even if rollback needs
+    // to wait for another process to release its read handle.
+    store.DeleteFiles();
+    Check(writeSnapshot(store.SnapshotPath(), "abc") && store.WriteArchiveLocation(original) &&
+        ::CopyFileW(store.SnapshotPath(), backupSnapshot, TRUE) &&
+        ::MoveFileExW(store.ArchiveSidecarPath(), backupIdentity, MOVEFILE_WRITE_THROUGH) &&
+        writeSnapshot(store.SnapshotPath(), "new data"), "simulate interrupted replacement");
+    HANDLE activeCommit = ::CreateFileW(store.SnapshotPath() + L".transaction.lock", GENERIC_WRITE, 0, nullptr,
+        OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    Check(activeCommit != INVALID_HANDLE_VALUE && !store.RecoverInterruptedArchiveCommit() &&
+        ::GetFileAttributesW(backupSnapshot) != INVALID_FILE_ATTRIBUTES &&
+        ::GetFileAttributesW(backupIdentity) != INVALID_FILE_ATTRIBUTES, "active commit is not rolled back by a second opener");
+    if (activeCommit != INVALID_HANDLE_VALUE) ::CloseHandle(activeCommit); // stale lock pathname must be reusable
+    HANDLE lockedNew = ::CreateFileW(store.SnapshotPath(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    Check(lockedNew != INVALID_HANDLE_VALUE && !store.RecoverInterruptedArchiveCommit() &&
+        ::GetFileAttributesW(backupSnapshot) != INVALID_FILE_ATTRIBUTES &&
+        ::GetFileAttributesW(backupIdentity) != INVALID_FILE_ATTRIBUTES, "locked rollback retains backup pair");
+    if (lockedNew != INVALID_HANDLE_VALUE) ::CloseHandle(lockedNew);
+    Check(store.RecoverInterruptedArchiveCommit() && previousPair(), "retry interrupted replacement restores old verified pair");
+
+    // Process loss after the second atomic rename must keep the new valid
+    // pair and only finish cleanup of the preceding backup.
+    Check(::CopyFileW(store.SnapshotPath(), backupSnapshot, TRUE) &&
+        ::MoveFileExW(store.ArchiveSidecarPath(), backupIdentity, MOVEFILE_WRITE_THROUGH) &&
+        writeSnapshot(store.SnapshotPath(), "new data") && store.WriteArchiveLocation(newer), "simulate interrupted cleanup");
+    Check(store.RecoverInterruptedArchiveCommit() && store.ReadArchiveLocation(parsed) &&
+        FbeArchiveRecentDocuments::SameIdentity(newer, parsed), "verified new archive pair survives interrupted cleanup");
+    Check(::GetFileAttributesW(backupSnapshot) == INVALID_FILE_ATTRIBUTES &&
+        ::GetFileAttributesW(backupIdentity) == INVALID_FILE_ATTRIBUTES, "interrupted cleanup removes backups");
+    store.DeleteFiles();
     ::RemoveDirectoryW(directory.c_str());
     if (failures) { fprintf(stderr, "%d checks failed\n", failures); return 1; }
     puts("Archive metadata numeric regression passed.");
