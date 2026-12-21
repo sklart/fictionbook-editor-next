@@ -453,6 +453,9 @@
     <ClInclude Include="fb2-operations\Fb2Operations.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="fb2-operations\Fb2OperationOutput.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="fb2-operations\Fb2OperationsDialog.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="AboutFrost.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="AboutSceneMath.h">
       <Filter>Header Files</Filter>
     </ClInclude>

@@ -7,7 +7,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $output = Join-Path $root 'out\tests\about-scene-math'
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $exe = Join-Path $output 'about-scene-math.exe'
-& cl.exe /nologo /EHsc /std:c++17 /W4 /WX /MT "/I$(Join-Path $root 'src\fbe')" "/Fo$output\" (Join-Path $PSScriptRoot 'about-scene-math-smoke.cpp') "/Fe$exe"
+& cl.exe /nologo /EHsc /std:c++17 /O2 /W4 /WX /MT "/I$(Join-Path $root 'src\fbe')" "/Fo$output\" (Join-Path $PSScriptRoot 'about-scene-math-smoke.cpp') "/Fe$exe"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
