@@ -14,6 +14,7 @@
 SourceTransitionResult SourceDocumentTransfer::ReadSourceText(CWindow& source, SourceDocumentText& result,
 	SourceTextFormat format, const CString* knownText)
 {
+	FBE_TRACE_ZONE("Source.ReadText");
 	result = SourceDocumentText();
 	const sptr_t length = source.SendMessage(SCI_GETLENGTH);
 	if(length < 0 || length > INT_MAX - 1) return SourceTransitionResult::Failed;
@@ -66,6 +67,7 @@ SourceTransitionResult SourceDocumentTransfer::PrepareSerializedSource(FB::Doc& 
 	MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& encoding,
 	SourceSerializedTextCache& serializedCache, CString& sourceText)
 {
+	FBE_TRACE_ZONE("Source.PrepareSerializedText");
 	if(document.DocRelChanged() || !(bool)cachedXml)
 	{
 		// FB2 serialization already writes local anchor URLs as fragments. Avoid
@@ -114,6 +116,7 @@ SourceDocumentApplyResult SourceDocumentTransfer::ApplySourceDocument(FB::Doc& d
 	SourceDocumentText& source, bool sourceChanged, bool releaseXmlInput,
 	MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& interfaceLanguage)
 {
+	FBE_TRACE_ZONE("Source.ApplyDocument");
 	SourceDocumentApplyResult result;
 	if(!sourceChanged && cachedXml)
 	{

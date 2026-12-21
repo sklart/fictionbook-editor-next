@@ -59,6 +59,7 @@ bool SourceViewSession::IsModified() const
 
 EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 {
+	FBE_TRACE_ZONE("Source.CommitDocument");
 	FbeSourceDiagnostics::SourceViewPhaseProfiler profiler(m_memoryProfilingEnabled &&
 		RuntimeTests::IsScenario(L"large-text-workload"));
 	profiler.Mark("source commit started", L"SV110");
@@ -175,6 +176,7 @@ void SourceViewSession::ResetDocument()
 
 EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView previous)
 {
+	FBE_TRACE_ZONE("Source.PrepareDocument");
 	std::unique_ptr<FbeSourceDiagnostics::SourceViewPhaseProfiler> phaseProfiler;
 	if(m_memoryProfilingEnabled)
 		phaseProfiler.reset(new FbeSourceDiagnostics::SourceViewPhaseProfiler(true));

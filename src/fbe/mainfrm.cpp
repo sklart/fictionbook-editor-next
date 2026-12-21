@@ -2046,6 +2046,7 @@ void  CMainFrame::GetDocumentStructure() {
 
 void CMainFrame::RebuildDocumentTree()
 {
+	FBE_TRACE_ZONE("Tree.RebuildDocumentStructure");
 	auto& tree = m_document_tree.m_tree.m_tree;
 	if (!tree.IsWindow() || tree.IsScriptMode() || !m_document_session.HasDocument() || !m_doc->m_body.HasDoc())
 		return;

@@ -261,6 +261,7 @@ bool SourceEndpoint(FB::Doc& document, XmlNode root, const SourceBodySelection::
 
 SourceBodySelection BodySourceSelectionCoordinator::PrepareSourceSelection(const SourceDocumentText& source)
 {
+ FBE_TRACE_ZONE("Source.PrepareSelectionIndex");
  const XmlSelectionPosition positions(source.TextView());
  SourceBodySelection prepared;
  prepared.caret = source.caret;
@@ -281,6 +282,7 @@ void BodySourceSelectionCoordinator::MapSourceSelectionToBody(FB::Doc& document,
 void BodySourceSelectionCoordinator::MapSourceSelectionToBody(FB::Doc& document,
  MSXML2::IXMLDOMDocumentPtr xml, const SourceBodySelection& source, EditorSelectionState& selection)
 {
+ FBE_TRACE_ZONE("Source.SelectionToBody");
  selection.BodySource().sourceToBodyTransferred = false;
  selection.BodySource().sourceToBodyApproximate = false;
  MSHTML::IHTMLTxtRangePtr begin, end;
@@ -298,6 +300,7 @@ void BodySourceSelectionCoordinator::MapBodySelectionToSource(FB::Doc& document,
  MSXML2::IXMLDOMDocumentPtr xml, SourceEditorControl& source, const CString& serializedSource,
  EditorSelectionState& selection, FbeSourceDiagnostics::SourceViewPhaseProfiler* profiler)
 {
+ FBE_TRACE_ZONE("Source.SelectionFromBody");
  selection.BodySource().bodyToSourceTransferred = false;
  const XmlSelectionPosition positions(std::wstring_view(serializedSource, serializedSource.GetLength()));
  int beginPosition = -1, endPosition = -1;
