@@ -2247,21 +2247,34 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		const CString source(m_doc->m_filename); CString target; wchar_t path[MAX_PATH] = {};
 		const DWORD length = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_SAVE_PATH", path, _countof(path));
 		if (length && length < _countof(path)) target = path;
+		const int lastSeparator = target.ReverseFind(L'\\');
+		const CString targetDirectory = lastSeparator >= 0 ? target.Left(lastSeparator) : CString();
+		const auto directoryMatches = [&] {
+			wchar_t currentDirectory[MAX_PATH] = {};
+			const DWORD size = ::GetCurrentDirectoryW(_countof(currentDirectory), currentDirectory);
+			return size > 0 && size < _countof(currentDirectory) && !targetDirectory.IsEmpty() && targetDirectory.CompareNoCase(currentDirectory) == 0;
+		};
 		const FILE_OP_STATUS first = target.IsEmpty() ? FAIL : SaveFile(true);
+		const bool firstDirectory = first == OK && directoryMatches();
 		const FILE_OP_STATUS repeat = first == OK ? SaveFile(true) : FAIL;
+		const bool repeatDirectory = repeat == OK && directoryMatches();
 		int targetCount = 0, sourceCount = 0;
 		for (int i = 0; i < m_recentDocuments.List().m_arrDocs.GetSize(); ++i) { const CString item(m_recentDocuments.List().m_arrDocs[i].szDocName); if (item.CompareNoCase(target) == 0) ++targetCount; if (item.CompareNoCase(source) == 0) ++sourceCount; }
 		CString beforeCancel; for (int i = 0; i < m_recentDocuments.List().m_arrDocs.GetSize(); ++i) beforeCancel.AppendFormat(L"%s\n", static_cast<LPCWSTR>(m_recentDocuments.List().m_arrDocs[i].szDocName));
 		::SetEnvironmentVariable(L"FBE_NEXT_TEST_SAVE_PATH", NULL);
 		const FILE_OP_STATUS cancelled = SaveFile(true);
+		const bool cancelDirectory = cancelled == CANCELLED && directoryMatches();
 		CString afterCancel; for (int i = 0; i < m_recentDocuments.List().m_arrDocs.GetSize(); ++i) afterCancel.AppendFormat(L"%s\n", static_cast<LPCWSTR>(m_recentDocuments.List().m_arrDocs[i].szDocName));
 		wchar_t failure[MAX_PATH] = {}; const DWORD failureLength = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_SAVE_FAIL_PATH", failure, _countof(failure));
 		if (failureLength && failureLength < _countof(failure)) ::SetEnvironmentVariable(L"FBE_NEXT_TEST_SAVE_PATH", failure);
 		const FILE_OP_STATUS failed = failureLength ? SaveFile(true) : FAIL;
+		const bool failedDirectory = failed == FAIL && directoryMatches();
+		const bool directoriesPreserved = firstDirectory && repeatDirectory && cancelDirectory && failedDirectory;
 		CString afterFailure; for (int i = 0; i < m_recentDocuments.List().m_arrDocs.GetSize(); ++i) afterFailure.AppendFormat(L"%s\n", static_cast<LPCWSTR>(m_recentDocuments.List().m_arrDocs[i].szDocName));
 		CString firstKey; const bool menuFirst = m_recentDocuments.List().GetFromList(ID_FILE_MRU_FIRST, firstKey) && firstKey.CompareNoCase(target) == 0;
-		const bool passed = first == OK && repeat == OK && menuFirst && targetCount == 1 && sourceCount == 1 && cancelled == CANCELLED && beforeCancel == afterCancel && failed == FAIL && afterCancel == afterFailure;
+		const bool passed = first == OK && repeat == OK && menuFirst && targetCount == 1 && sourceCount == 1 && cancelled == CANCELLED && beforeCancel == afterCancel && failed == FAIL && afterCancel == afterFailure && directoriesPreserved;
 		CStringA report; report.Format("saved=%d\nfirst=%d\nunique=%d\nsource=%d\ncancel=%d\nfailed=%d\ncancel_unchanged=%d\nfailed_unchanged=%d\n", first == OK && repeat == OK, menuFirst, targetCount == 1, sourceCount == 1, cancelled == CANCELLED, failed == FAIL, beforeCancel == afterCancel, afterCancel == afterFailure);
+		report.AppendFormat("directory=%d\n", directoriesPreserved);
 		DWORD written = 0; output.Write(report, report.GetLength(), &written); output.Close(); if (!passed) { ::PostQuitMessage(1); return 0; } ::PostMessage(m_hWnd, WM_CLOSE, 0, 0); return 0;
 	}
 	if (IsFbeTestScenario(L"save-as-mru-restart-runtime"))
