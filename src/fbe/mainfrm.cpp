@@ -8430,7 +8430,9 @@ bool CMainFrame::SourceToHTML()
 
 EditorSourceOperationResult CMainFrame::PrepareSourceDocument(EditorView previous)
 {
+	StartupTrace::Event(L"source-phase", L"SV090", L"visual nesting guard started");
 	if (!m_doc->CheckVisualNestingForConversion()) return EditorSourceOperationResult::Failed;
+	StartupTrace::Event(L"source-phase", L"SV091", L"visual nesting guard completed");
 	CString sourceEncoding = m_doc->EffectiveSaveEncoding();
 	if (sourceEncoding.IsEmpty()) sourceEncoding = L"utf-8";
 	m_source_view_session.SetSourceEncoding(sourceEncoding);
@@ -8505,7 +8507,9 @@ void CMainFrame::ShowView(EditorView vt)
 		PresentEditorViewChangeFailure(result);
 	else {
 		operation.Succeeded();
+		StartupTrace::Event(L"source-phase", L"SV190", L"view command UI started");
 		ApplyEditorViewCommandUi(result.previous, result.current);
+		StartupTrace::Event(L"source-phase", L"SV191", L"view command UI completed");
 	}
 }
 

@@ -1886,8 +1886,14 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
       continue;
     }
     MSHTML::IHTMLElementPtr efc(fc);
-	// process empty lines
-    if (!readOnly) MSHTML::IHTMLElement3Ptr(efc)->inflateBlock = VARIANT_TRUE;
+	// Process empty lines without rewriting an already inflated block. MSHTML
+	// can advance its markup version even when the assigned value is unchanged.
+    if (!readOnly) {
+      MSHTML::IHTMLElement3Ptr block(efc);
+      VARIANT_BOOL inflated = VARIANT_FALSE;
+      if (FAILED(block->get_inflateBlock(&inflated)) || inflated != VARIANT_TRUE)
+        block->inflateBlock = VARIANT_TRUE;
+    }
 
     // Tables are deliberately represented by native HTML elements in the
     // visual editor.  Accept both the legacy DIV/P form and TABLE/TR/TD/TH

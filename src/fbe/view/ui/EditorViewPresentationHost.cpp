@@ -29,6 +29,7 @@ void EditorViewPresentationHost::SaveSelection(EditorView view)
 void EditorViewPresentationHost::PrepareEditorViewPresentation(EditorView previous, EditorView target,
 	const EditorViewTransitionPlan& plan)
 {
+	StartupTrace::Event(L"source-phase", L"SV180", L"presentation preparation started");
 	if (plan.commitSourceToDocument) m_context.source.SendMessage(SCI_SETSAVEPOINT);
 	if (previous != target && target != SOURCE) {
 		if (previous == SOURCE) m_context.view.HideActiveWnd();
@@ -50,6 +51,7 @@ void EditorViewPresentationHost::PrepareEditorViewPresentation(EditorView previo
 		}
 		if (previous == BODY) body.Invoke0(L"SaveBodyScroll");
 	}
+	StartupTrace::Event(L"source-phase", L"SV181", L"presentation preparation completed");
 }
 
 void EditorViewPresentationHost::RestoreSelection(EditorView target)
@@ -60,12 +62,16 @@ void EditorViewPresentationHost::RestoreSelection(EditorView target)
 
 void EditorViewPresentationHost::CompleteEditorViewPresentation(EditorView previous, EditorView target)
 {
+	StartupTrace::Event(L"source-phase", L"SV182", L"focus and selection presentation started");
 	if (target == SOURCE) m_context.source.SetFocus();
 	else if (target == BODY && previous == SOURCE) m_context.document->m_body.SetFocus();
 	else m_context.view.SetFocus();
 	if (target == BODY && previous == SOURCE && m_context.selection.BodySource().sourceToBodyTransferred && (bool)m_context.selection.BodyRange())
 		m_context.selection.BodyRange()->select();
-	if (target != SOURCE || !m_context.selection.BodySource().bodyToSourceTransferred) return;
+	if (target != SOURCE || !m_context.selection.BodySource().bodyToSourceTransferred) {
+		StartupTrace::Event(L"source-phase", L"SV183", L"focus and selection presentation completed");
+		return;
+	}
 	m_context.source.SendMessage(SCI_SETSEL, m_context.selection.BodySource().sourceStart, m_context.selection.BodySource().sourceEnd);
 	const auto sourceLine = m_context.source.SendMessage(SCI_LINEFROMPOSITION, m_context.selection.BodySource().sourceStart);
 	// Expanding a folded line can wrap the entire document. For an already
@@ -75,4 +81,5 @@ void EditorViewPresentationHost::CompleteEditorViewPresentation(EditorView previ
 	m_context.source.SendMessage(SCI_GOTOPOS, m_context.selection.BodySource().sourceStart);
 	m_context.source.SendMessage(SCI_SETSEL, m_context.selection.BodySource().sourceStart, m_context.selection.BodySource().sourceEnd);
 	m_context.source.SendMessage(SCI_SCROLLCARET);
+	StartupTrace::Event(L"source-phase", L"SV183", L"focus and selection presentation completed");
 }

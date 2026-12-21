@@ -306,12 +306,12 @@ void BodySourceSelectionCoordinator::MapBodySelectionToSource(FB::Doc& document,
  if (!xml || !positions.Valid() || !BodyEndpoint(document, xml->documentElement, positions, selection.BodyRange(), true, beginPosition) ||
   (!caret && (!BodyEndpoint(document, xml->documentElement, positions, selection.BodyRange(), false, endPosition) || endPosition < beginPosition))) { Unavailable(L"BS201"); return; }
  if (caret) endPosition = beginPosition;
- if (profiler) profiler->Mark("structural selection mapping");
+ if (profiler) profiler->Mark("structural selection mapping", L"SV107");
  const int beginByte = ::WideCharToMultiByte(CP_UTF8, 0, serializedSource, beginPosition, NULL, 0, NULL, NULL);
  const int endByte = endPosition == beginPosition ? beginByte : beginByte + ::WideCharToMultiByte(CP_UTF8, 0, static_cast<LPCWSTR>(serializedSource) + beginPosition, endPosition - beginPosition, NULL, 0, NULL, NULL);
  selection.BodySource().bodyToSourceTransferred = true;
  selection.BodySource().sourceStart = beginByte; selection.BodySource().sourceEnd = endByte;
  source.SendMessage(SCI_SETSELECTIONSTART, beginByte); source.SendMessage(SCI_SETSELECTIONEND, endByte);
  source.SendMessage(SCI_SCROLLCARET);
- if (profiler) profiler->Mark("selection restoration");
+ if (profiler) profiler->Mark("selection restoration", L"SV108");
 }

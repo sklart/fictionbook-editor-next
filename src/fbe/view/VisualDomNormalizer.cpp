@@ -458,8 +458,12 @@ void KillStyles(MSHTML::IHTMLElement2Ptr element) {
 void FixupParagraphs(MSHTML::IHTMLElement2Ptr element) {
   MSHTML::IHTMLElementCollectionPtr paragraphs(
       element->getElementsByTagName(L"P"));
-  for (long index = 0; index < paragraphs->length; ++index)
-    MSHTML::IHTMLElement3Ptr(paragraphs->item(index))->inflateBlock =
-        VARIANT_TRUE;
+  const long count = paragraphs->length;
+  for (long index = 0; index < count; ++index) {
+    MSHTML::IHTMLElement3Ptr paragraph(paragraphs->item(index));
+    VARIANT_BOOL inflated = VARIANT_FALSE;
+    if (FAILED(paragraph->get_inflateBlock(&inflated)) || inflated != VARIANT_TRUE)
+      paragraph->inflateBlock = VARIANT_TRUE;
+  }
 }
 } // namespace FbeVisualDom

@@ -73,6 +73,7 @@ EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 	const auto& transferred = m_selection.BodySource();
 	if (!sourceChanged && m_serializedBufferCurrent && m_savedXml &&
 		m_serializedSourceCache.xml == m_savedXml && !m_document->DocRelChanged() &&
+		m_originalBodySelectionVersion >= 0 && m_document->m_body.GetVersionNumber() == m_originalBodySelectionVersion &&
 		transferred.bodyToSourceTransferred && m_selection.BodyRange() &&
 		m_source.SendMessage(SCI_GETSELECTIONSTART) == transferred.sourceStart &&
 		m_source.SendMessage(SCI_GETSELECTIONEND) == transferred.sourceEnd)
@@ -137,6 +138,7 @@ EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 	// A save can apply a moved Source selection while remaining in Source. The
 	// new BodyRange is no longer paired with the original Body-to-Source bytes.
 	m_selection.BodySource().bodyToSourceTransferred = false;
+	m_originalBodySelectionVersion = -1;
 	profiler.Mark("source selection mapping complete", L"SV115");
 	// A replaced XML snapshot cannot hit the serialization cache on the next entry.
 	if (m_serializedSourceCache.xml != m_savedXml) {
@@ -168,6 +170,7 @@ void SourceViewSession::ResetDocument()
 	m_documentChanged = false;
 	m_lastApplyResult = SourceDocumentApplyResult();
 	m_preSaveBodyClean.reset();
+	m_originalBodySelectionVersion = -1;
 }
 
 EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView previous)
@@ -178,6 +181,7 @@ EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView 
 	if(phaseProfiler) phaseProfiler->Mark("source preparation started", L"SV100");
 	m_documentChanged = false;
 	m_selection.BodySource().bodyToSourceTransferred = false;
+	m_originalBodySelectionVersion = -1;
 	const bool transferBodySelection = previous == EditorView::Body;
 	const bool refreshBuffer = !m_serializedBufferCurrent || !m_savedXml || m_serializedSourceCache.xml != m_savedXml ||
 		m_serializedSourceCache.encoding != m_sourceEncoding ||
@@ -249,5 +253,7 @@ EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView 
 	m_preSaveBodyClean.reset();
 	if(phaseProfiler) phaseProfiler->Mark("SCI_EMPTYUNDOBUFFER", L"SV109");
 	m_document->MarkDocCPIfChanged();
+	if (m_selection.BodySource().bodyToSourceTransferred)
+		m_originalBodySelectionVersion = m_document->m_body.GetVersionNumber();
 	return EditorSourceOperationResult::Success;
 }

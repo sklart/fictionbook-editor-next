@@ -76,6 +76,7 @@ private:
 	MSXML2::IXMLDOMDocumentPtr m_savedXml;
 	SourceSerializedTextCache m_serializedSourceCache;
 	bool m_serializedBufferCurrent = false;
+	long m_originalBodySelectionVersion = -1;
 	CString m_interfaceLanguage;
 	CString m_sourceEncoding;
 	bool m_memoryProfilingEnabled;
