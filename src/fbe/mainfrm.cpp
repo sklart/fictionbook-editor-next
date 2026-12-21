@@ -337,26 +337,54 @@ void RebuildOwnedNativeMenuBitmaps(HINSTANCE module, UINT dpi)
 // WTL uses this image list and its parallel command array for light menus.
 // Copy only non-script entries: script visuals keep their own lifetime and
 // refresh path. Existing explicit menu resources take precedence.
-void RegisterCommandBarNativeMenuBitmaps(CMainCommandBar& bar, UINT dpi, const PluginUiController& plugins)
+void RegisterCommandBarNativeMenuBitmaps(CMainCommandBar& bar, UINT dpi, const PluginUiController& plugins, bool refreshSvg = false)
 {
 	if(bar.m_hImageList == NULL) return;
 	const int count = (std::min)(bar.m_arrCommand.GetSize(), ::ImageList_GetImageCount(bar.m_hImageList));
-	const int size = UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi));
+	const UINT iconDpi = _Settings.InterfaceIconDpi(dpi);
+	const int size = UiMetrics::ScaleForDpi(16, iconDpi);
+	CImageList svgImages;
+	const auto svgCommands = ToolbarFactory::ToolbarImageCommands(IDR_MAINFRAME);
+	const bool svgReady = ToolbarFactory::CreateCommandToolbarImages(svgImages, IDR_MAINFRAME, iconDpi, 16);
+	CImageListManaged svgOwner(svgImages.Detach());
 	for(int index = 0; index < count; ++index)
 	{
 		const UINT command = bar.m_arrCommand[index];
+		const auto svgCommand = std::find(svgCommands.begin(), svgCommands.end(), command);
+		const bool hasSvg = svgReady && svgCommand != svgCommands.end();
+		const auto previous = g_ownedNativeMenuBitmaps.find(command);
 		if((command >= ID_SCRIPT_BASE && command <= ID_SCRIPT_BASE + SCRIPT_COMMAND_COUNT) ||
 			(command >= SCRIPT_FOLDER_MENU_ID_BASE && command <= SCRIPT_FOLDER_MENU_ID_BASE + SCRIPT_FOLDER_MENU_ID_COUNT) ||
-			g_ownedNativeMenuBitmaps.find(command) != g_ownedNativeMenuBitmaps.end()) continue;
+			(previous != g_ownedNativeMenuBitmaps.end() && !(refreshSvg && hasSvg))) continue;
 		HICON icon = plugins.LoadMenuIcon(command, size);
 		const bool pluginIcon = icon != NULL;
+		const bool svgIcon = !pluginIcon && hasSvg;
+		if(svgIcon) icon = ::ImageList_GetIcon(svgOwner, static_cast<int>(svgCommand - svgCommands.begin()), ILD_TRANSPARENT);
 		if(!icon) icon = ::ImageList_GetIcon(bar.m_hImageList, index, ILD_TRANSPARENT);
 		if(!icon) continue;
 		HBITMAP bitmap = FbeScripts::Detail::CreateMenuBitmap(icon, size);
 		::DestroyIcon(icon);
 		if(bitmap == NULL) continue;
+		const HBITMAP old = previous == g_ownedNativeMenuBitmaps.end() ? nullptr : previous->second;
 		g_ownedNativeMenuBitmaps[command] = bitmap;
-		ThemeManager::RegisterNativeMenuBitmap(command, bitmap, !pluginIcon, pluginIcon);
+		ThemeManager::RegisterNativeMenuBitmap(command, bitmap, !pluginIcon && !svgIcon, pluginIcon || svgIcon);
+		if(old) ::DeleteObject(old);
+	}
+}
+
+// Keep the command-bar's fixed-size list for WTL's standard and classic
+// menu drawing. Replace matching cells by command ID, independent of order.
+void UpdateStandardSvgMenuIcons(CMainCommandBar& bar)
+{
+	CImageList images;
+	if(!ToolbarFactory::CreateCommandToolbarImages(images, IDR_MAINFRAME, 96, 16)) return;
+	CImageListManaged owner(images.Detach());
+	const auto commands = ToolbarFactory::ToolbarImageCommands(IDR_MAINFRAME);
+	for(size_t index = 0; index < commands.size(); ++index)
+	{
+		if(bar.m_arrCommand.Find(static_cast<WORD>(commands[index])) < 0) continue;
+		CIcon icon(::ImageList_GetIcon(owner, static_cast<int>(index), ILD_TRANSPARENT));
+		if(!icon.IsNull()) bar.ReplaceIcon(icon, commands[index]);
 	}
 }
 void ApplyMainRebarTheme(CReBarCtrl& rebar)
@@ -721,6 +749,42 @@ CMainCommandBar::IconMetrics::~IconMetrics()
 int CMainCommandBar::MenuIconSize() const
 {
 	return UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(UiMetrics::DpiForWindow(m_hWnd)));
+}
+
+void CMainCommandBar::GetSystemSettings()
+{
+	Base::GetSystemSettings();
+	ApplyUiFont();
+}
+
+void CMainCommandBar::ApplyUiFont()
+{
+	LOGFONTW desired = {}, current = {};
+	if(!::GetObjectW(UiMetrics::MenuFontForWindow(m_hWnd), sizeof(desired), &desired)) return;
+	// WTL owns its measurement font. Clone the shared font so WTL may
+	// replace its own handle during a system-settings notification.
+	if(!m_fontMenu.m_hFont || !m_fontMenu.GetLogFont(current) || memcmp(&current, &desired, sizeof(desired)) != 0)
+	{
+		CFont replacement;
+		if(!replacement.CreateFontIndirect(&desired)) return;
+		SetFont(replacement);
+		if(m_fontMenu.m_hFont) m_fontMenu.DeleteObject();
+		m_fontMenu.Attach(replacement.Detach());
+	}
+	else if(GetFont() != m_fontMenu.m_hFont) SetFont(m_fontMenu);
+	CClientDC dc(m_hWnd);
+	const HFONT previous = dc.SelectFont(m_fontMenu);
+	RECT text = {};
+	dc.DrawText(L"\t", -1, &text, DT_SINGLELINE | DT_LEFT | DT_VCENTER | DT_CALCRECT);
+	m_cxExtraSpacing = 0;
+	if(text.right - text.left < 4)
+	{
+		::SetRectEmpty(&text);
+		dc.DrawText(L"x", -1, &text, DT_SINGLELINE | DT_LEFT | DT_VCENTER | DT_CALCRECT);
+		m_cxExtraSpacing = text.right - text.left;
+	}
+	dc.SelectFont(previous);
+	AutoSize();
 }
 
 BOOL CMainCommandBar::DoTrackPopupMenu(HMENU menu, UINT flags, int x, int y, LPTPMPARAMS params)
@@ -4414,12 +4478,12 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 		reinterpret_cast<DWORD_PTR>(hWndCmdBar));
 	::SetWindowSubclass(hWndCmdBar, MainMenuBarWindowThemeProc,
 		kMainMenuBarWindowThemeSubclassId, 0);
-	::SendMessage(hWndCmdBar, WM_SETFONT, reinterpret_cast<WPARAM>(UiMetrics::MenuFont()), TRUE);
-	m_MenuBar.AutoSize();
+	m_MenuBar.ApplyUiFont();
   // remove old menu
   SetMenu(NULL);
   // load command bar images
   m_MenuBar.LoadImages(IDR_MAINFRAME_SMALL);
+	UpdateStandardSvgMenuIcons(m_MenuBar);
 	if (HICON qualityIcon = ::LoadIconW(_Module.GetResourceInstance(), MAKEINTRESOURCEW(IDI_FB2_QUALITY)))
 		m_MenuBar.AddIcon(qualityIcon, ID_FILE_QUALITY_CHECK);
   const HINSTANCE applicationModule = ATL::_AtlBaseModule.GetModuleInstance();
@@ -5327,13 +5391,17 @@ LRESULT CMainFrame::OnFontChange(UINT, WPARAM, LPARAM, BOOL& handled)
 	return 0;
 }
 
-LRESULT CMainFrame::OnSettingChange(UINT, WPARAM, LPARAM, BOOL&)
+LRESULT CMainFrame::OnSettingChange(UINT message, WPARAM, LPARAM, BOOL&)
 {
+	if(message == WM_SETTINGCHANGE) UiMetrics::InvalidateSystemFonts();
 	ThemeManager::RefreshSystemTheme();
 	UiMetrics::UpdateForWindow(m_hWnd);
-	if (::IsWindow(m_MenuBar)) { ::SendMessage(m_MenuBar, WM_SETFONT, reinterpret_cast<WPARAM>(UiMetrics::MenuFont()), TRUE); m_MenuBar.AutoSize(); }
+	if (::IsWindow(m_MenuBar)) m_MenuBar.ApplyUiFont();
 	if (::IsWindow(m_CmdToolbar)) { SetDialogFontForToolbarRow(m_CmdToolbar); AutoSizeToolbar(m_CmdToolbar); }
 	if (::IsWindow(m_ScriptsToolbar)) { SetDialogFontForToolbarRow(m_ScriptsToolbar); AutoSizeToolbar(m_ScriptsToolbar); }
+	for(const auto& runtime : m_scriptToolbars.Items())
+		if(::IsWindow(runtime.window)) { SetDialogFontForToolbarRow(runtime.window); AutoSizeToolbar(runtime.window); }
+	if(message == WM_SETTINGCHANGE && m_find_results_pane.IsWindow()) m_find_results_pane.ApplyDpi();
 	m_contextAttributeBars.UpdateMetrics();
 	if (::IsWindow(m_rebar)) m_contextAttributeBars.NormalizeRebarBands(m_rebar);
 	if (::IsWindow(m_rebar)) m_rebar.SendMessage(WM_SIZE);
@@ -5551,7 +5619,7 @@ bool CMainFrame::RebuildScriptToolbarImages(HWND window, HIMAGELIST& ownedImages
 	// Attaching the image list can change the control's calculated button
 	// dimensions. Reapply the requested size after attachment, without calling
 	// TB_SETBITMAPSIZE while the list is owned by the toolbar.
-	const int buttonSize = UiMetrics::ScaleForDpi(_Settings.GetScriptIconSize() + 7, dpi ? dpi : 96);
+	const int buttonSize = UiMetrics::ToolbarButtonSize(_Settings.GetScriptIconSize(), dpi);
 	if(!toolbar.SendMessage(TB_SETBUTTONSIZE, 0, MAKELPARAM(buttonSize, buttonSize))) return rollback();
 	ToolbarFactory::AutoSizeToolbar(window);
 	for(const auto& image : imageIndices) {
@@ -5738,7 +5806,7 @@ LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
 	UpdateFb2FileMenuIcons(m_MenuBar, ATL::_AtlBaseModule.GetModuleInstance(), newDpi);
 	RegisterCommandBarNativeMenuBitmaps(m_MenuBar, newDpi, m_plugins);
 	RefreshScriptMenuBitmaps(newDpi);
-	if (::IsWindow(m_MenuBar)) { ::SendMessage(m_MenuBar, WM_SETFONT, reinterpret_cast<WPARAM>(UiMetrics::MenuFont()), TRUE); m_MenuBar.AutoSize(); }
+	if (::IsWindow(m_MenuBar)) m_MenuBar.ApplyUiFont();
 	if (::IsWindow(m_CmdToolbar)) { RebuildCommandToolbarImages(newDpi); SetDialogFontForToolbarRow(m_CmdToolbar); AutoSizeToolbar(m_CmdToolbar); }
 	if (::IsWindow(m_ScriptsToolbar)) UpdateScriptToolbarDpiMetrics(newDpi);
 	m_contextAttributeBars.UpdateMetrics();
@@ -8445,13 +8513,16 @@ bool CMainFrame::SourceToHTML()
 EditorSourceOperationResult CMainFrame::PrepareSourceDocument(EditorView previous)
 {
 	StartupTrace::Event(L"source-phase", L"SV090", L"visual nesting guard started");
-	if (!m_doc->CheckVisualNestingForConversion()) return EditorSourceOperationResult::Failed;
+	FB::SourceCanonicalProof sourceProof;
+	const bool needsProjection = m_source_view_session.NeedsSourceProjection();
+	if (!m_doc->CheckVisualNestingForConversion(false, needsProjection ? &sourceProof : nullptr))
+		return EditorSourceOperationResult::Failed;
 	StartupTrace::Event(L"source-phase", L"SV091", L"visual nesting guard completed");
 	CString sourceEncoding = m_doc->EffectiveSaveEncoding();
 	if (sourceEncoding.IsEmpty()) sourceEncoding = L"utf-8";
 	m_source_view_session.SetSourceEncoding(sourceEncoding);
 	m_source_view_session.SetMemoryProfilingEnabled(!AU::_ARGS.source_memory_benchmark_path.IsEmpty());
-	return m_source_view_session.PrepareSourceDocument(previous);
+	return m_source_view_session.PrepareSourceDocument(previous, &sourceProof);
 }
 
 
@@ -9717,7 +9788,13 @@ LRESULT CMainFrame::OnThemeChanged(UINT, WPARAM, LPARAM, BOOL&)
 {
 	const HANDLE imagePalette = CommandToolbarPalette();
 	if(m_MenuBar.IsWindow())
-		UpdateFb2FileMenuIcons(m_MenuBar, ATL::_AtlBaseModule.GetModuleInstance(), UiMetrics::DpiForWindow(m_hWnd));
+	{
+		const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+		const HINSTANCE module = ATL::_AtlBaseModule.GetModuleInstance();
+		UpdateStandardSvgMenuIcons(m_MenuBar);
+		UpdateFb2FileMenuIcons(m_MenuBar, module, dpi);
+		RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins, true);
+	}
 	if(m_CmdToolbar.IsWindow() && (ThemeManager::IsHighContrast() ||
 		::GetPropW(m_CmdToolbar,L"FBE.Toolbar.DarkImages")!=imagePalette))
 		RebuildCommandToolbarImages(UiMetrics::DpiForWindow(m_CmdToolbar));

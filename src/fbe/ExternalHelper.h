@@ -218,7 +218,8 @@ public:
 		MSHTML::IHTMLElementCollectionPtr paragraphs(element->getElementsByTagName(L"P"));
 		if (!paragraphs)
 			return E_NOINTERFACE;
-		for (long index = 0; index < paragraphs->length; ++index)
+		const long count = paragraphs->length;
+		for (long index = 0; index < count; ++index)
 		{
 			MSHTML::IHTMLElement3Ptr paragraph(paragraphs->item(index));
 			if (!paragraph)

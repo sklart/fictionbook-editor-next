@@ -417,6 +417,7 @@ public:
 protected:
   SHD::IWebBrowser2Ptr	    m_browser;
   MSHTML::IHTMLDocument2Ptr m_hdoc;
+  MSHTML::IHTMLDocument2Ptr m_external_binding_document;
 	MSHTML::IHTMLElementPtr m_scroll_event_element;
 	MSHTML::IHTMLWindow2Ptr m_scroll_event_window;
   MSHTML::IMarkupContainer2Ptr m_mkc;
@@ -1081,7 +1082,7 @@ public:
   MSHTML::IHTMLElementPtr   SelectionsVAlignB(_bstr_t& valign);
 
   void                NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr dom);
-  void			    Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false, long provedVersion = -1);
+  void			    Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false, long provedVersion = -1, bool provedLinksClean = false);
   MSHTML::IHTMLDOMNodePtr ResolveNormalizationScope();
   void			    NormalizeScope(MSHTML::IHTMLDOMNodePtr dom);
   MSHTML::IHTMLDOMNodePtr   GetChangedNode();
@@ -1179,7 +1180,7 @@ public:
 
 private:
 	void ResetPendingDrop();
-	HRESULT NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false, long provedVersion = -1);
+	HRESULT NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false, long provedVersion = -1, bool provedLinksClean = false);
 	// added by SeNS
 	int m_startMatch, m_endMatch;
 };

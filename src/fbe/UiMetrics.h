@@ -6,6 +6,7 @@ class UiMetrics
 {
 public:
 	static void UpdateForWindow(HWND window);
+	static void InvalidateSystemFonts();
 	static void Shutdown();
 
 	static HFONT DialogFont();
@@ -18,6 +19,7 @@ public:
 	static int LargeGap();
 	static int IconSize();
 	static int ToolbarHeight();
+	static int ToolbarButtonSize(int logicalIconSize, UINT dpi);
 	static UINT DpiForWindow(HWND window);
 	static int ScaleForDpi(int px, UINT dpi);
 	static HFONT CreateDialogFontForDpi(UINT dpi);

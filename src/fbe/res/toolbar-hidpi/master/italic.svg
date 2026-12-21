@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <metadata>
+    <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#">
+      <cc:Work rdf:about="">
+        <dc:creator>sklart на основе иконок FBE Team</dc:creator>
+        <dc:title>Курсив</dc:title>
+        <dc:date>2026-12-21</dc:date>
+        <cc:license rdf:resource="https://creativecommons.org/licenses/by-sa/4.0/"/>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
   <defs>
     <linearGradient id="ink" x2=".2" y2="1">
       <stop stop-color="#ad2425"/><stop offset=".56" stop-color="#9c191a"/><stop offset=".61" stop-color="#171717"/><stop offset="1" stop-color="#262626"/>

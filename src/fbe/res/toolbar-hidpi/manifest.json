@@ -18,7 +18,14 @@
         0,
         22,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Создание документа",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 1,
@@ -33,7 +40,14 @@
         0,
         24,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Открытие документа",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 2,
@@ -48,7 +62,14 @@
         0,
         24,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Сохранение документа",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 3,
@@ -62,7 +83,14 @@
         0,
         22,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Проверка документа",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 4,
@@ -76,7 +104,14 @@
         1,
         23,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Описание",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 5,
@@ -90,7 +125,14 @@
         1,
         23,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Текст книги",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 6,
@@ -104,7 +146,14 @@
         1,
         23,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Исходный код",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 7,
@@ -118,7 +167,14 @@
         1,
         23,
         23
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Добавление бинарного объекта",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 8,
@@ -133,7 +189,14 @@
         24,
         24
       ],
-      "full_coverage_allowed": true
+      "full_coverage_allowed": true,
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Вставка изображения",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 9,
@@ -147,7 +210,14 @@
         5,
         22,
         19
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Вставка встроенного изображения",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 10,
@@ -161,7 +231,14 @@
         0,
         24,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Поиск",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 11,
@@ -175,7 +252,14 @@
         0,
         24,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Найти далее",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 12,
@@ -190,7 +274,14 @@
         0,
         20,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Вырезать",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 13,
@@ -204,7 +295,14 @@
         0,
         23,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Копировать",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 14,
@@ -218,7 +316,14 @@
         0,
         23,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Вставить",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 15,
@@ -233,7 +338,14 @@
         4,
         23,
         20
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Отменить действие",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 16,
@@ -247,7 +359,14 @@
         4,
         23,
         20
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Повторить действие",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 17,
@@ -262,7 +381,14 @@
         1,
         21,
         23
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Полужирное начертание",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 18,
@@ -276,7 +402,14 @@
         1,
         18,
         23
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Курсив",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 19,
@@ -290,7 +423,14 @@
         1,
         23,
         21
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Верхний индекс",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 20,
@@ -304,7 +444,14 @@
         5,
         23,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Нижний индекс",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 21,
@@ -318,7 +465,14 @@
         3.55,
         22,
         23
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Зачёркнутый текст",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 22,
@@ -332,7 +486,14 @@
         2,
         22,
         23
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Код",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 23,
@@ -346,7 +507,14 @@
         0,
         24,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Создание ссылки",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 24,
@@ -360,7 +528,14 @@
         0,
         22,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Создание сноски",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 25,
@@ -374,7 +549,14 @@
         0,
         24,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Удаление ссылки",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 26,
@@ -388,7 +570,14 @@
         0,
         23,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Переход к сноске",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 27,
@@ -402,7 +591,14 @@
         0,
         22,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Обычный абзац",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 28,
@@ -416,7 +612,14 @@
         9,
         24,
         17
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Подзаголовок",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 29,
@@ -430,7 +633,14 @@
         0,
         24,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Автор текста",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 30,
@@ -444,7 +654,14 @@
         0,
         23,
         23
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Проверка орфографии",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 31,
@@ -458,7 +675,14 @@
         0,
         24,
         24
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Стихотворение и строфа (перо и лист)",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     },
     {
       "index": 32,
@@ -472,7 +696,14 @@
         3,
         24,
         20
-      ]
+      ],
+      "attribution": {
+        "creator": "sklart на основе иконок FBE Team",
+        "title": "Элемент со скриптовым дескриптором (жёлтый блок)",
+        "date": "2026-12-21",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "provenance": "SVG-реконструкция исторической панели FBE Team; авторство и лицензия подтверждены владельцем 2026-12-21."
+      }
     }
   ]
 }
