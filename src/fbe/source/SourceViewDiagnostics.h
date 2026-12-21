@@ -15,7 +15,7 @@ class SourceViewPhaseProfiler
 {
 public:
 	explicit SourceViewPhaseProfiler(bool enabled);
-	void Mark(const char* phase) const;
+	void Mark(const char* phase, const wchar_t* traceCode = nullptr) const;
 
 private:
 	bool m_enabled;

@@ -1502,6 +1502,42 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			return sourceSelection && sourceContainsExpected && !IsSourceActive() && beforeMatches && afterMatches && exactRoundTrip;
 		};
 		const bool titleSelection = roundTripBodySelection(L"body-source-title", L"TITLE_BEGIN", L"TITLE_END", L"TITLE_BEGIN title selection TITLE_END", false);
+		// A second entry must retain the XML snapshot, and moving the selection
+		// in the unchanged Source buffer must still map the new Unicode endpoint.
+		bool repeatedSnapshotReused = false;
+		bool movedSourceSelection = false;
+		bool sourceSelectionAfterSynchronization = false;
+		{
+			const auto snapshot = m_source_view_session.DiagnosticSelectionSnapshot();
+			ShowView(SOURCE);
+			repeatedSnapshotReused = IsSourceActive() && snapshot &&
+				m_source_view_session.DiagnosticSelectionSnapshot() == snapshot;
+			const CStringA marker(CW2A(unicodeMarker, CP_UTF8));
+			const std::string source = FbeScripts::SourceBytes(m_source);
+			const size_t offset = source.find(marker.GetString());
+			if (offset != std::string::npos) {
+				const sptr_t originalStart = m_source.SendMessage(SCI_GETSELECTIONSTART);
+				const sptr_t originalEnd = m_source.SendMessage(SCI_GETSELECTIONEND);
+				m_source.SendMessage(SCI_SETSEL, static_cast<sptr_t>(offset),
+					static_cast<sptr_t>(offset + marker.GetLength()));
+				const bool synchronized = SourceToHTML() && IsSourceActive() &&
+					m_editor_selection_state.BodyRange() &&
+					U::scmp(m_editor_selection_state.BodyRange()->text, unicodeMarker) == 0;
+				// Synchronizing for Save while still in Source changes the stored
+				// HTML range. Revisiting the original byte range must remap it.
+				m_source.SendMessage(SCI_SETSEL, originalStart, originalEnd);
+				ShowView(BODY);
+				sourceSelectionAfterSynchronization = synchronized && !IsSourceActive() &&
+					selectedBodyText() == L"TITLE_BEGIN title selection TITLE_END";
+				ShowView(SOURCE);
+				m_source.SendMessage(SCI_SETSEL, static_cast<sptr_t>(offset),
+					static_cast<sptr_t>(offset + marker.GetLength()));
+				ShowView(BODY);
+				movedSourceSelection = !IsSourceActive() &&
+					m_editor_selection_state.BodySource().sourceToBodyTransferred && selectedBodyText() == unicodeMarker;
+			}
+			if (IsSourceActive()) ShowView(BODY);
+		}
 		const bool annotationSelection = roundTripBodySelection(L"body-source-annotation", L"ANNOTATION_BEGIN", L"ANNOTATION_END", L"ANNOTATION_BEGIN annotation selection ANNOTATION_END", false);
 		const bool titleCaretSelection = roundTripBodySelection(L"body-source-title", L"TITLE_BEGIN", L"TITLE_BEGIN", L"", true);
 
@@ -1718,6 +1754,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		report.AppendFormat("allocation_failure_rebuilt_snapshot=%d\n", allocationFailureRebuiltSnapshot);
 		report.AppendFormat("edited_range_restored=%d\n", editedRangeRestored);
 		report.AppendFormat("checkpoint_shared=%d\n", checkpointShared);
+		report.AppendFormat("repeated_snapshot_reused=%d\nmoved_source_selection=%d\nsource_selection_after_synchronization=%d\n", repeatedSnapshotReused, movedSourceSelection, sourceSelectionAfterSynchronization);
 		report.AppendFormat("body_browser_fits=%d\nfolded_selection_restored=%d\n", bodyBrowserFits ? 1 : 0, foldedSelectionRestored ? 1 : 0);
 		report.AppendFormat("source_focus_after_selection=%d\nsource_typing_after_selection=%d\nsource_typing_undo=%d\n", sourceFocusedAfterSelection, sourceTypingAfterSelection, sourceTypingUndone);
 		report.AppendFormat("source_backspace=%d\nsource_backspace_undo=%d\nsource_delete=%d\nsource_delete_undo=%d\nsource_delete_redo=%d\nsource_delete_restored=%d\nsource_arrow_collapse=%d\n", sourceBackspace, sourceBackspaceUndo, sourceDelete, sourceDeleteUndo, sourceDeleteRedo, sourceDeleteRestored, sourceArrowCollapsesSelection);
@@ -1726,7 +1763,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Flush(); output.Close();
 		::PostQuitMessage(sourceActive && sourceCurrent && bodyWithoutChange && validEditApplied && editedSourceCurrent && cycles && invalidRejected && invalidPreserved && titleSelection && titleCaretSelection && annotationSelection && unicodeInlineSelection && inlineSelection && repeatedTextSelection && tagBoundarySelection && paragraphPairSelection && nestedSectionSelection && collapsedCaretSelection && bodyToSourceTransfersSelection && descriptionToSourceSkipsSelection && sourceCheckpointCurrent && checkpointReused && checkpointForced && bodyCheckpointCurrent && bodyBrowserFits && foldedSelectionRestored && sourceFocusedAfterSelection && sourceTypingAfterSelection && sourceTypingUndone && sourceBackspace && sourceBackspaceUndo && sourceDelete && sourceDeleteUndo && sourceDeleteRedo && sourceDeleteRestored && sourceArrowCollapsesSelection && sourceCopyPaste && sourceCopyPasteUndo && sourceCopyPasteRedo
 			&& allocationFailurePreservedSource && allocationFailurePreservedHistory && allocationFailureRebuiltSnapshot
-			&& editedRangeRestored && checkpointShared ? 0 : 1);
+			&& editedRangeRestored && checkpointShared && repeatedSnapshotReused && movedSourceSelection && sourceSelectionAfterSynchronization ? 0 : 1);
 		return 0;
 	}
 	if (IsFbeTestScenario(L"source-xml-declaration-encoding-runtime"))

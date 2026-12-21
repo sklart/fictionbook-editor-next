@@ -12,7 +12,7 @@
 #include "../binary/BinaryMemoryAttribution.h"
 
 SourceTransitionResult SourceDocumentTransfer::ReadSourceText(CWindow& source, SourceDocumentText& result,
-	SourceTextFormat format)
+	SourceTextFormat format, const CString* knownText)
 {
 	result = SourceDocumentText();
 	const sptr_t length = source.SendMessage(SCI_GETLENGTH);
@@ -34,17 +34,26 @@ SourceTransitionResult SourceDocumentTransfer::ReadSourceText(CWindow& source, S
 		utf8 = reinterpret_cast<const char*>(source.SendMessage(SCI_GETCHARACTERPOINTER));
 	}
 	if (length && !utf8) return SourceTransitionResult::Failed;
-	const int characters = length ? ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), NULL, 0) : 0;
-	if(length != 0 && characters == 0) return SourceTransitionResult::InvalidSource;
-	const bool xmlInput = format == SourceTextFormat::XmlInput;
-	if (xmlInput)
+	if (knownText && format == SourceTextFormat::Text)
 	{
-		result.xmlInput.Attach(::SysAllocStringLen(nullptr, characters));
-		if (!result.xmlInput.m_str) return SourceTransitionResult::Failed;
+		// The session tracks all Scintilla text mutations. Its unchanged UTF-16
+		// serialization can share CString storage with this synchronous transfer.
+		result.text = *knownText;
 	}
-	LPWSTR destination = xmlInput ? result.xmlInput.m_str : result.text.GetBuffer(characters);
-	if(characters != 0) ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), destination, characters);
-	if (!xmlInput) result.text.ReleaseBuffer(characters);
+	else
+	{
+		const int characters = length ? ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), NULL, 0) : 0;
+		if(length != 0 && characters == 0) return SourceTransitionResult::InvalidSource;
+		const bool xmlInput = format == SourceTextFormat::XmlInput;
+		if (xmlInput)
+		{
+			result.xmlInput.Attach(::SysAllocStringLen(nullptr, characters));
+			if (!result.xmlInput.m_str) return SourceTransitionResult::Failed;
+		}
+		LPWSTR destination = xmlInput ? result.xmlInput.m_str : result.text.GetBuffer(characters);
+		if(characters != 0) ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), destination, characters);
+		if (!xmlInput) result.text.ReleaseBuffer(characters);
+	}
 	result.caret = start == end;
 	result.selectionStartByte = static_cast<int>(start);
 	result.selectionEndByte = static_cast<int>(end);

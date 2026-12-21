@@ -193,6 +193,8 @@ public:
 	CDocumentTree		m_document_tree;
 	unsigned long long m_document_tree_open_generation = 0;
 	unsigned long long m_document_tree_presented_generation = 0;
+	unsigned long long m_document_tree_markup_generation = 0;
+	long m_document_tree_markup_version = -1;
 	CScriptCardDlg		m_script_card_window;
 
   CMultiPaneStatusBarCtrl m_status; // status bar
@@ -1218,6 +1220,7 @@ public:
     const auto& notification = *reinterpret_cast<const SCNotification*>(hdr);
     SciModified(notification);
     if (notification.modificationType & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT)) {
+      m_source_view_session.InvalidateSerializedBuffer();
       if (m_doc) m_doc->m_body.InvalidateSourceSearch();
       ClearSourceValidationAnnotations();
       if (IsSourceActive()) ResetValidationStatus();

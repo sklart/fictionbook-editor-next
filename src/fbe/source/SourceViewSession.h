@@ -57,6 +57,7 @@ public:
 	MSXML2::IXMLDOMDocumentPtr DiagnosticSelectionSnapshot() const { return m_savedXml; }
 	const SourceDocumentApplyResult& LastApplyResult() const;
 	void ResetDocument();
+	void InvalidateSerializedBuffer() { m_serializedBufferCurrent = false; }
 	void BeginSaveSynchronization();
 	void FinishSaveSynchronization() { m_preSaveBodyClean.reset(); }
 	bool IsModified() const;
@@ -74,6 +75,7 @@ private:
 	IBodySourceSelectionMapper& m_selectionMapper;
 	MSXML2::IXMLDOMDocumentPtr m_savedXml;
 	SourceSerializedTextCache m_serializedSourceCache;
+	bool m_serializedBufferCurrent = false;
 	CString m_interfaceLanguage;
 	CString m_sourceEncoding;
 	bool m_memoryProfilingEnabled;

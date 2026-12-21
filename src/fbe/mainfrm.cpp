@@ -2058,7 +2058,14 @@ void CMainFrame::RebuildDocumentTree()
 	const auto expansion = _Settings.GetDocumentTreeExpansion();
 	const bool trace = initial && StartupTrace::Enabled();
 	const auto started = trace ? ::GetTickCount64() : 0;
+	const long markupVersion = m_doc->m_body.GetVersionNumber();
+	m_document_tree_markup_version = -1;
 	tree.GetDocumentStructure(m_doc->m_body.Document(), initial && expansion == DocumentTreeExpansion::Full);
+	if (generation == m_document_session.OpenGeneration() && markupVersion >= 0 &&
+		m_doc->m_body.GetVersionNumber() == markupVersion) {
+		m_document_tree_markup_generation = generation;
+		m_document_tree_markup_version = markupVersion;
+	}
 	if (!initial || generation != m_document_session.OpenGeneration()) return;
 	m_document_tree_open_generation = generation;
 	const auto expandedStarted = trace ? ::GetTickCount64() : 0;
@@ -8399,7 +8406,19 @@ EditorSourceOperationResult CMainFrame::CommitSourceDocument()
 		}
 		return sessionResult;
 	}
-	if (_Settings.ViewDocumentTree()) m_document_tree.GetDocumentStructure(m_doc->m_body.Document());
+	if (_Settings.ViewDocumentTree() && !m_document_tree.m_tree.m_tree.IsScriptMode()) {
+		const long markupVersion = m_doc->m_body.GetVersionNumber();
+		const bool treeCurrent = !m_source_view_session.DocumentChanged() && !m_doc_changed &&
+			markupVersion >= 0 && markupVersion == m_document_tree_markup_version &&
+			m_document_tree_markup_generation == m_document_session.OpenGeneration();
+		if (!treeCurrent) {
+			StartupTrace::Event(L"tree-profile", L"TR110", L"source application tree update started");
+			RebuildDocumentTree();
+			StartupTrace::Event(L"tree-profile", L"TR111", L"source application tree update completed");
+		} else {
+			StartupTrace::Event(L"tree-profile", L"TR112", L"current document tree retained");
+		}
+	}
 	return EditorSourceOperationResult::Success;
 
 }

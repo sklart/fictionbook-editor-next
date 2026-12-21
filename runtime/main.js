@@ -2544,15 +2544,17 @@ function apiShowDesc(state)
 	if(state)
 	{
 		document.ScrollSave=document.body.scrollTop;
-		desc.style.display="block";
+		if(desc.style.display!="block") desc.style.display="block";
 		document.body.scrollTop=0;
-		body.style.display="none";
+		if(body.style.display!="none") body.style.display="none";
 		DescriptionResize();
 	}
 	else
 	{
-		desc.style.display="none";
-		body.style.display="block";
+		// No-op writes still advance the MSHTML markup version on some documents.
+		// Retain the saved scroll position without invalidating the Source cache.
+		if(desc.style.display!="none") desc.style.display="none";
+		if(body.style.display!="block") body.style.display="block";
 		document.body.scrollTop=document.ScrollSave;
 	}
 	TraceScript("J853", "operation=display changed");
