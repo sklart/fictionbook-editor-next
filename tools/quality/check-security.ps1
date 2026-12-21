@@ -125,6 +125,12 @@ foreach ($component in $catalog | Where-Object Kind -ne 'GitSubmodule') {
         $record.upstream = $pin.upstream
         $record.vendorTree = $pin.tree
         $gitchecks.Add($record)
+    } else {
+        $source = Get-FbeVendoredSourceIdentity -Root $root -Path $path -Version $version
+        if ($source) {
+            $record.sourceIdentity = $source
+            $record.reason = $source.reason
+        }
     }
     $components.Add($record)
 }
@@ -159,12 +165,18 @@ if ($gitchecks.Count) {
         }
     } catch { $errors.Add($_.Exception.Message) }
 }
-$components.Add([ordered]@{
+$uac = [ordered]@{
     component='NSIS UAC (FBE fork)'; installedVersion='0.2.4c (upstream baseline)'
     revision=$null; origin='third_party/uac/FBE-REVISION.md'; method='Vendored inventory'
     required=$true; status='unrecognized'; issues=@()
     reason='The upstream snapshot and the FBE fork lack a verified OSV package identity.'
-})
+}
+$uacSource = Get-FbeVendoredSourceIdentity -Root $root -Path 'third_party/uac' -Version $uac.installedVersion
+if ($uacSource) {
+    $uac.sourceIdentity = $uacSource
+    $uac.reason = $uacSource.reason
+}
+$components.Add($uac)
 foreach ($item in (Get-Content -Raw (Join-Path $PSScriptRoot 'toolchain.json') | ConvertFrom-Json -AsHashtable).GetEnumerator()) {
     $components.Add([ordered]@{
         component=$item.Key; installedVersion=$item.Value.version; revision=$null; origin=$item.Value.url

@@ -59,11 +59,51 @@ function Get-FbeVendoredGitIdentity {
     }
     $pin = $pins[$Path]
     if (!$pin -or $Version -cne $pin.version) { return }
-    $tree = & git -C $Root rev-parse "HEAD:$Path"
-    if ($LASTEXITCODE -or $tree -cne $pin.tree) { return }
-    & git -C $Root diff --quiet HEAD -- $Path
-    if ($LASTEXITCODE) { return }
-    $untracked = @(& git -C $Root ls-files --others --exclude-standard -- $Path)
-    if ($LASTEXITCODE -or $untracked.Count) { return }
+    if (!(Test-FbeReviewedVendorTree -Root $Root -Path $Path -Tree $pin.tree)) { return }
     return $pin
+}
+
+function Test-FbeReviewedVendorTree {
+    param([string]$Root, [string]$Path, [string]$Tree)
+    $actual = & git -C $Root rev-parse "HEAD:$Path"
+    if ($LASTEXITCODE -or $actual -cne $Tree) { return $false }
+    & git -C $Root diff --quiet HEAD -- $Path
+    if ($LASTEXITCODE) { return $false }
+    $untracked = @(& git -C $Root ls-files --others --exclude-standard -- $Path)
+    return (!$LASTEXITCODE -and !$untracked.Count)
+}
+
+# Provenance for components whose actual source is identifiable but whose exact
+# security-database identity is still unverified. These records intentionally
+# do not feed Get-FbeVendoredGitIdentity or change required scan coverage.
+function Get-FbeVendoredSourceIdentity {
+    param([string]$Root, [string]$Path, [string]$Version)
+    $sources = @{
+        'third_party/scintilla' = @{
+            version='5.7.0'; tree='8275e05d5137e347b683f4e99314251102223639'
+            upstream='https://www.scintilla.org/ScintillaDownload.html'
+            upstreamRevision='d514f026a7346e51b8fcf94c75140b366be35a3d'; revisionKind='Mercurial'; upstreamTag='rel-5-7-0'
+            archiveSha256='3c295e5d84694b35e5cb7094b78fad617fcc0287390935e381ec2b66d09bb32e'
+            comparison='108/108 shipped include/src/win32 files match the official archive after line-ending normalization.'
+            reason='Verified Mercurial release; no verified OSV package identity or exact Git revision.'
+        }
+        'third_party/wtl' = @{
+            version='10.0.1'; tree='691e3dd1dd5bde33829cb1ccefd6336a7dcb2a12'
+            upstream='https://sourceforge.net/p/wtl/git/ci/52b76041c7016ac92ab6d7bb8657deb9326a522f/'
+            upstreamRevision='52b76041c7016ac92ab6d7bb8657deb9326a522f'; revisionKind='Git baseline with local changes'
+            comparison='19/20 headers match the upstream release commit after line-ending normalization; atlctrlx.h contains one local RECT initialization.'
+            reason='Verified upstream Git baseline with local patch; exact installed source OSV identity and coverage remain unverified.'
+        }
+        'third_party/uac' = @{
+            version='0.2.4c (upstream baseline)'; tree='fe836704836080b970d3301f2d9220b900a23680'
+            upstream='https://nsis.sourceforge.io/UAC_plug-in'
+            upstreamTag='0.2.4c (20150526)'; sourceRevision='19a71f239ce4a654f1cd1869e93942278f57f8e8'; revisionKind='FBE fork Git revision'
+            comparison='Official deprecated ANSI plugin baseline and separately identified FBE Unicode fork.'
+            reason='Verified upstream release baseline and fork tree; the FBE fork lacks an exact OSV package identity.'
+        }
+    }
+    $source = $sources[$Path]
+    if (!$source -or $Version -cne $source.version) { return }
+    if (!(Test-FbeReviewedVendorTree -Root $Root -Path $Path -Tree $source.tree)) { return }
+    return $source
 }
