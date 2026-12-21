@@ -46,8 +46,7 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     readonly Thread reader;
     readonly Dictionary<uint,Entry> entries=new Dictionary<uint,Entry>();
     readonly object gate=new object();
-    readonly string compilerTelemetry;
-    readonly string alternateTelemetry;
+    readonly HashSet<string> compilerTelemetryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly string sanitizer;
     readonly List<string> infrastructureCleanup=new List<string>();
     public string[] InfrastructureCleanup { get { lock(gate) return infrastructureCleanup.ToArray(); } }
@@ -92,11 +91,12 @@ public sealed class SanitizerProcessMonitor : IDisposable {
             throw new InvalidDataException("Unterminated PE import table.");
         }
     }
-    public SanitizerProcessMonitor(string compilerTelemetryPath=null, string sanitizerMode="Address", string alternateTelemetryPath=null) {
+    public SanitizerProcessMonitor(string[] compilerTelemetryPaths, string sanitizerMode="Address") {
         if(sanitizerMode!="Address" && sanitizerMode!="Undefined") throw new ArgumentException("Unknown sanitizer mode.");
         sanitizer=sanitizerMode;
-        compilerTelemetry=compilerTelemetryPath;
-        alternateTelemetry=alternateTelemetryPath;
+        if (compilerTelemetryPaths != null)
+            foreach (string path in compilerTelemetryPaths)
+                if (!String.IsNullOrEmpty(path)) this.compilerTelemetryPaths.Add(Path.GetFullPath(path));
         job=CreateJobObjectW(IntPtr.Zero,IntPtr.Zero); Require(job!=IntPtr.Zero);
         port=CreateIoCompletionPort(new IntPtr(-1),IntPtr.Zero,IntPtr.Zero,1); Require(port!=IntPtr.Zero);
         var association=new Port {Key=job,Handle=port};
@@ -154,7 +154,7 @@ public sealed class SanitizerProcessMonitor : IDisposable {
                 if(accounting.Active==0 && accounting.Total==entries.Count) return true;
                 // CL telemetry can outlive compilation. Clean only exact selected-
                 // toolchain paths in this job, after all other children exited.
-                if(compilerTelemetry!=null && accounting.Total==entries.Count && accounting.Active>0) {
+                if(compilerTelemetryPaths.Count>0 && accounting.Total==entries.Count && accounting.Active>0) {
                     var active=new List<Entry>(); bool complete=true;
                     foreach(var entry in entries.Values) {
                         uint code;
@@ -163,8 +163,7 @@ public sealed class SanitizerProcessMonitor : IDisposable {
                     }
                     bool onlyTelemetry=complete && active.Count==accounting.Active;
                     foreach(var entry in active) {
-                        bool allowed=String.Equals(entry.Path,compilerTelemetry,StringComparison.OrdinalIgnoreCase) ||
-                            (alternateTelemetry!=null && String.Equals(entry.Path,alternateTelemetry,StringComparison.OrdinalIgnoreCase));
+                        bool allowed=compilerTelemetryPaths.Contains(entry.Path);
                         bool toolSeen=false;
                         if(allowed) foreach(var observed in entries.Values) {
                             string directory=Path.GetDirectoryName(entry.Path);
@@ -191,8 +190,10 @@ public sealed class SanitizerProcessMonitor : IDisposable {
             if(accounting.Total!=entries.Count || accounting.Active!=0) ObservationError="Job accounting does not match a fully observed, completed process tree.";
             foreach(var entry in entries.Values) {
                 uint code=259;
-                if(entry.Handle==IntPtr.Zero || entry.Path==null || !GetExitCodeProcess(entry.Handle,out code) || code==259)
-                    ObservationError="A child process identity/exit status could not be established.";
+                if(entry.Handle==IntPtr.Zero || entry.Path==null || !GetExitCodeProcess(entry.Handle,out code))
+                    ObservationError="A child process identity/exit status could not be established (PID="+entry.Id+").";
+                else if(code==259)
+                    ObservationError="An observed child remains active (PID="+entry.Id+", image="+entry.Path+").";
                 result.Add(new Record {Id=entry.Id,Name=entry.Path==null ? "<unknown>" : Path.GetFileName(entry.Path),Executable=entry.Path,Started=false,ExitCode=code,Instrumented=entry.Instrumented});
             }
         }

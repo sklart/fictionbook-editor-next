@@ -564,7 +564,7 @@ if ($FullValidation) {
 	& (Join-Path $repoRoot "tools\tests\test-fbe-clipboard-fallback-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
     & (Join-Path $repoRoot "tools\tests\test-fbe-idle-performance-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
     & (Join-Path $repoRoot "tools\tests\test-fbe-idle-interaction-performance-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
-    & (Join-Path $repoRoot "tools\tests\test-image-import-fbe-roundtrip.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
+    & (Join-Path $repoRoot "tools\tests\test-image-import-fbe-roundtrip.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Platform $Platform
     & (Join-Path $repoRoot "tools\tests\test-export-html-images-e2e.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
     & (Join-Path $repoRoot "tools\tests\test-plugin-settings-runtime.ps1") -Platform $Platform -FbeExe (Join-Path $outputDir "FBE.exe")
     & (Join-Path $repoRoot "tools\tests\test-plugin-options-tabs-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Mode portable

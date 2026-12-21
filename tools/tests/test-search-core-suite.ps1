@@ -13,17 +13,17 @@ function Invoke-Test([string]$Name, [hashtable]$TestArguments = @{}) {
     & $testPath @TestArguments
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
-Invoke-Test 'test-search-session.ps1'
-Invoke-Test 'test-literal-search-mshtml-differential.ps1'
-Invoke-Test 'test-search-document-adapter-mshtml.ps1'
+Invoke-Test 'test-search-session.ps1' -TestArguments @{ Platform = $Platform }
+Invoke-Test 'test-literal-search-mshtml-differential.ps1' -TestArguments @{ Platform = $Platform }
+Invoke-Test 'test-search-document-adapter-mshtml.ps1' -TestArguments @{ Configuration = $Configuration; Platform = $Platform; PlatformToolset = $PlatformToolset }
 Invoke-Test 'test-search-typographic-spaces-runtime.ps1' -TestArguments @{
     FbeExe = $FbeExe
     ArtifactDirectory = Join-Path $root 'out/tests/search-typographic-spaces'
 }
-Invoke-Test 'test-search-preset-store.ps1' -TestArguments @{ PlatformToolset = $PlatformToolset }
+Invoke-Test 'test-search-preset-store.ps1' -TestArguments @{ PlatformToolset = $PlatformToolset; Platform = $Platform }
 Invoke-Test 'test-search-preset-catalog.ps1' -TestArguments @{ Configuration = $Configuration; Platform = $Platform; UsePreparedPcre2 = $true; PlatformToolset = $PlatformToolset }
 Invoke-Test 'test-search-preset-design-fixtures.ps1' -TestArguments @{ Configuration = $Configuration; Platform = $Platform; PlatformToolset = $PlatformToolset }
-Invoke-Test 'test-search-preset-source-scintilla.ps1' -TestArguments @{ FbeExe = $FbeExe; PlatformToolset = $PlatformToolset }
+Invoke-Test 'test-search-preset-source-scintilla.ps1' -TestArguments @{ FbeExe = $FbeExe; PlatformToolset = $PlatformToolset; Platform = $Platform }
 Invoke-Test 'test-search-preset-preview.ps1'
 Invoke-Test 'test-search-preset-live-refresh.ps1'
 Invoke-Test 'test-search-templates-panel-contract.ps1'
@@ -34,7 +34,7 @@ Invoke-Test 'test-regex-help-markdown.ps1'
 Invoke-Test 'test-regex-help-html.ps1'
 Invoke-Test 'test-regex-help-runtime.ps1' -TestArguments @{ FbeExe = $FbeExe }
 Invoke-Test 'test-regex-help-escape.ps1'
-Invoke-Test 'test-regex-quick-reference-runtime.ps1' -TestArguments @{ PlatformToolset = $PlatformToolset }
+Invoke-Test 'test-regex-quick-reference-runtime.ps1' -TestArguments @{ PlatformToolset = $PlatformToolset; Platform = $Platform }
 Invoke-Test 'test-regex-quick-reference-popup.ps1'
 Invoke-Test 'test-regex-quick-reference-catalog.ps1'
 Invoke-Test 'test-regex-quick-reference-insertion.ps1'

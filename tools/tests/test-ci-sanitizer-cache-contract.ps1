@@ -27,12 +27,56 @@ foreach ($id in $ids) {
 }
 foreach ($sanitizer in @('asan','ubsan')) {
     $text = Get-Content -Raw -LiteralPath (Join-Path $root ".github/workflows/$sanitizer.yml")
-    foreach ($part in @('workflow_call:', 'platform: [Win32, x64]', '-Platform '+('$'+'{{ matrix.platform }}'), 'inputs.full_validation', 'inputs.diagnostic_cases', '-Focused', 'write-sanitizer-ci-summary.ps1')) {
+    foreach ($part in @('workflow_call:', '-Platform '+('$'+'{{ matrix.platform }}'), 'inputs.full_validation', 'inputs.diagnostic_cases', '-Focused', 'write-sanitizer-ci-summary.ps1')) {
         if (-not $text.Contains($part)) { throw "$sanitizer is missing $part" }
     }
     if ($text -notmatch '(?s)name: Run (?:sanitizer|UBSan) FULL.*?invoke-sanitizer-ci\.ps1 -Sanitizer (?:Address|Undefined) -AllowUserComRegistration') { throw "$sanitizer FULL must explicitly opt into COM registration on its hosted runner." }
     if ($text -match "(?m)^\s*tags:\s*\[") { throw "$sanitizer would duplicate the tag-triggered reusable job" }
     if ($workflow -notmatch "(?s)release-${sanitizer}:\s*\r?\n\s*needs: scope\s*\r?\n\s*if: needs.scope.outputs.mode == 'FULL'.*\r?\n\s*uses: ./\.github/workflows/$sanitizer.yml") { throw "Release must call $sanitizer on the tagged SHA" }
+}
+. (Join-Path $PSScriptRoot 'FullAsanShards.ps1')
+$plan = @(Get-FbeFullAsanShardPlan -RepositoryRoot $root)
+$asanWorkflow = Get-Content -Raw (Join-Path $root '.github/workflows/asan.yml')
+$ubsanWorkflow = Get-Content -Raw (Join-Path $root '.github/workflows/ubsan.yml')
+$diagnosticWorkflow = Get-Content -Raw (Join-Path $root '.github/workflows/sanitizers.yml')
+if ($plan.Count -ne 4 -or $asanWorkflow -notmatch 'aggregate-full-x64:' -or $asanWorkflow -notmatch 'merge-full-asan-shards\.ps1' -or
+    $asanWorkflow -notmatch 'inputs.full_validation && inputs.diagnostic_cases == ''''' -or $asanWorkflow -notmatch 'needs: asan') {
+    throw 'FULL x64 ASan must have a coverage-checked four-way partition.'
+}
+$asanMatrixLine = [regex]::Match($asanWorkflow, '(?m)^\s*include:.*fromJSON.*$').Value
+$matrixChoices = @([regex]::Matches($asanMatrixLine, "'(?<json>\[[^']*\])'") | ForEach-Object {
+    ,@($_.Groups['json'].Value | ConvertFrom-Json)
+})
+if ($matrixChoices.Count -ne 4 -or
+    (@($matrixChoices[0] | ForEach-Object { "$($_.platform):$($_.shard)" }) -join ',') -ne 'Win32:0,x64:1,x64:2,x64:3,x64:4' -or
+    (@($matrixChoices[1] | ForEach-Object { "$($_.platform):$($_.shard)" }) -join ',') -ne 'x64:0' -or
+    (@($matrixChoices[2] | ForEach-Object { "$($_.platform):$($_.shard)" }) -join ',') -ne 'Win32:0' -or
+    (@($matrixChoices[3] | ForEach-Object { "$($_.platform):$($_.shard)" }) -join ',') -ne 'Win32:0,x64:0') {
+    throw 'ASan matrix must preserve both architectures outside selected diagnostics and split only FULL x64.'
+}
+if ($ubsanWorkflow -notmatch 'inputs.diagnostic_cases != '''' && inputs.diagnostic_platform == ''x64'' && ''\["x64"\]''' -or
+    $ubsanWorkflow -notmatch 'inputs.diagnostic_cases != '''' && inputs.diagnostic_platform == ''Win32'' && ''\["Win32"\]''' -or
+    $ubsanWorkflow -notmatch '\["Win32","x64"\]' -or
+    $diagnosticWorkflow -notmatch 'options: \[Both, Win32, x64\]' -or
+    @([regex]::Matches($diagnosticWorkflow, "diagnostic_platform: .*needs.scope.outputs.mode == 'DIAGNOSTIC'.*inputs.diagnostic_platform.*'Both'")).Count -ne 2) {
+    throw 'Architecture selection must remain restricted to partial diagnostics.'
+}
+$epubShard = @($plan | Where-Object { 'release.export-epub-cyrillic' -in $_.ids })
+if ($epubShard.Count -ne 1 -or 'release.import-epub-batch-dll-abi' -notin $epubShard[0].ids) {
+    throw 'EPUB producer and consumer must run in the same shard.'
+}
+$testSha = 'a' * 40
+foreach ($shard in $plan) {
+    if (!$shard.cases.Count) { throw 'Empty ASan shard.' }
+    $sample = @{commit=$testSha; sanitizer='Address'; platform='x64'; contour='Full'; selfTest='PASS'; selectionComplete=$false; status='PASS'; expectedCount=$shard.cases.Count; plannedCases=$shard.cases; results=@($shard.cases | ForEach-Object { @{name=$_;status='PASS'} })}
+    Assert-FbeFullAsanShardSummary -Summary $sample -Expected $shard -Commit $testSha
+    # A missing or duplicate invocation must be rejected even when the worker claims PASS.
+    foreach ($altered in @(@{results=@($sample.results | Select-Object -Skip 1)},@{results=@($sample.results + $sample.results[0])})) {
+        $bad = $sample.Clone(); $bad.results = $altered.results
+        $rejected = $false
+        try { Assert-FbeFullAsanShardSummary -Summary $bad -Expected $shard -Commit $testSha } catch { $rejected = $true }
+        if (!$rejected) { throw 'FULL x64 aggregation accepted incomplete or duplicated coverage.' }
+    }
 }
 . (Join-Path $PSScriptRoot 'SanitizerCatalog.ps1')
 $epubExport = $catalog.tests | Where-Object id -eq 'release.export-epub-cyrillic'

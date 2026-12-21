@@ -7,7 +7,8 @@ param(
     [string]$FbeExe = (Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe'),
     [string]$SmokeExe = (Join-Path $PSScriptRoot '..\..\out\tests\image-import\image-import-smoke.exe'),
     [string]$JpegFixture = (Join-Path $PSScriptRoot '..\..\out\tests\image-import\original.jpeg'),
-    [int]$TimeoutSeconds = 180
+    [int]$TimeoutSeconds = 180,
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,7 +18,7 @@ if (-not (Test-Path -LiteralPath $FbeExe -PathType Leaf)) { throw "Не найд
 if (-not $PSBoundParameters.ContainsKey('SmokeExe')) {
     # The native runner owns and cleans its scratch directory. Run the
     # roundtrip inside that lifetime instead of depending on stale outputs.
-    & (Join-Path $PSScriptRoot 'test-image-import-native.ps1') -RoundtripFbeExe $FbeExe -TimeoutSeconds $TimeoutSeconds
+    & (Join-Path $PSScriptRoot 'test-image-import-native.ps1') -RoundtripFbeExe $FbeExe -TimeoutSeconds $TimeoutSeconds -Platform $Platform
     return
 }
 if (-not (Test-Path -LiteralPath $SmokeExe -PathType Leaf)) { throw "Не найден ImageImport smoke bridge: $SmokeExe" }

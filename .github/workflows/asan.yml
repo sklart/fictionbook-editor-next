@@ -9,19 +9,33 @@ on:
       diagnostic_cases:
         type: string
         default: ''
+      diagnostic_platform:
+        type: string
+        default: Both
 
 permissions:
   contents: read
 
 jobs:
   asan:
+    name: asan (${{ matrix.platform }}${{ matrix.shard != 0 && format(', part {0}', matrix.shard) || '' }})
     runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:
-        platform: [Win32, x64]
+        include: ${{ fromJSON(inputs.full_validation && inputs.diagnostic_cases == '' && '[{"platform":"Win32","shard":0},{"platform":"x64","shard":1},{"platform":"x64","shard":2},{"platform":"x64","shard":3},{"platform":"x64","shard":4}]' || inputs.diagnostic_cases != '' && inputs.diagnostic_platform == 'x64' && '[{"platform":"x64","shard":0}]' || inputs.diagnostic_cases != '' && inputs.diagnostic_platform == 'Win32' && '[{"platform":"Win32","shard":0}]' || '[{"platform":"Win32","shard":0},{"platform":"x64","shard":0}]') }}
     timeout-minutes: 180
     steps:
+      - name: Validate diagnostic selection
+        shell: pwsh
+        env:
+          DIAGNOSTIC_PLATFORM: ${{ inputs.diagnostic_platform }}
+          DIAGNOSTIC_CASES: ${{ inputs.diagnostic_cases }}
+          FULL_VALIDATION: ${{ inputs.full_validation }}
+        run: |
+          if ($env:DIAGNOSTIC_PLATFORM -cnotin @('Both','Win32','x64') -or
+              ($env:DIAGNOSTIC_PLATFORM -ne 'Both' -and !$env:DIAGNOSTIC_CASES) -or
+              ($env:FULL_VALIDATION -eq 'true' -and $env:DIAGNOSTIC_CASES)) { throw 'Invalid partial sanitizer selection.' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -51,6 +65,7 @@ jobs:
         shell: pwsh
         run: ./tools/tests/test-sanitizer-build-policy.ps1 -Platform ${{ matrix.platform }} *> out/tests/asan/build-policy.log
       - name: Run native regressions for confirmed memory defects
+        if: matrix.shard <= 1
         shell: pwsh
         run: ./tools/tests/test-asan-regressions-native.ps1 -Sanitizer Address -Platform ${{ matrix.platform }}
       - name: Record and reconcile verified MIDL output
@@ -80,7 +95,7 @@ jobs:
       - name: Run sanitizer FULL
         if: inputs.full_validation && inputs.diagnostic_cases == ''
         shell: pwsh
-        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Address -AllowUserComRegistration -Platform ${{ matrix.platform }}
+        run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Address -AllowUserComRegistration -Platform ${{ matrix.platform }} -Shard ${{ matrix.shard }}
       - name: Ensure build failures also have a summary
         if: always()
         shell: pwsh
@@ -101,7 +116,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: asan-summary${{ matrix.platform == 'x64' && '-x64' || '' }}
+          name: asan-summary${{ matrix.platform == 'x64' && '-x64' || '' }}${{ matrix.shard != 0 && format('-part-{0}', matrix.shard) || '' }}
           path: |
             out/tests/asan/ci-summary.json
             out/tests/asan/**/summary.json
@@ -117,7 +132,7 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: asan-diagnostics${{ matrix.platform == 'x64' && '-x64' || '' }}
+          name: asan-diagnostics${{ matrix.platform == 'x64' && '-x64' || '' }}${{ matrix.shard != 0 && format('-part-{0}', matrix.shard) || '' }}
           path: |
             out/tests/asan/**/*.log
             out/tests/asan/**/asan.*
@@ -126,5 +141,36 @@ jobs:
             out/tests/asan/**/*.patch
             out/tests/asan/midl-reconciliation.json
             out/tests/runtime-failure/
+          if-no-files-found: error
+          retention-days: 14
+
+  aggregate-full-x64:
+    name: ASan x64 FULL coverage
+    needs: asan
+    if: ${{ always() && inputs.full_validation && inputs.diagnostic_cases == '' }}
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download FULL part summaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: asan-summary-x64-part-*
+          path: out/tests/asan-shards
+      - name: Verify the exact union of FULL x64 invocations
+        shell: pwsh
+        env:
+          ASAN_MATRIX_RESULT: ${{ needs.asan.result }}
+        run: |
+          ./tools/tests/merge-full-asan-shards.ps1 -ResultsRoot out/tests/asan-shards -Commit $env:GITHUB_SHA -OutputPath out/tests/asan-shards/summary.json
+          if ($env:ASAN_MATRIX_RESULT -ne 'success') { throw 'At least one required sanitizer matrix job failed.' }
+      - name: Upload aggregated FULL coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: asan-summary-x64
+          path: out/tests/asan-shards/summary.json
           if-no-files-found: error
           retention-days: 14

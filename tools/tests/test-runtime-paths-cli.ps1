@@ -1,10 +1,18 @@
 <# Exercises FBE.exe diagnostic runtime-paths mode without starting its GUI. #>
 [CmdletBinding()]
-param([string]$FbeExecutable)
+param([string]$FbeExecutable, [ValidateSet('Win32','x64')][string]$Platform)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if (-not $FbeExecutable) { $FbeExecutable = Join-Path $root 'out\Release\FBE.exe' }
+if (-not $FbeExecutable) { $FbeExecutable = Join-Path $root $(if ($Platform -eq 'x64') { 'out\x64\Release\FBE.exe' } else { 'out\Release\FBE.exe' }) }
 $FbeExecutable = (Resolve-Path -LiteralPath $FbeExecutable).Path
+. (Join-Path $root 'tools/build/PeBinaryMetrics.ps1')
+$machine = (Get-FbePeMetrics -Path $FbeExecutable).machine
+$expectedArchitecture = switch ($machine) {
+    '0x014c' { 'Win32' }
+    '0x8664' { 'x64' }
+    default { throw "Unsupported FBE executable architecture: $machine" }
+}
+if ($Platform -and $Platform -ne $expectedArchitecture) { throw "FBE executable architecture does not match $Platform." }
 $testDirectory = Join-Path $root 'out\tests\runtime-paths-cli'
 New-Item -ItemType Directory -Force -Path $testDirectory | Out-Null
 $portableIni = Join-Path (Split-Path $FbeExecutable -Parent) 'portable.ini'
@@ -30,9 +38,9 @@ try {
     # portable package contour.  Request Installed explicitly so this assertion
     # remains valid regardless of that marker's presence.
     $installed = (Invoke-RuntimePaths @('--installed', '--print-runtime-paths') 0).Stdout | ConvertFrom-Json
-    if ($installed.mode -ne 'Installed' -or $installed.architecture -ne 'Win32' -or -not $installed.registryPersistenceAllowed -or [string]::IsNullOrWhiteSpace($installed.settingsDirectory)) { throw 'Installed runtime paths are invalid.' }
+    if ($installed.mode -ne 'Installed' -or $installed.architecture -ne $expectedArchitecture -or -not $installed.registryPersistenceAllowed -or [string]::IsNullOrWhiteSpace($installed.settingsDirectory)) { throw 'Installed runtime paths are invalid.' }
     $portable = (Invoke-RuntimePaths @('--portable', '--print-runtime-paths') 0).Stdout | ConvertFrom-Json
-    if ($portable.mode -ne 'Portable' -or $portable.architecture -ne 'Win32' -or $portable.registryPersistenceAllowed -or -not $portable.dataRoot.EndsWith('\Data\')) { throw 'Portable runtime paths are invalid.' }
+    if ($portable.mode -ne 'Portable' -or $portable.architecture -ne $expectedArchitecture -or $portable.registryPersistenceAllowed -or -not $portable.dataRoot.EndsWith('\Data\')) { throw 'Portable runtime paths are invalid.' }
     foreach ($pair in @{ logsDirectory = 'Logs'; cacheDirectory = 'Cache'; tempDirectory = 'Temp'; dictionariesDirectory = 'Dictionaries'; themesDirectory = 'Themes'; scriptsDirectory = 'Scripts' }.GetEnumerator()) {
         if (-not $portable.($pair.Key).EndsWith("\$($pair.Value)\")) { throw "Portable $($pair.Key) is invalid." }
     }

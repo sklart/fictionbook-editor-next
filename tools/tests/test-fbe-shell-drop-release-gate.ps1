@@ -1,15 +1,17 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$FbeExe,
-    [Parameter(Mandatory)][string]$EvidenceDirectory
+    [Parameter(Mandatory)][string]$EvidenceDirectory,
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = 'Stop'
 $shellDropTest = Join-Path $PSScriptRoot 'test-fbe-shell-import-drop-runtime.ps1'
-& $shellDropTest -FbeExe $FbeExe -EvidenceDirectory $EvidenceDirectory
+& $shellDropTest -FbeExe $FbeExe -EvidenceDirectory $EvidenceDirectory -Platform $Platform
 
 $compatibility = @{
     FbeExe = $FbeExe
+    Platform = $Platform
     EvidenceDirectory = Join-Path $EvidenceDirectory 'compatibility'
     DriverExe = Join-Path $EvidenceDirectory 'ImportDropOleDriver.exe'
     Mode = 'portable'

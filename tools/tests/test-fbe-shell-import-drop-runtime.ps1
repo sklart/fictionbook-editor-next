@@ -5,7 +5,8 @@ param(
     [ValidateSet('portable', 'installed')][string[]]$Mode = @('portable', 'installed'),
     [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source', 'fb2-body', 'archive-body')]
     [string[]]$Case = @('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source'),
-    [string]$DriverExe
+    [string]$DriverExe,
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,7 +16,8 @@ if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
 }
 $evidence = (New-Item -ItemType Directory -Force -Path $EvidenceDirectory).FullName
 if (!$DriverExe) {
-    . (Join-Path $PSScriptRoot '../build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+    $arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+    . (Join-Path $PSScriptRoot '../build/Import-VsDevEnvironment.ps1') -Arch $arch -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
     $DriverExe = Join-Path $evidence 'ImportDropOleDriver.exe'
     $object = Join-Path $evidence 'ImportDropOleDriver.obj'
     & cl.exe /nologo /std:c++17 /EHsc /W4 /WX "/Fo$object" (

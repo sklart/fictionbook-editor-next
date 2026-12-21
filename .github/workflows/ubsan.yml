@@ -9,6 +9,9 @@ on:
       diagnostic_cases:
         type: string
         default: ''
+      diagnostic_platform:
+        type: string
+        default: Both
 
 permissions:
   contents: read
@@ -19,9 +22,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [Win32, x64]
+        platform: ${{ fromJSON(inputs.diagnostic_cases != '' && inputs.diagnostic_platform == 'x64' && '["x64"]' || inputs.diagnostic_cases != '' && inputs.diagnostic_platform == 'Win32' && '["Win32"]' || '["Win32","x64"]') }}
     timeout-minutes: 180
     steps:
+      - name: Validate diagnostic selection
+        shell: pwsh
+        env:
+          DIAGNOSTIC_PLATFORM: ${{ inputs.diagnostic_platform }}
+          DIAGNOSTIC_CASES: ${{ inputs.diagnostic_cases }}
+          FULL_VALIDATION: ${{ inputs.full_validation }}
+        run: |
+          if ($env:DIAGNOSTIC_PLATFORM -cnotin @('Both','Win32','x64') -or
+              ($env:DIAGNOSTIC_PLATFORM -ne 'Both' -and !$env:DIAGNOSTIC_CASES) -or
+              ($env:FULL_VALIDATION -eq 'true' -and $env:DIAGNOSTIC_CASES)) { throw 'Invalid partial sanitizer selection.' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
