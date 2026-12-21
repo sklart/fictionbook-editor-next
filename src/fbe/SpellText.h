@@ -7,7 +7,8 @@
 // They deliberately contain no Hunspell or UI state.
 inline LPCWSTR FbeSpellAlphaExceptions()
 {
-	return L"'\x2019\x02BC\u0301";
+	// Retain discretionary hyphens inside tokens so markup offsets stay exact.
+	return L"'\x2019\x02BC\u0301\u00AD";
 }
 
 inline CString FbeNormalizeDictionaryApostrophes(CString word)

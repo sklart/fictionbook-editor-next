@@ -1,3 +1,280 @@
+if (IsFbeTestScenario(L"soft-hyphens-benchmark"))
+{
+	CStringA report("operation\tms\tprivate_bytes\tworking_set\tgdi\tuser\n");
+	bool passed = false;
+	try {
+		ShowWindow(SW_SHOWMAXIMIZED);
+		ShowView(BODY);
+		SendMessage(WM_ACTIVATEAPP, TRUE, 0);
+		auto& view = m_doc->m_body;
+		MSHTML::IHTMLDocument2Ptr document(view.Document());
+		MSHTML::IHTMLDocument3Ptr html(document);
+		MSHTML::IHTMLElement2Ptr viewport(html->documentElement);
+		MSHTML::IHTMLBodyElementPtr documentBody(document->body);
+		const auto target = html->getElementById(L"benchmark-first");
+		if (!target || !viewport || !documentBody) CheckError(E_FAIL);
+		const auto pump = [&] {
+			MSG message{};
+			while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+				::TranslateMessage(&message);
+				::DispatchMessageW(&message);
+			}
+			OnIdle();
+		};
+		LARGE_INTEGER frequency = {};
+		QueryPerformanceFrequency(&frequency);
+		const auto clock = [&] {
+			LARGE_INTEGER ticks = {};
+			QueryPerformanceCounter(&ticks);
+			return 1000.0 * static_cast<double>(ticks.QuadPart) / static_cast<double>(frequency.QuadPart);
+		};
+		const auto record = [&](LPCSTR name, double elapsed) {
+			PROCESS_MEMORY_COUNTERS_EX memory = {};
+			memory.cb = sizeof(memory);
+			CheckError(::GetProcessMemoryInfo(::GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), memory.cb) ? S_OK : E_FAIL);
+			report.AppendFormat("%s\t%.3f\t%I64u\t%I64u\t%lu\t%lu\n", name, elapsed,
+				static_cast<unsigned __int64>(memory.PrivateUsage), static_cast<unsigned __int64>(memory.WorkingSetSize),
+				::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS), ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS));
+		};
+		const auto scroll = [&] {
+			const long maxScroll = (std::max)(0L, viewport->scrollHeight - viewport->clientHeight);
+			for (int step = 0; step < 20; ++step) {
+				viewport->scrollTop = static_cast<long>(static_cast<std::int64_t>(maxScroll) * (step % 10) / 10);
+				view.QueueNbspMarkerRefresh();
+				pump();
+			}
+		};
+		pump();
+		record("ready", 0);
+		scroll();
+		for (int repeat = 0; repeat < 3; ++repeat) {
+			const double started = clock();
+			scroll();
+			record("scroll20", clock() - started);
+		}
+		viewport->scrollTop = 0;
+		pump();
+		view.SetFocus();
+		const CString original(static_cast<LPCWSTR>(_bstr_t(target->innerText)));
+		for (int repeat = 0; repeat < 3; ++repeat) {
+			const double started = clock();
+			for (int edit = 0; edit < 5; ++edit) {
+				auto range = documentBody->createTextRange();
+				range->moveToElementText(target);
+				range->collapse(VARIANT_TRUE);
+				range->move(L"character", 2);
+				view.SetFocus();
+				range->select();
+				const HWND focus = ::GetFocus();
+				if (!focus || !::IsChild(view.m_hWnd, focus)) CheckError(E_HANDLE);
+				::SendMessageW(focus, WM_CHAR, L'X', 1);
+				pump();
+				CString expected(original);
+				expected.Insert(2, L'X');
+				if (expected != static_cast<LPCWSTR>(_bstr_t(target->innerText))) CheckError(E_INVALIDARG);
+				BOOL handled = FALSE;
+				CheckError(static_cast<HRESULT>(view.OnUndo(0, 0, nullptr, handled)));
+				pump();
+				if (original != static_cast<LPCWSTR>(_bstr_t(target->innerText))) CheckError(E_UNEXPECTED);
+			}
+			record("edit_undo5", clock() - started);
+		}
+		passed = true;
+	} catch (const _com_error& error) { report.AppendFormat("HRESULT=%08lX\n", static_cast<unsigned long>(error.Error())); }
+	report.Append(passed ? "result=PASS\n" : "result=FAIL\n");
+	DWORD written = 0;
+	output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+	output.Close();
+	::PostQuitMessage(passed ? 0 : 1);
+	return 0;
+}
+
+
+if (IsFbeTestScenario(L"soft-hyphens"))
+{
+	CStringA report;
+	bool passed = true;
+	const auto check = [&](LPCSTR name, bool value) {
+		report.AppendFormat("%s=%d\n", name, value ? 1 : 0);
+		passed = passed && value;
+	};
+	try {
+		ShowWindow(SW_SHOWMAXIMIZED);
+		ShowView(BODY);
+		SendMessage(WM_ACTIVATEAPP, TRUE, 0);
+		auto& body = m_doc->m_body;
+		const auto pump = [] {
+			MSG message{};
+			while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+				::TranslateMessage(&message);
+				::DispatchMessageW(&message);
+			}
+		};
+		pump();
+		const auto xml = [&] { return _bstr_t(m_doc->CreateDOMForAnalysis()->xml); };
+		const auto before = xml();
+		MSHTML::IHTMLDocument2Ptr document(body.Document());
+		MSHTML::IHTMLDocument3Ptr html(document);
+		MSHTML::IHTMLBodyElementPtr documentBody(document->body);
+		auto selection = documentBody->createTextRange();
+		selection->moveToElementText(html->getElementById(L"word"));
+		selection->collapse(VARIANT_TRUE);
+		selection->moveEnd(L"character", 10);
+		selection->select();
+		pump();
+		const auto version = body.GetVersionNumber();
+		const bool restart = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SHY_RESTART", nullptr, 0) != 0;
+		if (restart) check("persisted-on", _Settings.ShowSoftHyphens());
+		else check("default-off", !_Settings.ShowSoftHyphens() && body.VisibleSoftHyphenMarkerCountForTest() == 0);
+		wchar_t captureDirectory[MAX_PATH] = {};
+		const DWORD captureLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SHY_CAPTURE_DIR", captureDirectory, _countof(captureDirectory));
+		const bool capture = !restart && captureLength > 0 && captureLength < _countof(captureDirectory);
+		if (capture) check("screenshot-off", body.CaptureSoftHyphenViewForTest(CString(captureDirectory) + L"\\shy-off.png"));
+		_Settings.SetShowSoftHyphens(true);
+		ApplyConfChanges(false, false);
+		pump();
+		const auto count = body.VisibleSoftHyphenMarkerCountForTest();
+		report.AppendFormat("visible=%Iu\n", count);
+		check("nine-real-shy", count == 9);
+		for (LPCWSTR id : {L"alone", L"trailing", L"leading"}) {
+			auto edge = documentBody->createTextRange();
+			edge->moveToElementText(html->getElementById(id));
+			const auto initial = edge->duplicate();
+			const bool found = edge->findText(L"\u00AD", 0, 0) == VARIANT_TRUE;
+			if (found) {
+				const auto rect = MSHTML::IHTMLTextRangeMetrics2Ptr(edge)->getBoundingClientRect();
+				auto start = edge->duplicate(), finish = edge->duplicate();
+				start->collapse(VARIANT_TRUE); finish->collapse(VARIANT_FALSE);
+				const auto a = MSHTML::IHTMLTextRangeMetrics2Ptr(start)->getBoundingClientRect();
+				const auto b = MSHTML::IHTMLTextRangeMetrics2Ptr(finish)->getBoundingClientRect();
+				report.AppendFormat("edge-%ls: range=%ld,%ld,%ld,%ld start=%ld,%ld,%ld,%ld end=%ld,%ld,%ld,%ld text=%u endCmp=%ld\n", id,
+					rect->left, rect->top, rect->right, rect->bottom, a->left, a->top, a->right, a->bottom,
+					b->left, b->top, b->right, b->bottom, _bstr_t(edge->text).length(), edge->compareEndPoints(L"EndToEnd", initial));
+			} else report.AppendFormat("edge-%ls: not-found\n", id);
+		}
+		if (capture) check("screenshot-on", body.CaptureSoftHyphenViewForTest(CString(captureDirectory) + L"\\shy-on.png"));
+		check("preserve-document", xml() == before && body.GetVersionNumber() == version && !DocChanged());
+		const MSHTML::IHTMLTxtRangePtr current(document->selection->createRange());
+		check("selection-preserved", current && current->compareEndPoints(L"StartToStart", selection) == 0 &&
+			current->compareEndPoints(L"EndToEnd", selection) == 0 &&
+			SearchDocumentAdapter::ReadSelectionText(current) == L"пони\u00ADманию");
+		if (!m_Speller) {
+			m_Speller = new CSpeller(U::GetProgDir() + L"Dict\\");
+			m_Speller->SetFrame(m_hWnd);
+			m_Speller->AttachDocument(body.Document());
+		}
+		m_Speller->SetEnabled(true);
+		m_Speller->SetDocumentLanguage();
+		const auto known = m_Speller->CheckWord(L"пониманию");
+		const auto unknown = m_Speller->CheckWord(L"фывазщук");
+		check("known-with-shy", known == SPELL_OK && m_Speller->CheckWord(L"пони\u00ADманию") == known);
+		check("unknown-with-shy", unknown == SPELL_MISSPELL && m_Speller->CheckWord(L"фыва\u00ADзщук") == unknown);
+		check("leading-shy-and-standalone", m_Speller->CheckWord(L"\u00ADпониманию") == known &&
+			m_Speller->CheckWord(L"\u00AD") == SPELL_OK);
+		const auto knownElement = html->getElementById(L"word");
+		const auto unknownElement = html->getElementById(L"unknown-shy");
+		const auto plainElement = html->getElementById(L"unknown-plain");
+		const long knownId = MSHTML::IHTMLUniqueNamePtr(knownElement)->uniqueNumber;
+		const long unknownId = MSHTML::IHTMLUniqueNamePtr(unknownElement)->uniqueNumber;
+		const long plainId = MSHTML::IHTMLUniqueNamePtr(plainElement)->uniqueNumber;
+		m_Speller->ClearAllMarks();
+		m_Speller->CheckElement(knownElement, knownId);
+		m_Speller->CheckElement(unknownElement, unknownId);
+		m_Speller->CheckElement(plainElement, plainId);
+		check("known-not-underlined", m_Speller->GetTestHighlightCount(knownId) == 0);
+		check("unknown-underlined-whole", m_Speller->TestHighlightedWords(unknownId, L"фыва\u00ADзщук") == 1 &&
+			m_Speller->TestHighlightedWords(plainId, L"фывазщук") == 1);
+		selection->moveToElementText(unknownElement);
+		selection->collapse(VARIANT_TRUE);
+		selection->move(L"character", 2);
+		selection->select();
+		CMenu menu;
+		menu.CreatePopupMenu();
+		m_Speller->AppendSpellMenu(menu);
+		check("spelling-popup-commands", menu.GetMenuState(IDC_SPELL_ADD2DICT, MF_BYCOMMAND) != static_cast<UINT>(-1) &&
+			menu.GetMenuState(IDC_SPELL_IGNOREALL, MF_BYCOMMAND) != static_cast<UINT>(-1));
+		body.m_fo.pattern = L"\u00AD";
+		body.m_fo.flags = 0;
+		body.m_fo.fRegexp = false;
+		body.m_fo.scope = AU::Search::SearchScope::WholeDocument;
+		check("search-real-symbol", body.DoFindAll(true) && body.FindResultCount() == 9);
+		body.ClearSearchHighlights();
+		_Settings.SetInterfaceTheme(INTERFACE_THEME_DARK);
+		ApplyConfChanges(true, false);
+		pump();
+		check("dark-theme", body.VisibleSoftHyphenMarkerCountForTest() == count);
+		_Settings.SetInterfaceTheme(INTERFACE_THEME_LIGHT);
+		ApplyConfChanges(true, false);
+		pump();
+		check("light-theme", body.VisibleSoftHyphenMarkerCountForTest() == count);
+		const UINT actualDpi = GetWindowDpi(m_hWnd);
+		for (const UINT dpi : {96U, 120U, 144U, 192U}) {
+			SendMessage(WM_DPICHANGED, MAKEWPARAM(dpi, dpi), 0);
+			pump();
+			CStringA label;
+			label.Format("dpi-layout-%u", dpi);
+			check(label, m_current_dpi == dpi && body.VisibleSoftHyphenMarkerCountForTest() == count);
+		}
+		SendMessage(WM_DPICHANGED, MAKEWPARAM(actualDpi, actualDpi), 0);
+		pump();
+		check("dpi-restored", body.VisibleSoftHyphenMarkerCountForTest() == count);
+		CheckError(document->parentWindow->execScript(L"if(document.getElementById('word').firstChild.nodeValue.charCodeAt(4) !== 173) throw new Error('SHY');", L"JScript"));
+		check("script-sees-shy", true);
+		if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SHY_CLIPBOARD", nullptr, 0)) {
+			body.SetFocus();
+			selection->moveToElementText(knownElement);
+			selection->collapse(VARIANT_TRUE);
+			selection->moveEnd(L"character", 10);
+			selection->select();
+			BOOL handled = FALSE;
+			body.OnCopy(0, ID_EDIT_COPY, nullptr, handled);
+			CString plain;
+			check("clipboard-original-shy", FbeClipboard::HtmlPasteSanitizer::ReadPlainText(m_hWnd, plain) && plain == L"пони\u00ADманию");
+			const auto target = html->getElementById(L"paste-target");
+			selection->moveToElementText(target);
+			selection->collapse(VARIANT_FALSE);
+			selection->select();
+			CheckError(static_cast<HRESULT>(body.ExecCommand(IDM_PASTE)));
+			pump();
+			const auto pasted = xml();
+			check("paste-original-shy", CString(static_cast<LPCWSTR>(_bstr_t(target->innerText))).Find(L"пони\u00ADманию") >= 0 &&
+				body.VisibleSoftHyphenMarkerCountForTest() == count + 1);
+			CheckError(static_cast<HRESULT>(body.ExecCommand(IDM_UNDO)));
+			pump();
+			check("undo-shy-paste", xml() == before && body.VisibleSoftHyphenMarkerCountForTest() == count);
+			CheckError(static_cast<HRESULT>(body.ExecCommand(IDM_REDO)));
+			pump();
+			check("redo-shy-paste", xml() == pasted && body.VisibleSoftHyphenMarkerCountForTest() == count + 1);
+			CheckError(static_cast<HRESULT>(body.ExecCommand(IDM_UNDO)));
+			pump();
+		}
+		ShowView(SOURCE);
+		pump();
+		check("source-hidden", body.VisibleSoftHyphenMarkerCountForTest() == 0);
+		ShowView(BODY);
+		pump();
+		check("body-restored", body.VisibleSoftHyphenMarkerCountForTest() == count && xml() == before);
+		_Settings.SetShowSoftHyphens(false);
+		ApplyConfChanges(false, false);
+		pump();
+		check("toggle-off", body.VisibleSoftHyphenMarkerCountForTest() == 0 && xml() == before && !DocChanged());
+		wchar_t saved[MAX_PATH] = {};
+		const DWORD savedLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SHY_SAVE_FILE", saved, _countof(saved));
+		if (savedLength && savedLength < _countof(saved)) check("save-roundtrip", m_doc->Save(saved));
+		_Settings.SetShowSoftHyphens(!restart);
+		_Settings.Save();
+	} catch (const _com_error& error) {
+		report.AppendFormat("HRESULT=%08lX\n", static_cast<unsigned long>(error.Error()));
+		passed = false;
+	}
+	report.Append(passed ? "result=PASS\n" : "result=FAIL\n");
+	DWORD written = 0;
+	output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+	output.Close();
+	::PostQuitMessage(passed ? 0 : 1);
+	return 0;
+}
+
 if (IsFbeTestScenario(L"nbsp-script-compatibility"))
 {
 	CStringA report;

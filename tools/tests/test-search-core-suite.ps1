@@ -20,6 +20,7 @@ Invoke-Test 'test-search-typographic-spaces-runtime.ps1' -TestArguments @{
     FbeExe = $FbeExe
     ArtifactDirectory = Join-Path $root 'out/tests/search-typographic-spaces'
 }
+Invoke-Test 'test-soft-hyphens-runtime.ps1' -TestArguments @{ FbeExe = $FbeExe; IncludeClipboard = $true; CheckProfileTransfer = $true; ArtifactDirectory = Join-Path $root 'out/tests/soft-hyphens' }
 Invoke-Test 'test-search-preset-store.ps1' -TestArguments @{ PlatformToolset = $PlatformToolset; Platform = $Platform }
 Invoke-Test 'test-search-preset-catalog.ps1' -TestArguments @{ Configuration = $Configuration; Platform = $Platform; UsePreparedPcre2 = $true; PlatformToolset = $PlatformToolset }
 Invoke-Test 'test-search-preset-design-fixtures.ps1' -TestArguments @{ Configuration = $Configuration; Platform = $Platform; PlatformToolset = $PlatformToolset }

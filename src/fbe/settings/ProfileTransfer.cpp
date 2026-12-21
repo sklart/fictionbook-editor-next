@@ -236,7 +236,7 @@ Component PropertyComponent(const CString& name)
     if (name.Left(5) == L"Color" || name.Left(4) == L"Font" || name.Left(7) == L"SrcFont" ||
         name.Left(11) == L"XMLSrcColor" || name == L"XMLSrcThemeId" || name.Find(L"Theme") >= 0 ||
         name.Find(L"Palette") >= 0 || name.Left(16) == L"EditorBackground" ||
-        name.Left(9) == L"TextCaret") return Component::Appearance;
+        name.Left(9) == L"TextCaret" || name == L"ShowSoftHyphens") return Component::Appearance;
     return Component::General;
 }
 

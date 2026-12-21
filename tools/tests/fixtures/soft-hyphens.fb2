@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+  <description>
+    <title-info><genre>prose</genre><author><nickname>Test</nickname></author><book-title>Soft hyphens</book-title><lang>ru</lang></title-info>
+    <document-info><author><nickname>Test</nickname></author><date>2026-12-21</date><id>soft-hyphens</id><version>1.0</version></document-info>
+  </description>
+  <body><section>
+    <p id="word">пони­манию пониманию</p>
+    <p>по&#173;ни&#xAD;манию</p>
+    <p>до<emphasis>­</emphasis>ма</p>
+    <p>отдельно ­ символ</p>
+    <p>де-фис ¬ пробел&#160;ноль&#x200B;ширины</p>
+    <p id="unknown-shy">фыва­зщук</p>
+    <p id="unknown-plain">фывазщук</p>
+    <p id="paste-target">Начало:</p>
+    <p id="alone">­</p>
+    <p id="trailing">конец­</p>
+    <p id="leading">­начало</p>
+  </section></body>
+</FictionBook>

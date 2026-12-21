@@ -299,18 +299,66 @@ CString SearchDocumentAdapter::ReadSelectionText(MSHTML::IHTMLTxtRangePtr select
 	return text.Mid(static_cast<int>(*start), static_cast<int>(*end - *start));
 }
 
-void SearchDocumentAdapter::AppendVisibleNbspRects(MSHTML::IHTMLBodyElementPtr body, MSHTML::IHTMLTxtRangePtr scratch,
-	MSHTML::IHTMLElementPtr block, long width, long height, std::vector<RECT>& rectangles)
+// MSHTML can find U+00AD itself, even when it occupies zero pixels. Use the
+// native bounded search rather than projecting every character of a long block.
+static void AppendVisibleSoftHyphenRects(const MSHTML::IHTMLTxtRangePtr& range,
+	const MSHTML::IHTMLRectPtr& bounds, long width, long height, std::vector<RECT>& rectangles)
+{
+	const auto block = range->duplicate();
+	if (bounds->top < 0) {
+		MSHTML::IHTMLTxtRangePtr first;
+		for (const long x : {(std::max)(1L, bounds->left), (std::min)(width - 1, bounds->right)}) {
+			auto point = range->duplicate();
+			point->moveToPoint(x, 1);
+			const auto box = MSHTML::IHTMLTextRangeMetrics2Ptr(point)->getBoundingClientRect();
+			if (box && box->top <= 1 && point->compareEndPoints(L"StartToStart", block) >= 0 &&
+				point->compareEndPoints(L"StartToEnd", block) < 0 &&
+				(!first || point->compareEndPoints(L"StartToStart", first) < 0)) first = point;
+		}
+		if (first) range->setEndPoint(L"StartToStart", first);
+	}
+	while (range->findText(L"\u00AD", 0, 0) == VARIANT_TRUE) {
+		const bool endOfBlock = range->compareEndPoints(L"EndToEnd", block) >= 0;
+		auto slot = MSHTML::IHTMLTextRangeMetrics2Ptr(range)->getBoundingClientRect();
+		if (slot && slot->top >= height) break;
+		// MSHTML may include phantom end-of-paragraph space in a SHY range.
+		// Coincident collapsed endpoints prove that the character has no advance.
+		// A rendered discretionary hyphen at a wrap has different endpoints.
+		if (slot && slot->right > slot->left) {
+			auto start = range->duplicate(), finish = range->duplicate();
+			start->collapse(VARIANT_TRUE);
+			finish->collapse(VARIANT_FALSE);
+			const auto first = MSHTML::IHTMLTextRangeMetrics2Ptr(start)->getBoundingClientRect();
+			const auto last = MSHTML::IHTMLTextRangeMetrics2Ptr(finish)->getBoundingClientRect();
+			if (first && last && first->left == first->right && last->left == last->right &&
+				first->left == last->left && first->top == last->top) slot = first;
+		}
+		if (slot && _bstr_t(range->text) == _bstr_t(L"\u00AD") && slot->right == slot->left &&
+			slot->left > 0 && slot->left < width && slot->top >= 0 && slot->bottom > slot->top)
+			rectangles.push_back({slot->left, slot->top, slot->right, slot->bottom});
+		if (range->compareEndPoints(L"StartToEnd", range) == 0 || endOfBlock) break;
+		range->collapse(VARIANT_FALSE);
+		range->setEndPoint(L"EndToEnd", block);
+	}
+}
+
+void SearchDocumentAdapter::AppendVisibleCharacterRects(const MSHTML::IHTMLBodyElementPtr& body, const MSHTML::IHTMLTxtRangePtr& scratch,
+	const MSHTML::IHTMLElementPtr& block, long width, long height, std::vector<RECT>& rectangles, wchar_t character)
 {
 	MSHTML::IHTMLElement2Ptr layout(block);
 	const auto bounds = layout ? layout->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
 	if (!bounds || bounds->bottom <= 0 || bounds->top >= height) return;
+	if (character == L'\u00AD') {
+		scratch->moveToElementText(block);
+		AppendVisibleSoftHyphenRects(scratch, bounds, width, height, rectangles);
+		return;
+	}
 	const auto text = ReadLogicalBlock(block);
-	int first = text.Find(L'\u00A0');
+	int first = text.Find(character);
 	if (first < 0) return;
 	scratch->moveToElementText(block);
 	const auto offsets = ProjectOffsets(std::wstring_view(text.GetString(), text.GetLength()), scratch);
-	for (int index = first; index >= 0; index = text.Find(L'\u00A0', index + 1)) {
+	for (int index = first; index >= 0; index = text.Find(character, index + 1)) {
 		const auto start = NativeOffset(offsets, index), end = NativeOffset(offsets, index + 1);
 		if (!start || !end || *end != *start + 1) continue;
 		MSHTML::IHTMLTxtRangePtr range, finish;
@@ -321,6 +369,7 @@ void SearchDocumentAdapter::AppendVisibleNbspRects(MSHTML::IHTMLBodyElementPtr b
 		const auto slot = metrics ? metrics->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
 		if (!slot) continue;
 		if (slot->top >= height) break;
+
 		if (slot->bottom > 0 && slot->right > 0 && slot->left < width && slot->right > slot->left)
 			rectangles.push_back({slot->left, slot->top, slot->right, slot->bottom});
 	}

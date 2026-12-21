@@ -13,8 +13,8 @@ class SearchDocumentAdapter
 {
 public:
 	static CString ReadSelectionText(MSHTML::IHTMLTxtRangePtr selection);
-	static void AppendVisibleNbspRects(MSHTML::IHTMLBodyElementPtr body, MSHTML::IHTMLTxtRangePtr scratch,
-		MSHTML::IHTMLElementPtr block, long width, long height, std::vector<RECT>& rectangles);
+	static void AppendVisibleCharacterRects(const MSHTML::IHTMLBodyElementPtr& body, const MSHTML::IHTMLTxtRangePtr& scratch,
+		const MSHTML::IHTMLElementPtr& block, long width, long height, std::vector<RECT>& rectangles, wchar_t character);
 	AU::Search::SearchTextSnapshot BuildSnapshot(
 		MSHTML::IHTMLDocument2Ptr document,
 		std::uint64_t documentGeneration);

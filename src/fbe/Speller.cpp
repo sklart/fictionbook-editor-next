@@ -651,6 +651,8 @@ void CSpeller::AddToDictionary(CString word)
 //
 Hunhandle* CSpeller::GetDictionary(CString word)
 {
+	// Leading discretionary hyphens do not identify the language of a word.
+	if (!word.IsEmpty() && word[0] == L'\u00AD') word.TrimLeft(L'\u00AD');
 	// select document dictionary (based on FB2 document settings)
 	m_codePage = m_Dictionaries[m_Lang].codepage;
 	Hunhandle* currDict = m_Dictionaries[m_Lang].handle;
@@ -714,7 +716,7 @@ CStrings* CSpeller::GetSuggestions(CString word)
 SPELL_RESULT CSpeller::SpellCheck(CString word)
 {
 	SPELL_RESULT spellResult(SPELL_OK);
-	if (word.IsEmpty()) return SPELL_OK;
+	if (word.IsEmpty() || (word[0] == L'\u00AD' && word.SpanIncluding(L"\u00AD").GetLength() == word.GetLength())) return SPELL_OK;
 	Hunhandle* currDict = GetDictionary(word);
 
 	// do spell check

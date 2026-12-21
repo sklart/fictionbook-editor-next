@@ -128,6 +128,7 @@ const wchar_t HIGHLIGHT_CHECK_KEY[]		= L"HighlightMisspells";
 const wchar_t RUSSIAN_YO_USAGE_KEY[]	= L"CheckRussianYoUsage";
 const wchar_t CUSTOM_DICT_KEY[]			= L"CustomDict";
 const wchar_t CUSTOM_DICT_CODEPAGE_KEY[]= L"CustomDictCodePage";
+const wchar_t SHOW_SOFT_HYPHENS_KEY[] = L"ShowSoftHyphens";
 const wchar_t NBSPCHAR_KEY[]			= L"NBSPChar";
 const wchar_t CHANGE_KEYBD_CHECK_KEY[]	= L"ChangeKeybLayout";
 const wchar_t KEYB_LAYOUT_KEY[]			= L"KeyboardLayout";
@@ -224,6 +225,7 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.push_back(CUSTOM_DICT_KEY);
 	properties.push_back(CUSTOM_DICT_CODEPAGE_KEY);
 	properties.push_back(NBSPCHAR_KEY);
+	properties.push_back(SHOW_SOFT_HYPHENS_KEY);
 	properties.push_back(CHANGE_KEYBD_CHECK_KEY);
 	properties.push_back(KEYB_LAYOUT_KEY);
 	properties.push_back(KEYB_LAYOUT_ID_KEY);
@@ -540,6 +542,11 @@ bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 	else if(sProperty == CUSTOM_DICT_CODEPAGE_KEY)
 	{
 		property = GetStringedProperty(&m_custom_dict_codepage, KEY_INT); 
+		return true;
+	}
+	else if(sProperty == SHOW_SOFT_HYPHENS_KEY)
+	{
+		property = GetStringedProperty(&m_showSoftHyphens, KEY_BOOL);
 		return true;
 	}
 	else if(sProperty == NBSPCHAR_KEY)
@@ -983,6 +990,11 @@ bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 	else if(sProperty == CUSTOM_DICT_CODEPAGE_KEY)
 	{
 		m_custom_dict_codepage = StrToInt(sValue.GetStringValue());
+		return true;
+	}
+	else if(sProperty == SHOW_SOFT_HYPHENS_KEY)
+	{
+		m_showSoftHyphens = StrToBool(sValue.GetStringValue());
 		return true;
 	}
 	else if(sProperty == NBSPCHAR_KEY)

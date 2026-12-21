@@ -554,6 +554,7 @@ protected:
 	CString m_search_navigation_notice;
 	CSearchHighlightOverlay* m_search_highlight_overlay;
 	CSearchHighlightOverlay* m_nbsp_overlay = nullptr;
+	CSearchHighlightOverlay* m_shy_overlay = nullptr;
 	bool m_destroying_overlays = false;
 	bool m_nbspRefreshPending = false;
 	bool m_search_highlights_active = false;
@@ -602,6 +603,8 @@ protected:
 	void QueueNbspMarkerRefresh();
 	LRESULT OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&);
 	std::size_t VisibleNbspMarkerCountForTest() const;
+	std::size_t VisibleSoftHyphenMarkerCountForTest() const;
+	bool CaptureSoftHyphenViewForTest(LPCWSTR file) const;
 	std::vector<RECT> VisibleNbspMarkerRectsForTest() const;
 	void ClearSearchHighlights();
 	void RefreshSourceSearchPoint();

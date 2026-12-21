@@ -63,6 +63,14 @@ static bool ProductionTokenizerSmoke() {
             return false;
         }
     }
+    CString source(L"пони\u00ADманию по\u00ADни\u00ADманию");
+    CWords words;
+    splitter.Split(&source, &words);
+    if (words.GetSize() != 2 || words.GetKeyAt(0) != 0 || words.GetKeyAt(1) != 11 ||
+        words.GetValueAt(0) != L"пони\u00ADманию" || words.GetValueAt(1) != L"по\u00ADни\u00ADманию") {
+        std::cerr << "production tokenizer split a soft-hyphen word\n";
+        return false;
+    }
     return true;
 }
 
