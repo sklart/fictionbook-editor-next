@@ -261,8 +261,13 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
     };
     refreshMenus();
     ::GdiFlush();
+    const DWORD initialMenuGdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+    const DWORD initialMenuUser = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
+    for(int cycle = 0; cycle < 30; ++cycle) refreshMenus();
+    ::GdiFlush();
     const DWORD menuGdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
     const DWORD menuUser = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
+    report.AppendFormat("menu_warmup_gdi=%lu->%lu user=%lu->%lu\n", initialMenuGdi, menuGdi, initialMenuUser, menuUser);
     for(int cycle = 0; cycle < 30; ++cycle) refreshMenus();
     ::GdiFlush();
     const DWORD refreshedGdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
