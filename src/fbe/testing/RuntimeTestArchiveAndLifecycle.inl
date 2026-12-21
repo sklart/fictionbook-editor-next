@@ -2815,6 +2815,16 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 				writeMarkup(CString(name) + L".html", _bstr_t(root->innerHTML));
 				return result;
 			};
+			// The construction DOM's legacy SetAttr creates unprefixed id
+			// attributes in FBNS. Their serialized XML has ordinary unqualified
+			// id attributes. Query the actual emitted XML as Source users see it.
+			auto parseOutput = [](const MSXML2::IXMLDOMDocument2Ptr& source) {
+				const auto result = FB::Doc::CreateDetachedScriptingXml();
+				if (result->loadXML(source->xml) != VARIANT_TRUE) CheckError(E_FAIL);
+				result->setProperty(L"SelectionLanguage", L"XPath");
+				result->setProperty(L"SelectionNamespaces", L"xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
+				return result;
+			};
 			StartupTrace::Event(L"normalization", L"N154", L"operation=source proof parity probe started");
 			// Use the exact serialization entry point of SourceDocumentTransfer,
 			// including the normal description, body, table and binary paths.
@@ -2823,12 +2833,13 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			const auto legacy = capture(true, L".legacy");
 			xmlEqual = optimizedXml == _bstr_t(legacy->xml);
 			htmlEqual = optimizedHtml == _bstr_t(root->innerHTML);
-			namespacedRoot = !!optimized->selectSingleNode(L"/fb:FictionBook");
-			localRoot = !!optimized->selectSingleNode(L"/*[local-name()='FictionBook']");
-			comment = !!optimized->selectSingleNode(L"//comment()[contains(.,'retained')]");
-			table = !!optimized->selectSingleNode(L"//fb:table/fb:tr/fb:th");
-			emptyLine = !!optimized->selectSingleNode(L"//fb:empty-line");
-			binary = !!optimized->selectSingleNode(L"//fb:binary[@id='image']");
+			const auto parsedOptimized = parseOutput(optimized);
+			namespacedRoot = !!parsedOptimized->selectSingleNode(L"/fb:FictionBook");
+			localRoot = !!parsedOptimized->selectSingleNode(L"/*[local-name()='FictionBook']");
+			comment = !!parsedOptimized->selectSingleNode(L"//comment()[contains(.,'retained')]");
+			table = !!parsedOptimized->selectSingleNode(L"//fb:table/fb:tr/fb:th");
+			emptyLine = !!parsedOptimized->selectSingleNode(L"//fb:empty-line");
+			binary = !!parsedOptimized->selectSingleNode(L"//fb:binary[@id='image']");
 			parity = xmlEqual && htmlEqual && namespacedRoot && localRoot && comment && table && emptyLine && binary;
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0);
 			const bool undone = _bstr_t(note->innerText) == _bstr_t(L"Note before");
@@ -2838,11 +2849,12 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			const auto normalized = capture(false, L".fallback");
 			const auto normalizedLegacy = capture(true, L".fallback-legacy");
 			fallbackXmlEqual = _bstr_t(normalized->xml) == _bstr_t(normalizedLegacy->xml);
-			fallbackStrong = !!normalized->selectSingleNode(L"//fb:p[@id='probe-paragraph']/fb:strong[text()='Fallback formatting']");
+			fallbackStrong = !!parseOutput(normalized)->selectSingleNode(L"//fb:p[@id='probe-paragraph']/fb:strong[text()='Fallback formatting']");
 			fallback = fallbackXmlEqual && fallbackStrong;
 			paragraph->innerHTML = L"<STRONG>first</STRONG> <STRONG>second</STRONG>";
 			const auto merged = capture(false, L".merged");
-			const auto format = merged->selectNodes(L"//fb:p[@id='probe-paragraph']/fb:strong");
+			const auto parsedMerged = parseOutput(merged);
+			const auto format = parsedMerged->selectNodes(L"//fb:p[@id='probe-paragraph']/fb:strong");
 			mergedCount = format ? format->length : -1;
 			mergedText = mergedCount == 1 && _bstr_t(format->item[0]->text) == _bstr_t(L"first second");
 			merge = mergedCount == 1 && mergedText;
