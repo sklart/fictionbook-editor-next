@@ -3142,6 +3142,8 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
         if (trace) StartupTrace::Event(L"normalization", L"N117", L"operation=update live links");
         if (normalizeLinks) FixupLinks(transform);
         if (trace) StartupTrace::Event(L"normalization", L"N138", L"operation=live link normalization complete");
+        if (onlyLinks && RuntimeTests::IsScenario(L"source-link-normalization-parity"))
+          CheckError(FbeUndo::Inject(L"source-link-only-after"));
         CheckError(FbeUndo::Inject(L"normalize-live"));
         native.Close();
         if (trace) StartupTrace::Event(L"normalization", L"N139", L"operation=native normalization undo unit closed");
@@ -5581,7 +5583,7 @@ bool CFBEView::Init(bool normalizeDom, bool sourceTransition)
       StartupTrace::Event(L"webbrowser", L"WB290", L"Normalize");
       long provedVersion = -1;
       if (sourceTransition && m_ownerDocument && m_ownerDocument->GetDocumentFileType() == FictionBookFileType::Fb2 &&
-          FB::Doc::SourceNormalizationProofEnabled()) {
+          FB::Doc::SourceNormalizationProofEnabled(true)) {
         try {
           const MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(document.p)->getElementById(L"fbw_body"));
           const long version = GetVersionNumber();

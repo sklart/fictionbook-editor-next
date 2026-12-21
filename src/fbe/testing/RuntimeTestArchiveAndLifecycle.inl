@@ -2799,7 +2799,8 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		bool applied = false, undo = false, redo = false, fault = false;
 		wchar_t mode[12] = {};
 		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_CASE", mode, _countof(mode));
-		const bool faultCase = wcscmp(mode, L"fault") == 0;
+		const bool linkFaultCase = wcscmp(mode, L"link-fault") == 0;
+		const bool faultCase = linkFaultCase || wcscmp(mode, L"fault") == 0;
 		const bool legacyCase = wcscmp(mode, L"legacy") == 0;
 		try {
 			ShowView(SOURCE);
@@ -2821,7 +2822,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			replaceSource("#note\"", "file:///D:/FBE/main.html#note\"");
 			const std::string edited = readSource();
 			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION", legacyCase ? L"legacy" : nullptr);
-			if (faultCase) ::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", L"normalize-live");
+			if (faultCase) ::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", linkFaultCase ? L"source-link-only-after" : L"normalize-live");
 			StartupTrace::Event(L"normalization", L"N157", L"operation=source import parity probe started");
 			bool rejected = false;
 			try { ShowView(BODY); }

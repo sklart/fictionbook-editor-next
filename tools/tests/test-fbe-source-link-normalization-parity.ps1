@@ -11,7 +11,7 @@ $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 $reference = @{}
 try {
-    foreach ($case in 'legacy','optimized','fault') {
+    foreach ($case in 'legacy','optimized','fault','link-fault') {
         $run = New-IsolatedFbeRuntime -FbeExe $exe -Name "source-link-normalization-$case"
         $passed=$false
         try {
@@ -46,10 +46,16 @@ try {
                 if ($inProbe -and $line -match 'code=(N110|N114|N115|N116|N117|N118|N119|N138|N156);') { $Matches[1] }
             })
             $checks = $result | ConvertFrom-StringData
-            $expected = if ($case -eq 'optimized') { 'N156,N118,N117,N138' } elseif ($case -eq 'fault') { 'N110,N118,N114,N115,N116,N117,N138,N119' } else { 'N110,N118,N114,N115,N116,N117,N138' }
+            $expected = switch ($case) {
+                'optimized' { 'N156,N118,N117,N138' }
+                'fault' { 'N110,N118,N114,N115,N116,N117,N138,N119' }
+                'link-fault' { 'N156,N118,N117,N138,N119' }
+                default { 'N110,N118,N114,N115,N116,N117,N138' }
+            }
+            $faultCase = $case -in 'fault','link-fault'
             if ($exit -ne 0 -or ($paths -join ',') -ne $expected -or
-                ($case -eq 'fault' -and $checks.fault -ne '1') -or
-                ($case -ne 'fault' -and @('applied','undo','redo').Where({$checks[$_] -ne '1'}).Count -ne 0)) {
+                ($faultCase -and $checks.fault -ne '1') -or
+                (!$faultCase -and @('applied','undo','redo').Where({$checks[$_] -ne '1'}).Count -ne 0)) {
                 throw "Source link normalization $case failed, exit=$exit; $result; paths=$($paths -join ',')"
             }
             if ($case -eq 'legacy') {

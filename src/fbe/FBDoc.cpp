@@ -2536,16 +2536,22 @@ static bool CanReadOnlySerializeRecovery(MSHTML::IHTMLElementPtr root)
 // Source normalization can omit the orphan/live normalizer only after the
 // same conservative canonical-tree proof used by Recovery. Keep diagnostic
 // modes on the established path, including every Undo failure injection.
-bool Doc::SourceNormalizationProofEnabled()
+bool Doc::SourceNormalizationProofEnabled(bool linkImport)
 {
     wchar_t mode[2] = {};
     if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", mode, _countof(mode)) != 1 || mode[0] != L'1')
         return true;
     for (const wchar_t* name : {L"FBE_NEXT_TEST_SOURCE_NORMALIZATION", L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION",
         L"FBE_NEXT_TEST_RECOVERY_NORMALIZATION", L"FBE_NEXT_TEST_NORMALIZATION_SCOPES",
-        L"FBE_NEXT_UNDO_FAILURE", L"FBE_NEXT_FAULT_INJECT"})
+        L"FBE_NEXT_FAULT_INJECT"})
         if (::GetEnvironmentVariableW(name, nullptr, 0) > 1) return false;
-    return true;
+    wchar_t undoFault[80] = {};
+    const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", undoFault, _countof(undoFault));
+    if (!length) return true;
+    // The dedicated parity scenario must be able to fail after the new live
+    // link-only edit itself. Every other injected fault still uses legacy.
+    return linkImport && RuntimeTests::IsScenario(L"source-link-normalization-parity") &&
+        length == _countof(L"source-link-only-after") - 1 && wcscmp(undoFault, L"source-link-only-after") == 0;
 }
 
 MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool compactBinaries,

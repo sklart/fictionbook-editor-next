@@ -86,7 +86,7 @@ public:
   MSXML2::IXMLDOMDocument2Ptr CreateScriptingSnapshot(const CString& encoding, CString& errorMessage);
   bool CheckVisualNestingForConversion(bool nativeNestingProved = false);
   static bool HasCanonicalNormalizationTree(MSHTML::IHTMLElementPtr root);
-  static bool SourceNormalizationProofEnabled();
+  static bool SourceNormalizationProofEnabled(bool linkImport = false);
   bool IsSerializationUnsafe() const { return m_serialization_unsafe; }
   bool IsSaveTransactionActive() const { return m_save_transaction_active; }
   CString EffectiveSaveEncoding() const;
