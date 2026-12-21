@@ -25,12 +25,16 @@ param(
     [switch]$VerifyNormalizationRollback,
     [string]$TracyCliDirectory,
     [switch]$HiddenDesktop,
-    [ValidateRange(1,30)][int]$Repeats = 5,
+    [ValidateRange(0,30)][int]$Repeats = 5,
     [ValidateRange(0,120000)][int]$ReadySettleMs = 0,
     [ValidateRange(1,1800)][int]$TimeoutSeconds = 600
 )
 
 $ErrorActionPreference = 'Stop'
+# Zero measured repeats is a single diagnostic process, not a benchmark sample.
+if ($Repeats -eq 0 -and (($Scenario -ne 'open' -and !$AcceptanceRoundtrip) -or $CandidateExe -or $CompareFastModes)) {
+    throw 'Repeats=0 requires one executable and the open or AcceptanceRoundtrip scenario'
+}
 if ($TrackWorkloadUi -and $Scenario -ne 'workload') { throw 'TrackWorkloadUi requires the workload scenario' }
 if ($TraceWorkloadPhases -and $Scenario -ne 'workload') { throw 'TraceWorkloadPhases requires the workload scenario' }
 if ($CompareRecoveryModes -and ($Scenario -ne 'workload' -or $CandidateExe)) {
