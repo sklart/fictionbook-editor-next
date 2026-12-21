@@ -981,6 +981,11 @@ LRESULT CGLLogoView::OnTestQuery(UINT, WPARAM query, LPARAM value, BOOL&)
 	case 11: return m_winter && m_winterScene.HasPageInk();
 	case 12: return m_winter && m_winterScene.SnowBoostActive();
 	case 13: return m_winter && m_winterScene.HasSettledSnow();
+	case 14: return m_winter && m_winterScene.HasFrost();
+	case 15: if (m_winter) m_winterScene.SetFrostSeed(static_cast<unsigned>(value)); return 0;
+	case 16: return m_winter ? m_winterScene.StormMilliseconds() : 0;
+	case 17: return m_winter ? m_winterScene.FrostSeed() : 0;
+	case 18: return m_winter ? m_winterScene.SceneMilliseconds() : 0;
 	default: return 0;
 	}
 }

@@ -241,6 +241,20 @@ function Test-SourceUndoAroundAbout($Process, [IntPtr]$Frame) {
 function Read-Scene([IntPtr]$Window, [int]$Query = 0) {
     [AboutSceneWindow]::Send($Window, 0x8103, $Query)
 }
+function Set-FrostSeed([IntPtr]$Window, [int]$Seed) {
+    [void][AboutSceneWindow]::Send($Window, 0x8103, 15, $Seed)
+}
+function Wait-FrostTime([IntPtr]$Window, [int]$TargetMilliseconds) {
+    [void](Wait-Scene { (Read-Scene $Window 16) -ge $TargetMilliseconds } "Frost did not reach $TargetMilliseconds ms." 20000)
+}
+function Wait-FrostClear([IntPtr]$Window) {
+    [void](Wait-Scene { (Read-Scene $Window 12) -eq 0 } 'Snow speed did not return to normal.' 20000)
+    Assert-Scene ((Read-Scene $Window 14) -eq 1) 'Frost vanished with the storm.'
+    [void](Wait-Scene { (Read-Scene $Window 13) -eq 0 } 'Snow deposits did not disappear.' 12000)
+    Wait-FrostTime $Window 10000
+    Assert-Scene ((Read-Scene $Window 14) -eq 0) 'Frost did not finish thawing.'
+    Assert-Scene ((Read-Scene $Window 16) -eq 10000) 'The frost cycle did not reach its end.'
+}
 function Send-Key([IntPtr]$Window, [int]$Key, [int]$Times = 1) {
     for ($i = 0; $i -lt $Times; ++$i) { [void][AboutSceneWindow]::Send($Window, 0x0100, $Key, 1) }
 }
@@ -439,6 +453,7 @@ try {
     Assert-Scene ((Read-Scene $banner) -eq 2) 'N did not open the winter scene.'
     Assert-Scene ((Read-Scene $banner 11) -eq 1) 'The turning page texture did not load.'
     $hasCharacter = (Read-Scene $banner 8) -eq 1
+    Write-Host "Default OpenGL software renderer: $((Read-Scene $banner 6) -eq 1)"
     if ($Character) { Assert-Scene $hasCharacter 'The character resource did not load.' }
     if ($hasCharacter) {
         Send-Key $banner 0x20
@@ -516,18 +531,42 @@ try {
     Save-Scene $banner 'winter-before-click'
     Click-ScenePoint $banner 0 0.08 0
     if ($hasCharacter) {
+        Set-FrostSeed $banner 123
+        Save-Scene $banner 'frost-cycle-0000'
         Click-ScenePoint $banner -0.118 0.500 6
         Assert-Scene ((Read-Scene $banner 10) -eq 1) 'Click on the character did not light the staff.'
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'Click on the character did not speed up the snow.'
         [void](Wait-Scene { (Read-Scene $banner 13) -eq 1 } 'Snow did not settle on the screen.')
-        [void](Wait-Scene { (Read-Scene $banner 10) -eq 0 } 'The staff glow did not fade.')
-        Assert-Scene ((Read-Scene $banner 12) -eq 0) 'Snow speed did not return to normal.'
+        Wait-FrostTime $banner 2000
+        Save-Scene $banner 'frost-cycle-2000'
+        [void](Wait-Scene { (Read-Scene $banner 10) -eq 0 } 'The staff glow did not fade.' 12000)
+        $glowEndedAt = Read-Scene $banner 16
+        Write-Host "Staff glow ended at $glowEndedAt ms of scene animation."
+        Assert-Scene ((Read-Scene $banner 12) -eq 1) 'The storm ended with the staff glow.'
+        Assert-Scene ((Read-Scene $banner 14) -eq 1) 'Frost did not grow.'
+        Wait-FrostTime $banner 5500
+        Save-Scene $banner 'frost-seed-123-5500'
+        [void](Wait-Scene { (Read-Scene $banner 12) -eq 0 } 'The storm did not finish.' 20000)
+        $stormEndedAt = Read-Scene $banner 16
+        Write-Host "Storm ended at $stormEndedAt ms of scene animation."
+        Assert-Scene ((Read-Scene $banner 14) -eq 1) 'Frost vanished with the storm.'
+        Wait-FrostTime $banner 8500
+        Save-Scene $banner 'frost-cycle-8500'
+        Wait-FrostTime $banner 10000
+        Assert-Scene ((Read-Scene $banner 14) -eq 0) 'The glass did not clear.'
+        Assert-Scene ((Read-Scene $banner 13) -eq 0) 'Snow deposits did not clear.'
+        Write-Host "Glass clear at $(Read-Scene $banner 16) ms of scene animation."
+        $clearedAt = Read-Scene $banner 18
+        [void](Wait-Scene { (Read-Scene $banner 18) -ge ($clearedAt + 200) } 'The clean glass did not present for 0.2 s.' 12000)
+        Save-Scene $banner 'frost-cycle-10200'
+        Set-FrostSeed $banner 456
+        Send-Key $banner 0x24
         Click-ScenePoint $banner -0.175 0.400 7
         Assert-Scene ((Read-Scene $banner 10) -eq 1) 'Click on the staff did not light it.'
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'Click on the staff did not speed up the snow.'
         Start-Sleep -Milliseconds 450
         Save-Scene $banner 'character-staff-active'
-        if ($Evidence -and $CaptureOpenGL) {
+        if ($Evidence -and $CaptureOpenGL -and !$SkipAnimationCapture) {
             for ($capture = 1; $capture -le 12; ++$capture) {
                 Start-Sleep -Milliseconds 65
                 Save-Scene $banner ('character-magic-{0:00}' -f $capture)
@@ -538,9 +577,11 @@ try {
                 }
             }
         }
-        [void](Wait-Scene { (Read-Scene $banner 10) -eq 0 } 'The staff glow did not fade after a direct click.')
-        Assert-Scene ((Read-Scene $banner 12) -eq 0) 'Snow speed did not return to normal after a staff click.'
-        [void](Wait-Scene { (Read-Scene $banner 13) -eq 0 } 'Snow deposits did not disappear.')
+        [void](Wait-Scene { (Read-Scene $banner 10) -eq 0 } 'The staff glow did not fade after a direct click.' 12000)
+        Assert-Scene ((Read-Scene $banner 12) -eq 1) 'The storm ended with the direct staff glow.'
+        Wait-FrostTime $banner 5500
+        Save-Scene $banner 'frost-seed-456-5500'
+        Wait-FrostClear $banner
         if ($Evidence -and $CaptureOpenGL) {
             Save-Scene $banner 'snow-zoomed-out-normal'
             Send-Key $banner 0x24
@@ -548,6 +589,51 @@ try {
         }
         Click-ScenePoint $banner -0.053 0.593 8
         Assert-Scene ((Read-Scene $banner 10) -eq 0) 'Click on the sack lit the staff.'
+        Assert-Scene ((Read-Scene $banner 12) -eq 0) 'Click on the sack triggered a storm.'
+        Set-FrostSeed $banner 789
+        Send-Key $banner 0x24
+        Click-ScenePoint $banner -0.118 0.500 6
+        Wait-FrostTime $banner 2000
+        Click-ScenePoint $banner -0.175 0.400 7
+        Assert-Scene ((Read-Scene $banner 16) -ge 2000) 'A repeated click reset the active storm.'
+        Wait-FrostTime $banner 5500
+        Save-Scene $banner 'frost-seed-789-5500'
+        Click-ScenePoint $banner -0.053 0.593 8
+        Assert-Scene ((Read-Scene $banner 16) -ge 5500 -and (Read-Scene $banner 17) -eq 789) 'Picking through frost reset the pattern.'
+        if ($Evidence) {
+            Move-SceneCamera $banner 18 10 -2
+            Assert-Scene ((Read-Scene $banner 14) -eq 1 -and (Read-Scene $banner 17) -eq 789) 'Camera movement changed the frost.'
+            Save-Scene $banner 'frost-camera-moved'
+            $beforeResize = Read-Scene $banner 16
+            [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 740, 540, 0x14)
+            $framesBeforeResize = Read-Scene $banner 1
+            [void](Wait-Scene { (Read-Scene $banner 1) -gt $framesBeforeResize } 'Resized frosty scene did not present.')
+            Assert-Scene ((Read-Scene $banner 16) -ge $beforeResize -and (Read-Scene $banner 17) -eq 789) 'Resize changed the phase or seed of the frost.'
+            Save-Scene $banner 'frost-resized'
+            [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 810, 605, 0x14)
+            Send-Key $banner 0x24
+        }
+        Wait-FrostTime $banner 8000
+        Set-FrostSeed $banner 999
+        Send-Key $banner 0x24
+        Click-ScenePoint $banner -0.118 0.500 6
+        Assert-Scene ((Read-Scene $banner 12) -eq 1) 'Thawing could not restart the storm.'
+        Assert-Scene ((Read-Scene $banner 14) -eq 1) 'Restart removed the remaining frost.'
+        Assert-Scene ((Read-Scene $banner 17) -eq 789) 'Restart generated a different pattern.'
+        Save-Scene $banner 'frost-resumed-789'
+        Send-Key $banner 0x48
+        Assert-Scene ((Read-Scene $banner 12) -eq 0 -and (Read-Scene $banner 13) -eq 0 -and (Read-Scene $banner 14) -eq 0) 'H did not immediately clear the glass.'
+        Click-ScenePoint $banner -0.175 0.400 7
+        Assert-Scene ((Read-Scene $banner 10) -eq 1 -and (Read-Scene $banner 12) -eq 0) 'Click with snow disabled did not preserve glow-only behavior.'
+        Send-Key $banner 0x48
+        Set-FrostSeed $banner 0
+        Click-ScenePoint $banner -0.118 0.500 6
+        $automaticSeed = Read-Scene $banner 17
+        Wait-FrostTime $banner 2000
+        Send-Key $banner 0x4e 2
+        Assert-Scene ((Read-Scene $banner) -eq 2 -and (Read-Scene $banner 14) -eq 0 -and (Read-Scene $banner 12) -eq 0) 'Return through N did not reset the storm.'
+        Send-Key $banner 0x20
+        Send-Key $banner 0x24
     }
     Test-WinterObjectClicks $banner
     Save-Scene $banner 'winter-greeting'
@@ -587,6 +673,19 @@ try {
     if ($CaptureOpenGL -and $hasCharacter) {
         Start-Sleep -Milliseconds 2400
         Save-Scene $banner 'winter-normal-clear'
+    }
+    if ($hasCharacter) {
+        Send-Key $banner 0x4e 2
+        Send-Key $banner 0x20
+        Send-Key $banner 0x24
+        Set-FrostSeed $banner 0
+        $narrow = [Math]::Min(1.0, ($restoredBanner.Right - $restoredBanner.Left) / ($restoredBanner.Bottom - $restoredBanner.Top))
+        Click-ScenePoint $banner (-0.118 * $narrow) 0.500 6
+        Assert-Scene ((Read-Scene $banner 17) -ne $automaticSeed) 'A fresh cycle reused the automatic seed.'
+        Wait-FrostTime $banner 5500
+        Save-Scene $banner 'frost-normal-5500'
+        Send-Key $banner 0x48
+        Assert-Scene ((Read-Scene $banner 14) -eq 0) 'Normal About did not clear the frost.'
     }
     Assert-Scene ([AboutSceneWindow]::Caption($about) -ceq $normalTitle) 'About did not restore its exact original caption.'
     Send-Key $banner ([int][char]'N')
@@ -719,6 +818,15 @@ try {
                 if ($Evidence -and $MeasureQuick) { $reports.Add((Measure-Scene $process $banner 'winter-software-expanded')) }
                 if ($Evidence -and !$Quick) { $reports.Add((Measure-Scene $process $banner 'winter-software-expanded')) }
                 Send-Key $banner 0x24
+                if ($hasCharacter) {
+                    Send-Key $banner 0x20
+                    Set-FrostSeed $banner 123
+                    Click-ScenePoint $banner -0.118 0.500 6
+                    Wait-FrostTime $banner 5500
+                    Save-Scene $banner 'frost-software-5500'
+                    Wait-FrostClear $banner
+                    Send-Key $banner 0x24
+                }
                 Test-WinterObjectClicks $banner
                 Save-Scene $banner 'winter-software-greeting'
             }

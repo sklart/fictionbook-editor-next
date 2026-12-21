@@ -2,6 +2,7 @@
 #include <gl/gl.h>
 #include <gl/glu.h>
 #include "resource.h"
+#include <new>
 #include "AboutWinterScene.h"
 
 namespace
@@ -375,6 +376,8 @@ void AboutScene::WinterScene::Forget()
 	tree.Forget(); snowman.Forget(); sack.Forget(); book.Forget(); character.Forget();
 	landscape = gift = topper = pageInk = 0;
 	characterLoaded = false;
+	storm.Reset();
+	frost.Clear();
 }
 
 bool AboutScene::WinterScene::MultisampleFrame::Bind(int w, int h)
@@ -473,7 +476,9 @@ void AboutScene::WinterScene::Enter(Season value)
 	ResetCamera();
 	clock = logoAngle = react = burst = page = 0;
 	magic = 0;
-	snowFallTime = snowBoost = 0;
+	snowFallTime = 0;
+	storm.Reset();
+	frost.Clear();
 	snowDrift = settledSnow = 0;
 	lights = 0;
 	lastPicked = None;
@@ -517,7 +522,12 @@ void AboutScene::WinterScene::ToggleOrbit() { orbit = !orbit; }
 void AboutScene::WinterScene::ToggleSnow()
 {
 	snow = !snow;
-	if (!snow) snowBoost = settledSnow = 0;
+	if (!snow)
+	{
+		storm.Reset();
+		frost.Clear();
+		settledSnow = 0;
+	}
 }
 
 void AboutScene::WinterScene::SetCamera(int width, int height) const
@@ -820,7 +830,7 @@ void AboutScene::WinterScene::DrawSnow() const
 	{
 		const bool reducedEffects = frameAverage > 0.036f;
 		const unsigned count = reducedEffects ? 62u : 135u;
-		const float extraOpacity = snowBoost > 0 ? std::sin(snowBoost*Pi) : 0.0f;
+		const float extraOpacity = storm.Wind();
 		const unsigned extraCount = extraOpacity > 0 ? (reducedEffects ? 54u : 200u) : 0u;
 		for (unsigned group = 0; group < 3; ++group)
 		{
@@ -836,8 +846,10 @@ void AboutScene::WinterScene::DrawSnow() const
 				glColor4f(0.79f, 0.91f, 1.0f, opacity);
 				const float shifted = Scatter(i*41)*8.4f + snowDrift;
 				const float x = shifted - (shifted >= 8.4f ? 12.6f : 4.2f);
-				glVertex3f(x + 0.25f*std::sin(clock*0.62f+i),
-					y, (Scatter(i*71) - 0.5f)*6.8f);
+				const float gust = clock*2.6f + y*1.7f + Scatter(i*83)*2*Pi;
+				const float spiral = 0.38f*extraOpacity;
+				glVertex3f(x + 0.25f*std::sin(clock*0.62f+i) + spiral*std::sin(gust),
+					y, (Scatter(i*71) - 0.5f)*6.8f + spiral*std::cos(gust));
 			}
 			glEnd();
 		}
@@ -890,7 +902,7 @@ void AboutScene::WinterScene::DrawScreenSnow(int width, int height) const
 	{
 		// A foreground layer stays in the viewport when the world-space flakes recede.
 		const unsigned count = reducedEffects ? 46u : 111u;
-		const float extraOpacity = snowBoost > 0 ? std::sin(snowBoost*Pi) : 0.0f;
+		const float extraOpacity = storm.Wind();
 		const unsigned extraCount = extraOpacity > 0 ? (reducedEffects ? 72u : 310u) : 0u;
 		glEnable(GL_POINT_SMOOTH);
 		for (unsigned group = 0; group < 3; ++group)
@@ -899,9 +911,11 @@ void AboutScene::WinterScene::DrawScreenSnow(int width, int height) const
 			glBegin(GL_POINTS);
 			for (unsigned i = group + 1; i <= count + extraCount; i += 3)
 			{
-				const float y = 1.0f - std::fmod(Scatter(i*269) +
-					snowFallTime*(0.075f + 0.12f*Scatter(i*283)), 1.0f);
-				const float x = std::fmod(Scatter(i*307) + 0.028f*snowFallTime + snowDrift/8.4f, 1.0f);
+				const float fall = Scatter(i*269) + snowFallTime*(0.075f + 0.12f*Scatter(i*283));
+				const float gust = clock*2.6f + std::fmod(fall, 1.0f)*7 + Scatter(i*331)*2*Pi;
+				const float y = 1.0f - std::fmod(1.0f + fall + 0.018f*extraOpacity*std::cos(gust), 1.0f);
+				const float x = std::fmod(1.0f + Scatter(i*307) + 0.028f*snowFallTime + snowDrift/8.4f +
+					0.055f*extraOpacity*std::sin(gust), 1.0f);
 				const float edge = (std::min)({x, 1.0f-x, y, 1.0f-y});
 				const float alpha = (0.25f + 0.35f*Scatter(i*313)) *
 					(std::min)(1.0f, 24.0f*edge) * (i <= count ? 1.0f : extraOpacity);
@@ -946,19 +960,74 @@ void AboutScene::WinterScene::DrawScreenSnow(int width, int height) const
 	glPopAttrib();
 }
 
+void AboutScene::WinterScene::DrawFrost(int width, int height) const
+{
+	if (frost.Strokes().empty() || storm.Clean()) return;
+	const float scale = static_cast<float>((std::min)(width, height));
+	const float detailOpacity = 1-SmoothProgress((frameAverage-0.032f)/0.010f);
+	glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT | GL_TRANSFORM_BIT);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_LIGHTING);
+	glDisable(GL_TEXTURE_2D);
+	glDisable(GL_CULL_FACE);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glDepthMask(GL_FALSE);
+	glMatrixMode(GL_PROJECTION);
+	glPushMatrix();
+	glLoadIdentity();
+	glOrtho(0, width, 0, height, -1, 1);
+	glMatrixMode(GL_MODELVIEW);
+	glPushMatrix();
+	glLoadIdentity();
+	glBegin(GL_TRIANGLES);
+	for (const auto& stroke : frost.Strokes())
+	{
+		if (stroke.detail && detailOpacity <= 0) continue;
+		const float alpha = stroke.Visibility(storm.elapsed)*stroke.opacity*(stroke.detail ? detailOpacity : 1.0f);
+		if (alpha <= 0) continue;
+		const float x = stroke.anchorX*width+stroke.x0*scale;
+		const float y = stroke.anchorY*height+stroke.y0*scale;
+		const float dx = (stroke.x1-stroke.x0)*scale, dy = (stroke.y1-stroke.y0)*scale;
+		const float length = std::sqrt(dx*dx+dy*dy);
+		if (length <= 0) continue;
+		const float radius = (std::max)(0.75f, stroke.width*scale);
+		const float u = -dy/length*radius, v = dx/length*radius;
+		// A silver ridge and translucent blue sides give each needle volume.
+		for (float sign : {-1.0f, 1.0f})
+		{
+			glColor4f(0.91f, 0.97f, 1.0f, alpha);
+			glVertex2f(x, y);
+			glColor4f(0.55f, 0.77f, 0.93f, alpha*0.10f);
+			glVertex2f(x+sign*u, y+sign*v);
+			glColor4f(0.82f, 0.92f, 1.0f, alpha*0.65f);
+			glVertex2f(x+dx, y+dy);
+		}
+	}
+	glEnd();
+	glPopMatrix();
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
+	glPopAttrib();
+}
+
 void AboutScene::WinterScene::Draw(int width, int height, GLuint logo, float seconds, int pickX, int pickY)
 {
 	idle += seconds;
 	clock += seconds;
-	const float wind = snowBoost > 0 ? std::sin(snowBoost*Pi) : 0.0f;
+	const float wind = storm.Wind();
 	snowFallTime += seconds*(1.0f + 2.1f*wind);
 	snowDrift = std::fmod(snowDrift + seconds*4.5f*wind, 8.4f);
-	settledSnow = std::clamp(settledSnow + seconds*(snowBoost > 0 ? 1.0f : -0.95f), 0.0f, 1.0f);
-	snowBoost = (std::max)(0.0f, snowBoost - 0.36f*seconds);
+	settledSnow = std::clamp(settledSnow + seconds*(storm.Active() ? 1.0f : -0.95f), 0.0f, 1.0f);
+	storm.Advance(seconds);
+	if (storm.Clean())
+	{
+		frost.Clear();
+	}
 	react = (std::max)(0.0f, react - 0.8f*seconds);
 	burst = (std::max)(0.0f, burst - 0.65f*seconds);
 	page = (std::max)(0.0f, page - 1.4f*seconds);
-	magic = (std::max)(0.0f, magic - 0.36f*seconds);
+	magic = AdvanceStaffGlow(magic, seconds);
 	if (seconds > 0) frameAverage += (seconds - frameAverage)*0.025f;
 	if (show >= 0)
 	{
@@ -994,6 +1063,7 @@ void AboutScene::WinterScene::Draw(int width, int height, GLuint logo, float sec
 	DrawWorld(logo, width, height);
 	DrawSnow();
 	DrawScreenSnow(width, height);
+	DrawFrost(width, height);
 	glPopAttrib();
 }
 
@@ -1010,7 +1080,20 @@ void AboutScene::WinterScene::Click(Object object)
 	case Star: show = 0.0f; break;
 	case Character:
 	case Staff:
-		if (snow && snowBoost == 0) snowBoost = 1;
+		if (snow && !storm.Active())
+		{
+			if (storm.Clean())
+			{
+				frostSeed = testFrostSeed ? testFrostSeed : GetTickCount() ^ (++launchCount*0x9e3779b9u) ^ GetCurrentProcessId();
+				try { frost.Generate(frostSeed); }
+				catch (const std::bad_alloc&) { frost.Clear(); }
+			}
+			else
+			{
+				frost.Resume(storm.elapsed);
+			}
+			storm.Start();
+		}
 		if (magic == 0) magic = 1;
 		break;
 	default: break;

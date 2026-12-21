@@ -1,4 +1,5 @@
 #include "AboutSceneMath.h"
+#include "AboutFrost.h"
 #include <cassert>
 
 int main()
@@ -19,6 +20,63 @@ int main()
 		assert(ForDate(1, 14) == Season::Holiday);
 		assert(ForDate(1, 15) == Season::Classic);
 	}
+
+	for (float step : {0.01f, 1.0f/60, 0.02f, 0.1f})
+	{
+		float glow = 1.0f;
+		double glowElapsed = 0;
+		assert(AdvanceStaffGlow(glow, 0) == glow);
+		while (glow > 0) { glow = AdvanceStaffGlow(glow, step); glowElapsed += step; }
+		assert(glowElapsed >= StaffGlowSeconds && glowElapsed <= StaffGlowSeconds + step);
+		StormCycle cycle;
+		assert(cycle.Clean() && cycle.Start());
+		assert(!cycle.Start() && cycle.Active() && !cycle.Frozen());
+		cycle.Advance(0);
+		assert(cycle.elapsed == 0 && cycle.Wind() == 0);
+		while (cycle.elapsed <= FrostStartSeconds) cycle.Advance(step);
+		assert(cycle.Frozen() && cycle.elapsed <= FrostStartSeconds + step);
+		while (cycle.elapsed < 3.5) cycle.Advance(step);
+		assert(cycle.Wind() > 0.99f && cycle.Frozen());
+		while (cycle.Active()) cycle.Advance(step);
+		assert(cycle.elapsed >= StormSeconds && cycle.elapsed <= StormSeconds + step);
+		assert(cycle.Wind() == 0 && cycle.Frozen());
+		while (!cycle.Clean()) cycle.Advance(step);
+		assert(cycle.elapsed == FrostEndSeconds && !cycle.Frozen());
+		assert(cycle.Start());
+		cycle.Advance(8.5f);
+		assert(cycle.Start() && cycle.elapsed == 0);
+		cycle.Reset();
+		assert(cycle.Clean());
+	}
+	FrostPattern pattern, same, other, third;
+	pattern.Generate(123); same.Generate(123); other.Generate(456); third.Generate(789);
+	assert(!pattern.Strokes().empty() && pattern.Strokes().size() == same.Strokes().size());
+	const auto& first = pattern.Strokes().front();
+	const auto& second = other.Strokes().front();
+	const auto& last = third.Strokes().front();
+	assert(first.x1 != second.x1 && first.x1 != last.x1 && second.x1 != last.x1);
+	assert(first.y1 != second.y1 && first.y1 != last.y1 && second.y1 != last.y1);
+	for (const auto* variant : {&pattern, &other, &third})
+		for (const auto& stroke : variant->Strokes())
+			assert(stroke.Visibility(FrostStartSeconds) == 0 && stroke.Visibility(FrostFullSeconds) == 1);
+	for (size_t i = 0; i < pattern.Strokes().size(); ++i)
+	{
+		const auto& a = pattern.Strokes()[i];
+		const auto& b = same.Strokes()[i];
+		assert(a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1 && a.birth == b.birth && a.melt == b.melt);
+		assert(a.Visibility(0) == 0 && a.Visibility(FrostFullSeconds) == 1 && a.Visibility(FrostEndSeconds) == 0);
+	}
+	pattern.Resume(8.5);
+	for (size_t i = 0; i < pattern.Strokes().size(); ++i)
+	{
+		const auto& a = pattern.Strokes()[i];
+		const auto& b = same.Strokes()[i];
+		assert(a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1);
+		assert(a.Visibility(0) == b.Visibility(8.5));
+		assert(a.Visibility(FrostFullSeconds) == 1);
+	}
+	pattern.Clear();
+	assert(pattern.Strokes().empty());
 
 	const float light[] = {2, 8, -3, 1};
 	const float plane[] = {0, 1, 2, 2.3f};

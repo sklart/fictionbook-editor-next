@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AboutSceneMath.h"
+#include "AboutFrost.h"
 #include "AboutWinterModel.h"
 
 namespace AboutScene
@@ -25,7 +26,12 @@ namespace AboutScene
 		bool HasCharacter() const { return characterLoaded; }
 		bool StaffGlowActive() const { return magic > 0; }
 		bool HasPageInk() const { return pageInk != 0; }
-		bool SnowBoostActive() const { return snowBoost > 0; }
+		bool SnowBoostActive() const { return storm.Active(); }
+		bool HasFrost() const { return frost.Visible(storm.elapsed); }
+		unsigned SceneMilliseconds() const { return static_cast<unsigned>(clock*1000); }
+		unsigned FrostSeed() const { return frostSeed; }
+		void SetFrostSeed(unsigned seed) { testFrostSeed = seed; }
+		unsigned StormMilliseconds() const { return static_cast<unsigned>(storm.elapsed*1000); }
 		bool HasSettledSnow() const { return settledSnow > 0.1f; }
 	private:
 		struct MultisampleFrame
@@ -55,6 +61,7 @@ namespace AboutScene
 		void DrawWorld(GLuint logo, int width, int height, PickPixel* pick = nullptr) const;
 		void DrawSnow() const;
 		void DrawScreenSnow(int width, int height) const;
+		void DrawFrost(int width, int height) const;
 		void DrawBackdrop(int width, int height) const;
 		void Click(Object object);
 
@@ -67,7 +74,10 @@ namespace AboutScene
 		float idle = 0, clock = 0, logoAngle = 0, show = -1, react = 0, burst = 0, page = 0;
 		float frameAverage = 0.02f;
 		float magic = 0;
-		float snowFallTime = 0, snowBoost = 0;
+		float snowFallTime = 0;
+		StormCycle storm;
+		FrostPattern frost;
+		unsigned frostSeed = 0, testFrostSeed = 0, launchCount = 0;
 		float snowDrift = 0, settledSnow = 0;
 		unsigned lights = 0;
 		Object lastPicked = None;
