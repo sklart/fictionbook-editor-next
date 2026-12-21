@@ -499,6 +499,12 @@ void KillStyles(MSHTML::IHTMLElement2Ptr element) {
     CheckError(
         MSHTML::IHTMLElementPtr(paragraphs->item(index))->put_className(NULL));
 }
+const wchar_t* LocalLinkFragment(const _variant_t& href) {
+  if (href.vt != VT_BSTR || !href.bstrVal ||
+      ::SysStringLen(href.bstrVal) <= 11 || wcsncmp(href.bstrVal, L"file://", 7) != 0)
+    return nullptr;
+  return wcschr(href.bstrVal, L'#');
+}
 void FixupParagraphs(MSHTML::IHTMLElement2Ptr element) {
   MSHTML::IHTMLElementCollectionPtr paragraphs(
       element->getElementsByTagName(L"P"));

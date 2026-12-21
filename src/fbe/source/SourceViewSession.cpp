@@ -176,7 +176,17 @@ void SourceViewSession::ResetDocument()
 	m_originalBodySelectionVersion = -1;
 }
 
+bool SourceViewSession::NeedsSourceProjection() const
+{
+	return !m_savedXml || m_document->DocRelChanged() || m_document->SourceProjectionCheckpointDisplaced();
+}
+
 EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView previous)
+{
+	return PrepareSourceDocument(previous, nullptr);
+}
+
+EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView previous, const FB::SourceCanonicalProof* sourceProof)
 {
 	FBE_TRACE_ZONE("Source.PrepareDocument");
 	std::unique_ptr<FbeSourceDiagnostics::SourceViewPhaseProfiler> phaseProfiler;
@@ -210,7 +220,7 @@ EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView 
 	if (refreshBuffer) InvalidateSerializedBuffer();
 	CString sourceText;
 	if(SourceDocumentTransfer::PrepareSerializedSource(*m_document, m_savedXml,
-		m_sourceEncoding, m_serializedSourceCache, sourceText) != SourceTransitionResult::Success)
+		m_sourceEncoding, m_serializedSourceCache, sourceText, sourceProof) != SourceTransitionResult::Success)
 		return EditorSourceOperationResult::Failed;
 	if(phaseProfiler) phaseProfiler->Mark("serialized source preparation", L"SV101");
 	if(refreshBuffer)

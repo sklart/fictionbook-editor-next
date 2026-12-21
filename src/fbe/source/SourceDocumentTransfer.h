@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace FB { class Doc; }
+namespace FB { class Doc; struct SourceCanonicalProof; }
 
 enum class SourceTransitionResult
 {
@@ -76,7 +76,7 @@ public:
 		SourceTextFormat format = SourceTextFormat::Text, const CString* knownText = nullptr);
 	static SourceTransitionResult PrepareSerializedSource(FB::Doc& document,
 		MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& encoding,
-		SourceSerializedTextCache& serializedCache, CString& sourceText);
+		SourceSerializedTextCache& serializedCache, CString& sourceText, const FB::SourceCanonicalProof* sourceProof = nullptr);
 	static SourceDocumentApplyResult ApplySourceDocument(FB::Doc& document,
 		SourceDocumentText& source, bool sourceChanged, bool releaseXmlInput,
 		MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& interfaceLanguage);
