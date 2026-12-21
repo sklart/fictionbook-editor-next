@@ -15,6 +15,12 @@ if (IsFbeTestScenario(L"new-document-localization-ui")) {
         for (const DWORD language : languages) {
             _Settings.SetInterfaceLanguage(language);
             locale = _Settings.GetInterfaceLocaleName();
+            const CString stagePath = CString(AU::_ARGS.source_memory_benchmark_path) + L".stage.txt";
+            const ULONGLONG started = ::GetTickCount64();
+            CStringA stage;
+            stage.Format("locale=%ls\ncompleted=%u\nphase=create-document\ntick=%llu\n", static_cast<LPCWSTR>(locale),
+                static_cast<unsigned>(histories.size()), started);
+            if (!WritePortableStateTestText(stagePath, stage)) CheckError(E_FAIL);
             FbePublishRuntimeLocaleName(locale);
             FbeResetRuntimeLocalization();
             SendMessage(WM_COMMAND, ID_FILE_NEW);
@@ -27,6 +33,9 @@ if (IsFbeTestScenario(L"new-document-localization-ui")) {
                 CString(static_cast<LPCWSTR>(history->text)) != expected ||
                 CString(static_cast<LPCWSTR>(contentLanguage->text)) != L"ru" || !histories.insert(expected).second)
                 CheckError(E_FAIL);
+            stage.Format("locale=%ls\ncompleted=%u\nphase=locale-checked\nduration-ms=%llu\n", static_cast<LPCWSTR>(locale),
+                static_cast<unsigned>(histories.size()), ::GetTickCount64() - started);
+            if (!WritePortableStateTestText(stagePath, stage)) CheckError(E_FAIL);
             if (length) break;
         }
         report.Format("locales=%u", static_cast<unsigned>(histories.size()));

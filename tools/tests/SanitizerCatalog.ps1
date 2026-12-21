@@ -73,7 +73,7 @@ function Get-FbeSanitizerMatrices {
 }
 
 function Get-FbeSanitizerCommands {
-    param($Entry,[hashtable]$Matrices,[ValidateSet('Address','Undefined')][string]$Sanitizer)
+    param($Entry,[hashtable]$Matrices,[ValidateSet('Address','Undefined')][string]$Sanitizer, [ValidateSet('Win32','x64')][string]$Platform='Win32')
     $commands=@()
     foreach($invocation in $Entry.invocations) {
         $command=$invocation.command
@@ -91,6 +91,7 @@ function Get-FbeSanitizerCommands {
                 }
             }
         }
+        if ('Platform' -in $Entry.sanitizer.parameters -and $command -notmatch '(?i)-Platform\b') { $command += ' -Platform ' + $Platform }
         if('IncludeBatch' -in $Entry.sanitizer.parameters -and $command -notmatch '-IncludeBatch\b') { $command+=' -IncludeBatch' }
         # Instrumented view transitions need the harness's existing upper
         # budget; ordinary Release retains its default 25-second timeout.
@@ -98,9 +99,24 @@ function Get-FbeSanitizerCommands {
         if ($Sanitizer -eq 'Address') {
             # The 24 localized dialogs took 103 s with ASan. Only their
             # process budget changes; other FB2 operation budgets stay at 90 s.
+            # FULL x64 reached seven locales at about 18.5 s each, so all
+            # twelve locales need ~222 s plus application startup/cleanup.
             if ($Entry.id -eq 'release.fbe-fb2-operations-runtime' -and
                 $command -notmatch '-LocalizedLayoutTimeoutSeconds\b') {
-                $command += ' -LocalizedLayoutTimeoutSeconds 150'
+                $command += if ($Platform -eq 'x64') { ' -LocalizedLayoutTimeoutSeconds 330' } else { ' -LocalizedLayoutTimeoutSeconds 150' }
+            }
+            if ($Platform -eq 'x64') {
+                # FULL x64 measured ~34 s for one Description theme; three themes
+                # need more than the ordinary 90-second process limit.
+                if ($Entry.id -eq 'release.description-layout-runtime') {
+                    $command = $command -replace '(?i)-TimeoutSeconds\s+90\b', '-TimeoutSeconds 240'
+                }
+                # Twelve live locale changes create a new document each time.
+                # Keep the independent single-locale/other scenario budgets.
+                if ($Entry.id -eq 'release.fbe-new-document-metadata-runtime' -and
+                    $command -notmatch '-LiveLanguageSwitchTimeoutSeconds\b') {
+                    $command += ' -LiveLanguageSwitchTimeoutSeconds 330'
+                }
             }
             # The 40-cycle menu probe reached restoration between 273 s and
             # 287 s on hosted ASan. Allow it to verify restoration and close.

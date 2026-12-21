@@ -171,9 +171,12 @@ exit $LASTEXITCODE
         $_.Name -eq 'mspdbsrv.exe' -and -not $_.Instrumented -and $_.Executable -and (Get-FinalFilePath $_.Executable) -eq $lookalikeFinalPath
     })
     if($lookalikeResult.status -ne 'FAIL' -or -not $lookalikeResult.timedOut -or $lookalikeResult.infrastructureCleanup.Count -or -not $observedLookalike.Count) { throw 'Unrelated daemon was incorrectly accepted or cleaned as compiler infrastructure.' }
-    # Simulate the exact Hostx86 linker/telemetry pair without touching the real toolchain.
+    # Simulate a nested compiler selected for the opposite target architecture,
+    # without touching the real toolchain. The parent job must still observe the
+    # exact matching linker and reject unpaired or mixed active processes.
     $fakeTools=Join-Path $out 'fake-vc-tools'
-    $fakeBin=Join-Path $fakeTools "bin/HostX86/$targetArch"
+    $nestedTarget=if ($targetArch -eq 'x64') { 'x86' } else { 'x64' }
+    $fakeBin=Join-Path $fakeTools "bin/HostX86/$nestedTarget"
     New-Item -ItemType Directory -Force $fakeBin | Out-Null
     $fakeLink=Join-Path $fakeBin 'link.exe'; $fakeTelemetry=Join-Path $fakeBin 'vctip.exe'
     & $toolchain.compilerPath ("--target="+$toolchain.target) -fuse-ld=lld /nologo /EHsc /std:c++17 /MT /O1 $source ("/Fo"+(Join-Path $out 'telemetry-fixture.obj')) ("/Fe"+$fakeLink) /link /INCREMENTAL:NO /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup
