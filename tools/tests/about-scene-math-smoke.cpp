@@ -1,5 +1,8 @@
 #include "AboutSceneMath.h"
+#include "AboutFrost.h"
 #include <cassert>
+#include <chrono>
+#include <cstdio>
 
 int main()
 {
@@ -19,6 +22,147 @@ int main()
 		assert(ForDate(1, 14) == Season::Holiday);
 		assert(ForDate(1, 15) == Season::Classic);
 	}
+
+	for (float step : {0.01f, 1.0f/60, 1.0f/30, 0.02f, 0.1f})
+	{
+		float glow = 1.0f;
+		double glowElapsed = 0;
+		assert(AdvanceStaffGlow(glow, 0) == glow);
+		while (glow > 0) { glow = AdvanceStaffGlow(glow, step); glowElapsed += step; }
+		assert(glowElapsed >= StaffGlowSeconds && glowElapsed <= StaffGlowSeconds + step);
+		StormCycle cycle;
+		assert(cycle.Clean() && cycle.Start());
+		assert(!cycle.Start() && cycle.Active() && !cycle.Frozen());
+		cycle.Advance(0);
+		assert(cycle.elapsed == 0 && cycle.Wind() == 0);
+		while (cycle.elapsed <= FrostStartSeconds) cycle.Advance(step);
+		assert(cycle.Frozen() && cycle.elapsed <= FrostStartSeconds + step);
+		while (cycle.elapsed < 3.5) cycle.Advance(step);
+		assert(cycle.Wind() > 0.99f && cycle.Frozen());
+		while (cycle.Active()) cycle.Advance(step);
+		assert(cycle.elapsed >= StormSeconds && cycle.elapsed <= StormSeconds + step);
+		assert(cycle.Wind() == 0 && cycle.Frozen());
+		while (!cycle.Clean()) cycle.Advance(step);
+		assert(cycle.elapsed == FrostEndSeconds && !cycle.Frozen());
+		assert(cycle.Start());
+		cycle.Advance(8.5f);
+		assert(cycle.Start() && cycle.elapsed == 0);
+		cycle.Reset();
+		assert(cycle.Clean());
+	}
+	StormCycle uneven;
+	assert(uneven.Start());
+	unsigned frame = 0;
+	while (!uneven.Clean())
+	{
+		const float step = frame++ % 2 ? 0.013f : 0.035f;
+		uneven.Advance(step);
+		const double before = uneven.elapsed;
+		uneven.Advance(0); uneven.Advance(0);
+		assert(uneven.elapsed == before);
+	}
+	assert(uneven.elapsed == FrostEndSeconds);
+
+	// The raster is the isolated frost layer, so coverage excludes all snow and scene pixels.
+	double mean = 0;
+	constexpr double reference[][3] = {{17.57, 64.64, 37.31}, {17.63, 62.45, 37.14}, {17.22, 58.91, 36.56}};
+	unsigned referenceIndex = 0;
+	for (std::uint32_t seed : {2412u, 234u, 98u})
+	{
+		FrostPattern pattern;
+		const auto start = std::chrono::steady_clock::now();
+		assert(pattern.Generate(seed));
+		const auto milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count();
+		pattern.Draw(0); assert(!pattern.Visible());
+		pattern.Draw(0.6); assert(!pattern.Visible());
+		pattern.Draw(2); const double growth = pattern.Coverage();
+		pattern.Draw(5.5); const double peak = pattern.Coverage();
+		assert(peak >= 55 && peak <= 72 && growth > 10 && growth < peak);
+		assert(std::abs(peak-pattern.PeakCoverage()) < 0.1);
+		const auto peakPixels = pattern.Pixels();
+		assert(!pattern.Draw(5.5) && pattern.Pixels() == peakPixels);
+		assert(!pattern.Draw(5.75) && pattern.Pixels() == peakPixels);
+		assert(!pattern.Draw(6.5) && pattern.Pixels() == peakPixels);
+		assert(!pattern.Draw(7) && pattern.Pixels() == peakPixels);
+		assert(pattern.Draw(8.5)); const double thaw = pattern.Coverage();
+		assert(thaw > 15 && thaw < peak);
+		assert(std::abs(growth-reference[referenceIndex][0]) < 0.5);
+		assert(std::abs(peak-reference[referenceIndex][1]) < 0.5);
+		assert(std::abs(thaw-reference[referenceIndex][2]) < 0.5);
+		++referenceIndex;
+		const auto remaining = pattern.Pixels();
+		pattern.ResumeVisible(); pattern.Draw(0); assert(pattern.Pixels() == remaining);
+		pattern.Draw(5.5); assert(pattern.Pixels() == peakPixels);
+		pattern.Draw(10); assert(!pattern.Visible() && pattern.Coverage() == 0);
+		FrostPattern same;
+		assert(same.Generate(seed)); same.Draw(5.5); assert(same.Pixels() == peakPixels);
+		std::printf("seed %u: 2s %.2f%%, 5.5s %.2f%%, 8.5s %.2f%%, preparation %lld ms\n", seed, growth, peak, thaw, static_cast<long long>(milliseconds));
+		mean += peak;
+	}
+	assert(mean/3 >= 60 && mean/3 <= 68);
+	FrostPattern first, second, third;
+	assert(first.Generate(2412, 800, 450) && second.Generate(234, 800, 450) && third.Generate(98, 800, 450));
+	first.Draw(5.5); second.Draw(5.5); third.Draw(5.5);
+	assert(first.Pixels() != second.Pixels() && first.Pixels() != third.Pixels() && second.Pixels() != third.Pixels());
+	assert(FrostExtent(2412) >= 1.7 && FrostExtent(2412) <= 2.3 && FrostExtent(2412) != FrostExtent(234));
+	double minRandomCoverage = 100, maxRandomCoverage = 0;
+	for (std::uint32_t seed : {17u, 24u, 521u})
+	{
+		double spread = FrostExtent(seed);
+		FrostPattern varied;
+		assert(varied.GenerateVariable(seed, 1600, 900, spread));
+		assert(varied.PeakCoverage() >= 55 && varied.PeakCoverage() <= 80);
+		minRandomCoverage = (std::min)(minRandomCoverage, varied.PeakCoverage());
+		maxRandomCoverage = (std::max)(maxRandomCoverage, varied.PeakCoverage());
+		std::printf("random seed %u: extent %.3f, coverage %.2f%%\n", seed, spread, varied.PeakCoverage());
+	}
+
+	assert(maxRandomCoverage-minRandomCoverage > 5);
+	// The failing ordinary seeds use the same calibration path as production.
+	// Simulate when a result becomes available independently of machine speed.
+	for (std::uint32_t seed : {43u, 54u})
+	{
+		double spread = FrostExtent(seed);
+		FrostPattern pattern;
+		const auto start = std::chrono::steady_clock::now();
+		assert(pattern.GenerateVariable(seed, 1200, 900, spread));
+		const auto prep = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count();
+		assert(pattern.FullGenerations() == 1 && pattern.PeakCoverage() >= 55 && pattern.PeakCoverage() <= 80);
+		for (double ready : {0.4, 1.5, 3.0})
+			for (unsigned fps : {30u, 60u})
+			{
+				double firstVisibleCoverage = -1, maxIncrease = 0, earlyIncrease = 0, previous = 0;
+				unsigned firstFrames = 0;
+				for (double time = ready; time < FrostFullSeconds; time += 1.0/fps)
+				{
+					pattern.Draw(FrostGrowthTime(time, ready));
+					const double coverage = pattern.Coverage();
+					const double increase = (std::max)(0.0, coverage-previous);
+					if (pattern.Visible() && firstVisibleCoverage < 0) firstVisibleCoverage = coverage;
+					if (firstVisibleCoverage >= 0 && firstFrames++ < 3) earlyIncrease = (std::max)(earlyIncrease, increase);
+					maxIncrease = (std::max)(maxIncrease, increase);
+					previous = coverage;
+				}
+				pattern.Draw(FrostFullSeconds);
+				maxIncrease = (std::max)(maxIncrease, pattern.Coverage()-previous);
+				assert(firstVisibleCoverage >= 0 && firstVisibleCoverage <= 1 && earlyIncrease <= 1.5 && maxIncrease < 5);
+				assert(pattern.Coverage() == pattern.PeakCoverage());
+				std::printf("seed %u ready %.1fs %u fps: first %.2f%%, max increase %.2f pp, peak %.2f%%, prep %lld ms, estimate %u ms, full %u\n",
+					seed, ready, fps, firstVisibleCoverage, maxIncrease, pattern.PeakCoverage(), static_cast<long long>(prep),
+					pattern.EstimationMilliseconds(), pattern.FullGenerations());
+			}
+	}
+	for (int target : {1200, 1224, 1600, 1200})
+	{
+		const auto quad = FrostCoverQuad(target, 900, 1200, 900);
+		assert(quad.left <= 0 && quad.bottom <= 0 && quad.right >= target && quad.top >= 900);
+		assert(std::abs((quad.right-quad.left)/(quad.top-quad.bottom)-1200.0/900) < 0.00001);
+	}
+	const auto portrait = FrostCoverQuad(500, 900, 1200, 900);
+	assert(portrait.left <= 0 && portrait.bottom <= 0 && portrait.right >= 500 && portrait.top >= 900);
+
+	FrostPattern resized; assert(resized.Generate(2412, 520, 800)); resized.Draw(5.5); assert(resized.Visible());
+	std::atomic_bool cancelled{true}; FrostPattern aborted; assert(!aborted.Generate(2412, 800, 450, 1.8, &cancelled));
 
 	const float light[] = {2, 8, -3, 1};
 	const float plane[] = {0, 1, 2, 2.3f};
