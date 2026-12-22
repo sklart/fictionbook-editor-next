@@ -377,7 +377,9 @@ function Wait-IsolatedFbeProcess {
     }
     $Process.Refresh()
     if (-not $Process.HasExited) { throw "FBE runtime scenario '$Scenario': child process status unavailable. PID=$($Process.Id)" }
-    return $Process.ExitCode
+    $exitCode = $Process.ExitCode
+    if ($null -eq $exitCode) { throw "FBE runtime scenario '$Scenario': child process exit code unavailable. PID=$($Process.Id)" }
+    return $exitCode
 }
 
 function Complete-IsolatedFbeRuntime {
