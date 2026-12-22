@@ -86,6 +86,10 @@ try {
     foreach($key in @('allocation_failure_preserved_source','allocation_failure_preserved_history','allocation_failure_rebuilt_snapshot')) {
         if($rows[$key] -ne '1') { throw "Body/Source allocation failure regression: $key (value '$($rows[$key])')." }
     }
+    foreach($key in @('selection_index_faults_consumed','selection_index_commit_preserved','selection_index_fallback','selection_index_history_preserved','selection_index_retry')) {
+        if($rows[$key] -ne '1') { throw "Body/Source selection index allocation regression: $key (value '$($rows[$key])')." }
+        Write-Host "$key=$($rows[$key])"
+    }
     if ($rows['edited_range_restored'] -ne '1') { throw 'The source selection was lost while applying the edited document.' }
     foreach($key in @('repeated_snapshot_reused','moved_source_selection','source_selection_after_synchronization')) { if($rows[$key] -ne '1') { throw "Unchanged Source cache/selection regression: $key (value '$($rows[$key])')." } }
     if($rows['checkpoint_shared'] -ne '1') { throw 'Identical saved and recovery checkpoints did not share HTML.' }

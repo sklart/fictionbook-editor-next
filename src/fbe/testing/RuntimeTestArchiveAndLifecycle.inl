@@ -1719,6 +1719,64 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			const auto selectionBegin = static_cast<sptr_t>(editedMarker + strlen("BODY_"));
 			m_source.SendMessage(SCI_SETSEL, selectionBegin, selectionBegin + strlen("SOURCE"));
 		}
+		bool selectionIndexFaultsConsumed = false;
+		bool selectionIndexCommitPreserved = false;
+		bool selectionIndexFallback = false;
+		bool selectionIndexHistoryPreserved = false;
+		bool selectionIndexRetry = false;
+		if (editedMarker != std::string::npos && IsSourceActive()) {
+			const std::string edited = FbeScripts::SourceBytes(m_source);
+			const sptr_t editStart = m_source.SendMessage(SCI_GETSELECTIONSTART);
+			const sptr_t editEnd = m_source.SendMessage(SCI_GETSELECTIONEND);
+			const bool modifiedBefore = m_source.SendMessage(SCI_GETMODIFY) != 0;
+			const bool canUndoBefore = m_source.SendMessage(SCI_CANUNDO) != 0;
+			const bool canRedoBefore = m_source.SendMessage(SCI_CANREDO) != 0;
+			const auto bodyText = [&]() -> CString {
+				const MSHTML::IHTMLDocument2Ptr html(m_doc->m_body.Document());
+				const MSHTML::IHTMLElementPtr body(html ? html->all->item(L"fbw_body") : nullptr);
+				return body ? CString(static_cast<LPCWSTR>(body->innerText)) : CString();
+			};
+			const CString beforeBody = bodyText();
+			const bool beforeHasOriginal = beforeBody.Find(L"BODY_SOURCE_ORIGINAL") >= 0 && beforeBody.Find(L"BODY_SOURCE_EDITED") < 0;
+			const wchar_t* const preFault = L"FBE_NEXT_TEST_SOURCE_SELECTION_OOM_PRE";
+			const wchar_t* const postFault = L"FBE_NEXT_TEST_SOURCE_SELECTION_OOM_POST";
+			const bool preArmed = ::SetEnvironmentVariableW(preFault, L"1") != FALSE;
+			const bool postArmed = ::SetEnvironmentVariableW(postFault, L"1") != FALSE;
+			bool synchronized = false;
+			try { if (preArmed && postArmed) synchronized = SourceToHTML(); }
+			catch (const std::bad_alloc&) {} // A regression must produce a negative report, not lose the oracle.
+			selectionIndexFaultsConsumed = preArmed && postArmed &&
+				!::GetEnvironmentVariableW(preFault, nullptr, 0) && !::GetEnvironmentVariableW(postFault, nullptr, 0);
+			::SetEnvironmentVariableW(preFault, nullptr);
+			::SetEnvironmentVariableW(postFault, nullptr);
+			const CString afterBody = bodyText();
+			const int changedMarker = afterBody.Find(L"BODY_SOURCE_EDITED");
+			const auto checkpoint = m_doc->CaptureUndoSavepoints();
+			selectionIndexCommitPreserved = synchronized && beforeHasOriginal && IsSourceActive() && m_doc == originalDocument &&
+				m_source_view_session.LastApplyResult().result == SourceTransitionResult::Success &&
+				m_source_view_session.DocumentChanged() && m_doc->DocChanged() && m_source_view_session.DiagnosticSelectionSnapshot() &&
+				changedMarker >= 0 && afterBody.Find(L"BODY_SOURCE_EDITED", changedMarker + 1) < 0 && afterBody.Find(L"BODY_SOURCE_ORIGINAL") < 0 &&
+				checkpoint.hasRecovery && checkpoint.recoveryClean && wcsstr(static_cast<LPCWSTR>(checkpoint.recoveryHtml), L"BODY_SOURCE_EDITED") != nullptr;
+			selectionIndexFallback = synchronized && selectionIndexFaultsConsumed && !m_editor_selection_state.BodyRange() &&
+				!m_editor_selection_state.BodySource().sourceToBodyTransferred && !m_editor_selection_state.BodySource().sourceToBodyApproximate &&
+				!m_editor_selection_state.BodySource().bodyToSourceTransferred;
+			selectionIndexHistoryPreserved = modifiedBefore && canUndoBefore && FbeScripts::SourceBytes(m_source) == edited &&
+				m_source.SendMessage(SCI_GETMODIFY) != 0 && (m_source.SendMessage(SCI_CANUNDO) != 0) == canUndoBefore &&
+				(m_source.SendMessage(SCI_CANREDO) != 0) == canRedoBefore &&
+				m_source.SendMessage(SCI_GETSELECTIONSTART) == editStart && m_source.SendMessage(SCI_GETSELECTIONEND) == editEnd;
+			m_source.SendMessage(SCI_UNDO);
+			const bool undoRestored = FbeScripts::SourceBytes(m_source) == sourceBeforeEdit && m_source.SendMessage(SCI_CANREDO);
+			m_source.SendMessage(SCI_REDO);
+			selectionIndexHistoryPreserved = selectionIndexHistoryPreserved && undoRestored && FbeScripts::SourceBytes(m_source) == edited && m_source.SendMessage(SCI_GETMODIFY);
+			// Retry with the precise range, using the normal production path after both one-shot faults.
+			m_source.SendMessage(SCI_SETSEL, editStart, editEnd);
+			const bool retried = SourceToHTML();
+			selectionIndexRetry = retried && IsSourceActive() && m_doc == originalDocument && m_doc->DocChanged() &&
+				FbeScripts::SourceBytes(m_source) == edited && bodyText() == afterBody &&
+				m_editor_selection_state.BodySource().sourceToBodyTransferred && m_editor_selection_state.BodyRange() &&
+				U::scmp(m_editor_selection_state.BodyRange()->text, L"SOURCE") == 0 &&
+				m_source.SendMessage(SCI_GETSELECTIONSTART) == editStart && m_source.SendMessage(SCI_GETSELECTIONEND) == editEnd;
+		}
 		ShowView(BODY);
 		const bool validEditApplied = markerFound && !IsSourceActive() && m_doc == originalDocument && m_doc->m_body.Document() != NULL;
 		bool editedRangeRestored = false;
@@ -1775,6 +1833,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		report.AppendFormat("allocation_failure_preserved_source=%d\nallocation_failure_preserved_history=%d\n",
 			allocationFailurePreservedSource, allocationFailurePreservedHistory);
 		report.AppendFormat("allocation_failure_rebuilt_snapshot=%d\n", allocationFailureRebuiltSnapshot);
+		report.AppendFormat("selection_index_faults_consumed=%d\nselection_index_commit_preserved=%d\nselection_index_fallback=%d\nselection_index_history_preserved=%d\nselection_index_retry=%d\n", selectionIndexFaultsConsumed, selectionIndexCommitPreserved, selectionIndexFallback, selectionIndexHistoryPreserved, selectionIndexRetry);
 		report.AppendFormat("edited_range_restored=%d\n", editedRangeRestored);
 		report.AppendFormat("checkpoint_shared=%d\n", checkpointShared);
 		report.AppendFormat("presentation_version_changed=%d\nrepeated_snapshot_reused=%d\nmoved_source_selection=%d\nsource_selection_after_synchronization=%d\n", presentationVersionChanged, repeatedSnapshotReused, movedSourceSelection, sourceSelectionAfterSynchronization);
@@ -1786,6 +1845,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Flush(); output.Close();
 		::PostQuitMessage(sourceActive && sourceCurrent && bodyWithoutChange && validEditApplied && editedSourceCurrent && cycles && invalidRejected && invalidPreserved && titleSelection && titleCaretSelection && annotationSelection && unicodeInlineSelection && inlineSelection && repeatedTextSelection && tagBoundarySelection && paragraphPairSelection && nestedSectionSelection && collapsedCaretSelection && bodyToSourceTransfersSelection && descriptionToSourceSkipsSelection && sourceCheckpointCurrent && checkpointReused && checkpointForced && bodyCheckpointCurrent && bodyBrowserFits && foldedSelectionRestored && sourceFocusedAfterSelection && sourceTypingAfterSelection && sourceTypingUndone && sourceBackspace && sourceBackspaceUndo && sourceDelete && sourceDeleteUndo && sourceDeleteRedo && sourceDeleteRestored && sourceArrowCollapsesSelection && sourceCopyPaste && sourceCopyPasteUndo && sourceCopyPasteRedo
 			&& allocationFailurePreservedSource && allocationFailurePreservedHistory && allocationFailureRebuiltSnapshot
+			&& selectionIndexFaultsConsumed && selectionIndexCommitPreserved && selectionIndexFallback && selectionIndexHistoryPreserved && selectionIndexRetry
 			&& editedRangeRestored && checkpointShared && repeatedSnapshotReused && movedSourceSelection && sourceSelectionAfterSynchronization ? 0 : 1);
 		return 0;
 	}

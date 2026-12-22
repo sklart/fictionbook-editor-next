@@ -112,9 +112,19 @@ EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 		return EditorSourceOperationResult::Failed;
 	profiler.Mark(knownText ? "cached source selection read" : "UTF-8 to UTF-16 conversion and selection read",
 		knownText ? L"SV111" : L"SV112");
+	// Two independent one-shot test faults around DOM commit; only this TU uses them.
+	const auto consumeSelectionMemoryFault = [](const wchar_t* variable) {
+		wchar_t fault[4] = {};
+		if (!RuntimeTests::IsScenario(L"body-source-transition-runtime") ||
+			::GetEnvironmentVariableW(variable, fault, _countof(fault)) != 1 || fault[0] != L'1') return false;
+		return ::SetEnvironmentVariableW(variable, nullptr) != FALSE;
+	};
 	std::optional<SourceBodySelection> prepared;
 	if (largeEditedSource) {
-		try { prepared = m_selectionMapper.PrepareSourceSelection(sourceDocument); }
+		try {
+			if (consumeSelectionMemoryFault(L"FBE_NEXT_TEST_SOURCE_SELECTION_OOM_PRE")) throw std::bad_alloc();
+			prepared = m_selectionMapper.PrepareSourceSelection(sourceDocument);
+		}
 		catch (const std::bad_alloc&) {
 			// If the selection index cannot be built yet, retain the buffer
 			// and map it after the visual transition, as for smaller files.
@@ -134,10 +144,20 @@ EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 	// them in the frame afterwards discards the freshly restored Source caret.
 	if (m_documentChanged) m_selection.ClearHtmlRanges();
 	if (!prepared) {
-		prepared = m_selectionMapper.PrepareSourceSelection(sourceDocument);
-		profiler.Mark("source selection index prepared", L"SV113");
+		try {
+			if (consumeSelectionMemoryFault(L"FBE_NEXT_TEST_SOURCE_SELECTION_OOM_POST")) throw std::bad_alloc();
+			prepared = m_selectionMapper.PrepareSourceSelection(sourceDocument);
+		}
+		catch (const std::bad_alloc&) {
+			// The document is already committed. A selection index is optional:
+			// do not report the committed edit as failed or reuse an old range.
+			m_selection.BodyRange() = nullptr;
+			m_selection.BodySource().sourceToBodyApproximate = false;
+		}
+		if (prepared) profiler.Mark("source selection index prepared", L"SV113");
 	}
-	m_selectionMapper.MapSourceSelectionToBody(*m_document, m_savedXml, *prepared, m_selection);
+	if (prepared)
+		m_selectionMapper.MapSourceSelectionToBody(*m_document, m_savedXml, *prepared, m_selection);
 	// A save can apply a moved Source selection while remaining in Source. The
 	// new BodyRange is no longer paired with the original Body-to-Source bytes.
 	m_selection.BodySource().bodyToSourceTransferred = false;
