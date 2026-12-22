@@ -209,18 +209,9 @@ public:
 	}
 	bool GetUndoState()
 	{
-		bool stat = false;
-		if (m_browser)
-		{
-			static OLECMD cmd[] = {IDM_UNDO};
-			IOleCommandTargetPtr ct(m_browser);
-			if (ct)
-			{
-				ct->QueryStatus(&CGID_MSHTML, 1, cmd, NULL);
-				stat = (cmd[0].cmdf != 1);
-			}
-		}
-		return stat;
+		if (!m_browser) return false;
+		IOleCommandTargetPtr ct(m_browser);
+		return QueryUndoState(ct.GetInterfacePtr());
 	}
 	void BeginUndoUnit(const wchar_t *name)
 	{
@@ -289,6 +280,14 @@ public:
 
 protected:
 	friend struct NewDocumentRuntimeProbe;
+	friend struct SpellerUndoStateRuntimeProbe;
+	static bool QueryUndoState(IOleCommandTarget* target)
+	{
+		if (!target) return false;
+		OLECMD cmd = { IDM_UNDO, 0 };
+		const HRESULT status = target->QueryStatus(&CGID_MSHTML, 1, &cmd, nullptr);
+		return SUCCEEDED(status) && (cmd.cmdf & OLECMDF_ENABLED) != 0;
+	}
 	SHD::IWebBrowser2Ptr m_browser;
 	MSHTML::IHTMLDocument2Ptr m_doc2;
 	MSHTML::IHTMLDocument3Ptr m_doc3;

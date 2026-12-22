@@ -53,6 +53,10 @@ try {
     foreach ($key in @('legacy', 'detected', 'correct', 'ambiguous', 'marked', 'cleared', 'custom', 'locked-custom', 'ignored', 'unchanged')) {
         if ($result -notmatch "(?m)^$key=1$") { throw "Russian ё usage check failed ($key): $result" }
     }
+    foreach ($key in @('null-target','query-enabled','query-failure-untouched','query-failure-enabled','query-not-supported','query-success-zero','query-disabled','query-other-flags','query-enabled-retry','query-initialization','query-no-exec','query-contract','live-disabled','live-enabled','live-restored','live-redo','live-final')) {
+        if ($result -notmatch "(?m)^speller-undo-$key=1$") { throw "Speller Undo regression failed ($key): $result" }
+        Write-Host "speller-undo-$key=1"
+    }
     if ((Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash -ne $originalHash) {
         throw 'Russian ё usage check changed the FB2 file.'
     }

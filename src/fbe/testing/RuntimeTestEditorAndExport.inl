@@ -3683,12 +3683,62 @@
 			m_Speller->CheckWord(L"дёлал") == SPELL_YO_WARNING;
 		const bool unchanged = before == CString(static_cast<const wchar_t*>(_bstr_t(m_doc->m_body.Document()->body->outerHTML))) &&
 			undoBefore == m_Speller->GetUndoState();
+		CStringA queryReport, liveDetails;
+		const bool undoQueryContract = SpellerUndoStateRuntimeProbe::Check(queryReport);
+		bool undoLiveDisabled = false, undoLiveEnabled = false, undoLiveRestored = false, undoLiveRedo = false, undoLiveFinal = false;
+		try {
+			ShowView(BODY);
+			m_doc->m_body.SetFocus();
+			const MSHTML::IHTMLDocument2Ptr document(m_doc->m_body.Document());
+			IServiceProviderPtr services(document);
+			CComPtr<IOleUndoManager> nativeUndo;
+			if (!services) CheckError(E_NOINTERFACE);
+			CheckError(services->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&nativeUndo)));
+			if (!nativeUndo) CheckError(E_NOINTERFACE);
+			DWORD state = 0;
+			if (nativeUndo->GetOpenParentState(&state) != S_FALSE) CheckError(E_UNEXPECTED);
+			// This is an isolated generated fixture. Discard its history before the
+			// live smoke so disabled/enabled state cannot come from an older edit.
+			CheckError(nativeUndo->DiscardFrom(nullptr));
+			const auto html = [&]() { return CString(static_cast<LPCWSTR>(m_doc->m_body.Document()->body->outerHTML)); };
+			const CString beforeEdit = html();
+			undoLiveDisabled = !m_Speller->GetUndoState();
+			MSHTML::IHTMLTxtRangePtr range(MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange());
+			if (!range) CheckError(E_UNEXPECTED);
+			CheckError(range->moveToElementText(paragraph));
+			if (range->findText(L"газёта", 0, 0) != VARIANT_TRUE) CheckError(E_FAIL);
+			CheckError(range->select());
+			{
+				FbeDom::MarkupUndoUnitScope correction(m_doc->m_body.MarkupServices(), L"Spell check correction probe");
+				range->text = L"газета";
+				correction.Close();
+			}
+			const CString afterEdit = html();
+			undoLiveEnabled = afterEdit != beforeEdit && afterEdit.Find(L"газета") >= 0 &&
+				m_Speller->GetUndoState() && nativeUndo->GetOpenParentState(&state) == S_FALSE;
+			if (undoLiveEnabled) {
+				m_Speller->Undo();
+				undoLiveRestored = html() == beforeEdit && !m_Speller->GetUndoState() && nativeUndo->GetOpenParentState(&state) == S_FALSE;
+				const HRESULT redone = static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_REDO));
+				undoLiveRedo = undoLiveRestored && SUCCEEDED(redone) && html() == afterEdit && m_Speller->GetUndoState();
+				if (undoLiveRedo) {
+					m_Speller->Undo();
+					undoLiveFinal = html() == beforeEdit && !m_Speller->GetUndoState() && nativeUndo->GetOpenParentState(&state) == S_FALSE;
+				}
+			}
+		} catch (const _com_error& error) { liveDetails.AppendFormat("speller-undo-live-error=0x%08lX\n", static_cast<unsigned long>(error.Error())); }
+		catch (const CAtlException& error) { liveDetails.AppendFormat("speller-undo-live-error=0x%08lX\n", static_cast<unsigned long>(error.m_hr)); }
+		catch (const std::bad_alloc&) { liveDetails.AppendFormat("speller-undo-live-error=0x%08lX\n", static_cast<unsigned long>(E_OUTOFMEMORY)); }
 		CStringA report;
 		report.Format("legacy=%d\ndetected=%d\ncorrect=%d\nambiguous=%d\nmarked=%d\ncleared=%d\ncustom=%d\nlocked-custom=%d\nignored=%d\nunchanged=%d\n",
 			legacy, detected, correct, ambiguous, marked, cleared, custom, lockedCustom, ignored, unchanged);
+		report += queryReport;
+		report.AppendFormat("speller-undo-query-contract=%d\nspeller-undo-live-disabled=%d\nspeller-undo-live-enabled=%d\nspeller-undo-live-restored=%d\nspeller-undo-live-redo=%d\nspeller-undo-live-final=%d\n", undoQueryContract, undoLiveDisabled, undoLiveEnabled, undoLiveRestored, undoLiveRedo, undoLiveFinal);
+		report += liveDetails;
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
-		output.Close();
-		::PostQuitMessage(legacy && detected && correct && ambiguous && marked && cleared && custom && lockedCustom && ignored && unchanged ? 0 : 1);
+		output.Flush(); output.Close();
+		::PostQuitMessage(legacy && detected && correct && ambiguous && marked && cleared && custom && lockedCustom && ignored && unchanged &&
+			undoQueryContract && undoLiveDisabled && undoLiveEnabled && undoLiveRestored && undoLiveRedo && undoLiveFinal ? 0 : 1);
 		return 0;
 	}
 	if (IsFbeTestScenario(L"toolbar-alpha-scale"))

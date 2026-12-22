@@ -3,6 +3,56 @@
 #include "../ExternalHelper.h"
 #include "../extras/ColorButton.h"
 
+struct SpellerUndoStateRuntimeProbe {
+    class QueryTarget : public CComObjectRootEx<CComSingleThreadModel>, public IOleCommandTarget {
+    public:
+        BEGIN_COM_MAP(QueryTarget) COM_INTERFACE_ENTRY(IOleCommandTarget) END_COM_MAP()
+        HRESULT reply = S_OK;
+        DWORD flags = 0;
+        bool writeFlags = true, argumentsValid = true;
+        unsigned queries = 0, executions = 0;
+        STDMETHOD(QueryStatus)(const GUID* group, ULONG count, OLECMD commands[], OLECMDTEXT* commandText) {
+            ++queries;
+            const bool valid = group && ::IsEqualGUID(*group, CGID_MSHTML) && count == 1 && commands &&
+                commands[0].cmdID == IDM_UNDO && commands[0].cmdf == 0 && !commandText;
+            argumentsValid = argumentsValid && valid;
+            if (!valid) return E_INVALIDARG;
+            if (writeFlags) commands[0].cmdf = flags;
+            return reply;
+        }
+        STDMETHOD(Exec)(const GUID*, DWORD, DWORD, VARIANT*, VARIANT*) {
+            ++executions;
+            return E_NOTIMPL;
+        }
+    };
+    static bool Check(CStringA& report) {
+        CComObject<QueryTarget>* mock = nullptr;
+        if (FAILED(CComObject<QueryTarget>::CreateInstance(&mock)) || !mock) return false;
+        CComPtr<IOleCommandTarget> target(mock);
+        bool passed = true;
+        const auto record = [&](const char* name, bool result) {
+            report.AppendFormat("speller-undo-%s=%d\n", name, result);
+            passed = passed && result;
+        };
+        const auto check = [&](const char* name, HRESULT reply, DWORD flags, bool writeFlags, bool expected) {
+            mock->reply = reply; mock->flags = flags; mock->writeFlags = writeFlags;
+            record(name, CSpeller::QueryUndoState(target) == expected);
+        };
+        record("null-target", !CSpeller::QueryUndoState(nullptr));
+        check("query-enabled", S_OK, OLECMDF_SUPPORTED | OLECMDF_ENABLED, true, true);
+        check("query-failure-untouched", E_FAIL, 0, false, false);
+        check("query-failure-enabled", E_FAIL, OLECMDF_SUPPORTED | OLECMDF_ENABLED, true, false);
+        check("query-not-supported", OLECMDERR_E_NOTSUPPORTED, 0, false, false);
+        check("query-success-zero", S_OK, 0, true, false);
+        check("query-disabled", S_OK, OLECMDF_SUPPORTED, true, false);
+        check("query-other-flags", S_OK, OLECMDF_SUPPORTED | OLECMDF_LATCHED, true, false);
+        check("query-enabled-retry", S_OK, OLECMDF_SUPPORTED | OLECMDF_ENABLED, true, true);
+        record("query-initialization", mock->argumentsValid && mock->queries == 8);
+        record("query-no-exec", mock->executions == 0);
+        return passed;
+    }
+};
+
 static bool CheckMalformedGeneratedIdDispatch()
 {
     CComObject<ExternalHelper>* helper = nullptr;
