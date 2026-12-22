@@ -107,6 +107,7 @@ extern CSettings _Settings;
 #include "toolbars\\TableToolbarCommands.h"
 #include "testing\RuntimeTestScenarioMode.h"
 #include "undo/UndoFailureRecovery.h"
+#include "dom/MarkupUndoUnitScope.h"
 #include "extras/SHA256.h"
 #include <string>
 #include <vector>
@@ -8285,24 +8286,23 @@ LRESULT CMainFrame::OnTreeDeleteElement(WORD, WORD, HWND, BOOL&)
 
 	if (MessageBox(message, cpt, MB_YESNO | MB_ICONINFORMATION) == IDYES)
 	{
+		if (!m_doc || !m_document_session.HasDocument()) return 0;
 		CTreeItem item = m_document_tree.m_tree.m_tree.GetLastSelectedItem();
-		m_doc->m_body.BeginUndoUnit(L"structure editing");
-		do
-		{
-			if(!item.IsNull() && item.GetData())
-			{
-				MSHTML::IHTMLElement* elem = (MSHTML::IHTMLElement*)item.GetData();
-				if(!elem)
-					return 0;
-
-				MSHTML::IHTMLDOMNodePtr node = (MSHTML::IHTMLDOMNodePtr)elem;
+		if (item.IsNull()) return 0;
+		try {
+			FbeDom::MarkupUndoUnitScope undo(m_doc->m_body.MarkupServices(), L"structure editing");
+			CheckError(FbeUndo::Inject(L"tree-delete-after-begin"));
+			while (!item.IsNull()) {
+				const MSHTML::IHTMLElementPtr elem(reinterpret_cast<MSHTML::IHTMLElement*>(item.GetData()));
+				if (!elem) break;
+				const MSHTML::IHTMLDOMNodePtr node(elem);
+				if (!node) CheckError(E_NOINTERFACE);
 				node->removeNode(VARIANT_TRUE);
+				CheckError(FbeUndo::Inject(L"tree-delete-after-remove"));
+				item = m_document_tree.m_tree.m_tree.GetPrevSelectedItem(item);
 			}
-			else break;
-
-			item = m_document_tree.m_tree.m_tree.GetPrevSelectedItem(item);
-		} while(!item.IsNull());
-		m_doc->m_body.EndUndoUnit();
+			undo.Close();
+		} catch (_com_error& error) { U::ReportError(error); }
 	}
 	return 0;
 }

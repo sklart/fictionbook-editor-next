@@ -1,4 +1,110 @@
 #include "RuntimeTestMalformedFallback.inl"
+	if (IsFbeTestScenario(L"tree-delete-undo-runtime")) {
+		CStringA report;
+		bool passed = true;
+		const auto require = [&](const char* id, bool ok) {
+			report.AppendFormat("%s=%d\n", id, ok);
+			if (!ok) { passed = false; CheckError(E_FAIL); }
+		};
+		try {
+			wchar_t mode[24] = {};
+			::GetEnvironmentVariableW(L"FBE_NEXT_TREE_DELETE_CASE", mode, _countof(mode));
+			const bool before = wcscmp(mode, L"before") == 0;
+			const bool after = wcscmp(mode, L"after") == 0;
+			require("case", before || after || wcscmp(mode, L"normal") == 0);
+			ShowView(BODY);
+			MSHTML::IHTMLDocument2Ptr document(m_doc->m_body.Document());
+			MSHTML::IHTMLDocument3Ptr html(document);
+			IServiceProviderPtr provider(document); CComPtr<IOleUndoManager> manager;
+			CheckError(provider->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&manager)));
+			const auto closed = [&] { DWORD state = 0; return manager->GetOpenParentState(&state) == S_FALSE; };
+			const auto body = [&] { return _bstr_t(m_doc->CreateDOMForAnalysis()->xml); };
+			const auto present = [&](const wchar_t* id) { return html->getElementById(id) != nullptr; };
+			const auto initial = body();
+			require("initial", closed() && !DocChanged() && present(L"keep") && present(L"delete-a") && present(L"delete-b"));
+			CTreeView& tree = m_document_tree.m_tree.m_tree;
+			require("structure-mode", !tree.IsScriptMode());
+			tree.GetDocumentStructure(document, true);
+			const MSHTML::IHTMLElementPtr targetA(html->getElementById(L"delete-a")), targetB(html->getElementById(L"delete-b"));
+			const auto find = [&](MSHTML::IHTMLElement* target) -> HTREEITEM {
+				std::function<HTREEITEM(HTREEITEM)> walk = [&](HTREEITEM first) -> HTREEITEM {
+					for (HTREEITEM item = first; item; item = tree.GetNextSiblingItem(item)) {
+						CComPtr<MSHTML::IHTMLElement> node(reinterpret_cast<MSHTML::IHTMLElement*>(tree.GetItemData(item)));
+						if (node && node.IsEqualObject(target)) return item;
+						if (HTREEITEM child = walk(tree.GetChildItem(item))) return child;
+					}
+					return nullptr;
+				};
+				return target ? walk(tree.GetRootItem()) : nullptr;
+			};
+			const HTREEITEM handleA = find(targetA), handleB = find(targetB);
+			CTreeItem itemB(handleB, &tree);
+			CComPtr<MSHTML::IHTMLElement> itemElementA(handleA ? reinterpret_cast<MSHTML::IHTMLElement*>(tree.GetItemData(handleA)) : nullptr);
+			CComPtr<MSHTML::IHTMLElement> itemElementB(handleB ? reinterpret_cast<MSHTML::IHTMLElement*>(tree.GetItemData(handleB)) : nullptr);
+			require("tree-nodes", itemElementA && itemElementB && itemElementA.IsEqualObject(targetA) && itemElementB.IsEqualObject(targetB));
+			tree.SelectItem(handleA); tree.SetItemState(handleB, TVIS_SELECTED, TVIS_SELECTED);
+			require("selection-order", tree.GetLastSelectedItem().m_hTreeItem == handleB && tree.GetPrevSelectedItem(itemB).m_hTreeItem == handleA);
+			struct ConfirmProbe {
+				UINT_PTR timer = 0;
+				bool answered = false;
+				static BOOL CALLBACK Find(HWND dialog, LPARAM data) {
+					auto& probe = *reinterpret_cast<ConfirmProbe*>(data);
+					wchar_t name[64] = {}; ::GetClassNameW(dialog, name, _countof(name));
+					if (!::IsWindowVisible(dialog) || (wcscmp(name, L"#32770") && wcscmp(name, L"FBEThemedMessageDialog"))) return TRUE;
+					const HWND button = ::GetDlgItem(dialog, IDYES);
+					if (button && ::IsWindowEnabled(button)) {
+						probe.answered = ::PostMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDYES, BN_CLICKED), reinterpret_cast<LPARAM>(button)) != FALSE;
+						return FALSE;
+					}
+					return TRUE;
+				}
+				static void CALLBACK Tick(HWND, UINT, UINT_PTR, DWORD) {
+					auto* probe = Current();
+					if (probe && !probe->answered) ::EnumThreadWindows(::GetCurrentThreadId(), Find, reinterpret_cast<LPARAM>(probe));
+				}
+				~ConfirmProbe() { if (timer) ::KillTimer(nullptr, timer); Current() = nullptr; }
+				static ConfirmProbe*& Current() { static ConfirmProbe* value = nullptr; return value; }
+			};
+			// Use the real confirmation/command path. A test-only fault fails in the already opened markup scope.
+			ConfirmProbe confirm;
+			ConfirmProbe::Current() = &confirm;
+			confirm.timer = ::SetTimer(nullptr, 0, 30, ConfirmProbe::Tick);
+			require("timer", confirm.timer != 0);
+			if (before || after) ::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", before ? L"tree-delete-after-begin" : L"tree-delete-after-remove");
+			BOOL handled = FALSE;
+			tree.OnDelete(0, ID_DT_DELETE, nullptr, handled);
+			::KillTimer(nullptr, confirm.timer); confirm.timer = 0;
+			wchar_t remaining[80] = {};
+			require("confirmed", confirm.answered);
+			require("fault-consumed", !::GetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", remaining, _countof(remaining)));
+			require("closed", closed());
+			const auto mutated = body();
+			require("content", present(L"keep") && present(L"delete-a") == (before || after) && present(L"delete-b") == before &&
+				(before ? (mutated == initial && !DocChanged()) : (mutated != initial && DocChanged())));
+			if (!before) {
+				CheckError(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_UNDO)));
+				require("undo", closed() && body() == initial && !DocChanged());
+				CheckError(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_REDO)));
+				require("redo", closed() && body() == mutated && DocChanged());
+				CheckError(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_UNDO)));
+				require("undo-again", closed() && body() == initial && !DocChanged());
+			}
+			// A later independent markup edit must establish its own group and remain undoable.
+			const MSHTML::IHTMLElementPtr keep(html->getElementById(L"keep-paragraph"));
+			FbeDom::MarkupUndoUnitScope next(m_doc->m_body.MarkupServices(), L"later edit");
+			keep->insertAdjacentText(L"beforeEnd", L" FOLLOWUP"); next.Close();
+			require("next-group", closed() && body() != initial && DocChanged());
+			CheckError(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_UNDO)));
+			require("next-undo", closed() && body() == initial && !DocChanged());
+		} catch (const _com_error& error) { report.AppendFormat("hr=0x%08lX\n", static_cast<unsigned long>(error.Error())); passed = false; }
+		catch (...) { passed = false; }
+		::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr);
+		report.Append(passed ? "result=PASS\n" : "result=FAIL\n");
+		DWORD written = 0; output.Write(report, report.GetLength(), &written); output.Close(); ::PostQuitMessage(passed ? 0 : 1); return 0;
+	}
+
+
+
 if (IsFbeTestScenario(L"issue72-timer-reopen")) {
     DWORD written = 0; bool passed = false;
     try {
