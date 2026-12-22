@@ -582,7 +582,7 @@ protected:
 
 	// @cmember If true, the picker was OK, and no canceled out
 
-	BOOL					m_fOked;
+	BOOL					m_fOked = FALSE;
 
 	// @cmember Color used to draw background
 

@@ -220,7 +220,8 @@ CColorButton::~CColorButton ()
 
 BOOL CColorButton::SubclassWindow (HWND hWnd)
 {
-	CWindowImpl <CColorButton>::SubclassWindow (hWnd);
+	if (!CWindowImpl <CColorButton>::SubclassWindow (hWnd))
+		return FALSE;
 	ModifyStyle (0, BS_OWNERDRAW);
 #if !defined (COLORBUTTON_NOTHEMES)
 	OpenThemeData (L"Button");
@@ -639,6 +640,7 @@ void CColorButton::DrawArrow (CDC &dc, const RECT &rect,
 BOOL CColorButton::Picker ()
 {
 	BOOL fOked = FALSE;
+	m_fOked = FALSE;
 
 	//
 	// Get the flat flag
@@ -738,7 +740,7 @@ BOOL CColorButton::Picker ()
 	WNDCLASSEX wc;
 	wc .cbSize = sizeof (WNDCLASSEX);
 	wc .style  = CS_CLASSDC | CS_SAVEBITS | CS_HREDRAW | CS_VREDRAW;
-	wc .lpfnWndProc = CContainedWindow::StartWindowProc;
+	wc .lpfnWndProc = ::DefWindowProc;
 	wc .cbClsExtra  = 0;
 	wc .cbWndExtra = 0;
 	wc .hInstance = _Module .GetModuleInstance ();
@@ -764,10 +766,13 @@ BOOL CColorButton::Picker ()
 
 	CRect rcButton;
 	GetWindowRect (&rcButton);
-	_Module .AddCreateWndData (&m_wndPicker .m_thunk .cd, &m_wndPicker);
-	m_wndPicker .m_hWnd = ::CreateWindowEx (0, MAKEINTATOM(atom),
-		_T (""),  WS_POPUP, rcButton .left, rcButton .bottom, 100, 100,
-		GetParent (), NULL, _Module .GetModuleInstance(), NULL);
+	// Subclass the initially invisible popup through ATL's normal path. It
+	// prepares the contained-window procedure and reports allocation failure.
+	HWND pickerWindow = atom ? ::CreateWindowEx (0, MAKEINTATOM(atom),
+		_T (""), WS_POPUP, rcButton .left, rcButton .bottom, 100, 100,
+		GetParent (), NULL, _Module .GetModuleInstance(), NULL) : NULL;
+	if (pickerWindow && !m_wndPicker .SubclassWindow (pickerWindow))
+		::DestroyWindow (pickerWindow);
 
 	//
 	// If we created the window
@@ -908,20 +913,17 @@ BOOL CColorButton::Picker ()
 				m_clrCurrent = m_clrPicker;
 		}
 
-		//
-		// Clean up GDI objects
-		//
-
-		m_font .DeleteObject ();
-		m_palette .DeleteObject ();
 	}
+	// Clean up GDI objects even if the popup could not be created.
+	m_font .DeleteObject ();
+	m_palette .DeleteObject ();
 
 	//
 	// Unregister our class
 	//
 
-	::UnregisterClass (MAKEINTATOM(atom),
-		_Module .GetModuleInstance());
+	if (atom)
+		::UnregisterClass (MAKEINTATOM(atom), _Module .GetModuleInstance());
 	return fOked;
 }
 

@@ -1145,7 +1145,8 @@ bool ShowWordsDialog(FB::Doc& document, HWND parent)
 			{
 				if(hwords[i].word.CompareNoCase(_Settings.m_words[j].m_word) == 0)
 				{
-					_Settings.m_words[j].m_count += hwords[i].count;
+					const auto count = static_cast<long long>(_Settings.m_words[j].m_count) + hwords[i].count;
+					_Settings.m_words[j].m_count = static_cast<int>(std::clamp(count, static_cast<long long>(INT_MIN), static_cast<long long>(INT_MAX)));
 					// Equal, mark as suspicious and advance both
 					hwords[i].flags = WARN;
 					break;

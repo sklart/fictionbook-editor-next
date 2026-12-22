@@ -393,6 +393,7 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
 	if (dispid == 1005) {
 		if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
 		if (!parameters || parameters->cArgs != 1) return DISP_E_BADPARAMCOUNT;
+		if (!parameters->rgvarg) return E_POINTER;
 		CComVariant value(parameters->rgvarg[0]);
 		if (FAILED(value.ChangeType(VT_BSTR))) return DISP_E_TYPEMISMATCH;
 		FB::Doc* owner = FB::Doc::BinaryOwner(m_binaryDocumentIdentity);
