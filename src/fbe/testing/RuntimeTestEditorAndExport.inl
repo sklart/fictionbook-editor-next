@@ -1539,10 +1539,27 @@
 	}
 	if (IsFbeTestScenario(L"fb2-quality-checker-runtime"))
 	{
-		MSHTML::IHTMLElementPtr paragraph(m_doc ? MSHTML::IHTMLElementPtr(m_doc->m_body.Document()->all->item(L"quality-para")) : MSHTML::IHTMLElementPtr());
-		if (paragraph) paragraph->innerText = L"Unsaved editor text";
-		MSHTML::IHTMLSelectElementPtr language(m_doc ? MSHTML::IHTMLSelectElementPtr(m_doc->m_body.Document()->all->item(L"tiLang")) : MSHTML::IHTMLSelectElementPtr());
-		if (language) language->value = L"ru";
+		wchar_t missingFixture[2] = {};
+		const bool missingFixtureProbe = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_FB2_QUALITY_CLOSE_FIXTURE", missingFixture, _countof(missingFixture)) == 1 && missingFixture[0] == L'1';
+		const bool fixtureOpenBefore = m_doc && m_document_session.HasDocument() && m_doc->m_body.HasDoc();
+		if (missingFixtureProbe && fixtureOpenBefore && !DocChanged()) SendMessage(WM_COMMAND, ID_FILE_CLOSE);
+		const bool fixtureOpen = m_doc && m_document_session.HasDocument() && m_doc->m_body.HasDoc();
+		MSHTML::IHTMLDocument2Ptr fixture = fixtureOpen ? m_doc->m_body.Document() : MSHTML::IHTMLDocument2Ptr();
+		MSHTML::IHTMLElementPtr paragraph(fixture ? MSHTML::IHTMLElementPtr(fixture->all->item(L"quality-para")) : MSHTML::IHTMLElementPtr());
+		MSHTML::IHTMLSelectElementPtr language(fixture ? MSHTML::IHTMLSelectElementPtr(fixture->all->item(L"tiLang")) : MSHTML::IHTMLSelectElementPtr());
+		const bool fixtureReady = fixture && paragraph && language;
+		if (!fixtureReady || missingFixtureProbe) {
+			CStringA failure;
+			failure.Format("fixture_ready=%d\nfixture_open_before=%d\nfixture_open=%d\nfixture_missing_probe=%d\nresult=fail\n", fixtureReady, fixtureOpenBefore, fixtureOpen, missingFixtureProbe);
+			DWORD written = 0;
+			output.Write(failure, static_cast<DWORD>(failure.GetLength()), &written);
+			output.Flush(); output.Close();
+			::PostQuitMessage(1);
+			return 0;
+		}
+		fixture = nullptr;
+		paragraph->innerText = L"Unsaved editor text";
+		language->value = L"ru";
 		const bool dirtyBefore = m_doc && m_doc->DocChanged();
 		const bool unsafeBefore = m_doc && m_doc->IsSerializationUnsafe();
 		IServiceProviderPtr undoService(m_doc ? m_doc->m_body.Document() : MSHTML::IHTMLDocument2Ptr());
@@ -1975,6 +1992,7 @@
 			malformedEndReport.issues.empty() ? -99 : malformedEndReport.issues[0].start, endRange.end,
 			unicodeOffset, bodyToSource, unicodeSelection, locations, reportFormats, reportFiles, reportSaveFailure, dialogLayout,
 			static_cast<LPCWSTR>(dialogProbe), dialogVisual, static_cast<LPCWSTR>(dialogVisualProbe), emptyDialogVisual, openDialogVisual, saveDialogVisual, saveFbdDialogVisual, reportSaveDialogVisual, reportSaveHtmlDialogVisual, qualityToolbar, qualityToolbarVisual, fileMenuLocalized, diagnosticPresentation, passed ? "pass" : "fail");
+		report.AppendFormat("fixture_ready=%d\n", fixtureReady);
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close();
 		::PostQuitMessage(passed ? 0 : 1); return 0;
 	}

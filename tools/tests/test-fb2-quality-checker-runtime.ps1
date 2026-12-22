@@ -2,7 +2,8 @@
 param(
     [string]$FbeExe,
     [string]$ArtifactDirectory,
-    [int]$TimeoutSeconds = 120
+    [int]$TimeoutSeconds = 120,
+    [switch]$MissingFixtureProbe
 )
 
 $ErrorActionPreference = 'Stop'
@@ -71,8 +72,10 @@ try {
 '@ | Set-Content -LiteralPath $fixture -Encoding utf8
     $fixtureHash = (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash
     $oldMode, $oldScenario, $oldTrace, $oldSettings, $oldArtifacts, $oldBreadcrumb = $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO, $env:FBE_NEXT_TRACE, $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY, $env:FBE_NEXT_TEST_ARTIFACT_DIR, $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB
+    $oldFixtureProbe = $env:FBE_NEXT_TEST_FB2_QUALITY_CLOSE_FIXTURE
     try {
         $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = 'fb2-quality-checker-runtime'
+        $env:FBE_NEXT_TEST_FB2_QUALITY_CLOSE_FIXTURE = if ($MissingFixtureProbe) { '1' } else { $null }
         $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY = $root
         $env:FBE_NEXT_TEST_ARTIFACT_DIR = $ArtifactDirectory
         $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = Join-Path $root 'startup-breadcrumb.txt'
@@ -83,12 +86,25 @@ try {
             $phase = if (Test-Path -LiteralPath $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB) { (Get-Content -LiteralPath $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB -Tail 1) } else { '<no startup breadcrumb>' }
             throw "FB2 quality runtime timed out after: $phase"
         }
+        if ($MissingFixtureProbe) {
+            if ($process.ExitCode -ne 1 -or -not (Test-Path -LiteralPath $report)) { throw "Expected explicit FB2 missing fixture failure, exit=$($process.ExitCode)." }
+            $negative = @{}
+            Get-Content -LiteralPath $report | ForEach-Object { $pair = $_ -split '=', 2; if ($pair.Count -eq 2) { $negative[$pair[0]] = $pair[1] } }
+            if ($negative['fixture_ready'] -ne '0' -or $negative['fixture_open_before'] -ne '1' -or $negative['fixture_open'] -ne '0' -or $negative['fixture_missing_probe'] -ne '1' -or $negative['result'] -ne 'fail') { throw "FB2 negative fixture report is incomplete: $(Get-Content -LiteralPath $report -Raw)" }
+            if ((Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash -ne $fixtureHash -or (Test-Path -LiteralPath ($report + '.saved.fb2'))) { throw 'FB2 missing fixture probe modified or saved an unexpected document.' }
+            Get-Content -LiteralPath $report | Write-Host
+            Write-Host 'FB2 quality checker missing fixture was rejected.'
+            return
+        }
         if ($process.ExitCode -ne 0) { $detail = if (Test-Path $report) { Get-Content $report -Raw } else { '<report missing>' }; throw "FB2 quality runtime failed: $($process.ExitCode); $detail" }
-    } finally { $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO, $env:FBE_NEXT_TRACE, $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY, $env:FBE_NEXT_TEST_ARTIFACT_DIR, $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = $oldMode, $oldScenario, $oldTrace, $oldSettings, $oldArtifacts, $oldBreadcrumb }
+    } finally {
+        $env:FBE_NEXT_TEST_FB2_QUALITY_CLOSE_FIXTURE = $oldFixtureProbe
+        $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO, $env:FBE_NEXT_TRACE, $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY, $env:FBE_NEXT_TEST_ARTIFACT_DIR, $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = $oldMode, $oldScenario, $oldTrace, $oldSettings, $oldArtifacts, $oldBreadcrumb
+    }
     $rows = @{}
     Get-Content -LiteralPath $report | ForEach-Object { $pair = $_ -split '=', 2; if ($pair.Count -eq 2) { $rows[$pair[0]] = $pair[1] } }
     if ((Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash -ne $fixtureHash) { throw 'FB2 quality runtime changed the original fixture.' }
-    foreach ($key in 'unchanged', 'undo_preserved', 'binary_table_preserved', 'snapshot_current', 'snapshot_note_href', 'snapshot_note_accepted', 'failed_snapshot_isolated', 'subsequent_save', 'links', 'binaries', 'metadata', 'empty', 'malformed', 'xlink_rules', 'note_graph', 'binary_rules', 'structure_rules', 'nesting_rules', 'valid_metadata', 'valid_image_placements', 'large_document', 'cancellation', 'progress_completion', 'exact_links', 'exact_id', 'missing_attribute', 'no_stale_jump', 'malformed_end', 'unicode_offset', 'body_to_source', 'unicode_selection', 'locations', 'report_formats', 'report_files', 'report_save_failure', 'dialog_layout', 'dialog_visual', 'empty_dialog_visual', 'open_dialog_visual', 'save_dialog_visual', 'save_fbd_dialog_visual', 'report_save_dialog_visual', 'report_save_html_dialog_visual', 'quality_toolbar', 'quality_toolbar_visual', 'file_menu_localized', 'diagnostic_presentation') {
+    foreach ($key in 'fixture_ready', 'unchanged', 'undo_preserved', 'binary_table_preserved', 'snapshot_current', 'snapshot_note_href', 'snapshot_note_accepted', 'failed_snapshot_isolated', 'subsequent_save', 'links', 'binaries', 'metadata', 'empty', 'malformed', 'xlink_rules', 'note_graph', 'binary_rules', 'structure_rules', 'nesting_rules', 'valid_metadata', 'valid_image_placements', 'large_document', 'cancellation', 'progress_completion', 'exact_links', 'exact_id', 'missing_attribute', 'no_stale_jump', 'malformed_end', 'unicode_offset', 'body_to_source', 'unicode_selection', 'locations', 'report_formats', 'report_files', 'report_save_failure', 'dialog_layout', 'dialog_visual', 'empty_dialog_visual', 'open_dialog_visual', 'save_dialog_visual', 'save_fbd_dialog_visual', 'report_save_dialog_visual', 'report_save_html_dialog_visual', 'quality_toolbar', 'quality_toolbar_visual', 'file_menu_localized', 'diagnostic_presentation') {
         if ($rows[$key] -ne '1') { throw "FB2 quality runtime: $key=$($rows[$key])" }
     }
     if ($rows['result'] -ne 'pass') { throw "FB2 quality runtime result=$($rows['result'])" }
