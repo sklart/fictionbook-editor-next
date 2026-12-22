@@ -16,7 +16,7 @@ CSplitter::CSplitter(const CString& isAlphaExceptions) : m_isAlphaExceptions(isA
 void CSplitter::Init()
 {
 	// prepare cache array
-	for (int i=0; i<0xFFFF; i++)
+	for (size_t i = 0; i < _countof(isAlpha); ++i)
 		isAlpha[i] = (iswalpha(static_cast<wint_t>(i)) != 0 || iswdigit(static_cast<wint_t>(i)) != 0) ? 1 : 0;
 }
 

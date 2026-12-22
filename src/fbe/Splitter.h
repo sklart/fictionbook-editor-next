@@ -10,7 +10,7 @@ public:
 	void Split(CString *src, CWords *words);
 	CString AlphaExceptions() { return m_isAlphaExceptions; }
 protected:
-	char isAlpha[0xFFFF];
+	char isAlpha[0x10000];
 	void Init();
 	CString m_isAlphaExceptions;
 };
