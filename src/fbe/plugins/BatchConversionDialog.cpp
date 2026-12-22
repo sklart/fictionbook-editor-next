@@ -848,7 +848,7 @@ private:
                 return false;
             m_list.SetItemState(-1, 0, LVIS_SELECTED);
             int inspected = 0;
-            m_test->inspectDetails = [&](HWND dialog) {
+            const auto inspectDetails = [&inspected](HWND dialog) {
                 CString message;
                 CWindow(dialog).GetDlgItemText(IDC_CONVERT_DETAILS_TEXT, message);
                 if (message.Find(L"damaged.epub") >= 0
@@ -856,6 +856,21 @@ private:
                     ++inspected;
                 ::PostMessageW(dialog, WM_COMMAND, IDOK, 0);
             };
+            struct ResetInspection {
+                TestDriver& test;
+                ~ResetInspection() noexcept { test.inspectDetails = nullptr; }
+            };
+            // Exercise the cleanup on unwind before opening either real detail dialog.
+            struct InspectionFailure {};
+            bool rejected = false;
+            try {
+                ResetInspection reset{*m_test};
+                m_test->inspectDetails = inspectDetails;
+                throw InspectionFailure{};
+            } catch (const InspectionFailure&) { rejected = !m_test->inspectDetails; }
+            if (!rejected) return false;
+            ResetInspection reset{*m_test};
+            m_test->inspectDetails = inspectDetails;
             NMITEMACTIVATE click{};
             click.hdr = {m_list.m_hWnd, IDC_CONVERT_BOOKS, NM_DBLCLK};
             click.iItem = -1;
