@@ -107,6 +107,187 @@ if (IsFbeTestScenario(L"soft-hyphens-benchmark"))
 }
 
 
+if (IsFbeTestScenario(L"shy-undo-matrix"))
+{
+    bool passed = true;
+    const auto require = [&](const char* id, bool ok) {
+        DWORD count = 0;
+        CStringA line; line.Format("%s=%d\n", id, ok);
+        output.Write(line, line.GetLength(), &count); output.Flush();
+        if (!ok) { passed = false; CheckError(E_FAIL); }
+    };
+    const auto option = [](const wchar_t* name) {
+        wchar_t value[4] = {}; return ::GetEnvironmentVariableW(name, value, _countof(value)) == 1 && value[0] == L'1';
+    };
+    const bool show = option(L"FBE_NEXT_SHY_MATRIX_SHOW"), dirty = option(L"FBE_NEXT_SHY_MATRIX_DIRTY");
+    const bool cross = option(L"FBE_NEXT_SHY_MATRIX_CROSS"), keyboard = option(L"FBE_NEXT_SHY_MATRIX_KEYBOARD");
+    const bool containsShy = option(L"FBE_NEXT_SHY_MATRIX_SHY");
+    const CString copied = containsShy ? L"пони\u00ADманию" : L"пониманию";
+    wchar_t resultPath[MAX_PATH] = {}, targetFile[MAX_PATH] = {};
+    try {
+        const DWORD resultLength = ::GetEnvironmentVariableW(L"FBE_NEXT_SHY_MATRIX_ARTIFACTS", resultPath, _countof(resultPath));
+        require("paths", resultLength > 0 && resultLength < _countof(resultPath));
+        ShowWindow(SW_SHOWMAXIMIZED); ShowView(BODY);
+        const auto pump = [&] {
+            MSG msg = {};
+            while (::PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                if (msg.message == WM_QUIT) CheckError(E_ABORT);
+                if (!PreTranslateMessage(&msg)) { ::TranslateMessage(&msg); ::DispatchMessageW(&msg); }
+            }
+            OnIdle();
+        };
+        const auto settle = [&] {
+            const auto deadline = ::GetTickCount64() + 500;
+            do { pump(); ::Sleep(10); } while (::GetTickCount64() < deadline);
+        };
+        const auto focus = [&] {
+            ::SetForegroundWindow(m_hWnd); m_doc->m_body.SetFocus(); settle();
+            const HWND focused = ::GetFocus();
+            return ::GetForegroundWindow() == m_hWnd && (focused == m_doc->m_body.m_hWnd || ::IsChild(m_doc->m_body.m_hWnd, focused));
+        };
+        const auto command = [&](UINT id, WORD key) {
+            require("route-focus", focus());
+            if (keyboard) {
+                INPUT input[4] = {};
+                for (auto& item : input) item.type = INPUT_KEYBOARD;
+                input[0].ki.wVk = VK_CONTROL; input[1].ki.wVk = key;
+                input[2].ki.wVk = key; input[2].ki.dwFlags = KEYEVENTF_KEYUP;
+                input[3].ki.wVk = VK_CONTROL; input[3].ki.dwFlags = KEYEVENTF_KEYUP;
+                require("key-injected", ::SendInput(_countof(input), input, sizeof(INPUT)) == _countof(input));
+            } else SendMessage(WM_COMMAND, id, 0);
+            settle();
+        };
+        const auto textRange = [&](const wchar_t* id) {
+            MSHTML::IHTMLDocument2Ptr doc(m_doc->m_body.Document());
+            MSHTML::IHTMLDocument3Ptr html(doc);
+            MSHTML::IHTMLElementPtr element(html->getElementById(id));
+            CheckError(element ? S_OK : E_FAIL);
+            auto range = MSHTML::IHTMLBodyElementPtr(doc->body)->createTextRange();
+            range->moveToElementText(element);
+            return range;
+        };
+        const auto xml = [&] { return _bstr_t(m_doc->CreateDOMForAnalysis()->xml); };
+        const auto targetText = [&] {
+            MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+            return CString(static_cast<LPCWSTR>(_bstr_t(MSHTML::IHTMLElementPtr(html->getElementById(L"paste-target"))->innerText)));
+        };
+        const auto history = [&](bool redo, CString& top) {
+            IServiceProviderPtr provider(m_doc->m_body.Document()); CComPtr<IOleUndoManager> manager;
+            CheckError(provider->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&manager)));
+            CComPtr<IEnumOleUndoUnits> units;
+            CheckError(redo ? manager->EnumRedoable(&units) : manager->EnumUndoable(&units));
+            unsigned count = 0; top.Empty();
+            for (;;) {
+                CComPtr<IOleUndoUnit> unit;
+                const HRESULT hr = units->Next(1, &unit, nullptr);
+                if (hr == S_FALSE) break;
+                CheckError(hr); CheckError(unit ? S_OK : E_FAIL);
+                if (++count == 1) {
+                    CLSID clsid = {}; LONG id = 0; CheckError(unit->GetUnitType(&clsid, &id));
+                    wchar_t guid[40] = {}; ::StringFromGUID2(clsid, guid, _countof(guid));
+                    top.Format(L"%s/%ld", guid, id);
+                }
+            }
+            return count;
+        };
+        const auto stage = [&](const wchar_t* name, unsigned expectedUndo, unsigned expectedRedo, bool expectedDirty) {
+            CString undoTop, redoTop;
+            const auto undoCount = history(false, undoTop), redoCount = history(true, redoTop);
+            MSHTML::IHTMLDocument2Ptr doc(m_doc->m_body.Document());
+            const MSHTML::IHTMLTxtRangePtr current(doc->selection->createRange());
+            auto paragraph = textRange(L"paste-target");
+            const bool inside = current && current->compareEndPoints(L"StartToStart", paragraph) >= 0 && current->compareEndPoints(L"EndToEnd", paragraph) <= 0;
+            long start = -1, end = -1;
+            if (inside) {
+                auto prefix = paragraph->duplicate(); prefix->setEndPoint(L"EndToStart", current);
+                start = SearchDocumentAdapter::ReadSelectionText(prefix).GetLength();
+                prefix = paragraph->duplicate(); prefix->setEndPoint(L"EndToEnd", current);
+                end = SearchDocumentAdapter::ReadSelectionText(prefix).GetLength();
+            }
+            const bool canUndo = (m_CmdToolbar.SendMessage(TB_GETSTATE, ID_EDIT_UNDO, 0) & TBSTATE_ENABLED) != 0;
+            const bool canRedo = (m_CmdToolbar.SendMessage(TB_GETSTATE, ID_EDIT_REDO, 0) & TBSTATE_ENABLED) != 0;
+            CStringA detail; detail.Format("stage=%ls undo=%u redo=%u undo-top=%ls redo-top=%ls dirty=%d caret-start=%ld caret-end=%ld can-undo=%d can-redo=%d\n", name, undoCount, redoCount, undoTop.GetString(), redoTop.GetString(), DocChanged(), start, end, canUndo, canRedo);
+            DWORD count = 0; output.Write(detail, detail.GetLength(), &count); output.Flush();
+            const auto state = xml();
+            const CString path = CString(resultPath) + L"\\" + name + L".fb2";
+            const bool saved = m_doc->SaveRecoveryCopy(path);
+            require("stage-state", undoCount == expectedUndo && redoCount == expectedRedo && DocChanged() == expectedDirty &&
+                canUndo == (undoCount != 0) && canRedo == (redoCount != 0) && inside && saved &&
+                xml() == state && history(false, undoTop) == undoCount && history(true, redoTop) == redoCount);
+        };
+        require("interactive", focus());
+        _Settings.SetShowSoftHyphens(show); ApplyConfChanges(false, false); settle();
+        require("visibility-mode", _Settings.ShowSoftHyphens() == show);
+        {
+            auto source = textRange(containsShy ? L"word" : L"word-plain");
+            source->collapse(VARIANT_TRUE); source->moveEnd(L"character", containsShy ? 10 : 9);
+            source->select();
+        }
+        const GUID copyIdentity = m_doc->ClipboardIdentity();
+        const DWORD sequence = ::GetClipboardSequenceNumber(); command(ID_EDIT_COPY, 'C');
+        CString plain;
+        CComPtr<IDataObject> object;
+        FORMATETC format = { CF_UNICODETEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+        require("real-clipboard", ::GetClipboardSequenceNumber() != sequence && SUCCEEDED(::OleGetClipboard(&object)) && object &&
+            SUCCEEDED(object->QueryGetData(&format)) && FbeClipboard::HtmlPasteSanitizer::ReadPlainText(m_hWnd, plain) && plain == copied);
+        object.Release();
+        if (cross) {
+            const GUID sourceIdentity = m_doc->ClipboardIdentity();
+            const DWORD len = ::GetEnvironmentVariableW(L"FBE_NEXT_SHY_MATRIX_TARGET", targetFile, _countof(targetFile));
+            require("other-document", len && len < _countof(targetFile) && LoadFile(targetFile) == OK &&
+                m_doc->ClipboardIdentity() != sourceIdentity);
+            ShowView(BODY); settle();
+            require("clipboard-after-switch", FbeClipboard::HtmlPasteSanitizer::ReadPlainText(m_hWnd, plain) && plain == copied);
+        }
+        GUID clipboardOrigin = GUID_NULL;
+        require("clipboard-origin", FbeClipboard::HtmlPasteSanitizer::GetInternalCopyOrigin(m_hWnd, clipboardOrigin) &&
+            ::IsEqualGUID(clipboardOrigin, copyIdentity) &&
+            ((::IsEqualGUID(clipboardOrigin, m_doc->ClipboardIdentity()) != FALSE) != cross));
+        require("starting-clean", !DocChanged() && targetText() == L"Начало:");
+        if (dirty) {
+            auto prior = textRange(L"dirty-target"); prior->collapse(VARIANT_FALSE);
+            m_doc->m_body.BeginUndoUnit(L"Prior unsaved edit");
+            try { prior->text = L" EDIT"; } catch (...) { m_doc->m_body.EndUndoUnit(); throw; }
+            m_doc->m_body.EndUndoUnit(); settle();
+        }
+        require("prior-dirty", DocChanged() == dirty);
+        auto caret = textRange(L"paste-target"); caret->collapse(VARIANT_TRUE); caret->move(L"character", 3); caret->select(); settle();
+        CString top; const unsigned undoBefore=history(false, top); const unsigned redoBefore=history(true, top);
+        require("prior-history", undoBefore == (dirty ? 1U : 0U) && redoBefore == 0);
+        const auto before=xml(); stage(L"before", undoBefore, 0, dirty);
+        command(ID_EDIT_PASTE, 'V');
+        const auto pasted=xml(); const CString expected = CString(L"Нач") + copied + L"ало:";
+        require("paste-exact", pasted != before && targetText() == expected && DocChanged());
+        stage(L"pasted", undoBefore + 1, 0, true);
+        command(ID_EDIT_UNDO, 'Z');
+        require("first-undo-exact", xml() == before && targetText() == L"Начало:" && DocChanged() == dirty);
+        stage(L"undo1", undoBefore, 1, dirty);
+        command(ID_EDIT_REDO, 'Y');
+        require("redo-exact", xml() == pasted && targetText() == expected && DocChanged());
+        stage(L"redo", undoBefore + 1, 0, true);
+        command(ID_EDIT_UNDO, 'Z');
+        // Independent oracle immediately following the second Undo, before Source or any further edit.
+        require("second-undo-exact", xml() == before && targetText() == L"Начало:" && DocChanged() == dirty);
+        stage(L"undo2", undoBefore, 1, dirty);
+    } catch (const _com_error& error) { CStringA line; line.Format("hr=%08lX\n", static_cast<unsigned long>(error.Error())); DWORD count = 0; output.Write(line, line.GetLength(), &count); passed = false; }
+    catch (...) { passed = false; }
+    const CStringA verdict(passed ? "result=PASS\n" : "result=FAIL\n");
+    DWORD count = 0; output.Write(verdict, verdict.GetLength(), &count); output.Close(); ::PostQuitMessage(passed ? 0 : 1); return 0;
+}
+if (IsFbeTestScenario(L"shy-undo-reopen"))
+{
+    wchar_t path[MAX_PATH] = {}; const DWORD len = ::GetEnvironmentVariableW(L"FBE_NEXT_SHY_MATRIX_REOPEN", path, _countof(path));
+    const auto before = _bstr_t(m_doc->CreateDOMForAnalysis()->xml);
+    const bool ok = len && len < _countof(path) && !DocChanged() &&
+        m_document_session.Location().storagePath.CompareNoCase(path) == 0 && SaveFile(false) == OK && !DocChanged() &&
+        LoadFile(path) == OK && !DocChanged() && _bstr_t(m_doc->CreateDOMForAnalysis()->xml) == before;
+    const CStringA report(ok ? "result=PASS\n" : "result=FAIL\n"); DWORD written = 0;
+    output.Write(report, report.GetLength(), &written); output.Close(); ::PostQuitMessage(ok ? 0 : 1); return 0;
+}
+
+
+
+
 if (IsFbeTestScenario(L"soft-hyphens"))
 {
 	CStringA report;
@@ -426,6 +607,7 @@ if (IsFbeTestScenario(L"soft-hyphens"))
 			pump();
 			OnIdle();
 			pump();
+			check("second-undo-shy-paste", xml() == before && aligned() && !DocChanged());
 		}
 		ShowView(SOURCE);
 		pump();
