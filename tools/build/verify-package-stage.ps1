@@ -36,6 +36,8 @@ if ($Kind -eq 'Portable') {
     }
 }
 if ($Kind -in @('Core', 'Portable')) {
+    $retiredUtility = 'Utilities\Save Sections As Separate Documents'
+    if (Test-Path -LiteralPath (Join-Path $stage $retiredUtility)) { throw "$Kind stage contains forbidden item: $retiredUtility" }
     & python (Join-Path $repoRoot 'tools\docs\generate_scripting_api.py') --check --output-dir (Join-Path $stage 'Help')
     if ($LASTEXITCODE -ne 0) { throw "Справочник API скриптов отсутствует или устарел в $Kind." }
 }

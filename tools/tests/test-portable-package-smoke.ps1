@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $package = (Resolve-Path -LiteralPath $PackageDirectory).Path
 & (Join-Path $root 'tools\build\verify-package-stage.ps1') -Kind Portable -StageDirectory $package
+if (Test-Path -LiteralPath (Join-Path $package 'Utilities\Save Sections As Separate Documents')) { throw 'Portable payload contains the retired Save Sections utility.' }
 if (Test-Path -LiteralPath (Join-Path $package 'Utilities\fb2recode')) { throw 'Portable payload contains retired Utilities\fb2recode.' }
 foreach ($name in @('Settings','Scripts','Dictionaries','Themes','Logs','Diagnostics','Recovery','Cache','Temp')) {
     if (-not (Test-Path -LiteralPath (Join-Path $package "Data\\$name") -PathType Container)) { throw "Portable payload misses Data\\$name." }
@@ -51,6 +52,11 @@ try {
         $archive = [IO.Compression.ZipFile]::OpenRead($zip)
         try {
             $entries = @($archive.Entries.FullName)
+            $retiredUtility = 'Utilities/Save Sections As Separate Documents'
+            if ($entries | Where-Object { $normalized = $_.Replace('\','/').TrimEnd('/');
+                $normalized -ieq $retiredUtility -or $normalized.StartsWith($retiredUtility + '/', [StringComparison]::OrdinalIgnoreCase) }) {
+                throw 'ZIP contains the retired Save Sections utility.'
+            }
             foreach ($required in @('portable.ini','Data/','Data/Settings/','Data/Scripts/','Data/Dictionaries/','Data/Themes/','Data/Logs/','Data/Diagnostics/','Data/Recovery/','Data/Cache/','Data/Temp/')) { if (-not ($entries | Where-Object { $_ -eq $required -or $_.StartsWith($required) })) { throw "ZIP misses $required" } }
             if ($entries | Where-Object { $_ -match '(^|/)(FBShell(64)?\\.dll|FBE\\.Sequence\\.propdesc|uninst\\.exe)$|(^|/)InstallerTools/' -or $_ -match '\\.(pdb|obj|lib|exp)$' }) { throw 'ZIP contains forbidden integration or build artifacts.' }
         } finally { $archive.Dispose() }

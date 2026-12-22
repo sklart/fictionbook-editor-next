@@ -1778,8 +1778,6 @@ Section !$(Scripts) Scripts_id
 	File /r ${INPUTDIR}\TreeCmd\*.*
 	SetOutPath "$INSTDIR\HTML"
 	File /r ${INPUTDIR}\HTML\*.*
-	SetOutPath "$INSTDIR\Utilities"
-	File /r ${INPUTDIR}\Utilities\*.*
 	SetOutPath "$INSTDIR\Themes"
 	File /r ${INPUTDIR}\Themes\*.*
 	SetOutPath "$INSTDIR\Backgrounds"

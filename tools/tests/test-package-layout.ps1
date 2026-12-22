@@ -25,12 +25,23 @@ if ($manifest.core.runtimeDirectories -notcontains 'Resources') {
     throw 'Core manifest must preserve immutable runtime Resources.'
 }
 if ($manifest.core.required -notcontains 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt') { throw 'Core manifest must require the interface palette license.' }
-if ($manifest.core.runtimeDirectories -notcontains 'Utilities') { throw 'Core manifest must preserve Utilities for remaining supported utilities.' }
+$retiredUtility = 'Utilities\Save Sections As Separate Documents'
+if (@($layout.core.remove) -notcontains 'Utilities/Save Sections As Separate Documents' -or
+    @($manifest.core.forbidden) -notcontains $retiredUtility -or @($manifest.portable.forbidden) -notcontains $retiredUtility -or
+    @($manifest.core.runtimeDirectories) -contains 'Utilities') {
+    throw 'Package layout and manifest must exclude the retired Save Sections utility.'
+}
+if (-not (Test-Path -LiteralPath (Join-Path $repoRoot "runtime\$retiredUtility\SaveSectionsAsSeparateDocuments.hta") -PathType Leaf)) {
+    throw 'Excluding Save Sections from packages must preserve its maintained source.'
+}
 $wordsResource = @($layout.core.copy | Where-Object { $_.sourceRoot -eq 'runtime' -and $_.source -eq 'Resources/Words.xml' -and $_.destination -eq 'Resources/Words.xml' })
 if ($wordsResource.Count -ne 1 -or -not $wordsResource[0].required) {
     throw 'Package layout must explicitly stage runtime Resources\Words.xml.'
 }
 $installerScript = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'packaging\nsis\Installer\MakeInstaller.nsi')
+if ($installerScript -match '(?im)^\s*File\b[^\r\n]*\$\{INPUTDIR\}\\Utilities(?:\\|["\s]|$)') {
+    throw 'NSIS must not embed the retired utility directory.'
+}
 if ($installerScript -notmatch 'File "\$\{INPUTDIR\}\\Resources\\Words\.xml"') {
     throw 'NSIS installer must install the immutable Words.xml seed under Resources.'
 }

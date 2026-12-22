@@ -69,6 +69,10 @@ $setupExe = Join-Path $ArtifactsDirectory $expected[0]
 $archive = [IO.Compression.ZipFile]::OpenRead($portableZip)
 try {
     $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace('/', '\').TrimEnd('\') })
+    $retiredUtility = 'Utilities\Save Sections As Separate Documents'
+    if ($entries | Where-Object { $_ -ieq $retiredUtility -or $_.StartsWith($retiredUtility + '\', [StringComparison]::OrdinalIgnoreCase) }) {
+        throw 'Portable archive contains the retired Save Sections utility.'
+    }
     $manifest = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'packaging\package-manifest.json') | ConvertFrom-Json
     foreach ($required in @($manifest.core.required) + @($manifest.portable.required)) {
         if ($entries -notcontains $required -and -not ($entries | Where-Object { $_ -like "$required\*" })) {
@@ -90,6 +94,20 @@ try {
     $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
     if (-not $sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
     if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to verify shared installer resources.' }
+    # Inspect the complete NSIS archive listing, independently of the files
+    # selectively extracted below for resource and PE identity verification.
+    $setupListing = & $sevenZip l -slt $setupExe
+    if ($LASTEXITCODE -ne 0) { throw "Could not list installer resources: $setupExe" }
+    $setupPaths = @($setupListing | ForEach-Object {
+        if ($_ -match '^Path = (.+)$') { $Matches[1].Replace('/', '\').TrimEnd('\') }
+    })
+    if (-not ($setupPaths | Where-Object { $_ -match '(?:^|\\)FBE\.exe$' })) {
+        throw "Installer archive listing contains no editor payload: $setupExe"
+    }
+    $retiredPattern = '(?:^|\\)' + [regex]::Escape($retiredUtility) + '(?:\\|$)'
+    if ($setupPaths | Where-Object { $_ -match $retiredPattern }) {
+        throw 'Installer archive contains the retired Save Sections utility.'
+    }
     $extractPath = Join-Path ([IO.Path]::GetTempPath()) ('fbe-setup-help-' + [guid]::NewGuid().ToString('N'))
     $extracted = New-Item -ItemType Directory -Path $extractPath
     try {

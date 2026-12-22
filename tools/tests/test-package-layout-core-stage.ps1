@@ -27,27 +27,43 @@ try {
 
     foreach ($relativePath in @('FBE.exe', 'FBV.exe', 'Plugins\ImportEPUB.dll', 'Plugins\ImportFB3.dll', 'Plugins\ExportFB3.dll',
         'FBEConvertCLI.exe', 'FB3Schemas\fb3_body.xsd', 'FB3Schemas\license.txt', 'LICENSE', 'genres.librusec.txt',
-        'Resources\Words.xml', 'Resources\easter_egg.dll', 'THIRD-PARTY-LICENSES\PCRE2.txt', 'THIRD-PARTY-LICENSES\PCRE2-SLJIT.txt', 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt',
-        'Utilities\Save Sections As Separate Documents\SaveSectionsAsSeparateDocuments.hta')) {
+        'Resources\Words.xml', 'Resources\easter_egg.dll', 'THIRD-PARTY-LICENSES\PCRE2.txt', 'THIRD-PARTY-LICENSES\PCRE2-SLJIT.txt', 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt')) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relativePath) -PathType Leaf)) {
             throw "Layout-driven Core stage omitted: $relativePath"
         }
     }
+    $retiredUtility = 'Utilities\Save Sections As Separate Documents'
+    if (Test-Path -LiteralPath (Join-Path $stage $retiredUtility)) { throw 'Core stage contains the retired Save Sections utility.' }
     if (Test-Path -LiteralPath (Join-Path $stage 'Utilities\fb2recode')) { throw 'Core stage must not contain retired Utilities\fb2recode.' }
     $portable = Join-Path $fixtureRoot 'portable'
     & (Join-Path $repoRoot 'tools\build\package-portable.ps1') -CoreDirectory $stage -OutputDirectory $portable
-    foreach ($relativePath in @('Utilities\Save Sections As Separate Documents\SaveSectionsAsSeparateDocuments.hta', 'Resources\easter_egg.dll', 'portable.ini', 'Data\Settings\.keep')) {
+    foreach ($relativePath in @('Resources\easter_egg.dll', 'portable.ini', 'Data\Settings\.keep')) {
         if (-not (Test-Path -LiteralPath (Join-Path $portable $relativePath))) { throw "Portable layout omitted: $relativePath" }
     }
     $license = 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt'
     if (-not (Test-Path -LiteralPath (Join-Path $portable $license) -PathType Leaf)) { throw 'Portable package omitted the interface palette license.' }
     if ((Get-FileHash -LiteralPath (Join-Path $portable $license)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $repoRoot $license)).Hash) { throw 'Portable palette license differs from its source.' }
+    if (Test-Path -LiteralPath (Join-Path $portable $retiredUtility)) { throw 'Portable stage contains the retired Save Sections utility.' }
     if (Test-Path -LiteralPath (Join-Path $portable 'Utilities\fb2recode')) { throw 'Portable stage must not contain retired Utilities\fb2recode.' }
     if (Test-Path -LiteralPath (Join-Path $portable 'Utilities\FB2CheckContentTypes')) { throw 'Portable stage must not contain retired Utilities\FB2CheckContentTypes.' }
     foreach ($legacyUserFile in @('Settings.xml', 'Hotkeys.xml', 'Words.xml')) {
         if (Test-Path -LiteralPath (Join-Path $stage $legacyUserFile) -PathType Leaf) {
             throw "Core stage must not contain mutable root user state: $legacyUserFile"
         }
+    }
+    # Verify both stage gates reject the actual retired directory if it is
+    # reintroduced into these disposable packaging fixtures.
+    foreach ($case in @(@('Core', $stage), @('Portable', $portable))) {
+        $contamination = Join-Path $case[1] $retiredUtility
+        New-Item -ItemType Directory -Force -Path $contamination | Out-Null
+        $rejected = $false
+        try {
+            & (Join-Path $repoRoot 'tools\build\verify-package-stage.ps1') -Kind $case[0] -StageDirectory $case[1]
+        } catch {
+            if ($_.Exception.Message -notlike "*$retiredUtility*") { throw }
+            $rejected = $true
+        }
+        if (!$rejected) { throw "$($case[0]) verifier accepted the retired utility directory." }
     }
     Write-Host 'Package layout Core staging passed.'
 }

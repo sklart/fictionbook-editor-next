@@ -53,7 +53,7 @@
       { "source": "genres.txt_L", "destination": "genres.librusec.txt", "required": true },
       { "source": "genres.rus.txt_L", "destination": "genres.rus.librusec.txt", "required": true }
     ],
-    "remove": ["FBShell.dll", "FBShell64.dll", "FBE.Sequence.propdesc", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "gpl-3.0.txt", "Themes/licenses"]
+    "remove": ["FBShell.dll", "FBShell64.dll", "FBE.Sequence.propdesc", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "gpl-3.0.txt", "Themes/licenses", "Utilities/Save Sections As Separate Documents"]
   },
   "integration": {
     "copy": [

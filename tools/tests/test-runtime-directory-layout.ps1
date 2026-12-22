@@ -9,7 +9,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$expectedRuntimeDirectories = @('Backgrounds', 'Dict', 'Help', 'HTML', 'Lang', 'Plugins', 'Resources', 'ScriptCards', 'Scripts', 'Themes', 'TreeCmd', 'Utilities')
+# Utilities remains a source-only directory; it is no longer required in a distribution.
+$expectedRuntimeDirectories = @('Backgrounds', 'Dict', 'Help', 'HTML', 'Lang', 'Plugins', 'Resources', 'ScriptCards', 'Scripts', 'Themes', 'TreeCmd')
 $sourceRuntimeDirectories = @('Backgrounds', 'Dict', 'Help', 'HTML', 'Plugins', 'Resources', 'ScriptCards', 'Scripts', 'Themes', 'TreeCmd', 'Utilities')
 $legacyDirectories = @('dict', 'EditorBackgrounds', 'ArchiveMruRuntimeData')
 function Test-ExactDirectory([string]$Parent, [string]$Name) { return @((Get-ChildItem -LiteralPath $Parent -Directory -Force | Select-Object -ExpandProperty Name) -ccontains $Name) }
