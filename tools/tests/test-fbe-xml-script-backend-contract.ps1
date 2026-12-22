@@ -38,8 +38,8 @@ if($backend -match 'Enable\(FALSE\)') { throw 'Disabling the undo manager destro
 if($backend -match 'm_undoSnapshots|UndoLastApply') { throw 'XML backend must not maintain a parallel undo stack.' }
 Require $backend 'documentWasDirty' 'Undo must restore the captured dirty-state contract.'
 $apply = [regex]::Match($backend, '(?ms)^XmlScriptDiagnostic XmlScriptBackend::ApplySourceText\(.*?^\}').Value
-Require $apply '(?s)if\s*\(\s*previous\s*==\s*text\s*&&\s*encoding\.IsEmpty\(\)\s*\)\s*return diagnostic;.*?ReplaceSourceText\(text\).*?manager->Open\(unit\).*?ApplySnapshot\(text,\s*true\)' 'No-op XML Apply without an encoding change must finish before replacing Source, registering undo or loading the DOM.'
-Require $apply 'if\s*\(!encoding\.IsEmpty\(\)\)\s*m_document->SetScriptSaveEncoding\(encoding\);' 'An explicit save encoding must still be applied to unchanged XML.'
+Require $apply '(?s)if\s*\(\s*previous\s*==\s*text\s*&&\s*encoding\.IsEmpty\(\)\s*\)\s*return diagnostic;.*?ReplaceSourceText\(text\).*?manager->Open\(unit\).*?ApplySnapshot\(text,\s*true,\s*candidate\)' 'No-op XML Apply without an encoding change must finish before replacing Source, registering undo or loading the DOM.'
+Require $apply 'if\s*\(!encoding\.IsEmpty\(\)\)\s*\{\s*mutationStarted\s*=\s*true;\s*m_document->SetScriptSaveEncoding\(encoding\);\s*\}' 'An explicit save encoding must still be applied to unchanged XML.'
 Require $backend 'm_document->ResetSavePoint' 'Successful XML application must mark the document dirty.'
 Require $backend 'm_synchronize\(text\)' 'Successful XML application must request UI synchronization.'
 Require $doc 'BSTR sourceOverride' 'Production validation must accept an internal candidate without a second parser.'
