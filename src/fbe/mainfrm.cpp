@@ -2303,10 +2303,21 @@ LRESULT CMainFrame::OnXmlScriptApi(UINT, WPARAM, LPARAM data, BOOL&)
 	}
 	if(request->operation == XmlScriptApiOperation::GetSourceText)
 	{
-		request->succeeded = GetInternalXmlScriptSourceText(request->resultText);
-		request->valid = request->succeeded;
-		if(!request->succeeded) request->message = L"No document is open.";
-		return request->succeeded ? 1 : 0;
+		try {
+			if (RuntimeTests::ConsumeXmlMemoryFault(L"get-source-atl")) AtlThrow(E_OUTOFMEMORY);
+			request->succeeded = GetInternalXmlScriptSourceText(request->resultText);
+			request->valid = request->succeeded;
+			if(!request->succeeded) request->message = L"No document is open.";
+			return request->succeeded ? 1 : 0;
+		} catch (const _com_error& error) { request->error = error.Error(); }
+		catch (const CAtlException& error) { request->error = error.m_hr; }
+		catch (const std::bad_alloc&) { request->error = E_OUTOFMEMORY; }
+		catch (...) { request->error = E_UNEXPECTED; }
+		request->succeeded = false;
+		request->valid = false;
+		request->resultText.Empty();
+		request->message.Empty();
+		return 1;
 	}
 	if(request->operation == XmlScriptApiOperation::ApplySourceText && FbeScripts::HasDocumentUpdates())
 	{
@@ -2315,14 +2326,23 @@ LRESULT CMainFrame::OnXmlScriptApi(UINT, WPARAM, LPARAM data, BOOL&)
 		return 1;
 	}
 	if(request->text == NULL) { request->message = L"XML text is missing."; return 0; }
-	const XmlScriptDiagnostic diagnostic = request->operation == XmlScriptApiOperation::ValidateSourceText
-		? ValidateInternalXmlScriptText(*request->text)
-		: ApplyInternalXmlScriptText(*request->text, request->action ? *request->action : CString());
+	try {
+		const XmlScriptDiagnostic diagnostic = request->operation == XmlScriptApiOperation::ValidateSourceText
+			? ValidateInternalXmlScriptText(*request->text)
+			: ApplyInternalXmlScriptText(*request->text, request->action ? *request->action : CString());
+		request->valid = diagnostic.valid;
+		request->line = diagnostic.line;
+		request->column = diagnostic.column;
+		request->error = diagnostic.error;
+		request->message = diagnostic.message;
+		if (request->message.IsEmpty() && FAILED(diagnostic.error))
+			request->message = diagnostic.error == E_OUTOFMEMORY ? L"Out of memory." :
+				(diagnostic.error == E_ABORT ? L"Could not restore the XML operation." : L"XML operation failed.");
+	} catch (const _com_error& error) { request->error = error.Error(); request->valid = false; }
+	catch (const CAtlException& error) { request->error = error.m_hr; request->valid = false; }
+	catch (const std::bad_alloc&) { request->error = E_OUTOFMEMORY; request->valid = false; }
+	catch (...) { request->error = E_UNEXPECTED; request->valid = false; }
 	request->succeeded = true;
-	request->valid = diagnostic.valid;
-	request->line = diagnostic.line;
-	request->column = diagnostic.column;
-	request->message = diagnostic.message;
 	return 1;
 }
 

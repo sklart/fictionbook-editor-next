@@ -61,9 +61,14 @@
                     }
                 }
                 if (method == 122 || method == 123) {
+                    const CString& selectedText = method == 122 ? text : html;
+                    CComBSTR value;
+                    if (!RuntimeTests::ConsumeXmlMemoryFault(L"selection-bstr"))
+                        value.Attach(::SysAllocStringLen(selectedText.GetString(), static_cast<UINT>(selectedText.GetLength())));
+                    if (!value) CheckError(E_OUTOFMEMORY);
+                    CheckError(request->returnValue.Clear());
                     request->returnValue.vt = VT_BSTR;
-                    request->returnValue.bstrVal = (method == 122 ? text : html).AllocSysString();
-                    if (!request->returnValue.bstrVal) CheckError(E_OUTOFMEMORY);
+                    request->returnValue.bstrVal = value.Detach();
                 }
                 else {
                     CString json; json.Format(L"{\"schemaVersion\":1,\"view\":\"%s\",\"type\":\"%s\",\"textLength\":%d,\"controlCount\":%ld}", static_cast<LPCWSTR>(view), static_cast<LPCWSTR>(type), text.GetLength(), count);
@@ -96,5 +101,6 @@
             } else CheckError(DISP_E_MEMBERNOTFOUND);
             request->succeeded = true;
         } catch (const _com_error& error) { request->error = error.Error(); }
+        catch (const CAtlException& error) { request->error = error.m_hr; }
         catch (const std::bad_alloc&) { request->error = E_OUTOFMEMORY; }
         return 1;

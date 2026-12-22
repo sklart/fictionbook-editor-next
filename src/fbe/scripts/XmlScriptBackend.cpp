@@ -5,11 +5,47 @@
 #include "../source/SourceDocumentTransfer.h"
 #include "../source/ui/SourceEditorControl.h"
 #include "../dom/MarkupUndoUnitScope.h"
+#include "../undo/UndoFailureRecovery.h"
+#include "../testing/RuntimeTestScenarioMode.h"
+#include <memory>
 #include <vector>
 
 namespace
 {
 constexpr GUID XmlHistoryUnitId = {0xbb37fd7d, 0x9cef, 0x4bec, {0xa8, 0x49, 0x32, 0xee, 0xbb, 0x10, 0xe9, 0xc5}};
+
+
+BSTR AllocateXmlCandidate(const CString& text, LPCWSTR faultPoint)
+{
+    return RuntimeTests::ConsumeXmlMemoryFault(faultPoint) ? nullptr :
+        ::SysAllocStringLen(text.GetString(), static_cast<UINT>(text.GetLength()));
+}
+
+XmlScriptDiagnostic XmlFailure(HRESULT error)
+{
+    XmlScriptDiagnostic diagnostic;
+    diagnostic.error = error;
+    return diagnostic;
+}
+
+// A failed XML operation must not leave a new redo entry or discard the
+// pre-existing redo history. The caller has already successfully undone it.
+void RestoreXmlHistory(IOleUndoManager* manager, FbeUndo::HistoryCheckpoint& history)
+{
+    CComPtr<IEnumOleUndoUnits> list;
+    CheckError(manager->EnumRedoable(&list));
+    if (!list) CheckError(E_UNEXPECTED);
+    CComPtr<IOleUndoUnit> inverse, other;
+    const HRESULT next = list->Next(1, &inverse, nullptr);
+    CheckError(next);
+    if (next == S_OK) {
+        GUID clsid = GUID_NULL; LONG id = 0;
+        CheckError(inverse->GetUnitType(&clsid, &id));
+        if (clsid != XmlHistoryUnitId || list->Next(1, &other, nullptr) != S_FALSE) CheckError(E_UNEXPECTED);
+        CheckError(manager->DiscardFrom(inverse));
+    }
+    CheckError(history.Restore(manager));
+}
 
 CComPtr<IOleUndoManager> GetUndoManager(FB::Doc* document)
 {
@@ -147,16 +183,20 @@ public:
 	{
 		FB::Doc* owner = FB::Doc::BinaryOwner(m_documentIdentity);
 		if(owner == NULL || m_backend == NULL || manager == NULL || m_open || m_backend->m_document != owner) return E_UNEXPECTED;
+		CComPtr<IOleParentUndoUnit> inverse;
+		bool inverseOpen = false;
+		HRESULT failure = E_UNEXPECTED;
 		try {
 			CComObject<XmlScriptUndoUnit>* raw=nullptr;
 			CheckError(CComObject<XmlScriptUndoUnit>::CreateInstance(&raw));
-			CComPtr<IOleParentUndoUnit> inverse(raw);
+			inverse = raw;
 			raw->Initialize(m_backend,m_before,m_after,m_beforeWasDirty,m_description,m_beforeState,m_afterState);
 			raw->m_applyBefore=!m_applyBefore;
-			CheckError(manager->Open(inverse));
+			CheckError(manager->Open(inverse)); inverseOpen = true;
 			HRESULT result=S_OK;
 			for(auto unit=m_units.rbegin(); unit!=m_units.rend(); ++unit) { result=(*unit)->Do(manager); if(FAILED(result)) break; }
 			const HRESULT closed=manager->Close(inverse,TRUE);
+			if (SUCCEEDED(closed)) inverseOpen = false;
 			CheckError(result); CheckError(closed);
 			{
 				XmlRecordingScope suppress(manager);
@@ -165,14 +205,21 @@ public:
 				if (m_backend->m_synchronize) m_backend->m_synchronize(m_applyBefore ? m_before : m_after);
 			}
 			return S_OK;
-		} catch (const _com_error& error) { return error.Error(); }
-		catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+		} catch (const _com_error& error) { failure = error.Error(); }
+		catch (const CAtlException& error) { failure = error.m_hr; }
+		catch (const std::bad_alloc&) { failure = E_OUTOFMEMORY; }
+		catch (...) { failure = E_UNEXPECTED; }
+		if (inverseOpen) {
+			const HRESULT closed = manager->Close(inverse, TRUE);
+			if (FAILED(closed)) return closed;
+		}
+		return failure;
 	}
 
 	STDMETHOD(GetDescription)(BSTR* description)
 	{
 		if(description == NULL) return E_POINTER;
-		*description = m_description.AllocSysString();
+		*description = ::SysAllocStringLen(m_description.GetString(), static_cast<UINT>(m_description.GetLength()));
 		return *description ? S_OK : E_OUTOFMEMORY;
 	}
 	STDMETHOD(GetUnitType)(CLSID* classId, LONG* id)
@@ -262,15 +309,20 @@ bool XmlScriptBackend::GetSourceText(CString& text) const
 	return !text.IsEmpty();
 }
 
-XmlScriptDiagnostic XmlScriptBackend::ValidateSourceText(const CString& text) const
+XmlScriptDiagnostic XmlScriptBackend::ValidateSourceText(const CString& text) const try
 {
 	XmlScriptDiagnostic diagnostic;
 	if(m_document == NULL) { diagnostic.message = L"No document is open."; return diagnostic; }
-	const BSTR candidate = text.AllocSysString();
-	if(candidate == NULL) { diagnostic.message = L"Out of memory."; return diagnostic; }
+	CComBSTR candidate;
+	candidate.Attach(AllocateXmlCandidate(text, L"validate-bstr"));
+	if (!candidate) return XmlFailure(E_OUTOFMEMORY);
 	diagnostic.valid = m_document->SetXMLAndValidate(m_source.m_hWnd, true, diagnostic.line, diagnostic.column, &diagnostic.message, candidate);
-	::SysFreeString(candidate); return diagnostic;
+	return diagnostic;
 }
+catch (const _com_error& error) { return XmlFailure(error.Error()); }
+catch (const CAtlException& error) { return XmlFailure(error.m_hr); }
+catch (const std::bad_alloc&) { return XmlFailure(E_OUTOFMEMORY); }
+catch (...) { return XmlFailure(E_UNEXPECTED); }
 
 XmlScriptDiagnostic XmlScriptBackend::ValidateCurrentDocument() const
 {
@@ -291,20 +343,25 @@ XmlScriptDiagnostic XmlScriptBackend::ValidateCurrentDocument() const
 		}
 		diagnostic.error = m_document->ValidateForScripting(source, diagnostic.valid, diagnostic.line, diagnostic.column, diagnostic.message);
 	} catch (const _com_error& error) { diagnostic.error = error.Error(); }
+	catch (const CAtlException& error) { diagnostic.error = error.m_hr; }
 	catch (const std::bad_alloc&) { diagnostic.error = E_OUTOFMEMORY; }
 	catch (...) { diagnostic.error = E_FAIL; }
 	return diagnostic;
 }
 
-XmlScriptDiagnostic XmlScriptBackend::ApplySnapshot(const CString& text, bool markDocumentDirty)
+XmlScriptDiagnostic XmlScriptBackend::ApplySnapshot(const CString& text, bool markDocumentDirty, BSTR candidate)
 {
 	XmlScriptDiagnostic diagnostic;
 	if(m_document == NULL) { diagnostic.message = L"No document is open."; return diagnostic; }
-	const BSTR candidate = text.AllocSysString();
-	if(candidate == NULL) { diagnostic.valid = false; diagnostic.message = L"Out of memory."; return diagnostic; }
+	if (!candidate) return XmlFailure(E_OUTOFMEMORY);
 	const CString savedEncoding = m_document->SaveEncodingCheckpoint();
-	diagnostic.valid = m_document->SetXMLAndValidate(m_source.m_hWnd, false, diagnostic.line, diagnostic.column, &diagnostic.message, candidate);
-	::SysFreeString(candidate);
+	try {
+		diagnostic.valid = m_document->SetXMLAndValidate(m_source.m_hWnd, false, diagnostic.line, diagnostic.column, &diagnostic.message, candidate);
+		if (diagnostic.valid && RuntimeTests::ConsumeXmlMemoryFault(L"apply-atl-after-snapshot")) AtlThrow(E_OUTOFMEMORY);
+	} catch (...) {
+		m_document->RestoreSaveEncodingCheckpoint(savedEncoding);
+		throw;
+	}
 	m_document->RestoreSaveEncodingCheckpoint(savedEncoding);
 	if(!diagnostic.valid) return diagnostic;
 	// LoadFromDOM establishes a production save point. The undo unit restores
@@ -339,7 +396,7 @@ HRESULT XmlScriptBackend::ReplaceSourceText(const CString& text)
 }
 
 XmlScriptDiagnostic XmlScriptBackend::ApplySourceText(const CString& text, const CString& operationName,
-	const CString& encoding, bool contentChanged)
+	const CString& encoding, bool contentChanged) try
 {
 	XmlScriptDiagnostic diagnostic = ValidateSourceText(text);
 	if(!diagnostic.valid) return diagnostic;
@@ -356,38 +413,70 @@ XmlScriptDiagnostic XmlScriptBackend::ApplySourceText(const CString& text, const
 		return diagnostic;
 	}
 
+	// Allocate the second candidate before opening the parent undo group.
+	CComBSTR candidate;
+	if (contentChanged) {
+		candidate.Attach(AllocateXmlCandidate(text, L"apply-bstr"));
+		if (!candidate) return XmlFailure(E_OUTOFMEMORY);
+	}
 	CComPtr<IOleUndoManager> manager = GetUndoManager(m_document);
 	CComObject<XmlScriptUndoUnit>* unit = NULL;
 	HRESULT result = manager ? CComObject<XmlScriptUndoUnit>::CreateInstance(&unit) : E_NOINTERFACE;
 	CComPtr<IOleUndoUnit> owned(unit);
 	XmlVisualState before, after;
-	bool opened = false;
+	std::unique_ptr<FbeUndo::HistoryCheckpoint> history;
+	bool opened = false, mutationStarted = false;
 	try {
 		CheckError(result);
+		history = std::make_unique<FbeUndo::HistoryCheckpoint>(manager);
 		if(!VerifyXmlUndoParentProtocol()) CheckError(E_UNEXPECTED);
 		before.Capture(m_document);
 		if (!encoding.IsEmpty()) before.saveEncoding = m_document->EffectiveSaveEncoding();
 		unit->Initialize(this, previous, text, documentWasDirty, operationName, before, before);
 		CheckError(manager->Open(unit)); opened=true;
+		if (RuntimeTests::ConsumeXmlMemoryFault(L"apply-atl-after-open")) AtlThrow(E_OUTOFMEMORY);
 		if (contentChanged) {
 			FbeDom::MarkupUndoUnitScope native(m_document->m_body.MarkupServices(), operationName);
-			diagnostic = ApplySnapshot(text, true);
+			mutationStarted = true;
+			diagnostic = ApplySnapshot(text, true, candidate);
 			native.Close();
 		}
-		if (!diagnostic.valid) CheckError(E_FAIL);
-		if (!encoding.IsEmpty()) m_document->SetScriptSaveEncoding(encoding);
+		if (!diagnostic.valid) CheckError(FAILED(diagnostic.error) ? diagnostic.error : E_FAIL);
+		if (!encoding.IsEmpty()) { mutationStarted = true; m_document->SetScriptSaveEncoding(encoding); }
 		after.Capture(m_document);
 		after.saveEncoding = encoding;
 		unit->Initialize(this, previous, text, documentWasDirty, operationName, before, after);
 		CheckError(manager->Close(unit,TRUE)); opened=false;
 		return diagnostic;
-	} catch (const _com_error&) { }
-	catch (const std::bad_alloc&) { }
+	} catch (const _com_error& error) { diagnostic.error = error.Error(); }
+	catch (const CAtlException& error) { diagnostic.error = error.m_hr; }
+	catch (const std::bad_alloc&) { diagnostic.error = E_OUTOFMEMORY; }
+	catch (...) { diagnostic.error = E_UNEXPECTED; }
 	if (opened) {
-		try { CheckError(manager->Close(unit,TRUE)); CheckError(manager->UndoTo(unit)); before.Restore(m_document); if(m_synchronize) m_synchronize(previous); }
-		catch (...) { diagnostic.valid = false; diagnostic.message = L"Could not restore the XML operation."; return diagnostic; }
+		try {
+			if (mutationStarted) {
+				CheckError(manager->Close(unit,TRUE));
+				CheckError(manager->UndoTo(unit));
+				before.Restore(m_document);
+				if (m_synchronize) m_synchronize(previous);
+				RestoreXmlHistory(manager, *history);
+			} else {
+				CheckError(manager->Close(unit,FALSE));
+				CheckError(history->Restore(manager));
+			}
+		} catch (...) {
+			diagnostic.valid = false;
+			diagnostic.error = E_ABORT;
+			diagnostic.message.Empty();
+			return diagnostic;
+		}
 	}
 	diagnostic.valid = false;
-	diagnostic.message = L"Could not register the XML operation with the standard undo manager.";
+	if (diagnostic.error != E_OUTOFMEMORY)
+		diagnostic.message = L"Could not register the XML operation with the standard undo manager.";
 	return diagnostic;
 }
+catch (const _com_error& error) { return XmlFailure(error.Error()); }
+catch (const CAtlException& error) { return XmlFailure(error.m_hr); }
+catch (const std::bad_alloc&) { return XmlFailure(E_OUTOFMEMORY); }
+catch (...) { return XmlFailure(E_UNEXPECTED); }

@@ -35,7 +35,7 @@ public:
 	bool UndoFromSource(bool redo);
 private:
 	friend class XmlScriptUndoUnit;
-	XmlScriptDiagnostic ApplySnapshot(const CString& text, bool markDocumentDirty);
+	XmlScriptDiagnostic ApplySnapshot(const CString& text, bool markDocumentDirty, BSTR candidate);
 	FB::Doc*& m_document;
 	SourceEditorControl& m_source;
 	std::function<bool()> m_sourceIsActive;

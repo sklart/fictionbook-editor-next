@@ -38,9 +38,14 @@ try {
         }
     } finally { $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO = $savedMode, $savedScenario }
     $result = @{}; foreach($line in Get-Content -LiteralPath $report) { $parts = $line -split '=', 2; if($parts.Count -eq 2) { $result[$parts[0]] = $parts[1] } }
-    foreach($key in @('read', 'validate', 'invalid_rejected', 'no_op', 'apply', 'dirty', 'undo', 'undo_dirty_restored', 'redo', 'undo_second', 'redo_second', 'body', 'tree', 'history_chain', 'payload_lifetime', 'detached_history')) {
+    foreach($key in @('read', 'validate', 'invalid_rejected', 'no_op', 'memory_validate', 'memory_apply', 'memory_open', 'memory_selection', 'memory_rollback', 'memory_com_validate', 'memory_com_apply', 'memory_com_get_native', 'memory_com_get_bstr', 'apply', 'dirty', 'undo', 'undo_dirty_restored', 'redo', 'undo_second', 'redo_second', 'body', 'tree', 'history_chain', 'payload_lifetime', 'detached_history')) {
         if($result[$key] -ne '1') { throw "XML scripting backend runtime check failed: $key (value '$($result[$key])')." }
     }
+    foreach($key in @('memory_selection_no_context','memory_selection_scoped_initial','memory_selection_collapsed','memory_selection_collapsed_native_text','memory_selection_collapsed_public_text','memory_selection_selected','memory_selection_native_text','memory_selection_native_html','memory_selection_public_text','memory_selection_public_html','memory_selection_state','memory_selection_context_restored','memory_selection_fault_clear')) {
+        if($result[$key] -ne '1') { throw "XML selection allocation regression: $key (value '$($result[$key])')." }
+        Write-Host "$key=$($result[$key])"
+    }
+    if($result['selection_context_initial_depth'] -ne '0' -or $result['selection_fault_initially_clear'] -ne '1') { throw 'XML selection probe was entered with pre-existing script or memory fault state.' }
     if($result['result'] -ne 'pass') { throw "XML scripting backend runtime result: $($result['result'])" }
     $exeHash=(Get-FileHash -LiteralPath $FbeExe -Algorithm SHA256).Hash
     $evidence=Join-Path ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../out/tests/binary-store/xml-undo'))) $exeHash.Substring(0,12)
