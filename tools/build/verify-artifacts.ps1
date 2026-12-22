@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [string]$ArtifactsDirectory,
@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-. (Join-Path $PSScriptRoot 'UpdateVersion.ps1')
+. (Join-Path $PSScriptRoot 'ReleaseArtifactSet.ps1')
 . (Join-Path $PSScriptRoot 'PeBinaryMetrics.ps1')
 if (-not $ArtifactsDirectory) { $ArtifactsDirectory = Join-Path $repoRoot $(if ($Platform -eq 'x64') { 'out\x64\artifacts' } else { 'out\artifacts' }) }
 $ArtifactsDirectory = (Resolve-Path -LiteralPath $ArtifactsDirectory).Path
@@ -46,20 +46,7 @@ if ($AllowLegacyWin7Aliases) {
     )
 }
 $expected = @($expected | Select-Object -Unique)
-$actual = @(Get-ChildItem -LiteralPath $ArtifactsDirectory -File | Select-Object -ExpandProperty Name | Sort-Object)
-if (($actual -join '|') -ne (($expected | Sort-Object) -join '|')) {
-    throw "Ожидается ровно один unified release: $($expected -join ', '). Получено: $($actual -join ', ')."
-}
-if (-not $AllowLegacyWin7Aliases -and ($actual | Where-Object { $_ -match '-win7-' })) { throw 'Unified release не должен содержать -win7- artifacts.' }
-$checksums = @{}
-foreach ($line in Get-Content -LiteralPath (Join-Path $ArtifactsDirectory 'SHA256SUMS.txt')) {
-    if ($line -match '^(?<hash>[0-9A-Fa-f]{64})\s\s(?<name>.+)$') { $checksums[$Matches.name] = $Matches.hash }
-}
-foreach ($name in $expected | Where-Object { $_ -ne 'SHA256SUMS.txt' }) {
-    if ($checksums[$name] -ne (Get-FileHash -LiteralPath (Join-Path $ArtifactsDirectory $name) -Algorithm SHA256).Hash) {
-        throw "SHA256SUMS.txt не соответствует $name."
-    }
-}
+Assert-FbeClosedReleaseArtifacts -ArtifactsDirectory $ArtifactsDirectory -AssetNames @($expected | Where-Object { $_ -ne 'SHA256SUMS.txt' })
 if ($AllowLegacyWin7Aliases) {
     foreach ($pair in @(
         @("FictionBookEditorNext-$assetVersion-$architecture-setup.exe", "FictionBookEditorNext-$legacyAssetVersion-$architecture-setup.exe"),
