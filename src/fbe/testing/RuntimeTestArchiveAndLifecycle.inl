@@ -2651,6 +2651,101 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		CStringA report; report.Format("count=%d\nmenu_count=%d\norder=%d\nclean=%d\nempty=%d\ndisabled=%d\nraw=%d\nnumbered=%d\nduplicates=%d\nfolders=%d\nreopened=%d\nlocalized_nonempty=%d\nrussian_empty=%d\nrussian_locale=%d\nenglish_empty=%d\n", count, menuCount, exactOrder, cleanMenu, emptyCaption, disabledCaption, rawCaption, numberedCaption, duplicateCaption, minimalFolderContexts, reopened, nonEmptyMruLocalized, russianEmptyOk, russianLocaleSelected, englishEmptyOk); DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close();
 		::PostQuitMessage(count == 10 && menuCount == 10 && exactOrder && cleanMenu && reopened && nonEmptyMruLocalized && russianEmptyOk && englishEmptyOk ? 0 : 1); return 0;
 	}
+	if (IsFbeTestScenario(L"recovery-cleanup-create"))
+	{
+		const auto require = [&](bool ok, const char* stage) {
+			CStringA line; line.Format("%s=%d\n", stage, ok); DWORD bytes = 0;
+			output.Write(line, line.GetLength(), &bytes);
+			if (!ok) { output.Close(); StartupTrace::Flush(); ::TerminateProcess(::GetCurrentProcess(), 1); }
+		};
+		const auto replaceMarker = [&](const char* from, const char* to) {
+			ShowView(SOURCE);
+			const auto length = m_source.SendMessage(SCI_GETLENGTH);
+			std::vector<char> source(static_cast<size_t>(length) + 1);
+			m_source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(source.data()));
+			const char* marker = strstr(source.data(), from);
+			if (!marker) return false;
+			const auto offset = static_cast<sptr_t>(marker - source.data());
+			m_source.SendMessage(SCI_SETSEL, offset, offset + strlen(from));
+			m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(to));
+			ShowView(BODY);
+			return !IsSourceActive() && DocChanged();
+		};
+		const CString original = m_document_session.Location().storagePath;
+		const GUID identity = m_doc->ClipboardIdentity();
+		const FbeRecovery::RecoveryStore store;
+		CString digestOriginal, digestA, digestAfterSave, digestRetained, digestB, digestFinal;
+		const CString snapshot = m_recovery.SnapshotPath();
+		FbeRecovery::RestoreCandidate a = {}, b = {};
+		require(m_doc->m_namevalid && !original.IsEmpty() && !store.HasSnapshot() && store.HashSnapshot(original, digestOriginal), "fresh-profile");
+		require(replaceMarker("RECOVERY_CLEANUP_BASE", "RECOVERY_CLEANUP_A"), "edit-a");
+		require(SaveRecoveryNow() && m_recovery.GetRestoreCandidate(false, a) && a.ownership.valid &&
+			a.ownership.snapshot.present && !a.ownership.sidecar.present && !a.archiveBacked &&
+			store.ConfirmOwnership(a.ownership) && store.HashSnapshot(snapshot, digestA), "owned-a");
+		wchar_t lockKind[20] = {}, writeMode[20] = {};
+		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_CLEANUP_LOCK", lockKind, _countof(lockKind));
+		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_CLEANUP_WRITE", writeMode, _countof(writeMode));
+		const bool transaction = wcscmp(lockKind, L"Transaction") == 0;
+		const bool timer = wcscmp(writeMode, L"Timer") == 0;
+		require((transaction || wcscmp(lockKind, L"Snapshot") == 0) && (timer || wcscmp(writeMode, L"Forced") == 0), "configuration");
+		CHandle blocked(transaction ? ::CreateFileW(snapshot + L".transaction.lock", GENERIC_WRITE | DELETE, 0, nullptr,
+			OPEN_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr) :
+			::CreateFileW(snapshot, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+		require(blocked.m_h != INVALID_HANDLE_VALUE, "lock-acquired");
+		require(SaveFile(false) == OK && !DocChanged() && m_doc->ClipboardIdentity() == identity &&
+			store.HashSnapshot(original, digestAfterSave) && digestAfterSave != digestOriginal, "save-a-committed");
+		require(store.HashSnapshot(snapshot, digestRetained) && digestRetained == digestA, "locked-a-retained");
+		blocked.Close();
+		require(store.ConfirmOwnership(a.ownership), "a-stamp-retained");
+		const auto beforeB = m_recovery_generation;
+		require(replaceMarker("RECOVERY_CLEANUP_A", "RECOVERY_CLEANUP_B") && m_doc->ClipboardIdentity() == identity &&
+			m_recovery_generation != beforeB, "edit-b-new-generation");
+		const auto generationB = m_recovery_generation;
+		const auto writesBefore = g_recoveryDiagnostics.written;
+		bool written = false;
+		if (timer) {
+			// Use the original application interval, debounce and worker polling, and dispatch only real messages.
+			const auto deadline = ::GetTickCount64() + RECOVERY_INTERVAL_MS + RECOVERY_MAX_TYPING_DEFERRAL_MS + 30000;
+			while (::GetTickCount64() < deadline && g_recoveryDiagnostics.written == writesBefore) {
+				MSG message = {};
+				while (::GetTickCount64() < deadline && ::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+					if (message.message == WM_QUIT) require(false, "message-loop-live");
+					::TranslateMessage(&message); ::DispatchMessageW(&message);
+				}
+				::MsgWaitForMultipleObjectsEx(0, nullptr, 50, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+			}
+			written = g_recoveryDiagnostics.written == writesBefore + 1;
+		} else written = SaveRecoveryNow() && g_recoveryDiagnostics.written == writesBefore + 1;
+		require(written && m_recovery_saved_generation == generationB && m_recovery_generation == generationB, "b-written-current-generation");
+		require(m_recovery.GetRestoreCandidate(false, b) && b.ownership.valid && b.ownership.snapshot.present &&
+			!b.ownership.sidecar.present && !b.archiveBacked && store.ConfirmOwnership(b.ownership) &&
+			!store.ConfirmOwnership(a.ownership) && store.HashSnapshot(snapshot, digestB) && digestB != digestA, "b-replaced-a-stamp");
+		require(store.HashSnapshot(original, digestFinal) && digestFinal == digestAfterSave, "original-still-a");
+		require(DocChanged() && m_doc->ClipboardIdentity() == identity, "b-remains-dirty");
+		output.Close(); StartupTrace::Flush();
+		::TerminateProcess(::GetCurrentProcess(), 0); // Deliberately skip graceful shutdown.
+		return 0;
+	}
+	if (IsFbeTestScenario(L"recovery-cleanup-verify"))
+	{
+		ShowView(SOURCE);
+		const auto length = m_source.SendMessage(SCI_GETLENGTH);
+		std::vector<char> source(static_cast<size_t>(length) + 1);
+		m_source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(source.data()));
+		const bool latest = strstr(source.data(), "RECOVERY_CLEANUP_B") && !strstr(source.data(), "RECOVERY_CLEANUP_A");
+		const bool identity = CString(m_doc->m_filename) == L"Untitled.fb2" && !m_doc->m_namevalid && m_document_session.Location().storagePath.IsEmpty();
+		const bool saveAs = DocumentSavePlan::Create(false, m_doc->m_namevalid, m_document_session.Location()).target == DocumentSaveTarget::SaveAs;
+		FbeRecovery::RestoreCandidate candidate = {};
+		const bool retained = m_recovery.GetRestoreCandidate(false, candidate) && candidate.ownership.valid &&
+			FbeRecovery::RecoveryStore().ConfirmOwnership(candidate.ownership);
+		const bool dirty = DocChanged();
+		CStringA report; report.Format("latest=%d identity=%d save_as=%d dirty=%d retained=%d\n", latest, identity, saveAs, dirty, retained);
+		DWORD bytes = 0; output.Write(report, report.GetLength(), &bytes); output.Close();
+		::PostQuitMessage(latest && identity && saveAs && dirty && retained ? 0 : 1);
+		return 0;
+	}
+
+
 	if (IsFbeTestScenario(L"recovery-mismatch-create"))
 	{
 		DWORD written = 0;

@@ -23,10 +23,12 @@ public:
 	bool Save(FB::Doc& document, const SnapshotRequest& request);
 	bool BeginBackground(FB::Doc& document, const DocumentLocation& location);
 	BackgroundResult FinishBackground(bool applicable, const DocumentLocation& currentLocation, bool preparationApplicable = true);
-	void DeleteIfWritten();
+	bool DeleteIfWritten();
+    bool RetryPendingCleanup();
 	bool GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const;
+	bool AcquireRestoreLease(const RestoreCandidate& candidate, CHandle& lease) const;
 	void CommitRestoredIdentity(FB::Doc& document, DocumentSession& session, const RestoreCandidate& candidate);
-	void CompleteRestore();
+	void CompleteRestore(const RestoreCandidate& candidate);
 	CString SnapshotPath() const;
 
 private:

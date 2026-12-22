@@ -17,9 +17,11 @@ FbeRecovery::BackgroundResult FbeRecovery::RecoveryController::FinishBackground(
 {
 	return m_service.FinishBackground(applicable, currentLocation, preparationApplicable);
 }
-void FbeRecovery::RecoveryController::DeleteIfWritten() { m_service.DeleteIfWritten(); }
+bool FbeRecovery::RecoveryController::DeleteIfWritten() { return m_service.DeleteIfWritten(); }
+bool FbeRecovery::RecoveryController::RetryPendingCleanup() { return m_service.RetryPendingCleanup(); }
 bool FbeRecovery::RecoveryController::GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const { return m_service.GetRestoreCandidate(hasCommandLineArguments, candidate); }
-void FbeRecovery::RecoveryController::CompleteRestore() { m_service.CompleteRestore(); }
+bool FbeRecovery::RecoveryController::AcquireRestoreLease(const RestoreCandidate& candidate, CHandle& lease) const { return m_service.AcquireRestoreLease(candidate, lease); }
+void FbeRecovery::RecoveryController::CompleteRestore(const RestoreCandidate& candidate) { m_service.CompleteRestore(candidate); }
 CString FbeRecovery::RecoveryController::SnapshotPath() const { return m_service.SnapshotPath(); }
 void FbeRecovery::RecoveryController::CommitRestoredIdentity(FB::Doc& document, DocumentSession& session, const RestoreCandidate& candidate)
 {

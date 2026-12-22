@@ -2073,7 +2073,10 @@ void CMainFrame::CommitSuccessfulSave(bool nativeCheckpointEstablished)
 		m_source.SendMessage(SCI_SETSAVEPOINT);
 		m_source_view_session.FinishSaveSynchronization();
 	}
-	m_recovery.DeleteIfWritten();
+	if (!m_recovery.DeleteIfWritten()) {
+		try { ReportRecoveryFailure(); }
+		catch (...) {} // Cleanup diagnostics cannot invalidate a committed user Save.
+	}
 }
 
 CMainFrame::FILE_OP_STATUS  CMainFrame::LoadFile(const wchar_t *initfilename, const DocumentLocation* preferredArchiveLocation)
@@ -5325,6 +5328,13 @@ bool CMainFrame::TryAutoRecovery()
         SetTimer(RECOVERY_TIMER_ID, newerRevision ? RECOVERY_TYPING_DEBOUNCE_MS : RECOVERY_INTERVAL_MS);
         return background == BackgroundResult::Saved;
     }
+    // A successful Save may have left an owned snapshot temporarily locked,
+    // even if the current document is clean or has already been closed.
+    if (!m_recovery.RetryPendingCleanup()) {
+        ReportRecoveryFailure();
+        SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
+        return false;
+    }
     if (!m_doc || !m_document_session.HasDocument()) {
         SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
         return true;
@@ -5394,13 +5404,23 @@ void CMainFrame::TryRestoreRecovery()
 	// blocked forever, and the document passed on its command line is already
 	// the caller's explicit recovery choice.
 	const bool unattendedBatch = !AU::_ARGS.source_memory_benchmark_path.IsEmpty();
-	if ((unattendedTest || unattendedBatch) && !RuntimeTests::IsScenario(L"archive-recovery-verify") && !RuntimeTests::IsScenario(L"archive-recovery-external-verify") && !RuntimeTests::IsScenario(L"normal-recovery-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old-standalone"))
+	if ((unattendedTest || unattendedBatch) && !RuntimeTests::IsScenario(L"archive-recovery-verify") && !RuntimeTests::IsScenario(L"archive-recovery-external-verify") && !RuntimeTests::IsScenario(L"normal-recovery-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old-standalone") && !RuntimeTests::IsScenario(L"recovery-cleanup-verify"))
 		return;
 	FbeRecovery::RestoreCandidate candidate;
 	if (!m_recovery.GetRestoreCandidate(_ARGV.GetSize() > 0, candidate)) return;
 
-	if (!RuntimeTests::IsScenario(L"archive-recovery-verify") && !RuntimeTests::IsScenario(L"archive-recovery-external-verify") && !RuntimeTests::IsScenario(L"normal-recovery-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old-standalone") && U::MessageBox(MB_YESNO | MB_ICONQUESTION, IDS_RECOVERY_CAPTION, IDS_RECOVERY_MSG) != IDYES)
+	if (!RuntimeTests::IsScenario(L"archive-recovery-verify") && !RuntimeTests::IsScenario(L"archive-recovery-external-verify") && !RuntimeTests::IsScenario(L"normal-recovery-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old-standalone") && !RuntimeTests::IsScenario(L"recovery-cleanup-verify") && U::MessageBox(MB_YESNO | MB_ICONQUESTION, IDS_RECOVERY_CAPTION, IDS_RECOVERY_MSG) != IDYES)
 		return;
+
+	// The recovery prompt can outlive the snapshot it described. Revalidate
+	// the captured pair after consent and keep publications excluded while its
+	// bytes are loaded and the matching archive identity is installed.
+	CHandle restoreLease;
+	if (!m_recovery.AcquireRestoreLease(candidate, restoreLease)) {
+		try { StartupTrace::Warning(L"recovery", L"R137", L"restore deferred: snapshot identity changed or transaction busy"); }
+		catch (...) {} // A deferred restore must leave startup usable even under memory pressure.
+		return;
+	}
 
 	// Recovery replaces the startup document before it is ever shown to the
 	// user.  MSHTML can report that disposable document dirty while it finishes
@@ -5410,10 +5430,13 @@ void CMainFrame::TryRestoreRecovery()
 	if (LoadFile(candidate.snapshotPath) == OK)
 	{
 		m_recovery.CommitRestoredIdentity(*m_doc, m_document_session, candidate);
+		// CompleteRestore revalidates ownership under a fresh lock. Release the
+		// loading lease first; a later replacement must not be adopted for cleanup.
+		restoreLease.Close();
 		m_doc->ResetSavePoint();
 		if (m_bad_xml)
 			m_bad_filename = L"Untitled.fb2";
-		m_recovery.CompleteRestore();
+		m_recovery.CompleteRestore(candidate);
 	}
 }
 
