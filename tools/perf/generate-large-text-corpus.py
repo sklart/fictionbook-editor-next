@@ -1,11 +1,14 @@
 """Generate deterministic FB2 fixtures for large-text performance and acceptance."""
 
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
 import re
 import shutil
+import struct
+import zlib
 from xml.parsers import expat
 from xml.sax.saxutils import escape
 
@@ -173,21 +176,64 @@ def write_acceptance_fixture(source, destination):
     destination.write_bytes(book.replace(closing, binary + closing))
 
 
+def rc_png(rgb: bytes) -> bytes:
+    def chunk(name: bytes, data: bytes) -> bytes:
+        return struct.pack('>I', len(data)) + name + data + struct.pack('>I', zlib.crc32(name + data))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(b'\x00' + rgb)) + chunk(b'IEND', b''))
+
+
+def add_rc_complex_content(path: Path, attachments: int, recovery_marker: bool = False) -> None:
+    book = path.read_bytes()
+    marker = b'<section><p id="perf-last">'
+    ending = b'</FictionBook>'
+    assert book.count(marker) == book.count(ending) == 1
+    assert book.count(b'<lang>ru</lang>') == 1
+    book = book.replace(b'<lang>ru</lang>', b'<coverpage><image l:href="#rc-cover.png"/></coverpage><lang>ru</lang>', 1)
+    images = [b'<binary id="rc-cover.png" content-type="image/png">' + base64.b64encode(rc_png(b'\x12\x34\x56')) + b'</binary>']
+    refs = []
+    for i in range(attachments):
+        identifier = f'rc-attachment-{i:03}.png'.encode('ascii')
+        refs.append(b'<image l:href="#' + identifier + b'"/>')
+        color = bytes(((i >> 16) & 255, (i >> 8) & 255, i & 255))
+        images.append(b'<binary id="' + identifier + b'" content-type="image/png">' + base64.b64encode(rc_png(color)) + b'</binary>')
+    sentinel = ('<!--RC comment--> <strong>Ъ</strong>\u00a0\u202f\u2011\u00ad'.encode('utf-8'))
+    # Add a new paragraph distinct from the generated workload's perf-last anchor.
+    book = book.replace(marker, b'<section><p id="rc-special">' + sentinel + b'</p>' + b''.join(refs) + b'<p id="perf-last">', 1)
+    book = book.replace(ending, b''.join(images) + ending, 1)
+    if recovery_marker:
+        anchor = b'<p id="perf-last">Last Unicode paragraph with repeated search phrase.</p>'
+        assert book.count(anchor) == 1
+        book = book.replace(anchor, b'<p id="perf-last">RECOVERY_CLEANUP_BASE</p>', 1)
+    path.write_bytes(book)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--existing", type=Path, action="append", default=[], metavar="BOOK.fb2")
     parser.add_argument("--gutenberg-text", type=Path, action="append", default=[], metavar="BOOK.txt")
     parser.add_argument("--existing-only", action="store_true")
-    parser.add_argument("--sizes", nargs="+", type=int, choices=(1, 5, 10, 25, 50, 100),
+    parser.add_argument("--sizes", nargs="+", type=int, choices=(1, 5, 10, 20, 25, 50, 100),
                         help="Generate only the requested MiB synthetic text fixtures")
     parser.add_argument("--with-acceptance-image", action="store_true",
                         help="Also generate the synthetic 50 MiB FB2 with one referenced image")
+    parser.add_argument("--rc-complex", action="store_true", help="Add a valid cover, distinct PNGs, a comment and typographic symbols to the requested RC sizes")
+    parser.add_argument("--rc-attachments", type=int, default=128, help="Number of distinct images, excluding the cover (1..512)")
+    parser.add_argument("--rc-recovery-marker", action="store_true", help="Replace the perf-last text with the statistics/recovery probe marker")
     args = parser.parse_args()
     if args.with_acceptance_image and (args.existing_only or (args.sizes and 50 not in args.sizes)):
         parser.error("--with-acceptance-image requires the generated 50 MiB fixture")
     if args.existing_only and not (args.existing or args.gutenberg_text):
         parser.error("--existing-only requires at least one input file")
+    if args.rc_complex and (args.existing_only or args.with_acceptance_image or args.sizes is None):
+        parser.error("--rc-complex requires explicit --sizes and generated fixtures only")
+    if args.rc_recovery_marker and not args.rc_complex:
+        parser.error("--rc-recovery-marker requires --rc-complex")
+    if not 1 <= args.rc_attachments <= 512:
+        parser.error("--rc-attachments must be within 1..512")
+    if args.sizes and len(set(args.sizes)) != len(args.sizes):
+        parser.error("Specify each size only once")
     args.output.mkdir(parents=True, exist_ok=False)
     fixtures = {f"text-{size}mib": {"target_bytes": size * 1024**2}
                 for size in (args.sizes or (1, 5, 10, 25, 50, 100))}
@@ -199,9 +245,16 @@ def main():
         })
     manifest = []
     for name, options in (() if args.existing_only else fixtures.items()):
-        path = args.output / f"{name}.fb2"
+        path = args.output / f"{name}{'-complex' if args.rc_complex else ''}.fb2"
         write_fixture(path, **options)
-        manifest.append(measure(path))
+        if args.rc_complex:
+            add_rc_complex_content(path, args.rc_attachments, args.rc_recovery_marker)
+        row = measure(path)
+        if args.rc_complex:
+            row['requested_mib'] = options['target_bytes'] // 1024**2
+            row['attachments'] = args.rc_attachments + 1
+            row['recovery_marker'] = args.rc_recovery_marker
+        manifest.append(row)
     if args.with_acceptance_image:
         acceptance = args.output / "text-50mib-with-image.fb2"
         write_acceptance_fixture(args.output / "text-50mib.fb2", acceptance)
