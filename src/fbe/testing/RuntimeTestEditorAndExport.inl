@@ -5084,7 +5084,29 @@ if (IsFbeTestScenario(L"table-toolbar-rendering"))
 		output.Close(); PostMessage(WM_CLOSE); return 0;
 	}
 
-	CStringA rows("phase\telapsed_ms\tprivate_bytes\tworking_set_bytes\tcommitted_bytes\treserved_bytes\tsource_bytes\tsource_lines\tundo_selection_history\r\n");
+	char runId[33] = {}, fixtureSha256[65] = {};
+	const DWORD runLength = ::GetEnvironmentVariableA("FBE_SOURCE_MEMORY_RUN_ID", runId, _countof(runId));
+	const DWORD hashLength = ::GetEnvironmentVariableA("FBE_SOURCE_MEMORY_FIXTURE_SHA256", fixtureSha256, _countof(fixtureSha256));
+	const bool identityEnabled = runLength != 0 || hashLength != 0;
+	auto validHex = [](const char* value, size_t length) {
+		for (size_t i = 0; i < length; ++i)
+			if (!(value[i] >= '0' && value[i] <= '9') && !(value[i] >= 'a' && value[i] <= 'f')) return false;
+		return true;
+	};
+	if (identityEnabled && (runLength != 32 || hashLength != 64 || !validHex(runId, 32) || !validHex(fixtureSha256, 64))) {
+		output.Close(); ::PostQuitMessage(1); return 0;
+	}
+	CStringA rows("phase\telapsed_ms\tprivate_bytes\tworking_set_bytes\tcommitted_bytes\treserved_bytes\tsource_bytes\tsource_lines\tundo_selection_history");
+	if (identityEnabled) rows += "\trun_id\tfixture_sha256";
+	rows += "\r\n";
+	auto appendRow = [&](CStringA row) {
+		if (identityEnabled) {
+			ATLASSERT(row.Right(2) == "\r\n");
+			row.Truncate(row.GetLength() - 2);
+			row += "\t"; row += runId; row += "\t"; row += fixtureSha256; row += "\r\n";
+		}
+		rows += row;
+	};
 	const ULONGLONG start = ::GetTickCount64();
 	auto appendSnapshot = [&](const char* phase)
 	{
@@ -5097,7 +5119,7 @@ if (IsFbeTestScenario(L"table-toolbar-rendering"))
 			static_cast<unsigned __int64>(memory.workingSetBytes), static_cast<unsigned __int64>(memory.committedBytes),
 			static_cast<unsigned __int64>(memory.reservedBytes), sourceBytes, sourceLines,
 			AU::_ARGS.disable_undo_selection_history ? 0 : 1);
-		rows += row;
+		appendRow(row);
 	};
 
 	appendSnapshot("document-open");
@@ -5116,7 +5138,7 @@ if (IsFbeTestScenario(L"table-toolbar-rendering"))
 				static_cast<unsigned __int64>(memory.workingSetBytes), static_cast<unsigned __int64>(memory.committedBytes),
 				static_cast<unsigned __int64>(memory.reservedBytes), m_source.SendMessage(SCI_GETLENGTH),
 				m_source.SendMessage(SCI_GETLINECOUNT), AU::_ARGS.disable_undo_selection_history ? 0 : 1);
-			rows += row;
+			appendRow(row);
 		}
 	};
 	auto appendTableSnapshot = [&](const char* phase)
@@ -5136,7 +5158,7 @@ if (IsFbeTestScenario(L"table-toolbar-rendering"))
 			phase, countTag("<table"), countTag("<tr"), countTag("<td"), countTag("<th"),
 			::GetTickCount64() - start, sourceLength, m_source.SendMessage(SCI_GETLINECOUNT),
 			AU::_ARGS.disable_undo_selection_history ? 0 : 1);
-		rows += row;
+		appendRow(row);
 	};
 	ShowView(SOURCE);
 	appendShowSourceProfile("first");
@@ -5199,6 +5221,30 @@ if (IsFbeTestScenario(L"table-toolbar-rendering"))
 	}
 	appendSnapshot("navigate-source-lines-1000");
 	m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
+	// Independent evidence for the 10,000-edit benchmark. The number of
+	// Scintilla actions is distinct from the number of coalesced Undo calls.
+	wchar_t verifyUndoSetting[2] = {};
+	const bool verifyUndo = identityEnabled && ::GetEnvironmentVariableW(L"FBE_SOURCE_MEMORY_VERIFY_UNDO", verifyUndoSetting,
+		_countof(verifyUndoSetting)) == 1 && verifyUndoSetting[0] == L'1';
+	CStringA undoRows;
+	if (verifyUndo) undoRows = "phase\tlength\tlines\tactions\tcurrent\tcan_undo\tcan_redo\tcalls\tsha256\tprefix_sha256\tappend_spaces\trun_id\tfixture_sha256\r\n";
+	auto undoCheckpoint = [&](const char* phase, int calls) {
+		if (!verifyUndo) return;
+		const sptr_t bytes = m_source.SendMessage(SCI_GETLENGTH);
+		const auto data = reinterpret_cast<const char*>(m_source.SendMessage(SCI_GETCHARACTERPOINTER));
+		const bool validBuffer = data && bytes > 0 && bytes <= INT_MAX;
+		const bool validPrefix = validBuffer && length > 0 && length <= bytes;
+		const CStringA digest(validBuffer ? FCCrypt::Get_SHA256(data, static_cast<int>(bytes)) : CString());
+		const CStringA prefix(validPrefix ? FCCrypt::Get_SHA256(data, static_cast<int>(length)) : CString());
+		const bool appendSpaces = validPrefix && bytes - length == 10000 && std::all_of(data + length, data + bytes, [](char value) { return value == ' '; });
+		CStringA row;
+		row.Format("%s\t%Id\t%Id\t%Id\t%Id\t%Id\t%Id\t%d\t%s\t%s\t%d\t%s\t%s\r\n", phase, bytes,
+			m_source.SendMessage(SCI_GETLINECOUNT), m_source.SendMessage(SCI_GETUNDOACTIONS),
+			m_source.SendMessage(SCI_GETUNDOCURRENT), m_source.SendMessage(SCI_CANUNDO),
+			m_source.SendMessage(SCI_CANREDO), calls, digest.GetString(), prefix.GetString(), appendSpaces ? 1 : 0, runId, fixtureSha256);
+		undoRows += row;
+	};
+	undoCheckpoint("before", 0);
 	for (int iteration = 0; iteration < 10000; ++iteration)
 	{
 		const sptr_t position = length + iteration;
@@ -5206,14 +5252,34 @@ if (IsFbeTestScenario(L"table-toolbar-rendering"))
 		m_source.SendMessage(SCI_INSERTTEXT, position, reinterpret_cast<LPARAM>(" "));
 	}
 	appendSnapshot("undo-selection-history-10000-edits");
-	for (int iteration = 0; iteration < 10000 && m_source.SendMessage(SCI_CANUNDO); ++iteration)
-		m_source.SendMessage(SCI_UNDO);
+	undoCheckpoint("edited", 10000);
+	auto runUndoStep = [&](UINT canMessage, UINT command) {
+		int calls = 0;
+		while (calls < 10000 && m_source.SendMessage(canMessage)) {
+			m_source.SendMessage(command);
+			++calls;
+		}
+		return calls;
+	};
+	const int undoCalls = runUndoStep(SCI_CANUNDO, SCI_UNDO);
 	appendSnapshot("undo-all-10000-edits");
-	for (int iteration = 0; iteration < 10000 && m_source.SendMessage(SCI_CANREDO); ++iteration)
-		m_source.SendMessage(SCI_REDO);
+	undoCheckpoint("undone", undoCalls);
+	const int redoCalls = runUndoStep(SCI_CANREDO, SCI_REDO);
 	appendSnapshot("redo-all-10000-edits");
-	for (int iteration = 0; iteration < 10000 && m_source.SendMessage(SCI_CANUNDO); ++iteration)
-		m_source.SendMessage(SCI_UNDO);
+	undoCheckpoint("redone", redoCalls);
+	const int cleanupCalls = runUndoStep(SCI_CANUNDO, SCI_UNDO);
+	undoCheckpoint("cleanup", cleanupCalls);
+	if (verifyUndo) {
+		CAtlFile undoEvidence;
+		const CString undoPath = CString(AU::_ARGS.source_memory_benchmark_path) + L".undo.tsv";
+		DWORD undoWritten = 0;
+		if (FAILED(undoEvidence.Create(undoPath, GENERIC_WRITE, FILE_SHARE_READ, CREATE_NEW)) ||
+			FAILED(undoEvidence.Write(undoRows, static_cast<DWORD>(undoRows.GetLength()), &undoWritten)) ||
+			undoWritten != static_cast<DWORD>(undoRows.GetLength())) {
+			output.Close(); ::PostQuitMessage(1); return 0;
+		}
+		undoEvidence.Close();
+	}
 	m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
 	m_source.SendMessage(SCI_SETSAVEPOINT);
 
@@ -5254,7 +5320,7 @@ if (IsFbeTestScenario(L"table-toolbar-rendering"))
 					static_cast<unsigned __int64>(memory.workingSetBytes), static_cast<unsigned __int64>(memory.committedBytes),
 					static_cast<unsigned __int64>(memory.reservedBytes), sourceBytes, sourceLines,
 					AU::_ARGS.disable_undo_selection_history ? 0 : 1);
-				rows += row;
+				appendRow(row);
 				appendTableSnapshot("table-body-source");
 			}
 		}
@@ -5272,7 +5338,7 @@ if (IsFbeTestScenario(L"table-toolbar-rendering"))
 			row.Format("table-save-rejected:second-save-rejected=%d\t%I64u\t0\t0\t0\t0\t0\t0\t%d\r\n",
 				secondSaveRejected ? 1 : 0, ::GetTickCount64() - start,
 				AU::_ARGS.disable_undo_selection_history ? 0 : 1);
-			rows += row;
+			appendRow(row);
 			DWORD written = 0;
 			output.Write(rows, static_cast<DWORD>(rows.GetLength()), &written);
 			output.Close();
@@ -5286,12 +5352,12 @@ if (IsFbeTestScenario(L"table-toolbar-rendering"))
 	}
 
 	DWORD written = 0;
-	output.Write(rows, static_cast<DWORD>(rows.GetLength()), &written);
+	const HRESULT result = output.Write(rows, static_cast<DWORD>(rows.GetLength()), &written);
 	output.Close();
 	// -b is an unattended contract.  WM_CLOSE routes through DiscardChanges(),
 	// which may legitimately ask an interactive user about a dirty FBD document
 	// after reopening it.  There is no user in batch mode, and the report was
 	// already written, so end the message loop directly.
-	::PostQuitMessage(0);
+	::PostQuitMessage(SUCCEEDED(result) && written == static_cast<DWORD>(rows.GetLength()) ? 0 : 1);
 	return 0;
 }
