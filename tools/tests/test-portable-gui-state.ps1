@@ -1,12 +1,29 @@
 <# Full-only, deterministic GUI E2E for a materialised portable package. #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$PackageDirectory)
+param([Parameter(Mandatory)][string]$PackageDirectory,
+    [ValidateSet('Win32','x64')][string]$Platform='Win32', [string]$ReportPath,
+    [string]$RunId)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'PortableHotkeyFixture.ps1')
 & (Join-Path $PSScriptRoot 'test-portable-hotkey-fixture.ps1')
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $package = (Resolve-Path -LiteralPath $PackageDirectory).Path
-$testRoot = Join-Path $root 'out\tests\portable-gui-state'
+. (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
+$machine=if ($Platform -eq 'x64') {'0x8664'} else {'0x014c'}
+$packageExe=Join-Path $package 'FBE.exe'
+if ((Get-FbePeMetrics -Path $packageExe).machine -ne $machine) { throw 'Portable GUI package has the wrong PE platform.' }
+$exeHash=(Get-FileHash -LiteralPath $packageExe).Hash
+if (!$RunId) { $RunId=[guid]::NewGuid().ToString('N') }
+if ($RunId -notmatch '^[a-f0-9]{32}$') { throw 'Invalid portable GUI run ID.' }
+$prefix=if ($Platform -eq 'x64') {'out/x64'} else {'out'}
+$testRoot=Join-Path $root "$prefix/tests/portable-gui-state/$RunId"
+if (!$ReportPath) { $ReportPath=Join-Path $testRoot 'summary.json' }
+if (Test-Path -LiteralPath $testRoot) { throw 'Portable GUI run directory already exists.' }
+New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath))) | Out-Null
+$scenarios=[Collections.Generic.List[string]]::new()
+@{schemaVersion=1;status='RUNNING';runId=$RunId;platform=$Platform;machine=$machine;executableSha256=$exeHash} |
+    ConvertTo-Json | Set-Content -LiteralPath $ReportPath -Encoding utf8
 
 function Get-FileTreeSnapshot([string]$Directory) {
     if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return '<absent>' }
@@ -32,6 +49,7 @@ function Invoke-PortableStateScenario([string]$Scenario) {
         $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = $Scenario
         $process = Start-Process -FilePath (Join-Path $testRoot 'FBE.exe') -ArgumentList @('--portable', $fixture) -WorkingDirectory $testRoot -Wait -PassThru
         if ($process.ExitCode -ne 0) { throw "Portable GUI state scenario $Scenario exited with $($process.ExitCode)." }
+        $scenarios.Add($Scenario)
     } finally {
         $env:FBE_NEXT_TEST_MODE = $oldMode; $env:FBE_NEXT_TEST_SCENARIO = $oldScenario
     }
@@ -56,9 +74,8 @@ $installedData = Join-Path $env:LOCALAPPDATA 'FBE Next'
 $installedBefore = Get-FileTreeSnapshot $installedData
 $registryBefore = @{}; foreach ($key in $registryKeys) { $registryBefore[$key] = Get-RegistrySnapshot $key }
 
-Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 Copy-Item -Path (Join-Path $package '*') -Destination $testRoot -Recurse -Force
+if ((Get-FileHash -LiteralPath (Join-Path $testRoot 'FBE.exe')).Hash -ne $exeHash) { throw 'Portable GUI test copy differs from the package.' }
 $fixture = Join-Path $testRoot 'portable-state-sentinel.fb2'
 Copy-Item -LiteralPath (Join-Path $root 'tools\tests\fb2-metadata-cyrillic-smoke.fb2') -Destination $fixture
 
@@ -216,3 +233,6 @@ foreach ($key in $registryKeys) {
     if ((Get-RegistrySnapshot $key) -cne $registryBefore[$key]) { throw "Portable GUI changed FBE-owned registry state: $key" }
 }
 Write-Host 'Portable full-state GUI persistence and isolation passed.'
+@{schemaVersion=1;status='PASS';runId=$RunId;platform=$Platform;machine=$machine;executableSha256=$exeHash
+    scenarios=$scenarios.ToArray();scriptsReloadSha256=(Get-FileHash -LiteralPath (Join-Path $data 'Diagnostics/portable-state-report.txt')).Hash} |
+    ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $ReportPath -Encoding utf8

@@ -694,7 +694,7 @@ foreach ($path in $nativeRuntime) {
 
 if ($true) {
     & (Join-Path $repoRoot 'tools\build\build-provenance.ps1') -Action Write -Kind CommonCore `
-        -Configuration $Configuration -CommonDirectory $commonOutput -PlatformToolset $PlatformToolset -ProvenanceDirectory $provenanceDirectory -Platform $Platform -Sanitizer $Sanitizer @compilerProvenanceArguments
+        -Configuration $Configuration -CommonDirectory $commonOutput -PlatformToolset $PlatformToolset -ProvenanceDirectory $provenanceDirectory -Platform $Platform -Sanitizer $Sanitizer -ReleaseVersion $ReleaseVersion @compilerProvenanceArguments
 }
 
 Assert-TrackedEditorRuntimeDllSnapshot -RepositoryRoot $repoRoot -Snapshot $trackedEditorRuntimeSnapshot
@@ -704,7 +704,7 @@ Assert-TrackedEditorRuntimeDllSnapshot -RepositoryRoot $repoRoot -Snapshot $trac
 & (Join-Path $repoRoot 'tools\build\build-provenance.ps1') -Action Write -Kind Runtime `
     -Configuration $Configuration -ProfileDirectory $editorRuntimeDirectory `
     -BatchDirectory $(if ($BatchOutputDirectory) { $BatchOutputDirectory } else { $commonOutput }) `
-    -PlatformToolset $PlatformToolset -ProvenanceDirectory $provenanceDirectory -Platform $Platform -Sanitizer $Sanitizer @compilerProvenanceArguments
+    -PlatformToolset $PlatformToolset -ProvenanceDirectory $provenanceDirectory -Platform $Platform -Sanitizer $Sanitizer -ReleaseVersion $ReleaseVersion @compilerProvenanceArguments
 
 if ($Sanitizer -eq 'Address') {
     & (Join-Path $PSScriptRoot 'complete-sanitizer-build.ps1') -Platform $Platform -OutputDirectory $commonOutput

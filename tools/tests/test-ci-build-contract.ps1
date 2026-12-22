@@ -50,11 +50,36 @@ foreach ($project in @('src/fbe-convert/FBEConvert.vcxproj')) {
 }
 
 $nativeX64Block = [regex]::Match($workflow, '(?ms)^  native-x64:\r?\n.*?(?=^  [a-z][a-z0-9-]*:|\z)').Value
-$nativeX64Verifier = [regex]::Match($nativeX64Block, '(?m)^\s*\./tools/build/verify-release\.ps1[^\r\n]*').Value
-foreach ($option in @('-Platform x64', '-FullValidation', '-AllowUserComRegistration')) {
-    if ($nativeX64Verifier -notmatch ([regex]::Escape($option) + '\b')) {
-        throw "The hosted x64 full release verifier must pass $option."
-    }
+$nativeX64Step = [regex]::Match($nativeX64Block, '(?ms)^      - name: Verify x64 FULL\r?\n.*?(?=^      - |\z)').Value
+if ($nativeX64Step -notmatch "(?m)^        if: needs\.scope\.outputs\.mode == 'FULL'\s*$") {
+    throw 'The hosted x64 verifier must run in FULL mode.'
+}
+$nativeX64Run = [regex]::Match($nativeX64Step, '(?ms)^        run: \|\r?\n(?<body>.*)\z').Groups['body'].Value
+$tokens = $null; $errors = $null
+$nativeX64Ast = [Management.Automation.Language.Parser]::ParseInput(($nativeX64Run -replace '(?m)^          ', ''), [ref]$tokens, [ref]$errors)
+if ($errors.Count) { throw 'The hosted x64 verifier command has invalid PowerShell syntax.' }
+$argumentAssignments = @($nativeX64Ast.FindAll({ param($node)
+    $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$arguments'
+}, $true))
+if ($argumentAssignments.Count -ne 1) { throw 'The hosted x64 verifier must define one argument map.' }
+$argumentTable = $argumentAssignments[0].Find({ param($node) $node -is [Management.Automation.Language.HashtableAst] }, $true)
+if (!$argumentTable) { throw 'The hosted x64 verifier requires a literal argument map.' }
+$argumentValues = @{}
+foreach ($pair in $argumentTable.KeyValuePairs) { $argumentValues[$pair.Item1.Extent.Text] = $pair.Item2.Extent.Text }
+foreach ($option in @{'Platform'="'x64'"; 'FullValidation'='$true'; 'AllowUserComRegistration'='$true'}.GetEnumerator()) {
+    if ($argumentValues[$option.Key] -cne $option.Value) { throw "The hosted x64 full release verifier must pass $($option.Key)=$($option.Value)." }
+}
+foreach ($skip in 'SkipEarlyRuntimeSuites','SkipSplitUndo','SkipClipboardRuntime') {
+    if ($argumentValues.ContainsKey($skip)) { throw "The hosted x64 verifier must not delegate or skip $skip." }
+}
+$verifiedCalls = @($nativeX64Ast.FindAll({ param($node)
+    $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Invoke-FbeVerifiedChild'
+}, $true))
+if ($verifiedCalls.Count -ne 1 -or $verifiedCalls[0].Extent.Text -notmatch '-Script \./tools/build/verify-release\.ps1\s+-Arguments \$arguments\b' -or
+    $verifiedCalls[0].Extent.Text -notmatch '-ReceiptPath out/x64/build-provenance/ReleaseVerification-Release\.json\b' -or
+    $verifiedCalls[0].Extent.Text -notmatch '-Identity \$identity\b' -or
+    $verifiedCalls[0].Extent.Text -notmatch '-VerificationId \(Get-FbeVerificationId -Platform x64\)\s+-FullValidation\s*$') {
+    throw 'The hosted x64 verifier must execute the checked child with its x64 FULL identity, argument map and receipt.'
 }
 
 $packageBlock = [regex]::Match($workflow, '(?s)package:.*?publish:').Value

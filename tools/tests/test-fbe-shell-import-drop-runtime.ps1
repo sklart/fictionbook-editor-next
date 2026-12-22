@@ -6,17 +6,23 @@ param(
     [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source', 'fb2-body', 'archive-body')]
     [string[]]$Case = @('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source'),
     [string]$DriverExe,
-    [ValidateSet('Win32','x64')][string]$Platform = 'Win32'
+    [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
+    [ValidateSet('Win32','x64')][string]$DriverPlatform
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+. (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
+if (!$DriverPlatform) { $DriverPlatform = $Platform }
+$editorMachine=if($Platform -eq 'x64'){'0x8664'}else{'0x014c'}
+$driverMachine=if($DriverPlatform -eq 'x64'){'0x8664'}else{'0x014c'}
+if ((Get-FbePeMetrics -Path $FbeExe).machine -ne $editorMachine) { throw 'Shell drop editor platform mismatch.' }
 if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
 }
 $evidence = (New-Item -ItemType Directory -Force -Path $EvidenceDirectory).FullName
 if (!$DriverExe) {
-    $arch = if ($Platform -eq 'x64') { 'x64' } else { 'x86' }
+    $arch = if ($DriverPlatform -eq 'x64') { 'x64' } else { 'x86' }
     . (Join-Path $PSScriptRoot '../build/Import-VsDevEnvironment.ps1') -Arch $arch -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
     $DriverExe = Join-Path $evidence 'ImportDropOleDriver.exe'
     $object = Join-Path $evidence 'ImportDropOleDriver.obj'
@@ -26,6 +32,10 @@ if (!$DriverExe) {
     if ($LASTEXITCODE) { throw 'Could not build the shell drop driver.' }
 }
 $DriverExe = (Resolve-Path -LiteralPath $DriverExe).Path
+if ((Get-FbePeMetrics -Path $DriverExe).machine -ne $driverMachine) { throw 'Shell drop driver platform mismatch.' }
+@{ editorPlatform=$Platform; driverPlatform=$DriverPlatform; editorMachine=$editorMachine; driverMachine=$driverMachine
+    editorSha256=(Get-FileHash -LiteralPath $FbeExe).Hash; driverSha256=(Get-FileHash -LiteralPath $DriverExe).Hash } |
+    ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'architecture.json') -Encoding utf8
 $results = [Collections.Generic.List[object]]::new()
 
 foreach ($deployment in $Mode) {

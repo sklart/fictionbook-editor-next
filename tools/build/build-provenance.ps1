@@ -8,6 +8,7 @@ param(
     [string]$ProfileDirectory,
     [string]$BatchDirectory,
     [string]$PlatformToolset,
+    [string]$ReleaseVersion,
     [string]$ProvenanceDirectory,
     [ValidateSet('None','Address','Undefined')][string]$Sanitizer = 'None',
     [string]$Compiler='MSVC',
@@ -54,7 +55,7 @@ if ($Action -eq 'Write') {
     New-Item -ItemType Directory -Force -Path $provenanceRoot | Out-Null
     $commit = (& git -C $repoRoot rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[a-f0-9]{40}$') { throw 'Cannot determine source revision.' }
-    [ordered]@{ schemaVersion=1; kind=$Kind; configuration=$Configuration; platform=$Platform; platformToolset=$PlatformToolset; sanitizer=$Sanitizer; compiler=$Compiler; compilerVersion=$CompilerVersion; gitCommit=$commit; artifacts=$artifacts } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+    [ordered]@{ schemaVersion=1; kind=$Kind; configuration=$Configuration; platform=$Platform; platformToolset=$PlatformToolset; releaseVersion=$ReleaseVersion; sanitizer=$Sanitizer; compiler=$Compiler; compilerVersion=$CompilerVersion; gitCommit=$commit; artifacts=$artifacts } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
     Write-Host "Build provenance written: $manifestPath"
     # This script is invoked from the public verification gate.  Do not end
     # its caller's PowerShell host after writing provenance.
@@ -74,11 +75,18 @@ if ($manifest.configuration -ne $Configuration -or $manifest.kind -ne $Kind) {
 $sanitizerProperty = $manifest.PSObject.Properties['sanitizer']
 $actualSanitizer = if ($null -ne $sanitizerProperty) { [string]$sanitizerProperty.Value } else { 'None' }
 if ($actualSanitizer -ne $Sanitizer) { throw "Provenance sanitizer mismatch: expected $Sanitizer, got $actualSanitizer." }
-if ($Kind -eq 'CommonCore' -and !$manifest.artifacts.PSObject.Properties['Resources\easter_egg.dll']) {
-    throw 'Build provenance is missing Resources\easter_egg.dll. Run the authoritative full build pipeline.'
+if ($ReleaseVersion) {
+    $versionProperty = $manifest.PSObject.Properties['releaseVersion']
+    if (!$versionProperty -or $versionProperty.Value -cne $ReleaseVersion) {
+        throw "Provenance release version mismatch: expected $ReleaseVersion."
+    }
 }
-if ($Kind -ne 'CommonCore' -and !$manifest.artifacts.PSObject.Properties['FBEConvertCLI.exe']) {
-    throw 'Build provenance is missing FBEConvertCLI.exe. Run the authoritative full build pipeline.'
+# The writer defines the complete payload; a manifest cannot choose a smaller
+# or additional set of paths for the verifier to hash.
+$expectedNames = if ($Kind -eq 'CommonCore') { $commonNames } else { $profileNames }
+$actualNames = @($manifest.artifacts.PSObject.Properties.Name)
+if ($actualNames.Count -ne $expectedNames.Count -or @(Compare-Object $expectedNames $actualNames -CaseSensitive).Count) {
+    throw 'Build provenance artifact set is incomplete or unexpected. Run the authoritative full build pipeline.'
 }
 foreach ($property in $manifest.artifacts.PSObject.Properties) {
     $name = $property.Name
