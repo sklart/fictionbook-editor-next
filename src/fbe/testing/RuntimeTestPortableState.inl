@@ -5211,8 +5211,9 @@ void CMainFrame::RunPortableStateTestScenario()
 		tree.SetScriptToolbarTargets(actualTargets);
 		ScriptToolbarRuntime* mainToolbar = m_scriptToolbars.Find(L"scripts-main");
 		const size_t beforeCount = mainToolbar == NULL ? 0 : mainToolbar->definition.items.size();
-		const bool invalidRejected = mainToolbar != NULL && !AddScriptsToToolbar(std::vector<CString>{ uidA, L"missing-script-uid" }, L"scripts-main") &&
-			mainToolbar->definition.items.size() == beforeCount;
+		const bool invalidCommandRejected = mainToolbar != NULL && !AddScriptsToToolbar(std::vector<CString>{ uidA, L"missing-script-uid" }, L"scripts-main");
+		mainToolbar = m_scriptToolbars.Find(L"scripts-main");
+		const bool invalidRejected = invalidCommandRejected && mainToolbar != NULL && mainToolbar->definition.items.size() == beforeCount;
 		const bool addedToToolbar = mainToolbar != NULL && tree.ExecuteScriptPopupCommand(NavigationPopupAddToolbarBase);
 		mainToolbar = m_scriptToolbars.Find(L"scripts-main");
 		bool toolbarOrder = addedToToolbar && mainToolbar != NULL && mainToolbar->definition.items.size() == beforeCount + 3;
@@ -5221,8 +5222,11 @@ void CMainFrame::RunPortableStateTestScenario()
 			const std::vector<PortableToolbarItem>& items = mainToolbar->definition.items;
 			toolbarOrder = items[beforeCount].scriptUid == uidA && items[beforeCount + 1].scriptUid == uidB && items[beforeCount + 2].scriptUid == uidC;
 		}
-		const bool noDuplicates = toolbarOrder && tree.ExecuteScriptPopupCommand(NavigationPopupAddToolbarBase) &&
-			mainToolbar->definition.items.size() == beforeCount + 3;
+		const bool duplicateCommandAccepted = toolbarOrder && tree.ExecuteScriptPopupCommand(NavigationPopupAddToolbarBase);
+		mainToolbar = m_scriptToolbars.Find(L"scripts-main");
+		const bool noDuplicates = duplicateCommandAccepted && mainToolbar != NULL && mainToolbar->definition.items.size() == beforeCount + 3 &&
+			mainToolbar->definition.items[beforeCount].scriptUid == uidA && mainToolbar->definition.items[beforeCount + 1].scriptUid == uidB &&
+			mainToolbar->definition.items[beforeCount + 2].scriptUid == uidC;
 		PortableToolbarLayout persisted;
 		bool toolbarPersisted = noDuplicates && PortableToolbarStore::Load(persisted);
 		bool foundPersistedToolbar = false;

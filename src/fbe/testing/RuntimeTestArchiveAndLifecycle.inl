@@ -2969,6 +2969,7 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		const bool importFailureProbe = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_IMPORT_FAILURE", nullptr, 0) != 0;
 		bool reopened = !commentRoundtrip;
 		bool importFailureSafe = !importFailureProbe;
+		bool completed = false;
 		try {
 			ShowView(SOURCE);
 			if (!IsSourceActive()) CheckError(E_FAIL);
@@ -3052,10 +3053,11 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 					reopened = true;
 				}
 			}
+			completed = true;
 		} catch (...) {}
 		::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_LINK_NORMALIZATION", nullptr);
 		::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr);
-		const bool passed = faultCase ? fault : applied && undo && redo && reopened && importFailureSafe;
+		const bool passed = completed && (faultCase ? fault : applied && undo && redo && reopened && importFailureSafe);
 		CStringA report;
 		report.Format("applied=%d\nundo=%d\nredo=%d\nfault=%d\nreopened=%d\nimport_failure_safe=%d\n", applied, undo, redo, fault, reopened, importFailureSafe);
 		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);

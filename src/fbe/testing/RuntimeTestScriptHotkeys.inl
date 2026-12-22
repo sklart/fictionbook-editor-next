@@ -6,6 +6,14 @@ void CMainFrame::RunScriptHotkeyManagementTest()
 	const auto check = [&](const char* name, bool value) {
 		report.AppendFormat("%s=%d\n", name, value ? 1 : 0); passed = passed && value;
 	};
+	const auto finish = [&]() {
+		report.AppendFormat("result=%s\n", passed ? "pass" : "fail");
+		CAtlFile output; DWORD written = 0;
+		if(SUCCEEDED(output.Create(AU::_ARGS.source_memory_benchmark_path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS)))
+			output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed && written == static_cast<DWORD>(report.GetLength()) ? 0 : 1);
+	};
 	wchar_t root[32768] = {}, phase[32] = {};
 	::GetEnvironmentVariableW(L"FBE_NEXT_HOTKEY_TEST_ROOT", root, _countof(root));
 	::GetEnvironmentVariableW(L"FBE_NEXT_HOTKEY_TEST_PHASE", phase, _countof(phase));
@@ -16,7 +24,7 @@ void CMainFrame::RunScriptHotkeyManagementTest()
 	const ScriptDescriptor* first = NULL;
 	for(const auto& script : m_scripts.Menu().Items()) if(!script.isFolder) { first = &script; break; }
 	check("fixture", first && group && group->m_hotkeys.size() > 3);
-	if(!first || !group) { ::PostQuitMessage(1); return; }
+	if(!first || !group) { finish(); return; }
 	const CString uid = first->uid;
 	const CString firstPath = first->path;
 	const CString identity = L"script:" + uid;
@@ -32,7 +40,8 @@ void CMainFrame::RunScriptHotkeyManagementTest()
 	::ActivateKeyboardLayout(originalKeyboard, 0);
 	auto* last = FbeSettings::Hotkeys::FindHotkey(*group, L"LastScript");
 	auto* scriptKey = FbeSettings::Hotkeys::FindHotkey(*group, identity);
-	if(!last || !scriptKey) { ::PostQuitMessage(1); return; }
+	check("initial-identity", last && scriptKey);
+	if(!last || !scriptKey) { finish(); return; }
 	if(wcscmp(phase, L"read") == 0) {
 		_Settings.LoadHotkeyGroups();
 		check("restart-assignment", scriptKey->m_accel.key == VK_F6 && last->m_accel.key == VK_OEM_3 &&
@@ -50,6 +59,8 @@ void CMainFrame::RunScriptHotkeyManagementTest()
 	last = group ? FbeSettings::Hotkeys::FindHotkey(*group, L"LastScript") : NULL;
 	check("refresh-identity", group && group->m_hotkeys.size() == count && scriptKey && scriptKey->m_accel.key == VK_F6 &&
 		scriptKey->m_accel.cmd == command && last && last->m_accel.key == VK_OEM_3);
+	check("refresh-pointers", group && scriptKey && last);
+	if(!group || !scriptKey || !last) { finish(); return; }
 	check("last-history", m_scripts.LastScript() && m_scripts.LastScript()->uid == uid);
 	BOOL runHandled = TRUE;
 	OnLastScript(0, ID_LAST_SCRIPT, NULL, runHandled);
@@ -319,10 +330,5 @@ void CMainFrame::RunScriptHotkeyManagementTest()
 		scriptKey = group ? FbeSettings::Hotkeys::FindHotkey(*group, identity) : NULL;
 		check("stress-assignments", group && group->m_hotkeys.size() == count && scriptKey && scriptKey->m_accel.key == VK_F6);
 	}
-	report.AppendFormat("result=%s\n", passed ? "pass" : "fail");
-	CAtlFile output; DWORD written = 0;
-	if(SUCCEEDED(output.Create(AU::_ARGS.source_memory_benchmark_path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS)))
-		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
-	output.Close();
-	::PostQuitMessage(passed && written == static_cast<DWORD>(report.GetLength()) ? 0 : 1);
+	finish();
 }

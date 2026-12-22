@@ -2023,7 +2023,8 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 		try { MSHTML::IHTMLDocument4Ptr document4(document); if(document4) documentUrl = static_cast<LPCWSTR>(document4->URLUnencoded); }
 		catch(const _com_error&) { }
 		const CString sameDocumentHref = documentUrl + L"#note-1";
-		const bool sameDocument = FBELinkNavigation::GetInternalTargetId(static_cast<LPCWSTR>(sameDocumentHref), static_cast<LPCWSTR>(documentUrl)) == L"note-1";
+		const bool sameDocument = documentUrl.Left(5).CompareNoCase(L"file:") == 0 &&
+			FBELinkNavigation::GetInternalTargetId(static_cast<LPCWSTR>(sameDocumentHref), static_cast<LPCWSTR>(documentUrl)) == L"note-1";
 		auto navigationLeavesDocumentUntouched = [&](const std::function<bool()>& operation, bool& domUnchanged, bool& dirtyUnchanged) -> bool {
 			const CString snapshot(editable ? static_cast<LPCWSTR>(editable->innerHTML) : L"");
 			const bool dirty = m_doc->DocChanged();
