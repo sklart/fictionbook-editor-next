@@ -110,8 +110,11 @@ inline unsigned long long DocumentState(MSHTML::IHTMLDocument2Ptr document,
         _variant_t data(MSHTML::IHTMLElementPtr(nodes->item(i))->getAttribute(L"base64data", 2));
         if (data.vt != (VT_ARRAY | VT_UI1) || !data.parray) continue;
         long low = 0, high = -1; CheckError(::SafeArrayGetLBound(data.parray, 1, &low)); CheckError(::SafeArrayGetUBound(data.parray, 1, &high));
+        // SAFEARRAY bounds are signed LONG, but the element count is ULONG.
+        const LONGLONG count = static_cast<LONGLONG>(high) - low + 1;
+        if (count < 0 || count > ULONG_MAX) CheckError(E_UNEXPECTED);
         BYTE* raw = nullptr; CheckError(::SafeArrayAccessData(data.parray, reinterpret_cast<void**>(&raw)));
-        bytes(raw, static_cast<size_t>(high - low + 1));
+        bytes(raw, static_cast<size_t>(count));
         CheckError(::SafeArrayUnaccessData(data.parray));
     }
     return hash;
