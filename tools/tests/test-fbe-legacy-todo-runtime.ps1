@@ -45,6 +45,16 @@ try {
         } finally { $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO = $oldMode, $oldScenario }
         $text = if(Test-Path -LiteralPath $report) { Get-Content -Raw -LiteralPath $report } else { '<missing report>' }
         if($exitCode -ne 0 -or $text -match '(?im)(?:=fail\b|\tfail\b)' -or $text -notmatch '(?im)(?:=pass\b|\tpass\b)') { throw "$scenario failed: exit=$exitCode`n$text" }
+        if ($scenario -eq 'drop-normalization-runtime') {
+            $expected = @('ole-parent-contract','local','cross-section','external','cancel','unchanged',
+                'detached-source','normalization-two-owner-failure','normalization-atl-after-open','normalization-atl-after-source')
+            $rows = @([regex]::Matches($text, '(?m)^([a-z][a-z-]+)\t(pass|fail)\r?$'))
+            $ids = @($rows | ForEach-Object { $_.Groups[1].Value })
+            if ($ids.Count -ne $expected.Count -or @(Compare-Object $expected $ids -CaseSensitive).Count -or
+                @($rows | Where-Object { $_.Groups[2].Value -cne 'pass' }).Count) {
+                throw "Incomplete or unsuccessful controlled drop matrix: $text"
+            }
+        }
         Write-Host "PASS $scenario`n$text"
     }
     $passed = $true

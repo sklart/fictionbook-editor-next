@@ -680,10 +680,14 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			while (::PeekMessage(&message, m_doc->m_body.m_hWnd, AU::WM_FINALIZE_DROP, AU::WM_FINALIZE_DROP, PM_REMOVE))
 				::DispatchMessage(&message);
 		};
+		CComPtr<IOleUndoManager> dropManager;
+		IServiceProviderPtr dropServices(document);
+		CheckError(dropServices->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&dropManager)));
+		auto groupClosed = [&]() { DWORD state = 0; return dropManager->GetOpenParentState(&state) == S_FALSE; };
 		CStringA report("case\tresult\r\n");
 		bool passed = CFBEView::VerifyDropUndoContractForTest();
 		report += passed ? "ole-parent-contract\tpass\r\n" : "ole-parent-contract\tfail\r\n";
-		for (int test = 0; test < 7; ++test)
+		for (int test = 0; test < 9; ++test)
 		{
 			const bool changes = test < 3 || test >= 5;
 			script(L"document.all.fbw_body.innerHTML=\"<DIV class='body'><DIV class='section' id='source'><P id='drag'>move</P><P>remain</P></DIV><DIV class='section' id='target'><P id='drop'>target</P></DIV><DIV class='section' id='untouched'><P>keep<BR>this</P></DIV></DIV>\";");
@@ -693,14 +697,25 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			script(L"window.external.BeginUndoUnit(document,'previous edit');var prior=document.body.createTextRange();prior.moveToElementText(document.all.drop);prior.collapse(false);prior.select();prior.pasteHTML(' prior');window.external.EndUndoUnit(document);");
 			const CString before(html());
 			const long version = m_doc->m_body.GetVersionNumber();
+			const bool atlFailure = test >= 7;
+			const bool closedBefore = groupClosed();
+			const auto beforeState = atlFailure ? FbeUndo::DocumentState(document) : 0ULL;
+			const bool beforeDirty = m_doc->DocChanged(), beforeRecoveryDirty = m_doc->DocRelChanged();
+			bool dropGroupOpened = false;
+			CString dragSelection;
 			// Real MSHTML event dispatch exercises the production connection point.
 			// The controlled DOM mutation stands in for the browser's default drop;
 			// the separate GUI probe establishes the native event ordering.
 			if (test != 2) script(L"var r=document.body.createTextRange();r.moveToElementText(document.all.drag);r.select();document.all.drag.fireEvent('ondragstart');");
+			if (atlFailure) dragSelection = static_cast<LPCWSTR>(MSHTML::IHTMLTxtRangePtr(document->selection->createRange())->text);
 			if (test != 3)
 			{
 				if (test == 2) script(L"document.all.drop.fireEvent('ondragenter');document.all.drop.fireEvent('ondragover');");
 				script(test == 0 ? L"document.all.drag.fireEvent('ondrop');" : L"document.all.drop.fireEvent('ondrop');");
+				if (atlFailure) {
+					DWORD state = 0;
+					dropGroupOpened = dropManager->GetOpenParentState(&state) == S_OK;
+				}
 				if (changes)
 				{
 					// A native browser drop creates an editing undo unit. Give the
@@ -713,7 +728,7 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 					operation += mutation;
 					if (test == 1) operation += L"document.all.drag.removeNode(true);";
 					if (test == 5) operation += L"document.all.source.removeNode(true);";
-					if (test == 6) operation += L"document.all.source.insertAdjacentHTML('beforeEnd','<P>source<BR>line</P>');";
+					if (test >= 6) operation += L"document.all.source.insertAdjacentHTML('beforeEnd','<P>source<BR>line</P>');";
 					operation += L"window.external.EndUndoUnit(document);";
 					script(operation);
 				}
@@ -722,6 +737,8 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			const CString selectedBefore(static_cast<LPCWSTR>(MSHTML::IHTMLTxtRangePtr(document->selection->createRange())->text));
 			const CString unnormalized(html());
 			if (test == 6) ::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", L"normalize-target");
+			const bool faultArmed = !atlFailure || ::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE",
+				test == 7 ? L"drop-atl-after-open" : L"drop-atl-after-source") != FALSE;
 			if (test != 2) script(L"document.body.fireEvent('ondragend');");
 			const CString selectedAfterEvent(static_cast<LPCWSTR>(MSHTML::IHTMLTxtRangePtr(document->selection->createRange())->text));
 			finish();
@@ -729,6 +746,29 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			const bool consumed = !::GetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", fault, _countof(fault));
 			::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr);
 			const CString after(html());
+			if (atlFailure) {
+				const bool rolledBack = after == before && FbeUndo::DocumentState(document) == beforeState;
+				const bool sameSavepoints = m_doc->DocChanged() == beforeDirty && m_doc->DocRelChanged() == beforeRecoveryDirty;
+				const bool selectionRestored = dragSelection.Find(L"move") >= 0 &&
+					CString(static_cast<LPCWSTR>(MSHTML::IHTMLTxtRangePtr(document->selection->createRange())->text)) == dragSelection;
+				const bool closedAfter = groupClosed();
+				const bool inputChanged = unnormalized != before;
+				const long afterVersion = m_doc->m_body.GetVersionNumber();
+				finish();
+				const bool idempotent = groupClosed() && m_doc->m_body.GetVersionNumber() == afterVersion && html() == before;
+				const bool undoPrevious = SUCCEEDED(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_UNDO))) && groupClosed() && html() == initial;
+				const bool redoPrevious = SUCCEEDED(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_REDO))) && groupClosed() && html() == before;
+				bool ok = messages.timer != 0 && faultArmed && consumed && closedBefore && dropGroupOpened && inputChanged &&
+					rolledBack && sameSavepoints && selectionRestored && closedAfter && idempotent && undoPrevious && redoPrevious;
+				// After compensation the editor must accept another real markup undo group.
+				const bool nextGroup = script(L"window.external.BeginUndoUnit(document,'follow-up edit');var next=document.body.createTextRange();next.moveToElementText(document.all.drop);next.collapse(false);next.select();next.pasteHTML(' followup');window.external.EndUndoUnit(document);") && groupClosed() && html() != before;
+				const bool nextUndo = SUCCEEDED(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_UNDO))) && groupClosed() && FbeUndo::DocumentState(document) == beforeState;
+				ok = nextGroup && nextUndo && ok;
+				report.AppendFormat("%s\t%s\r\n", test == 7 ? "normalization-atl-after-open" : "normalization-atl-after-source", ok ? "pass" : "fail");
+				report.AppendFormat("atl-checks: armed=%d consumed=%d closed-before=%d group-open=%d input-changed=%d rollback=%d savepoints=%d selection=%d closed-after=%d idempotent=%d undo-previous=%d redo-previous=%d next-group=%d next-undo=%d\r\n",
+					faultArmed, consumed, closedBefore, dropGroupOpened, inputChanged, rolledBack, sameSavepoints, selectionRestored, closedAfter, idempotent, undoPrevious, redoPrevious, nextGroup, nextUndo);
+				passed = passed && ok; continue;
+			}
 			if (test == 6) {
 				bool ok = consumed && after == before;
 				m_doc->m_body.ExecCommand(IDM_UNDO); ok = ok && html() == initial;

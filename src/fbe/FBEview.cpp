@@ -2524,6 +2524,7 @@ public:
 			try { if (m_selection) m_selection->select(); } catch (const _com_error&) {}
 			return S_OK;
 		} catch (const _com_error& error) { return error.Error(); }
+		catch (const CAtlException& error) { return error.m_hr; }
 		catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 	}
 	BEGIN_COM_MAP(DropUndoUnit)
@@ -2609,8 +2610,11 @@ public:
 		if (!unit) return E_POINTER;
 		if (unit == static_cast<IOleUndoUnit*>(this)) return E_INVALIDARG;
 		if (m_open) return m_open->Add(unit);
-		if (m_units.empty() && StartupTrace::Enabled())
-			StartupTrace::Event(L"undo", L"D417", L"First recorded undo unit");
+		if (m_units.empty() && StartupTrace::Enabled()) {
+			try { StartupTrace::Event(L"undo", L"D417", L"First recorded undo unit"); }
+			catch (const CAtlException&) {} // Diagnostics must not interrupt Close/Add.
+			catch (const std::bad_alloc&) {}
+		}
 		try { m_units.push_back(unit); }
 		catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 		if (m_units.size() > 1) m_units[m_units.size() - 2]->OnNextAdd();
@@ -2667,15 +2671,20 @@ HRESULT CFBEView::CloseDropUndoGroup(IOleUndoManager* manager, IOleParentUndoUni
 	if (!manager || !parent) return E_POINTER;
 	auto unit = static_cast<DropUndoUnit*>(parent);
 	if (StartupTrace::Enabled()) {
-		CString details;
-		details.Format(L"count=%llu", static_cast<unsigned long long>(unit->RecordedUnitCount()));
-		StartupTrace::Event(L"undo", L"D418", details);
+		try {
+			CString details;
+			details.Format(L"count=%llu", static_cast<unsigned long long>(unit->RecordedUnitCount()));
+			StartupTrace::Event(L"undo", L"D418", details);
+		} catch (const CAtlException&) {} // Close must still run if tracing fails.
+		catch (const std::bad_alloc&) {}
 	}
 	HRESULT hr = FbeUndo::Inject(L"paste-parent-close");
     if(SUCCEEDED(hr)) hr = manager->Close(parent, commit && !unit->Empty());
 	if (FAILED(hr))
 	{
-		StartupTrace::HResult(L"undo", L"D410", hr, L"Close drop group failed; closing nested units before retry");
+		try { StartupTrace::HResult(L"undo", L"D410", hr, L"Close drop group failed; closing nested units before retry"); }
+		catch (const CAtlException&) {} // Retrying Close must not depend on tracing.
+		catch (const std::bad_alloc&) {}
 		const HRESULT nested = unit->CloseChildren();
 		if (FAILED(nested)) return nested;
 		hr = manager->Close(parent, commit && !unit->Empty());
@@ -2873,6 +2882,7 @@ LRESULT CFBEView::OnFinalizeDrop(UINT, WPARAM generation, LPARAM, BOOL&)
 			HRESULT normalized = S_OK;
 			try
 			{
+				if (FAILED(FbeUndo::Inject(L"drop-atl-after-open"))) AtlThrow(E_OUTOFMEMORY);
 				// Never broaden an unknown/stale endpoint to document.body. Each
 				// surviving changed owner is normalized once; siblings are untouched.
 				auto normalizeChanged = [&](MSHTML::IHTMLDOMNodePtr scope, const CString& before) {
@@ -2881,6 +2891,7 @@ LRESULT CFBEView::OnFinalizeDrop(UINT, WPARAM generation, LPARAM, BOOL&)
 						CheckError(NormalizeWithoutUndo(scope));
 				};
 				normalizeChanged(m_drag_source_scope, m_drop_source_html);
+				if (FAILED(FbeUndo::Inject(L"drop-atl-after-source"))) AtlThrow(E_OUTOFMEMORY);
 				if (m_pending_drop_normalization_scope != m_drag_source_scope)
 				{
 					CheckError(FbeUndo::Inject(L"normalize-target"));
@@ -2888,6 +2899,7 @@ LRESULT CFBEView::OnFinalizeDrop(UINT, WPARAM generation, LPARAM, BOOL&)
 				}
 			}
 			catch (const _com_error& error) { normalized = error.Error(); }
+			catch (const CAtlException& error) { normalized = error.m_hr; }
 			catch (const std::bad_alloc&) { normalized = E_OUTOFMEMORY; }
 			if (SUCCEEDED(normalized)) normalized = CloseDropUndoGroup(normalizationManager, normalizationParent, true);
 			if (FAILED(normalized)) {
@@ -2911,7 +2923,9 @@ LRESULT CFBEView::OnFinalizeDrop(UINT, WPARAM generation, LPARAM, BOOL&)
 			CheckError(normalized);
 		}
 	}
-	catch (_com_error& error) { U::ReportError(error); }
+	catch (_com_error& error) { ResetPendingDrop(); U::ReportError(error); return 0; }
+	catch (const CAtlException& error) { ResetPendingDrop(); U::ReportError(error.m_hr); return 0; }
+	catch (const std::bad_alloc&) { ResetPendingDrop(); U::ReportError(E_OUTOFMEMORY); return 0; }
 	ResetPendingDrop();
 	return 0;
 }
