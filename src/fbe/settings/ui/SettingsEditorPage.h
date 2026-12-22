@@ -21,6 +21,9 @@ class CEditorBackgroundPreview : public CWindowImpl<CEditorBackgroundPreview, CS
 	COLORREF m_foreground = RGB(0, 0, 0);
 	COLORREF m_background = RGB(255, 255, 255);
 	CString m_text;
+	CString m_softHyphenLabel;
+	COLORREF m_softHyphenColor = RGB(0, 95, 155);
+	bool m_showSoftHyphens = false;
 	CString m_face;
 	CString m_layout;
 	int m_size = 12;
@@ -35,7 +38,8 @@ public:
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 	END_MSG_MAP()
 	void SetPreview(HBITMAP bitmap, bool bitmapHasAlpha, const CString& face, int size, COLORREF foreground, COLORREF background,
-		const CString& layout, const CString& text);
+		const CString& layout, const CString& text, const CString& softHyphenLabel, COLORREF softHyphenColor);
+	void SetShowSoftHyphens(bool show);
 	LRESULT OnPaint(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnEraseBackground(UINT, WPARAM, LPARAM, BOOL&) { return 1; }
 	LRESULT OnDestroy(UINT, WPARAM, LPARAM, BOOL&);
@@ -89,6 +93,7 @@ public:
 		COMMAND_HANDLER(IDC_FONT_SIZE, CBN_SELCHANGE, OnPreviewSettingsChanged)
 		COMMAND_HANDLER(IDC_FONT_SIZE, CBN_EDITCHANGE, OnPreviewSettingsChanged)
 		COMMAND_HANDLER(IDC_NBSP_CHAR, CBN_SELCHANGE, OnPreviewSettingsChanged)
+		COMMAND_HANDLER(IDC_SHOW_SOFT_HYPHENS, BN_CLICKED, OnShowSoftHyphensChanged)
 		// CColorButton sends its changes as WM_NOTIFY, not WM_COMMAND.  Keep the
 		// click reflected to the control so its picker can open.
 		NOTIFY_HANDLER(IDC_FG, CPN_SELCHANGE, OnPreviewColorChanged)
@@ -106,6 +111,7 @@ public:
 	LRESULT OnBrowseBackground(WORD, WORD, HWND, BOOL&);
 	LRESULT OnBackgroundSelectionChanged(WORD, WORD, HWND, BOOL&);
 	LRESULT OnPreviewSettingsChanged(WORD, WORD, HWND, BOOL&);
+	LRESULT OnShowSoftHyphensChanged(WORD, WORD, HWND, BOOL&);
 	LRESULT OnPreviewColorChanged(int, LPNMHDR, BOOL&);
 	CString SelectedNbspCharacter() const;
 	void GetSelectedBackground(CString& kind, CString& id) const;

@@ -3826,6 +3826,106 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		verifyAutomaticPair("light-white-text-auto-background", INTERFACE_THEME_LIGHT, L"none", L"", RGB(255, 255, 255), CLR_DEFAULT, RGB(255, 255, 255), RGB(255, 255, 255));
 		verifyAutomaticPair("explicit-body-colors", INTERFACE_THEME_DARK, L"none", L"", RGB(12, 34, 56), RGB(210, 190, 170), RGB(12, 34, 56), RGB(210, 190, 170));
 		verifyAutomaticPair("builtin-background-automatic", INTERFACE_THEME_DARK, L"builtin", L"12_graphite_dark", CLR_DEFAULT, CLR_DEFAULT, RGB(232, 232, 232), RGB(61, 61, 60));
+		const bool savedSoftHyphens = _Settings.ShowSoftHyphens();
+		for(int dark = 0; dark < 2; ++dark)
+		{
+			ThemeManager::SetSelectedTheme(dark ? INTERFACE_THEME_DARK : INTERFACE_THEME_LIGHT);
+			_Settings.SetEditorBackgroundKind(L"none");
+			_Settings.SetColorBG(dark ? RGB(32, 32, 32) : RGB(255, 255, 255));
+			_Settings.SetColorFG(dark ? RGB(255, 255, 255) : RGB(0, 0, 0));
+			_Settings.SetShowSoftHyphens(false);
+			CSettingsEditorPage page;
+			const HWND window = page.Create(m_hWnd);
+			const HWND button = window ? ::GetDlgItem(window, IDC_SHOW_SOFT_HYPHENS) : NULL;
+			if(window)
+			{
+				page.StageBodyFontFamily(L"Arial");
+				page.StageBodyFontSize(12);
+			}
+			const unsigned int initialLoads = page.m_cachedBackgroundLoadCount;
+			RECT rc = {}; if(window) page.m_backgroundPreview.GetClientRect(&rc);
+			const int width = rc.right - rc.left, height = rc.bottom - rc.top;
+			const bool ready = window && button && width > 0 && height > 0;
+			auto click = [&](bool checked) {
+				if(!ready) return false;
+				::SendMessageW(button, BM_SETCHECK, checked ? BST_CHECKED : BST_UNCHECKED, 0);
+				::SendMessageW(window, WM_COMMAND, MAKEWPARAM(IDC_SHOW_SOFT_HYPHENS, BN_CLICKED), reinterpret_cast<LPARAM>(button));
+				return (::SendMessageW(button, BM_GETCHECK, 0, 0) == BST_CHECKED) == checked;
+			};
+			RECT marker = {};
+			int lineHeight = 0;
+			auto capture = [&](const RECT& area, bool expectOverflow, std::vector<COLORREF>& pixels) {
+				if(!ready || area.right <= 0 || area.bottom <= 0) return false;
+				CImage canvas;
+				if(!canvas.Create(area.right, area.bottom, 32)) return false;
+				HDC dc = canvas.GetDC();
+				if(!dc) return false;
+				page.m_backgroundPreview.PaintPreview(dc, area);
+				HFONT previous = page.m_backgroundPreview.m_font ? static_cast<HFONT>(::SelectObject(dc, page.m_backgroundPreview.m_font)) : NULL;
+				TEXTMETRIC metrics = {}; SIZE advance = {};
+				RECT body = area; ::InflateRect(&body, -6, -3);
+				const bool measured = previous && ::GetTextMetrics(dc, &metrics) && ::GetTextExtentPoint32(dc, L"A", 1, &advance);
+				const int bodyHeight = measured ? ::DrawText(dc, page.m_backgroundPreview.m_text, -1, &body,
+					DT_LEFT | DT_VCENTER | DT_WORDBREAK | DT_CALCRECT) : 0;
+				if(previous) ::SelectObject(dc, previous);
+				const int remaining = area.bottom - 6 - metrics.tmHeight;
+				const bool overflow = bodyHeight > remaining;
+				bool valid = measured && bodyHeight > 0 && remaining >= 0 && expectOverflow == overflow;
+				if(valid) {
+					lineHeight = metrics.tmHeight;
+					const int x = 6 + advance.cx;
+					const int size = (std::max)(2L, metrics.tmHeight / 5);
+					const int top = overflow ? area.bottom - 3 - metrics.tmHeight : 3 + bodyHeight;
+					marker = { x - size / 2, top, x + size / 2 + 2, top + size };
+				}
+				for(int y = 0; y < area.bottom; ++y)
+					for(int x = 0; x < area.right; ++x) {
+						const COLORREF pixel = ::GetPixel(dc, x, y);
+						valid = valid && pixel != CLR_INVALID;
+						pixels.push_back(pixel);
+					}
+				canvas.ReleaseDC();
+				return valid;
+			};
+			const bool initiallyOff = ready && ::SendMessageW(button, BM_GETCHECK, 0, 0) == BST_UNCHECKED;
+			bool staged = initiallyOff && !_Settings.ShowSoftHyphens();
+			const COLORREF markerColor = ThemeManager::IsHighContrast() ? ::GetSysColor(COLOR_HOTLIGHT) :
+				(dark ? RGB(120, 215, 255) : RGB(0, 95, 155));
+			auto verifyPixels = [&](const RECT& area, bool expectOverflow) {
+				std::vector<COLORREF> off, on, offAgain;
+				const bool offCaptured = capture(area, expectOverflow, off);
+				const bool checked = click(true);
+				staged = staged && checked && !_Settings.ShowSoftHyphens();
+				const bool onCaptured = capture(area, expectOverflow, on);
+				const bool unchecked = click(false);
+				staged = staged && unchecked && !_Settings.ShowSoftHyphens();
+				const bool offAgainCaptured = capture(area, expectOverflow, offAgain);
+				if(!offCaptured || !onCaptured || !offAgainCaptured || !checked || !unchecked || off.size() != on.size() || off != offAgain) return false;
+				int changedPixels = 0;
+				for(size_t i = 0; i < on.size(); ++i)
+					if(off[i] != on[i]) {
+						++changedPixels;
+						const POINT point = { static_cast<LONG>(i % area.right), static_cast<LONG>(i / area.right) };
+						if(on[i] != markerColor || !::PtInRect(&marker, point)) return false;
+					}
+				return changedPixels >= 3;
+			};
+			const bool ordinary = verifyPixels(rc, false);
+			append(dark ? "soft-hyphen-preview-dark" : "soft-hyphen-preview-light", initiallyOff && ordinary);
+			// Constrain the actual renderer to two lines and a narrower width to force
+			// wrapping/overflow, while leaving room for the independent AB sample.
+			const RECT constrained = { 0, 0, (std::min)(rc.right, static_cast<LONG>(lineHeight * 6)), 6 + lineHeight * 2 };
+			const bool overflow = lineHeight > 0 && verifyPixels(constrained, true);
+			append(dark ? "soft-hyphen-preview-overflow-dark" : "soft-hyphen-preview-overflow-light", overflow);
+			append(dark ? "soft-hyphen-staged-dark" : "soft-hyphen-staged-light", staged && page.m_cachedBackgroundLoadCount == initialLoads);
+			const bool commitChecked = click(true);
+			const bool beforeCommit = !_Settings.ShowSoftHyphens();
+			const bool valid = commitChecked && page.Validate();
+			if(valid) page.Commit();
+			append(dark ? "soft-hyphen-commit-dark" : "soft-hyphen-commit-light", valid && beforeCommit && _Settings.ShowSoftHyphens());
+			if(window) page.DestroyWindow();
+		}
+		_Settings.SetShowSoftHyphens(savedSoftHyphens);
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
 		output.Close(); PostMessage(WM_CLOSE); return 0;
 	}

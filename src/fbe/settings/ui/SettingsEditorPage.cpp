@@ -127,6 +127,7 @@ LRESULT CSettingsEditorPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_backgroundImage = GetDlgItem(IDC_EDITOR_BACKGROUND_IMAGE);
 	m_backgroundLayout = GetDlgItem(IDC_EDITOR_BACKGROUND_LAYOUT);
 	m_backgroundPreview.SubclassWindow(GetDlgItem(IDC_EDITOR_BACKGROUND_PREVIEW));
+	m_backgroundPreview.SetShowSoftHyphens(IsDlgButtonChecked(IDC_SHOW_SOFT_HYPHENS) == BST_CHECKED);
 	m_customBackgroundPath = _Settings.GetEditorBackgroundCustomPath();
 	m_tooltips.Initialize(m_hWnd);
 	m_tooltips.Add(m_fonts, L"fbe.settings.tooltip.editor.font", L"Font used in the visual editor.");
@@ -351,6 +352,12 @@ LRESULT CSettingsEditorPage::OnPreviewSettingsChanged(WORD notification, WORD co
 	UpdateBackgroundPreview();
 	return 0;
 }
+LRESULT CSettingsEditorPage::OnShowSoftHyphensChanged(WORD, WORD, HWND, BOOL&)
+{
+	m_backgroundPreview.SetShowSoftHyphens(IsDlgButtonChecked(IDC_SHOW_SOFT_HYPHENS) == BST_CHECKED);
+	return 0;
+}
+
 LRESULT CSettingsEditorPage::OnPreviewColorChanged(int, LPNMHDR, BOOL&)
 {
 	RefreshAutomaticColorDefaults();
@@ -497,8 +504,15 @@ void CSettingsEditorPage::UpdateBackgroundPreview()
 	SetText(m_hWnd, IDC_EDITOR_PREVIEW_GROUP,
 		lowContrast ? L"fbe.settings.editor.low_contrast" : L"fbe.settings.editor.preview",
 		lowContrast ? L"Preview — low text contrast" : L"Preview");
+	CString softHyphenLabel(L"   —   ");
+	softHyphenLabel += FbeLoadRuntimeStringByKey(L"fbe.search.symbol.shy", L"Soft hyphen");
+	// Match the editor overlay's marker contrast against the effective BODY color.
+	const COLORREF light = RGB(120, 215, 255), darkInk = RGB(0, 95, 155);
+	const COLORREF softHyphenColor = ThemeManager::IsHighContrast() ? ::GetSysColor(COLOR_HOTLIGHT) :
+		(EditorBackgrounds::TextContrastRatio(light, colors.background) >
+		 EditorBackgrounds::TextContrastRatio(darkInk, colors.background) ? light : darkInk);
 	m_backgroundPreview.SetPreview(bitmap, bitmapHasAlpha, font, m_previewFontSize, colors.foreground, colors.background,
-		SelectedBackgroundLayout(), text);
+		SelectedBackgroundLayout(), text, softHyphenLabel, softHyphenColor);
 }
 
 void CEditorBackgroundPreview::EnsureFontForDpi()
@@ -512,10 +526,11 @@ void CEditorBackgroundPreview::EnsureFontForDpi()
 }
 
 void CEditorBackgroundPreview::SetPreview(HBITMAP bitmap, bool bitmapHasAlpha, const CString& face, int size, COLORREF foreground,
-	COLORREF background, const CString& layout, const CString& text)
+	COLORREF background, const CString& layout, const CString& text, const CString& softHyphenLabel, COLORREF softHyphenColor)
 {
 	if(m_bitmap == bitmap && m_bitmapHasAlpha == bitmapHasAlpha && m_face == face && m_size == size &&
-		m_foreground == foreground && m_background == background && m_layout == layout && m_text == text) return;
+		m_foreground == foreground && m_background == background && m_layout == layout && m_text == text &&
+		m_softHyphenLabel == softHyphenLabel && m_softHyphenColor == softHyphenColor) return;
 	const bool fontChanged = m_face != face || m_size != size;
 	m_bitmap = bitmap;
 	m_bitmapHasAlpha = bitmapHasAlpha;
@@ -525,7 +540,16 @@ void CEditorBackgroundPreview::SetPreview(HBITMAP bitmap, bool bitmapHasAlpha, c
 	m_foreground = foreground;
 	m_background = background;
 	m_text = text;
+	m_softHyphenLabel = softHyphenLabel;
+	m_softHyphenColor = softHyphenColor;
 	if(fontChanged) { if(m_font) ::DeleteObject(m_font); m_font = NULL; m_fontDpi = 0; }
+	Invalidate();
+}
+
+void CEditorBackgroundPreview::SetShowSoftHyphens(bool show)
+{
+	if(m_showSoftHyphens == show) return;
+	m_showSoftHyphens = show;
 	Invalidate();
 }
 
@@ -596,7 +620,56 @@ void CEditorBackgroundPreview::PaintPreview(HDC dc, const RECT& rc)
 	::SetBkMode(dc, TRANSPARENT); ::SetTextColor(dc, m_foreground);
 	EnsureFontForDpi();
 	HFONT old = m_font ? static_cast<HFONT>(::SelectObject(dc, m_font)) : NULL;
-	RECT text = rc; ::InflateRect(&text, -6, -3); ::DrawText(dc, m_text, -1, &text, DT_LEFT | DT_VCENTER | DT_WORDBREAK);
+	RECT text = rc; ::InflateRect(&text, -6, -3);
+	RECT sample = {};
+	TEXTMETRIC metrics = {};
+	SIZE letters = {};
+	const UINT bodyFlags = DT_LEFT | DT_VCENTER | DT_WORDBREAK;
+	if(!m_text.IsEmpty() && !m_softHyphenLabel.IsEmpty() && ::GetTextMetrics(dc, &metrics) && metrics.tmHeight > 0 &&
+		metrics.tmHeight <= text.bottom - text.top && ::GetTextExtentPoint32(dc, L"AB", 2, &letters) &&
+		letters.cx > 0 && letters.cx <= text.right - text.left)
+	{
+		RECT measured = text;
+		const int bodyHeight = ::DrawText(dc, m_text, -1, &measured, bodyFlags | DT_CALCRECT);
+		if(bodyHeight > 0)
+		{
+			// Follow the wrapped sample text. Reserve a full final line if it overflows.
+			sample = text;
+			sample.top = (std::min)(text.top + bodyHeight, text.bottom - metrics.tmHeight);
+			sample.bottom = sample.top + metrics.tmHeight;
+			text.bottom = sample.top;
+		}
+	}
+	::DrawText(dc, m_text, -1, &text, bodyFlags);
+	if(!::IsRectEmpty(&sample))
+	{
+		const UINT sampleFlags = DT_LEFT | DT_SINGLELINE | DT_NOPREFIX;
+		::DrawText(dc, L"AB", 2, &sample, sampleFlags);
+		RECT label = sample;
+		label.left += letters.cx;
+		if(!::IsRectEmpty(&label)) ::DrawText(dc, m_softHyphenLabel, -1, &label, sampleFlags | DT_END_ELLIPSIS);
+		if(m_showSoftHyphens)
+		{
+			SIZE advance = {};
+			if(::GetTextExtentPoint32(dc, L"A", 1, &advance))
+			{
+				// A and B have identical layout with or without the marker.
+				const int x = sample.left + advance.cx;
+				const int size = (std::max)(2L, metrics.tmHeight / 5);
+				CPen pen;
+				if(x - size / 2 >= sample.left && x + size / 2 + 1 < sample.right &&
+					sample.top + size <= sample.bottom && pen.CreatePen(PS_SOLID, 1, m_softHyphenColor))
+				{
+					CDCHandle markerDc(dc);
+					const auto previous = markerDc.SelectPen(pen);
+					markerDc.MoveTo(x - size / 2, sample.top);
+					markerDc.LineTo(x + size / 2 + 1, sample.top);
+					markerDc.LineTo(x + size / 2 + 1, sample.top + size);
+					markerDc.SelectPen(previous);
+				}
+			}
+		}
+	}
 	if(old) ::SelectObject(dc, old);
 	::FrameRect(dc, &rc, ThemeManager::IsDark() && !ThemeManager::IsHighContrast() ?
 		ThemeManager::Brush(THEME_COLOR_BORDER) : static_cast<HBRUSH>(::GetStockObject(GRAY_BRUSH)));
