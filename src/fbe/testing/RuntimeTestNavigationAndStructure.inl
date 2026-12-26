@@ -1968,11 +1968,6 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			const CStringA utf8(CW2A(value, CP_UTF8));
 			if (!WritePortableStateTestText(AU::_ARGS.source_memory_benchmark_path + suffix, utf8)) CheckError(E_FAIL);
 		};
-		auto comparableClipboardText = [](CString value) {
-			// MSHTML may include a final paragraph break in CF_UNICODETEXT.
-			value.Replace(L"\r\n", L"\n"); value.Replace(L"\r", L"\n"); value.TrimRight(L"\n");
-			return value;
-		};
 		try {
 			MSHTML::IHTMLElementPtr sourceTitle(byId(L"title-source") ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLElement2Ptr(byId(L"title-source"))->getElementsByTagName(L"DIV")->item(0L)) : MSHTML::IHTMLElementPtr());
 			MSHTML::IHTMLElementCollectionPtr sourceParagraphs(sourceTitle ? MSHTML::IHTMLElementCollectionPtr(MSHTML::IHTMLElement2Ptr(sourceTitle)->getElementsByTagName(L"P")) : MSHTML::IHTMLElementCollectionPtr());
@@ -2034,8 +2029,13 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 					copyOrigin = marked && ::IsEqualGUID(origin, originalDocument->ClipboardIdentity());
 					if (copyHtml) fragment = htmlSnapshot;
 					if (copyText) plain = textSnapshot;
-					const CString observedText = comparableClipboardText(textSnapshot);
-					const CString selectedText = comparableClipboardText(copiedText);
+					CString observedText(textSnapshot), selectedText(copiedText);
+					// MSHTML may include a final paragraph break in CF_UNICODETEXT.
+					for (CString* text : {&observedText, &selectedText}) {
+						text->Replace(L"\r\n", L"\n");
+						text->Replace(L"\r", L"\n");
+						text->TrimRight(L"\n");
+					}
 					CString serializedParagraphText(selectedText);
 					// CF_UNICODETEXT can serialize separate HTML paragraphs with a blank line.
 					if (multipleParagraphs) serializedParagraphText.Replace(L"\n", L"\n\n");
