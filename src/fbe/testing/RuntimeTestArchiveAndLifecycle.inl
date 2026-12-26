@@ -4585,7 +4585,19 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			::GetTickCount64() < redoDeadline) {
 			pumpToolbar();
 		}
-		const bool redoClicked = clickToolbar(ID_EDIT_REDO); pumpToolbar();
+		const bool redoClicked = clickToolbar(ID_EDIT_REDO);
+		if (!redoClicked) {
+			// Compare the toolbar with MSHTML before pumping messages or invoking another command.
+			const LRESULT toolbarState = m_CmdToolbar.SendMessage(TB_GETSTATE, ID_EDIT_REDO, 0);
+			const unsigned int uiDirty = m_ui_dirty;
+			OLECMD redoStatus = {IDM_REDO, 0};
+			m_doc->m_body.QueryStatus(&redoStatus, 1);
+			CStringA redoDetail;
+			redoDetail.Format("redo-toolbar-state=%ld redo-mshtml-flags=0x%08lx ui-dirty=0x%08x\n",
+				static_cast<long>(toolbarState), redoStatus.cmdf, uiDirty);
+			toolbarDetails += redoDetail;
+		}
+		pumpToolbar();
 		const CString afterToolbarRedo(static_cast<LPCWSTR>(body->innerHTML));
 		const CString bookAfterToolbarRedo = bookHtml();
 		const bool toolbarUndoRestored = !baselineBook.IsEmpty() && baselineBook == bookAfterToolbarUndo;
