@@ -806,17 +806,9 @@ BOOL CColorButton::Picker ()
 	
 		m_wndPicker .ShowWindow (SW_SHOWNA);
 
-		//
-		// Purge the message queue of paints
-		//
-
-		MSG msg;
-		while (::PeekMessage(&msg, NULL, WM_PAINT, WM_PAINT, PM_NOREMOVE))
-		{
-			if (!GetMessage(&msg, NULL, WM_PAINT, WM_PAINT))
-				return FALSE;
-			DispatchMessage(&msg);
-		}
+		// Paint the popup once. Other windows can keep invalidating themselves
+		// and prevent a thread-wide paint drain from reaching mouse capture.
+		m_wndPicker.UpdateWindow();
 
 		// 
 		// Set capture to the window which received this message
@@ -832,9 +824,11 @@ BOOL CColorButton::Picker ()
 		while (m_wndPicker .m_hWnd == ::GetCapture ())
 		{
 			MSG loopMessage;
-			if (!::GetMessage(&loopMessage, NULL, 0, 0))
+			const BOOL messageStatus = ::GetMessage(&loopMessage, NULL, 0, 0);
+			if (messageStatus <= 0)
 			{
-				::PostQuitMessage (static_cast<int>(loopMessage.wParam));
+				if (messageStatus == 0)
+					::PostQuitMessage (static_cast<int>(loopMessage.wParam));
 				break;
 			}
 
