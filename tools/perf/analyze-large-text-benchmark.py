@@ -449,6 +449,9 @@ def main():
     provenance = []
     for run_index, directory in enumerate(args.runs):
         environment = json.loads((directory / "environment.json").read_text(encoding="utf-8-sig"))
+        acceptance_roundtrip = environment.get("acceptanceRoundtrip", False)
+        if provenance and acceptance_roundtrip != provenance[0].get("acceptanceRoundtrip", False):
+            parser.error("Summarize acceptance roundtrips separately from other workloads")
         for field in ("cpu", "logicalCpus", "os", "powerPlan"):
             if provenance and environment.get(field) != provenance[0].get(field):
                 parser.error(f"Different benchmark {field} in {directory}. Use separate reports.")
@@ -513,7 +516,7 @@ def main():
                 if statistics_error:
                     values = {key: value for key, value in values.items()
                               if not key.startswith("workload_script_statistics_")}
-                if environment.get("traceWorkloadPhases") and environment.get("largePasteLines"):
+                if not acceptance_roundtrip and environment.get("traceWorkloadPhases") and environment.get("largePasteLines"):
                     values.update(read_paste_phases(status_path.parent))
                 if environment.get("roundtripOnly"):
                     order, save_phases = read_save_phases(status_path.parent)
@@ -579,13 +582,16 @@ def main():
              and not environment.get("searchSnapshotOnly")}
     if len(edits) > 1:
         parser.error("Summarize different Source editing actions separately")
+    # Older acceptance reports retain the full-workload tree and paste flags.
     tree_edits = {environment.get("treeBranchEdit", False) for environment in provenance
                   if environment.get("scenario") == "workload" and not environment.get("roundtripOnly")
+                  and not environment.get("acceptanceRoundtrip")
                   and not environment.get("sourceTransitionsOnly") and not environment.get("searchSnapshotOnly")}
     if len(tree_edits) > 1:
         parser.error("Summarize workloads with and without structural tree edits separately")
     paste_sizes = {environment.get("largePasteLines", 0) for environment in provenance
                    if environment.get("scenario") == "workload" and not environment.get("roundtripOnly")
+                   and not environment.get("acceptanceRoundtrip")
                    and not environment.get("sourceTransitionsOnly") and not environment.get("searchSnapshotOnly")}
     if len(paste_sizes) > 1:
         parser.error("Summarize workloads with different paste sizes separately")
