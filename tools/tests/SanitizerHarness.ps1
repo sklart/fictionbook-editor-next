@@ -86,7 +86,8 @@ function Get-FbeObservedRecoveryExits {
 function Invoke-SanitizerCase {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Worker,
         [string[]]$WorkerArguments=@(), [Parameter(Mandatory)][string]$Directory,
-        [string]$Executable, [int]$TimeoutSeconds=600, [int[]]$ExpectedChildExitCodes=@(0), [string[]]$NativeNames=@('FBE.exe','FBEConvertCLI.exe','FBV.exe','powershell.exe'), [switch]$OfflineSymbolization, [ValidateSet('Address','Undefined')][string]$Sanitizer='Address')
+        [string]$Executable, [int]$TimeoutSeconds=600, [int[]]$ExpectedChildExitCodes=@(0), [string[]]$NativeNames=@('FBE.exe','FBEConvertCLI.exe','FBV.exe','powershell.exe'), [switch]$OfflineSymbolization, [ValidateSet('Address','Undefined')][string]$Sanitizer='Address',
+        [string]$ObservedExecutable)
     Import-SanitizerProcessMonitor
     if($Sanitizer -eq 'Address' -and 3 -in $ExpectedChildExitCodes) { throw 'Exit 3 is reserved for ASan abort and cannot be an expected application exit.' }
     New-Item -ItemType Directory -Force $Directory | Out-Null
@@ -94,7 +95,14 @@ function Invoke-SanitizerCase {
     $repositoryRoot=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
     $dumpPrefix=Join-Path $repositoryRoot ('build/asandump-'+[guid]::NewGuid().ToString('N').Substring(0,12))
     $saved=@{}
-    foreach($key in @('ASAN_OPTIONS','ASAN_SAVE_DUMPS','UBSAN_OPTIONS')) { $saved[$key]=[Environment]::GetEnvironmentVariable($key) }
+    foreach($key in @('ASAN_OPTIONS','ASAN_SAVE_DUMPS','UBSAN_OPTIONS','FBE_ASAN_PROCESS_OBSERVER')) { $saved[$key]=[Environment]::GetEnvironmentVariable($key) }
+    if(!$ObservedExecutable -and $Sanitizer -eq 'Address' -and $Name -eq 'release.import-epub-fidelity.1') {
+        $ObservedExecutable=Join-Path (Split-Path -Parent $Executable) 'FBEConvertCLI.exe'
+    }
+    $observationToken=if($ObservedExecutable) {
+        $ObservedExecutable=[IO.Path]::GetFullPath($ObservedExecutable)
+        [Guid]::NewGuid().ToString('N')
+    }
     if($Sanitizer -eq 'Address') {
         # MSVC ASan truncates long dump paths; workers may also change their
         # current directory, so use a short absolute path and collect it below.
@@ -122,7 +130,8 @@ function Invoke-SanitizerCase {
                 }
             }
         })
-        $monitor=[SanitizerProcessMonitor]::new($telemetryPaths,$Sanitizer)
+        $env:FBE_ASAN_PROCESS_OBSERVER=$observationToken
+        $monitor=[SanitizerProcessMonitor]::new($telemetryPaths,$Sanitizer,$observationToken,$ObservedExecutable)
         $stdout=Join-Path $directoryPath 'stdout.log'; $stderr=Join-Path $directoryPath 'stderr.log'
         # The suspended worker receives one command line; reject embedded quotes in paths.
         if ($Worker.Contains('"') -or @($WorkerArguments | Where-Object { $_.Contains('"') }).Count) { throw 'Unsupported quote in worker argument.' }
@@ -183,8 +192,16 @@ function Invoke-SanitizerCase {
         $dumps=@(Get-ChildItem -LiteralPath $directoryPath -File -Filter '*.dmp')
         $missingRefusal = $epubRefusal.expected -gt 0 -and !$epubRefusal.confirmed
         $missingRecoveryExit = $recoveryExits.expected -gt 0 -and !$recoveryExits.confirmed
-        $failure=($null -ne $monitor.ObservationError) -or $timedOut -or $workerExit -ne 0 -or $childFailures.Count -gt 0 -or $diagnostics.Count -gt 0 -or $dumps.Count -gt 0 -or $uninstrumented.Count -gt 0 -or $missingRefusal -or $missingRecoveryExit -or $ambiguousExemptions.Count -gt 0
-        $result=[ordered]@{name=$Name;executable=$Executable;commit=(& git -C (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path rev-parse HEAD).Trim();sanitizer=$Sanitizer;status=$(if($failure){'FAIL'}else{'PASS'});exitCode=$workerExit;workerId=$workerId;allProcesses=$trace;timedOut=$timedOut;stdout=$stdout;stderr=$stderr;observationError=$monitor.ObservationError;stackTraceFiles=@($diagnostics | ForEach-Object FullName);dumpPaths=@($dumps | ForEach-Object FullName);childFailures=$childFailures;processes=$children}
+        $observationError=$monitor.ObservationError
+        if($ObservedExecutable) {
+            $expectedAcknowledgements=@($trace | Where-Object { $_.Executable -ieq $ObservedExecutable }).Count
+            if(!$expectedAcknowledgements -or $monitor.AcknowledgedProcesses -ne $expectedAcknowledgements) {
+                if(!$observationError) { $observationError='The ASan process acknowledgement count differs from the observed executable count.' }
+            }
+        }
+        $failure=($null -ne $observationError) -or $timedOut -or $workerExit -ne 0 -or $childFailures.Count -gt 0 -or $diagnostics.Count -gt 0 -or $dumps.Count -gt 0 -or $uninstrumented.Count -gt 0 -or $missingRefusal -or $missingRecoveryExit -or $ambiguousExemptions.Count -gt 0
+        $result=[ordered]@{name=$Name;executable=$Executable;commit=(& git -C (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path rev-parse HEAD).Trim();sanitizer=$Sanitizer;status=$(if($failure){'FAIL'}else{'PASS'});exitCode=$workerExit;workerId=$workerId;allProcesses=$trace;timedOut=$timedOut;stdout=$stdout;stderr=$stderr;observationError=$observationError;stackTraceFiles=@($diagnostics | ForEach-Object FullName);dumpPaths=@($dumps | ForEach-Object FullName);childFailures=$childFailures;processes=$children}
+        if($ObservedExecutable) { $result['acknowledgedProcesses']=$monitor.AcknowledgedProcesses }
         $result['expectedChildExitCodes']=$ExpectedChildExitCodes
         if ($epubRefusal.expected) { $result['epubRefusal'] = $epubRefusal }
         if ($recoveryExits.expected) { $result['recoveryExits'] = $recoveryExits }

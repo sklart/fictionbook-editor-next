@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -21,6 +22,7 @@ public sealed class SanitizerProcessMonitor : IDisposable {
         public uint Id;
         public string Path;
         public IntPtr Handle;
+        public IntPtr ObservationEvent;
         public bool Instrumented;
         public uint? ExitCode;
     }
@@ -55,6 +57,8 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, StringBuilder name, ref uint capacity);
     [DllImport("kernel32.dll",SetLastError=true)] static extern bool GetExitCodeProcess(IntPtr process, out uint code);
     [DllImport("kernel32.dll",SetLastError=true)] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+    [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)] static extern IntPtr CreateEventW(IntPtr attributes, bool manualReset, bool initialState, string name);
+    [DllImport("kernel32.dll",SetLastError=true)] static extern bool SetEvent(IntPtr handle);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     readonly IntPtr job, port;
     readonly Thread reader;
@@ -63,15 +67,18 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     readonly object gate=new object();
     readonly HashSet<string> compilerTelemetryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly string sanitizer;
+    readonly string observationToken, observedExecutable;
     uint workerId;
     int releasedChildHandles;
     int reusedProcessIds;
+    int acknowledgedProcesses;
     readonly List<string> infrastructureCleanup=new List<string>();
     public string[] InfrastructureCleanup { get { lock(gate) return infrastructureCleanup.ToArray(); } }
     public int ReleasedChildHandles { get { lock(gate) return releasedChildHandles; } }
     public uint JobTotalProcesses { get; private set; }
     public uint JobActiveProcesses { get; private set; }
     public int ReusedProcessIds { get { lock(gate) return reusedProcessIds; } }
+    public int AcknowledgedProcesses { get { lock(gate) return acknowledgedProcesses; } }
     public string ObservationError { get; private set; }
     static void Require(bool value) { if(!value) throw new Win32Exception(Marshal.GetLastWin32Error()); }
     static bool HasSanitizerRuntime(string path, string sanitizer) {
@@ -113,8 +120,15 @@ public sealed class SanitizerProcessMonitor : IDisposable {
             throw new InvalidDataException("Unterminated PE import table.");
         }
     }
-    public SanitizerProcessMonitor(string[] compilerTelemetryPaths, string sanitizerMode="Address") {
+    public SanitizerProcessMonitor(string[] compilerTelemetryPaths, string sanitizerMode="Address",
+        string observationToken=null, string observedExecutable=null) {
         if(sanitizerMode!="Address" && sanitizerMode!="Undefined") throw new ArgumentException("Unknown sanitizer mode.");
+        if(!String.IsNullOrEmpty(observedExecutable)) {
+            if(sanitizerMode!="Address" || !Guid.TryParseExact(observationToken,"N",out Guid token))
+                throw new ArgumentException("ASan process acknowledgement requires a case token.");
+            this.observationToken=token.ToString("N");
+            this.observedExecutable=Path.GetFullPath(observedExecutable);
+        }
         sanitizer=sanitizerMode;
         if (compilerTelemetryPaths != null)
             foreach (string path in compilerTelemetryPaths)
@@ -146,7 +160,14 @@ public sealed class SanitizerProcessMonitor : IDisposable {
             try { if(named) instrumented=HasSanitizerRuntime(path.ToString(),sanitizer); }
             catch(IOException) { ObservationError="A launched executable could not be inspected."; }
             catch(UnauthorizedAccessException) { ObservationError="A launched executable could not be inspected."; }
-            entries[id]=new Entry {Id=id,Handle=handle,Path=named ? path.ToString() : null,Instrumented=instrumented};
+            var entry=new Entry {Id=id,Handle=handle,Path=named ? path.ToString() : null,Instrumented=instrumented};
+            entries[id]=entry;
+            if(instrumented && String.Equals(entry.Path,observedExecutable,StringComparison.OrdinalIgnoreCase)) {
+                string eventName=@"Local\FbeAsanObserved-"+observationToken+"-"+id.ToString(CultureInfo.InvariantCulture);
+                entry.ObservationEvent=CreateEventW(IntPtr.Zero,true,false,eventName);
+                if(entry.ObservationEvent!=IntPtr.Zero && SetEvent(entry.ObservationEvent)) ++acknowledgedProcesses;
+                else ObservationError="An instrumented child could not be acknowledged (PID="+id+").";
+            }
         }
     }
     IEnumerable<Entry> AllEntries() {
@@ -181,6 +202,12 @@ public sealed class SanitizerProcessMonitor : IDisposable {
         entry.ExitCode=code;
         // The PowerShell harness may still be opening its worker handle.
         if(entry.Id==workerId) return;
+        // Release the acknowledgement before the process handle permits PID reuse.
+        if(entry.ObservationEvent!=IntPtr.Zero) {
+            if(!CloseHandle(entry.ObservationEvent))
+                ObservationError="An ASan child acknowledgement handle could not be released (PID="+entry.Id+").";
+            entry.ObservationEvent=IntPtr.Zero;
+        }
         if(CloseHandle(entry.Handle)) {
             entry.Handle=IntPtr.Zero;
             ++releasedChildHandles;
@@ -270,7 +297,10 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     public void Dispose() {
         TerminateJobObject(job,1);
         PostQueuedCompletionStatus(port,0,IntPtr.Zero,IntPtr.Zero); reader.Join();
-        lock(gate) foreach(var entry in entries.Values) if(entry.Handle!=IntPtr.Zero) CloseHandle(entry.Handle);
+        lock(gate) foreach(var entry in AllEntries()) {
+            if(entry.ObservationEvent!=IntPtr.Zero) CloseHandle(entry.ObservationEvent);
+            if(entry.Handle!=IntPtr.Zero) CloseHandle(entry.Handle);
+        }
         CloseHandle(job); CloseHandle(port);
     }
 }

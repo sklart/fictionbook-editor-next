@@ -4,6 +4,9 @@
 #include "../common/conversion/ConversionWorker.h"
 #include "../common/conversion/ConvertFile.h"
 #include "../version.h"
+#ifdef __SANITIZE_ADDRESS__
+#include "SanitizerProcessObservation.h"
+#endif
 
 #include <algorithm>
 #include <cerrno>
@@ -517,6 +520,12 @@ int wmain(int argc, wchar_t** argv)
     _setmode(_fileno(stdout), _O_U8TEXT);
     _setmode(_fileno(stderr), _O_U8TEXT);
     try {
+#ifdef __SANITIZE_ADDRESS__
+        if (!FbeConversion::WaitForSanitizerProcessObservation()) {
+            std::wcerr << L"The ASan test runner did not acknowledge the converter process.\n";
+            return 70;
+        }
+#endif
         return Run(argc, argv);
     } catch (const std::exception&) {
         std::wcerr << L"FBEConvertCLI could not complete the request.\n";
