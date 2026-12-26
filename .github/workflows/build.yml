@@ -382,7 +382,8 @@ jobs:
       - name: Check About dialog runtime
         id: about-runtime-win32
         shell: pwsh
-        timeout-minutes: 4
+        # Software-rendered frost and the resource cases share this step.
+        timeout-minutes: 8
         run: |
           $privateLog = Join-Path $env:RUNNER_TEMP 'about-dialog-runtime.log'
           try {
@@ -925,7 +926,8 @@ jobs:
         id: about-runtime-x64
         if: needs.scope.outputs.mode == 'FULL'
         shell: pwsh
-        timeout-minutes: 4
+        # Software-rendered frost and the resource cases share this step.
+        timeout-minutes: 8
         run: |
           $privateLog = Join-Path $env:RUNNER_TEMP 'about-dialog-runtime-x64.log'
           try {
