@@ -75,13 +75,18 @@ try {
                 & (Join-Path $PSScriptRoot 'Compare-Fb2Semantic.ps1') -Expected $inputBook -Actual $saved
             }
             if ($case -eq 'fixture') {
+                if (Test-Path -LiteralPath $settings -PathType Leaf) {
+                    Copy-Item -LiteralPath $settings -Destination (Join-Path $isolation.DataPath 'settings-before-restart.xml')
+                }
+                $restartReport = Join-Path $isolation.DataPath 'search-spaces-restart.txt'
+                $restartArguments = @('--portable', '-b', ('"' + $restartReport + '"'), ('"' + $inputBook + '"'))
                 $env:FBE_NEXT_TEST_SEARCH_OPTION_RESTART = '1'
                 try {
-                    $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList $arguments -PassThru
-                    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario "$scenario-restart" -Report $report -TimeoutSeconds 100
-                    $restart = Get-Content -Raw -LiteralPath $report
+                    $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList $restartArguments -PassThru
+                    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario "$scenario-restart" -Report $restartReport -TimeoutSeconds 100
+                    $restart = Get-Content -Raw -LiteralPath $restartReport
+                    if ($ArtifactDirectory) { Copy-Item -LiteralPath $restartReport -Destination (Join-Path $ArtifactDirectory 'restart.txt') -Force }
                     if ($code -ne 0 -or $restart -notmatch '(?m)^search-option-restored-on-restart=1\r?$') { throw $restart }
-                    if ($ArtifactDirectory) { Copy-Item -LiteralPath $report -Destination (Join-Path $ArtifactDirectory 'restart.txt') -Force }
                     Write-Output $restart
                 } finally {
                     $env:FBE_NEXT_TEST_SEARCH_OPTION_RESTART = $null

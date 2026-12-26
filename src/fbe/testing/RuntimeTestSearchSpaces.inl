@@ -1200,10 +1200,18 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			BOOL handled = FALSE;
 			body.OnFind(0, ID_EDIT_FIND, nullptr, handled);
 			const HWND dialog = body.m_find_dlg ? body.m_find_dlg->m_hWnd : nullptr;
-			check("search-option-restored-on-restart", dialog &&
-				::IsDlgButtonChecked(dialog, IDC_FIND_DISTINGUISH_SPACES) == BST_CHECKED &&
-				(options.flags & CFBEView::FRF_DISTINGUISH_SPACES) != 0 &&
-				count(L"Pair x", options.flags) == 1);
+			const bool checked = dialog && ::IsDlgButtonChecked(dialog, IDC_FIND_DISTINGUISH_SPACES) == BST_CHECKED;
+			const int flags = options.flags;
+			const DWORD profileOptions = _Settings.GetSearchOptions();
+			const bool restored = checked && (flags & CFBEView::FRF_DISTINGUISH_SPACES) != 0 &&
+				count(L"Pair x", flags) == 1;
+			if (!restored) {
+				CStringA detail;
+				detail.Format("restart-dialog=%d restart-checkbox=%d restart-view-flags=0x%08x restart-profile-flags=0x%08lx\n",
+					dialog != nullptr, checked, static_cast<unsigned int>(flags), profileOptions);
+				write(detail);
+			}
+			check("search-option-restored-on-restart", restored);
 		} else if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_VILCZEK", nullptr, 0)) {
 			const auto generation = body.SearchDocumentGeneration();
 			const bool clean = !DocChanged() && !HasNbspDisplayHistory();
