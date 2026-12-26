@@ -139,8 +139,8 @@ function Invoke-SanitizerCase {
             }
         }
         $process.WaitForExit(); $process.Refresh()
-        # ASan dump/symbolizer children may outlive the harness. Keep their pipes
-        # and handles alive until the entire job completes, within the case budget.
+        # ASan dump/symbolizer children may outlive the worker. Wait for the
+        # entire job and its observed exit statuses within the case budget.
         $remaining=[Math]::Max(0, [int]($deadline-[DateTime]::UtcNow).TotalMilliseconds)
         if(-not $monitor.WaitForCompletion($remaining)) { $timedOut=$true }
         $trace=@($monitor.Snapshot())
@@ -185,6 +185,7 @@ function Invoke-SanitizerCase {
         if ($epubRefusal.expected) { $result['epubRefusal'] = $epubRefusal }
         if ($recoveryExits.expected) { $result['recoveryExits'] = $recoveryExits }
         $result['infrastructureCleanup']=$monitor.InfrastructureCleanup
+        $result['releasedChildHandles']=$monitor.ReleasedChildHandles
         $result.stackTraceFiles+=@($completedStacks)
         $result['uninstrumentedProductProcesses']=$uninstrumented
         $result['executables']=@($children | ForEach-Object Executable | Select-Object -Unique)

@@ -17,7 +17,19 @@ public sealed class SanitizerProcessMonitor : IDisposable {
         public bool Started;
         public bool Instrumented;
     }
-    sealed class Entry { public uint Id; public string Path; public IntPtr Handle; public bool Instrumented; }
+    sealed class Entry {
+        public uint Id;
+        public string Path;
+        public IntPtr Handle;
+        public bool Instrumented;
+        public uint? ExitCode;
+    }
+    const uint JobNewProcess = 6;
+    const uint JobExitProcess = 7;
+    const uint JobAbnormalExitProcess = 8;
+    const uint WaitSignaled = 0;
+    const int WaitTimeout = 258;
+    const uint StillActive = 259;
     [StructLayout(LayoutKind.Sequential)] struct Port { public IntPtr Key, Handle; }
     [StructLayout(LayoutKind.Sequential)] struct Accounting { public long User, Kernel, PeriodUser, PeriodKernel; public uint Faults, Total, Active, Terminated; }
     [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct Startup {
@@ -41,6 +53,7 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     [DllImport("kernel32.dll",SetLastError=true)] static extern IntPtr OpenProcess(uint access, bool inherit, uint id);
     [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, StringBuilder name, ref uint capacity);
     [DllImport("kernel32.dll",SetLastError=true)] static extern bool GetExitCodeProcess(IntPtr process, out uint code);
+    [DllImport("kernel32.dll",SetLastError=true)] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     readonly IntPtr job, port;
     readonly Thread reader;
@@ -48,8 +61,11 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     readonly object gate=new object();
     readonly HashSet<string> compilerTelemetryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly string sanitizer;
+    uint workerId;
+    int releasedChildHandles;
     readonly List<string> infrastructureCleanup=new List<string>();
     public string[] InfrastructureCleanup { get { lock(gate) return infrastructureCleanup.ToArray(); } }
+    public int ReleasedChildHandles { get { lock(gate) return releasedChildHandles; } }
     public string ObservationError { get; private set; }
     static void Require(bool value) { if(!value) throw new Win32Exception(Marshal.GetLastWin32Error()); }
     static bool HasSanitizerRuntime(string path, string sanitizer) {
@@ -119,10 +135,35 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     void Read() {
         for(;;) {
             uint message; IntPtr key,data;
-            if(!GetQueuedCompletionStatus(port,out message,out key,out data,0xFFFFFFFF)) return;
+            if(!GetQueuedCompletionStatus(port,out message,out key,out data,500)) {
+                if(Marshal.GetLastWin32Error()!=WaitTimeout) return;
+                // Job completion-port exit notifications are not guaranteed.
+                // Poll only handles already tied to observed process identities.
+                lock(gate) foreach(var entry in entries.Values) CaptureExit(entry);
+                continue;
+            }
             if(key==IntPtr.Zero) return;
-            if(message==6) Observe(unchecked((uint)data.ToInt64()),IntPtr.Zero);
+            uint id=unchecked((uint)data.ToInt64());
+            if(message==JobNewProcess) Observe(id,IntPtr.Zero);
+            if(message==JobExitProcess || message==JobAbnormalExitProcess) {
+                lock(gate) {
+                    if(entries.TryGetValue(id,out Entry entry)) CaptureExit(entry);
+                }
+            }
         }
+    }
+    // Keep the observed identity and status without retaining a terminated
+    // process object for the rest of a potentially long test case.
+    void CaptureExit(Entry entry) {
+        if(entry.Handle==IntPtr.Zero || WaitForSingleObject(entry.Handle,0)!=WaitSignaled ||
+            !GetExitCodeProcess(entry.Handle,out uint code)) return;
+        entry.ExitCode=code;
+        // The PowerShell harness may still be opening its worker handle.
+        if(entry.Id==workerId) return;
+        if(CloseHandle(entry.Handle)) {
+            entry.Handle=IntPtr.Zero;
+            ++releasedChildHandles;
+        } else ObservationError="An observed process handle could not be released (PID="+entry.Id+").";
     }
     static IntPtr File(string path, uint access, uint disposition) {
         IntPtr file=CreateFileW(path,access,3,IntPtr.Zero,disposition,0x80,IntPtr.Zero);
@@ -134,6 +175,7 @@ public sealed class SanitizerProcessMonitor : IDisposable {
         try {
             var startup=new Startup {Size=(uint)Marshal.SizeOf<Startup>(),Flags=0x100,Input=input,Output=output,Error=error};
             Require(CreateProcessW(executable,new StringBuilder(command),IntPtr.Zero,IntPtr.Zero,true,0x08000004,IntPtr.Zero,directory,ref startup,out info));
+            workerId=info.Id;
             Require(AssignProcessToJobObject(job,info.Process));
             Observe(info.Id,info.Process);
             // The notification may have opened its own handle first.
@@ -157,9 +199,9 @@ public sealed class SanitizerProcessMonitor : IDisposable {
                 if(compilerTelemetryPaths.Count>0 && accounting.Total==entries.Count && accounting.Active>0) {
                     var active=new List<Entry>(); bool complete=true;
                     foreach(var entry in entries.Values) {
-                        uint code;
-                        if(entry.Handle==IntPtr.Zero || entry.Path==null || !GetExitCodeProcess(entry.Handle,out code)) { complete=false; break; }
-                        if(code==259) active.Add(entry);
+                        CaptureExit(entry);
+                        if(entry.Path==null || (!entry.ExitCode.HasValue && entry.Handle==IntPtr.Zero)) { complete=false; break; }
+                        if(!entry.ExitCode.HasValue) active.Add(entry);
                     }
                     bool onlyTelemetry=complete && active.Count==accounting.Active;
                     foreach(var entry in active) {
@@ -189,10 +231,11 @@ public sealed class SanitizerProcessMonitor : IDisposable {
         lock(gate) {
             if(accounting.Total!=entries.Count || accounting.Active!=0) ObservationError="Job accounting does not match a fully observed, completed process tree.";
             foreach(var entry in entries.Values) {
-                uint code=259;
-                if(entry.Handle==IntPtr.Zero || entry.Path==null || !GetExitCodeProcess(entry.Handle,out code))
+                CaptureExit(entry);
+                uint code=entry.ExitCode.GetValueOrDefault(StillActive);
+                if(entry.Path==null || (!entry.ExitCode.HasValue && entry.Handle==IntPtr.Zero))
                     ObservationError="A child process identity/exit status could not be established (PID="+entry.Id+").";
-                else if(code==259)
+                else if(!entry.ExitCode.HasValue)
                     ObservationError="An observed child remains active (PID="+entry.Id+", image="+entry.Path+").";
                 result.Add(new Record {Id=entry.Id,Name=entry.Path==null ? "<unknown>" : Path.GetFileName(entry.Path),Executable=entry.Path,Started=false,ExitCode=code,Instrumented=entry.Instrumented});
             }
