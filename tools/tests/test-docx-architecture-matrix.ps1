@@ -145,3 +145,4 @@ $identity.status = 'PASS'
 Write-MatrixSummary
 } catch { $identity.status = 'FAIL'; $identity.error = $_.ToString(); Write-MatrixSummary; throw }
 Write-Host "DOCX architecture matrix passed. Reports: $scratch"
+exit 0
