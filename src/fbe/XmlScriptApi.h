@@ -35,6 +35,8 @@ struct XmlScriptApiRequest
 	bool commitModifiedSourceOnSave = false;
 	bool fileCommitted = false;
 	bool classicCompatibility = false;
+	bool explicitXmlHistory = false;
+	bool clearXmlHistory = false;
 	DISPID scriptingMethod = 0;
     GUID binaryDocumentIdentity = GUID_NULL;
 	std::vector<CComVariant> arguments;

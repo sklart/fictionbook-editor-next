@@ -1,5 +1,7 @@
 #pragma once
 #include <atlstr.h>
+#include <atlcomcli.h>
+#include <cstddef>
 #include <vector>
 #include <memory>
 
@@ -36,6 +38,7 @@ struct ScriptExecutionContext {
     bool enterBatchChild = false;
     bool batchMode = false;
     bool classicCompatibility = false;
+    std::vector<CComPtr<IDispatch>> markupUndoDocuments;
 };
 inline std::vector<ScriptExecutionContext>& ExecutionContexts()
 {
@@ -48,7 +51,10 @@ inline long PushExecutionContext(const CString& path, const CString& uid, bool i
     if (nextToken == LONG_MAX) nextToken = 0;
     const long token = ++nextToken;
     auto& stack = ExecutionContexts();
-    ScriptExecutionContext context{ path, uid, token, {}, {}, {}, 0, {} };
+    ScriptExecutionContext context{};
+    context.path = path;
+    context.uid = uid;
+    context.token = token;
     if (inheritNativeInvocation && !stack.empty() && stack.back().enterBatchChild &&
         path.CompareNoCase(stack.back().path) == 0) {
         context.batchInvocation = stack.back().batchInvocation;
@@ -76,6 +82,27 @@ inline bool UsesClassicCompatibility()
 {
     const auto* context = CurrentExecutionContext();
     return context && context->classicCompatibility;
+}
+inline bool HasMarkupUndoUnit(IDispatch* document)
+{
+    for (auto& context : ExecutionContexts())
+        for (auto& owner : context.markupUndoDocuments)
+            if (owner.IsEqualObject(document)) return true;
+    return false;
+}
+inline void ForgetMarkupUndoUnit(IDispatch* document, long token = 0)
+{
+    auto& stack = ExecutionContexts();
+    for (auto context = stack.rbegin(); context != stack.rend(); ++context) {
+        if (token && context->token != token) continue;
+        auto& documents = context->markupUndoDocuments;
+        for (auto index = documents.size(); index > 0; --index) {
+            if (documents[index - 1].IsEqualObject(document)) {
+                documents.erase(documents.begin() + static_cast<std::ptrdiff_t>(index - 1));
+                return;
+            }
+        }
+    }
 }
 inline bool ScriptCancellationRequested()
 {

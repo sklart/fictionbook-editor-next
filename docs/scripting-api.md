@@ -3842,13 +3842,13 @@ function Run() {
 
 **Назначение:** Проверяет и применяет XML к книге. Параметр action задаёт подпись операции Undo в «Теле».
 
-**Сигнатура и параметры:** `window.external.SetXML(xml[, action])`.
+**Сигнатура и параметры:** `window.external.SetXML(xml[, action])` или `window.external.SetXML(xml, withUndo[, action])`.
 
 DISPID **176** · API 1.6.0.
 
-**Возвращаемое значение:** Логическое значение.
+**Возвращаемое значение:** Формы Next возвращают логическое значение. Явная Boolean-форма FBE 2.8.7 возвращает `undefined` при успехе и выдаёт исключение с диагностикой при отказе.
 
-**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+**Особенности, ограничения и ошибки:** Второй аргумент формы Next — необязательная строка с именем операции. В форме FBE 2.8.7 второй аргумент имеет тип Boolean, третьим можно передать строку. `true` добавляет одну запись Undo при изменении. Пустое или пропущенное имя даёт `XML document change`. В «Коде» используются стандартные подписи Undo и Redo. `false` после успешного применения очищает Undo и Redo документа во всех видах, в том числе при эквивалентном XML. Эквивалентный вызов не меняет отметку о сохранённости. Имя при `false` игнорируется. Однопараметрический вызов остаётся отменяемым в Next и сохраняет действующий контракт `classic-286`. При открытой группе Undo явная операция отклоняется. Для обычной формы сведения об отказе доступны через GetLastScriptingError.
 
 См. также · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
 
@@ -3868,13 +3868,13 @@ function Run() {
 
 **Назначение:** Применяет документ MSXML. Изменения в объекте начинают действовать после вызова.
 
-**Сигнатура и параметры:** `window.external.SetXMLDocument(doc[, action])`.
+**Сигнатура и параметры:** `window.external.SetXMLDocument(doc[, action])` или `window.external.SetXMLDocument(doc, withUndo[, action])`.
 
 DISPID **177** · API 1.6.0.
 
-**Возвращаемое значение:** Логическое значение.
+**Возвращаемое значение:** Формы Next возвращают логическое значение. Явная Boolean-форма FBE 2.8.7 возвращает `undefined` при успехе и выдаёт исключение с диагностикой при отказе.
 
-**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+**Особенности, ограничения и ошибки:** Аргумент `doc` — документ MSXML. Правила выбора формы, имени и очистки Undo и Redo совпадают с [SetXML](#api-setxml). При открытой группе Undo явная операция отклоняется.
 
 См. также · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
@@ -10542,13 +10542,13 @@ function Run() {
 
 **Purpose:** Validates and applies XML to the book. The optional action names the Design Undo operation.
 
-**Signature and parameters:** `window.external.SetXML(xml[, action])`.
+**Signature and parameters:** `window.external.SetXML(xml[, action])` or `window.external.SetXML(xml, withUndo[, action])`.
 
 DISPID **176** · FBE Next API 1.6.0.
 
-**Return value:** Boolean.
+**Return value:** The Next forms return a Boolean. The explicit FBE 2.8.7 Boolean form returns `undefined` on success and throws an exception with diagnostics on failure.
 
-**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+**Behavior, limitations and errors:** The Next form accepts an optional string operation name. The FBE 2.8.7 form takes a Boolean second argument and an optional string third argument. `true` adds one Undo action for a real change. An empty or omitted name uses `XML document change`. Source view uses its standard Undo and Redo labels. `false` clears the document's Undo and Redo in all views after success, including an equivalent XML call. An equivalent call preserves the modified flag. The name is ignored with `false`. A one-argument call remains undoable in Next and preserves the existing `classic-286` contract. An open undo group prevents the explicit operation. GetLastScriptingError reports ordinary Next failures.
 
 See also · [`SetXMLDocument()`](#en-api-setxmldocument), [`ApplySourceText()`](#en-api-applysourcetext), [`ValidateXML()`](#en-api-validatexml), [`GetXML()`](#en-api-getxml).
 
@@ -10568,13 +10568,13 @@ function Run() {
 
 **Purpose:** Applies an MSXML document. Edits to the object take effect in the book on this call.
 
-**Signature and parameters:** `window.external.SetXMLDocument(doc[, action])`.
+**Signature and parameters:** `window.external.SetXMLDocument(doc[, action])` or `window.external.SetXMLDocument(doc, withUndo[, action])`.
 
 DISPID **177** · FBE Next API 1.6.0.
 
-**Return value:** Boolean.
+**Return value:** The Next forms return a Boolean. The explicit FBE 2.8.7 Boolean form returns `undefined` on success and throws an exception with diagnostics on failure.
 
-**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+**Behavior, limitations and errors:** `doc` is an MSXML document. See [SetXML](#en-api-setxml) for dispatch, operation naming, and Undo and Redo behavior. An open undo group prevents the explicit operation.
 
 See also · [`GetXMLDocument()`](#en-api-getxmldocument), [`SetXML()`](#en-api-setxml), [`ApplySourceText()`](#en-api-applysourcetext), [`ValidateXMLDocument()`](#en-api-validatexmldocument).
 

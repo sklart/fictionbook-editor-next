@@ -2374,6 +2374,16 @@ void CMainFrame::SynchronizeAfterXmlScriptApply(const CString& sourceText)
 	InvalidateUi(UiDirtyDocument | UiDirtySource | UiDirtySelection | UiDirtyToolbar | UiDirtyStatus);
 }
 
+void CMainFrame::InvalidateAfterXmlHistoryClear()
+{
+	m_source_view_session.ResetDocument();
+	m_doc_changed = true;
+	m_sel_changed = true;
+	m_need_title_update = true;
+	MarkRecoveryDirty();
+	InvalidateUi(UiDirtyDocument | UiDirtySource | UiDirtySelection | UiDirtyToolbar | UiDirtyStatus);
+}
+
 void  CMainFrame::GoTo(MSHTML::IHTMLElement *e) {
   try {
     m_doc->m_body.GoTo(e);
@@ -8550,7 +8560,7 @@ EditorSourceOperationResult CMainFrame::CommitSourceDocument()
 	m_source_view_session.SetInterfaceLanguage(_Settings.GetInterfaceLanguageName());
 	m_source_view_session.SetSourceEncoding(sourceEncoding);
 	m_source_view_session.SetMemoryProfilingEnabled(!AU::_ARGS.source_memory_benchmark_path.IsEmpty());
-	const EditorSourceOperationResult sessionResult = m_source_view_session.CommitSourceDocument();
+	const EditorSourceOperationResult sessionResult = m_xml_script_backend.CommitSourceProjection(m_source_view_session);
 	if (sessionResult != EditorSourceOperationResult::Success)
 	{
 		const SourceDocumentApplyResult& applyResult = m_source_view_session.LastApplyResult();
