@@ -4550,8 +4550,34 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			OnIdle();
 			const int index = m_CmdToolbar.CommandToIndex(command);
 			RECT button = {}, client = {};
-			const bool buttonRead = index >= 0 && m_CmdToolbar.GetItemRect(index, &button);
-			const bool clientRead = m_CmdToolbar.GetClientRect(&client) != FALSE;
+			bool buttonRead = index >= 0 && m_CmdToolbar.GetItemRect(index, &button);
+			bool clientRead = m_CmdToolbar.GetClientRect(&client) != FALSE;
+			if (buttonRead && clientRead && button.right > client.right) {
+				// The hosted work area can be narrower than the 32-pixel toolbar.
+				// Size the disposable frame to the measured shortfall and lay out its band.
+				if (IsZoomed()) ShowWindow(SW_RESTORE);
+				UpdateLayout();
+				RECT frame = {};
+				if (GetWindowRect(&frame) && m_CmdToolbar.GetItemRect(index, &button) &&
+					m_CmdToolbar.GetClientRect(&client) && button.right > client.right) {
+					const LONG width = frame.right - frame.left + button.right - client.right;
+					::SetWindowPos(m_hWnd, nullptr, 0, 0, width, frame.bottom - frame.top,
+						SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+					for (UINT band = 0; band < m_rebar.GetBandCount(); ++band) {
+						REBARBANDINFO info = {};
+						info.cbSize = sizeof(info);
+						info.fMask = RBBIM_CHILD;
+						if (m_rebar.GetBandInfo(band, &info) && info.hwndChild == m_CmdToolbar) {
+							m_rebar.SendMessage(RB_MAXIMIZEBAND, band, FALSE);
+							break;
+						}
+					}
+					UpdateLayout();
+				}
+				buttonRead = m_CmdToolbar.GetItemRect(index, &button);
+				clientRead = m_CmdToolbar.GetClientRect(&client) != FALSE;
+				OnIdle();
+			}
 			const LRESULT state = m_CmdToolbar.SendMessage(TB_GETSTATE, command, 0);
 			if(!buttonRead || !clientRead ||
 				button.left < client.left || button.top < client.top || button.right > client.right || button.bottom > client.bottom ||
