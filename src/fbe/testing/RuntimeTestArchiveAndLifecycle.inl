@@ -4546,13 +4546,26 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		record("toolbar-commands", "");
 		// Send mouse messages to the actual toolbar, not directly to the frame's command handler.
 		ShowWindow(SW_MAXIMIZE); UpdateLayout(); OnIdle();
+		CStringA toolbarDetails;
 		auto clickToolbar = [&](UINT command) {
 			OnIdle();
 			const int index = m_CmdToolbar.CommandToIndex(command);
 			RECT button = {}, client = {};
-			if(index < 0 || !m_CmdToolbar.GetItemRect(index, &button) || !m_CmdToolbar.GetClientRect(&client) ||
+			const bool buttonRead = index >= 0 && m_CmdToolbar.GetItemRect(index, &button);
+			const bool clientRead = m_CmdToolbar.GetClientRect(&client) != FALSE;
+			const LRESULT state = m_CmdToolbar.SendMessage(TB_GETSTATE, command, 0);
+			if(!buttonRead || !clientRead ||
 				button.left < client.left || button.top < client.top || button.right > client.right || button.bottom > client.bottom ||
-				(m_CmdToolbar.SendMessage(TB_GETSTATE, command, 0) & TBSTATE_ENABLED) == 0) return false;
+				(state & TBSTATE_ENABLED) == 0) {
+				CStringA detail;
+				detail.Format("toolbar-click-rejected command=%u index=%d state=%ld button-read=%d client-read=%d "
+					"button=(%ld,%ld,%ld,%ld) client=(%ld,%ld,%ld,%ld) dpi=%u maximized=%d\n",
+					command, index, static_cast<long>(state), buttonRead, clientRead,
+					button.left, button.top, button.right, button.bottom,
+					client.left, client.top, client.right, client.bottom, UiMetrics::DpiForWindow(m_hWnd), IsZoomed());
+				toolbarDetails += detail;
+				return false;
+			}
 			const LPARAM point = MAKELPARAM((button.left + button.right) / 2, (button.top + button.bottom) / 2);
 			m_CmdToolbar.SendMessage(WM_LBUTTONDOWN, MK_LBUTTON, point);
 			m_CmdToolbar.SendMessage(WM_LBUTTONUP, 0, point);
@@ -4560,7 +4573,6 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		};
 		FB::Doc* const toolbarDocument = m_doc;
 		bool toolbarCommands = true;
-		CStringA toolbarDetails;
 		_Settings.SetMainToolbarIconSize(32);
 		const bool undoToolbarRebuilt = RebuildCommandToolbarImages(UiMetrics::DpiForWindow(m_hWnd));
 		UpdateLayout(); m_doc->m_body.SetFocus();
