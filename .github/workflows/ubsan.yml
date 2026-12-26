@@ -59,7 +59,7 @@ jobs:
           UBSAN_DIAGNOSTIC_CASES: ${{ inputs.diagnostic_cases }}
         run: |
           $ids = @($env:UBSAN_DIAGNOSTIC_CASES -split ',' | ForEach-Object { $_.Trim() })
-          if ($env:UBSAN_FULL_VALIDATION -ne 'true' -and 'release.fbe-shell-drop-release-gate.1' -notin $ids) { return }
+          if ($env:UBSAN_FULL_VALIDATION -ne 'true' -and 'release.fbe-shell-drop-release-gate' -notin $ids) { return }
           ./tools/build/Initialize-CiUtf8.ps1
           $helper = ./tools/build/prepare-ubsan-llvm.ps1 -Platform ${{ matrix.platform == 'x64' && 'Win32' || 'x64' }}
           $helper | ConvertTo-Json -Depth 4 | Set-Content out/tests/ubsan/helper-toolchain.json -Encoding utf8
