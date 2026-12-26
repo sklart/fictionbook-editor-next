@@ -43,7 +43,7 @@
       "translations": {
         "en-US": "Use FBE Next for .fb2 files",
         "ru-RU": "Сделать FBE Next приложением для .fb2",
-        "uk-UA": "Використовувати FBE Next для .fb2"
+        "uk-UA": "Використовувати FBE Next для файлів .fb2"
       }
     },
     "nsis.FBD_File_Association": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -63,7 +63,7 @@
       "translations": {
         "en-US": "Add “Check FB2 for errors” command",
         "ru-RU": "Команда «Проверить FB2 на ошибки»",
-        "uk-UA": "Команда «Перевірити FB2 на помилки»"
+        "uk-UA": "Додати команду «Перевірити FB2 на помилки»"
       }
     },
     "nsis.FB2_Explorer_Properties": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -123,7 +123,7 @@
       "translations": {
         "en-US": "Import plugins",
         "ru-RU": "Плагины импорта",
-        "uk-UA": "Плагіни імпорту"
+        "uk-UA": "Модулі імпорту"
       }
     },
     "nsis.ExportPluginsGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -133,7 +133,7 @@
       "translations": {
         "en-US": "Export plugins",
         "ru-RU": "Плагины экспорта",
-        "uk-UA": "Плагіни експорту"
+        "uk-UA": "Модулі експорту"
       }
     },
     "nsis.Plugin_ImportEPUB": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -193,7 +193,7 @@
       "translations": {
         "en-US": "Batch converters",
         "ru-RU": "Batch-конвертеры",
-        "uk-UA": "Batch-конвертери"
+        "uk-UA": "Пакетні конвертери"
       }
     },
     "nsis.Scripts": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -363,7 +363,7 @@
       "translations": {
         "en-US": "FBE application files and libraries.",
         "ru-RU": "Файлы FBE, библиотеки и служебные данные.",
-        "uk-UA": "Файли FBE, бібліотеки та службові дані."
+        "uk-UA": "Файли FBE Next, бібліотеки та службові дані."
       }
     },
     "nsis.DESC_System_Integration": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -383,7 +383,7 @@
       "translations": {
         "en-US": "Opens .fb2 files in FBE Next and changes their icon.",
         "ru-RU": "Открывает .fb2 в FBE Next и меняет его значок.",
-        "uk-UA": "Відкриває .fb2 у FBE Next і змінює його значок."
+        "uk-UA": "Відкриває .fb2 у FBE Next і змінює їх значок."
       }
     },
     "nsis.DESC_FBD_File_Association": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -393,7 +393,7 @@
       "translations": {
         "en-US": "Opens .fbd description files in FBE Next and changes their icon.",
         "ru-RU": "Открывает файлы описания .fbd в FBE Next и меняет их значок.",
-        "uk-UA": "Відкриває файли опису .fbd у FBE Next і змінює їхній значок."
+        "uk-UA": "Відкриває файли опису .fbd у FBE Next і змінює їх значок."
       }
     },
     "nsis.DESC_FB2_Validate_Command": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -403,7 +403,7 @@
       "translations": {
         "en-US": "Adds a context-menu command to check .fb2 files with FBV.",
         "ru-RU": "Добавляет команду проверки .fb2 через FBV.",
-        "uk-UA": "Додає команду перевірки .fb2 через FBV."
+        "uk-UA": "Додає в контекстне меню пункт для перевірки .fb2 через FBV."
       }
     },
     "nsis.DESC_FB2_Explorer_Properties": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -413,7 +413,7 @@
       "translations": {
         "en-US": "Adds .fb2 properties and cover thumbnails in Explorer. Requires administrator rights.",
         "ru-RU": "Свойства и миниатюры .fb2 в Проводнике. Нужны права администратора.",
-        "uk-UA": "Властивості й мініатюри .fb2 у Провіднику. Потрібні права адміністратора."
+        "uk-UA": "Додає властивості й мініатюри .fb2 у Провіднику. Потрібні права адміністратора."
       }
     },
     "nsis.DESC_ShCutGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -433,7 +433,7 @@
       "translations": {
         "en-US": "Desktop shortcut.",
         "ru-RU": "Ярлык на Рабочий стол.",
-        "uk-UA": "Ярлик на Стільниці (Робочому столі)."
+        "uk-UA": "Ярлик на Стільниці."
       }
     },
     "nsis.DESC_Start_Menu_ShortCuts": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -453,7 +453,7 @@
       "translations": {
         "en-US": "Optional plugins that extend FBE.",
         "ru-RU": "Дополнительные плагины для FBE.",
-        "uk-UA": "Додаткові плагіни для FBE."
+        "uk-UA": "Додаткові модулі для FBE."
       }
     },
     "nsis.DESC_ImportPluginsGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -463,7 +463,7 @@
       "translations": {
         "en-US": "Plugins for importing external book formats.",
         "ru-RU": "Импорт книг из внешних форматов.",
-        "uk-UA": "Імпорт книг із зовнішніх форматів."
+        "uk-UA": "Модулі для імпорту книг із зовнішніх форматів."
       }
     },
     "nsis.DESC_ExportPluginsGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -473,7 +473,7 @@
       "translations": {
         "en-US": "Plugins for exporting books and documents.",
         "ru-RU": "Экспорт во внешние книжные и документные форматы.",
-        "uk-UA": "Експорт у зовнішні книжкові та документні формати."
+        "uk-UA": "Модулі для експорт у зовнішні формати."
       }
     },
     "nsis.DESC_Plugin_ImportEPUB": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -483,7 +483,7 @@
       "translations": {
         "en-US": "Imports EPUB books into FBE.",
         "ru-RU": "Импортирует EPUB-книги в FBE.",
-        "uk-UA": "Імпортує EPUB-книги у FBE."
+        "uk-UA": "Імпортує книги EPUB у FBE."
       }
     },
     "nsis.DESC_Plugin_ImportEPUB_SVG": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -493,7 +493,7 @@
       "translations": {
         "en-US": "Converts SVG EPUB covers to PNG/JPEG.",
         "ru-RU": "Преобразует SVG-обложки EPUB в PNG/JPEG.",
-        "uk-UA": "Перетворює SVG-обкладинки EPUB у PNG/JPEG."
+        "uk-UA": "Перетворює SVG-обкладинки EPUB на PNG/JPEG."
       }
     },
     "nsis.DESC_Plugin_ExportHTML": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -533,7 +533,7 @@
       "translations": {
         "en-US": "Installs DOCX/EPUB batch-conversion utilities.",
         "ru-RU": "Утилиты массовой конвертации DOCX/EPUB.",
-        "uk-UA": "Утиліти пакетної конвертації DOCX/EPUB."
+        "uk-UA": "Встановлює утиліти пакетної конвертації DOCX/EPUB."
       }
     },
     "nsis.DESC_Scripts": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -543,7 +543,7 @@
       "translations": {
         "en-US": "Useful community scripts.",
         "ru-RU": "Сборка полезных скриптов от сообщества.",
-        "uk-UA": "Збірка корисних скриптів спільноти."
+        "uk-UA": "Збірка корисних скриптів від спільноти."
       }
     },
     "nsis.DESC_Dictionaries": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -553,7 +553,7 @@
       "translations": {
         "en-US": "Dictionaries for built-in spell-checker.",
         "ru-RU": "Словари для встроенной проверки орфографии.",
-        "uk-UA": "Словники для перевірки орфографії."
+        "uk-UA": "Словники для вбудованої перевірки орфографії."
       }
     },
     "nsis.DESC_LanguagePacksGroup": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -563,7 +563,7 @@
       "translations": {
         "en-US": "Interface language resources. English is required; Russian and Ukrainian are selected.",
         "ru-RU": "Ресурсы языка интерфейса. Английский обязателен; русский и украинский выбраны.",
-        "uk-UA": "Ресурси мов інтерфейсу. Англійська обов'язкова; російська та українська вибрані."
+        "uk-UA": "Ресурси мов інтерфейсу. Англійська обов'язкова; українська і російська вибрані."
       }
     },
     "nsis.DESC_LanguagePack": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -573,7 +573,7 @@
       "translations": {
         "en-US": "Installs interface translations and the localized Validate command. Dictionaries are separate.",
         "ru-RU": "Переводы интерфейса и локализованная команда Validate. Словари выбираются отдельно.",
-        "uk-UA": "Переклади інтерфейсу й локалізована команда Validate. Словники вибираються окремо."
+        "uk-UA": "Встановлює переклади інтерфейсу й локалізовану команду Validate. Словники вибираються окремо."
       }
     },
     "nsis.ErrCheckMSXMLVersion": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -623,7 +623,7 @@
       "translations": {
         "en-US": "FictionBook Tools run only on Windows NT and later OS'es.",
         "ru-RU": "FictionBook Tools работает только в Windows NT и на более поздних OS.",
-        "uk-UA": "FictionBook Tools працює лише у Windows NT, XP, Vista, 7."
+        "uk-UA": "FictionBook Tools працює лише у Windows NT та новіших версіях ОС."
       }
     },
     "nsis.ErrShellIntergation": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -643,7 +643,7 @@
       "translations": {
         "en-US": "Could not enable modern .fb2 properties in Windows Explorer automatically. The main FBE installation will continue, and the shell integration can be enabled later manually.",
         "ru-RU": "Не удалось автоматически включить современные свойства .fb2 в Проводнике Windows. Основная установка FBE продолжится, а shell-интеграцию можно будет включить позже вручную.",
-        "uk-UA": "Не вдалося автоматично ввімкнути сучасні властивості .fb2 у Провіднику Windows. Основне встановлення FBE буде продовжено, а shell-інтеграцію можна буде ввімкнути пізніше вручну."
+        "uk-UA": "Не вдалося автоматично увімкнути сучасні властивості .fb2 у Провіднику Windows. Основне встановлення FBE буде продовжено, а інтеграцію з оболонкою можна буде пізніше увімкнути власноруч."
       }
     },
     "nsis.UacRetryInstaller": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -733,7 +733,7 @@
       "translations": {
         "en-US": "FictionBook Editor Next has been installed successfully.$\\r$\\n$\\r$\\nClick $\\\"Finish$\\\" to close Setup.",
         "ru-RU": "FictionBook Editor Next успешно установлен.$\\r$\\n$\\r$\\nНажмите кнопку $\\\"Готово$\\\" для выхода из программы установки.",
-        "uk-UA": "FictionBook Editor Next успішно встановлено.$\\r$\\n$\\r$\\nНатисніть кнопку $\\\"Готово$\\\", щоб вийти з програми встановлення."
+        "uk-UA": "FictionBook Editor Next успішно встановлено.$\\r$\\n$\\r$\\nНатисніть кнопку «Готово», щоб вийти з програми встановлення."
       }
     },
     "nsis.FinishPageRunText": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -803,7 +803,7 @@
       "translations": {
         "en-US": "Only for me (recommended) — no administrator rights required",
         "ru-RU": "Только для меня (рекомендуется) — без прав администратора",
-        "uk-UA": "Лише для мене (рекомендовано) — без прав адміністратора"
+        "uk-UA": "Лише для мене (рекомендовано) – без прав адміністратора"
       }
     },
     "nsis.InstallScopeAllUsers": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -813,7 +813,7 @@
       "translations": {
         "en-US": "For all users — administrator rights required",
         "ru-RU": "Для всех пользователей — требуются права администратора",
-        "uk-UA": "Для всіх користувачів — потрібні права адміністратора"
+        "uk-UA": "Для усіх користувачів – потрібні права адміністратора"
       }
     },
     "nsis.InstallScopeConflict": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -913,7 +913,7 @@
       "translations": {
         "en-US": "Some system components are still in use. Close applications or restart Windows, then run uninstall again. Ownership information has been retained.",
         "ru-RU": "Некоторые системные компоненты заняты. Закройте программы или перезагрузите Windows, затем повторите удаление. Сведения о владельце сохранены.",
-        "uk-UA": "Деякі системні компоненти зайняті. Закрийте програми або перезавантажте Windows, потім повторіть видалення. Відомості про власника збережено."
+        "uk-UA": "Деякі системні компоненти все ще використовуються. Закрийте програми або перезавантажте Windows, потім повторіть видалення. Відомості про власника збережено."
       }
     },
     "nsis.ShellMaintenanceRetry": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -953,7 +953,7 @@
       "translations": {
         "en-US": "System integration tools could not be prepared. Existing integration state was retained. Close programs using the temporary files and retry. See the installation log.",
         "ru-RU": "Не удалось подготовить средства обслуживания. Состояние системной интеграции сохранено. Закройте программы, использующие временные файлы, и повторите запуск. Подробности — в журнале установки.",
-        "uk-UA": "Не вдалося підготувати засоби обслуговування. Стан системної інтеграції збережено. Закрийте програми, що використовують тимчасові файли, і повторіть запуск. Подробиці — у журналі встановлення."
+        "uk-UA": "Не вдалося підготувати засоби обслуговування. Стан системної інтеграції збережено. Закрийте програми, що використовують тимчасові файли, і повторіть запуск. Подробиці – в журналі встановлення."
       }
     },
     "nsis.InstallRequiresX64": {"sourcePath":"packaging/nsis/Installer/MakeInstaller.nsi",
@@ -973,7 +973,7 @@
       "translations": {
         "en-US": "To change the application architecture, back up your settings and uninstall the existing copy before running this setup.",
         "ru-RU": "Чтобы сменить разрядность приложения, сделайте резервную копию настроек, удалите установленную копию и запустите этот установщик.",
-        "uk-UA": "Щоб змінити розрядність програми, створіть резервну копію налаштувань, видаліть установлену копію та запустіть цей інсталятор."
+        "uk-UA": "Щоб змінити розрядність програми, зробіть резервну копію налаштувань, видаліть встановлену копію та запустіть цей інсталятор."
       }
     }
   }
