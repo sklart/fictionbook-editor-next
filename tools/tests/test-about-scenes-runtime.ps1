@@ -420,24 +420,39 @@ function Test-FrostArrival([IntPtr]$Window, [int]$Seed) {
     Write-Host "Frost seed $Seed ordinary: map $((Read-Scene $Window 22))x$((Read-Scene $Window 23)); first $((Read-Scene $Window 33)) ms/$((Read-Scene $Window 31)/100)%; max growth $((Read-Scene $Window 32)/100) pp; peak $coverage%; preparation $((Read-Scene $Window 20)) ms; estimate $((Read-Scene $Window 37)) ms; full maps $((Read-Scene $Window 28))."
     Save-Scene $Window "frost-seed-$Seed-5500"
 }
-function Test-FrostResizeReturn([IntPtr]$Dialog, [IntPtr]$Window, [string]$Phase) {
+function Test-FrostResizeReturn([IntPtr]$Dialog, [IntPtr]$Window, [string]$Phase, [switch]$SlowSoftwareRenderer) {
     $adoptions = Read-Scene $Window 35
     $discarded = Read-Scene $Window 34
     $mapWidth = Read-Scene $Window 22
     $mapHeight = Read-Scene $Window 23
-    Set-FrostDelay $Window 2000
+    # Keep the intermediate worker pending while the caller samples the
+    # software-rendered viewport and resizes back to the original dimensions.
+    $delay = if ($SlowSoftwareRenderer) { 12000 } else { 2000 }
+    Set-FrostDelay $Window $delay
+    $trace = [ordered]@{
+        delay=$delay; before=[ordered]@{ Adoptions=$adoptions; Discarded=$discarded; MapWidth=$mapWidth; MapHeight=$mapHeight }
+        pending=$null; after=$null
+    }
+    if ($script:aboutDiagnostic) {
+        if (!$script:aboutDiagnostic.frostResizeReturn) { $script:aboutDiagnostic.frostResizeReturn = [ordered]@{} }
+        $script:aboutDiagnostic.frostResizeReturn[$Phase] = $trace
+    }
     Set-FrostViewport $Dialog $Window 1600 900
     [void](Wait-Scene { (Read-Scene $Window 38) -eq 1 } "Intermediate resize did not start during $Phase.")
-    Write-Host "Frost resize $Phase pending: viewport $((Read-Scene $Window 24))x$((Read-Scene $Window 25)), map $((Read-Scene $Window 22))x$((Read-Scene $Window 23)), pending $((Read-Scene $Window 38)), adoptions $((Read-Scene $Window 35))/$adoptions, uncovered hundredths $((Read-Scene $Window 36)), phase $((Read-Scene $Window 16)) ms."
-    Assert-Scene ((Read-Scene $Window 38) -eq 1 -and (Read-Scene $Window 35) -eq $adoptions -and
-        (Read-Scene $Window 36) -eq 0) "Pending map did not cover viewport during $Phase."
+    $pending = [ordered]@{ Pending=(Read-Scene $Window 38); Adoptions=(Read-Scene $Window 35); Uncovered=(Read-Scene $Window 36); Time=(Read-Scene $Window 16) }
+    $trace.pending = $pending
+    Assert-Scene ($pending.Pending -eq 1 -and $pending.Adoptions -eq $adoptions -and
+        $pending.Uncovered -eq 0) "Pending map did not cover viewport during $Phase."
+    Write-Host "Frost resize $Phase pending: $($pending | ConvertTo-Json -Compress)."
     Save-Scene $Window "frost-$Phase-wide-pending"
     Set-FrostViewport $Dialog $Window 1200 900
     [void](Wait-Scene { (Read-Scene $Window 34) -gt $discarded } "Intermediate resize was not discarded during $Phase.")
-    Assert-Scene ((Read-Scene $Window 35) -eq $adoptions -and (Read-Scene $Window 22) -eq $mapWidth -and
-        (Read-Scene $Window 23) -eq $mapHeight -and (Read-Scene $Window 36) -eq 0) "Intermediate map replaced the correct texture during $Phase."
+    $after = [ordered]@{ Adoptions=(Read-Scene $Window 35); MapWidth=(Read-Scene $Window 22); MapHeight=(Read-Scene $Window 23); Uncovered=(Read-Scene $Window 36); Discarded=(Read-Scene $Window 34) }
+    $trace.after = $after
+    Assert-Scene ($after.Adoptions -eq $adoptions -and $after.MapWidth -eq $mapWidth -and
+        $after.MapHeight -eq $mapHeight -and $after.Uncovered -eq 0) "Intermediate map replaced the correct texture during $Phase."
     Save-Scene $Window "frost-$Phase-returned"
-    Write-Host "Frost resize $Phase 1200 -> 1600 -> 1200: map ${mapWidth}x${mapHeight}, adoptions $adoptions, discarded $((Read-Scene $Window 34)), uncovered 0."
+    Write-Host "Frost resize $Phase 1200 -> 1600 -> 1200: map ${mapWidth}x${mapHeight}, adoptions $adoptions, discarded $($after.Discarded), uncovered 0."
     Set-FrostDelay $Window 0
 }
 function Wait-FrostTime([IntPtr]$Window, [int]$TargetMilliseconds) {
@@ -840,7 +855,7 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'The storm ended with the direct staff glow.'
         Test-FrostArrival $banner 54
         if ($holdHostedFrostPeak) { Wait-FrostPeakFrame $banner }
-        Test-FrostResizeReturn $about $banner 'peak'
+        Test-FrostResizeReturn $about $banner 'peak' -SlowSoftwareRenderer:$holdHostedFrostPeak
         Wait-FrostClear $banner -HoldThaw:$holdHostedFrostPeak
         if ($Evidence -and $CaptureOpenGL) {
             Save-Scene $banner 'snow-zoomed-out-normal'
@@ -876,15 +891,27 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostPeak.afterCamera = $frostAfterCamera }
         Assert-Scene ($steadyFrost.timeBefore -ge 5500 -and $frostAfterCamera.timeBefore -ge 6850 -and $frostAfterCamera.timeAfter -lt 7000) 'Frost samples did not cover the expected part of the plateau.'
         Assert-Scene ($frostAfterCamera.alpha -eq $steadyFrost.alpha -and $frostAfterCamera.uploads -eq $steadyFrost.uploads) 'Stable peak repeated work during camera movement.'
-        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 0) }
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 8750) }
         Write-Host 'Frost steady peak through 6.85 s and camera movement: 0 extra alpha passes and uploads.'
         Wait-FrostTime $banner 7600
         Assert-Scene ((Read-Scene $banner 29) -gt $steadyFrost.alpha -and (Read-Scene $banner 30) -gt $steadyFrost.uploads) 'Thaw did not resume alpha and texture work.'
-        Test-FrostResizeReturn $about $banner 'thaw'
+        Test-FrostResizeReturn $about $banner 'thaw' -SlowSoftwareRenderer:$holdHostedFrostPeak
         Wait-FrostTime $banner 8500
+        if ($script:aboutDiagnostic) {
+            $script:aboutDiagnostic.frostRestart = [ordered]@{
+                before=[ordered]@{ time=(Read-Scene $banner 16); present=((Read-Scene $banner 14) -eq 1); seed=(Read-Scene $banner 17) }
+                after=$null
+            }
+        }
         Set-FrostSeed $banner 999
         Send-Key $banner 0x24
         Click-ScenePoint $banner -0.118 0.500 6
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 0) }
+        if ($script:aboutDiagnostic) {
+            $script:aboutDiagnostic.frostRestart.after = [ordered]@{
+                time=(Read-Scene $banner 16); present=((Read-Scene $banner 14) -eq 1); seed=(Read-Scene $banner 17)
+            }
+        }
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'Thawing could not restart the storm.'
         Assert-Scene ((Read-Scene $banner 14) -eq 1) 'Restart removed the remaining frost.'
         Assert-Scene ((Read-Scene $banner 17) -eq 98) 'Restart generated a different pattern.'
