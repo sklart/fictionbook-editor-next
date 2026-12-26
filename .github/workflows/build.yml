@@ -288,7 +288,7 @@ jobs:
     needs: [scope, validate]
     if: needs.scope.outputs.mode == 'STANDARD' || needs.scope.outputs.mode == 'FULL'
     runs-on: windows-2022
-    timeout-minutes: 165
+    timeout-minutes: ${{ needs.scope.outputs.mode == 'FULL' && 240 || 165 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
