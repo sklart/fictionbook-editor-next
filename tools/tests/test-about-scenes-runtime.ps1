@@ -86,6 +86,14 @@ public static class AboutSceneWindow {
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rect rect);
+    [StructLayout(LayoutKind.Sequential)] struct MonitorInfo {
+        public int Size;
+        public Rect Monitor;
+        public Rect Work;
+        public uint Flags;
+    }
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr window, uint flags);
@@ -168,9 +176,19 @@ public static class AboutSceneWindow {
             // Hosted rendering checks can request a larger client area than the
             // monitor's track limit. WM_WINDOWPOSCHANGED still delivers WM_SIZE.
             uint flags = noZOrder | noActivate | (fixedRenderViewport ? noSendChanging : 0u);
-            return SetWindowPos(window, IntPtr.Zero, 36, 36,
-                outer.Right - outer.Left + width - client.Right,
-                outer.Bottom - outer.Top + height - client.Bottom, flags);
+            int windowWidth = outer.Right - outer.Left + width - client.Right;
+            int windowHeight = outer.Bottom - outer.Top + height - client.Bottom;
+            int x = 36, y = 36;
+            if (fixedRenderViewport) {
+                var monitor = MonitorFromWindow(window, 2);
+                var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+                if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return false;
+                // Software OpenGL draws and reads the scaled scene at the
+                // bottom-left of the window before stretching it to the viewport.
+                x = info.Work.Left;
+                y = Math.Min(info.Work.Top + 36, info.Work.Bottom - windowHeight);
+            }
+            return SetWindowPos(window, IntPtr.Zero, x, y, windowWidth, windowHeight, flags);
         } finally {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
