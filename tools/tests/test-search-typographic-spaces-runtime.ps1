@@ -54,6 +54,7 @@ try {
             $env:FBE_NEXT_TEST_SEARCH_DIALOG_LIFETIME = if ($case -eq 'dialog-lifetime') { '1' } else { $null }
             $env:FBE_NEXT_TEST_SOURCE_ZERO_LENGTH = if ($case -eq 'source-zero-length') { '1' } else { $null }
             $env:FBE_NEXT_TEST_SEARCH_VILCZEK = if ($case -eq 'book') { '1' } else { $null }
+            $env:FBE_NEXT_TEST_SEARCH_OPTION_RESTART = $null
             $env:FBE_NEXT_TEST_NBSP_VIEWPORT = if ($case -eq 'viewport') { '1' } else { $null }
             $saved = if ($case -like 'semantic-*') { Join-Path $isolation.DataPath 'roundtrip.fb2' }
             $env:FBE_NEXT_TEST_SEARCH_SAVE_FILE = $saved
@@ -101,6 +102,8 @@ try {
         }
     }
 } finally {
-    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name,$old[$name]) }
+    # The Env provider restores an absent variable as absent. PowerShell's
+    # .NET string binding can turn null into an empty but present test flag.
+    foreach ($name in $names) { Set-Item -LiteralPath "Env:$name" -Value $old[$name] }
 }
 if ($failures.Count) { throw ($failures -join "`n") }
