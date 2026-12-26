@@ -50,6 +50,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect source status before build.' }
           [IO.File]::WriteAllLines((Join-Path (Get-Location) 'out/tests/ubsan/source-before.log'), [string[]]$status)
           if ($status.Count) { throw 'Source is dirty before build.' }
+      - name: Prepare UBSan runtime for the opposite-bitness Shell Drop driver
+        if: inputs.full_validation || inputs.diagnostic_cases != ''
+        timeout-minutes: 15
+        shell: pwsh
+        env:
+          UBSAN_FULL_VALIDATION: ${{ inputs.full_validation }}
+          UBSAN_DIAGNOSTIC_CASES: ${{ inputs.diagnostic_cases }}
+        run: |
+          $ids = @($env:UBSAN_DIAGNOSTIC_CASES -split ',' | ForEach-Object { $_.Trim() })
+          if ($env:UBSAN_FULL_VALIDATION -ne 'true' -and 'release.fbe-shell-drop-release-gate.1' -notin $ids) { return }
+          ./tools/build/Initialize-CiUtf8.ps1
+          $helper = ./tools/build/prepare-ubsan-llvm.ps1 -Platform ${{ matrix.platform == 'x64' && 'Win32' || 'x64' }}
+          $helper | ConvertTo-Json -Depth 4 | Set-Content out/tests/ubsan/helper-toolchain.json -Encoding utf8
+          $runtime = if ($helper.architecture -eq 'Win32') { 'i386' } else { 'x86_64' }
+          Copy-Item -LiteralPath (Join-Path $helper.runtimeDirectory ".fbe-$runtime-runtime.json") -Destination out/tests/ubsan/helper-compiler-rt.json
       - name: Prepare native LLVM with target UBSan runtime
         timeout-minutes: 15
         shell: pwsh
@@ -136,6 +151,8 @@ jobs:
             out/tests/ubsan/ci-summary.json
             out/tests/ubsan/toolchain.json
             out/tests/ubsan/compiler-rt.json
+            out/tests/ubsan/helper-toolchain.json
+            out/tests/ubsan/helper-compiler-rt.json
             out/tools/llvm-runtime-*/build-*/configure.log
             out/tools/llvm-runtime-*/build-*/build.log
             out/ubsan/${{ matrix.platform == 'x64' && 'x64/' || '' }}Release/fbe-sanitizer.json
