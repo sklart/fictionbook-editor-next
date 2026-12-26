@@ -25,7 +25,7 @@ if ($DiagnosticOutput) {
     $script:aboutDiagnostic = [ordered]@{
         schemaVersion=1; status='RUNNING'; stage='start'; checkSource='test-about-scenes-runtime.ps1'; checkSourceLine=$null; failureSource=$null; failureSourceLine=$null
         requestedCycles=$Cycles; warmupCycles=$null; cycle=$null; warmup=$null; renderer=$null
-        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; elapsedMs=0
+        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; lastPick=$null; elapsedMs=0
     }
 }
 function Save-AboutDiagnostic {
@@ -186,6 +186,15 @@ public static class AboutSceneWindow {
                     if (GetAncestor(WindowFromPoint(new Point { X = x, Y = y }), 2) != root)
                         return false;
             return root != IntPtr.Zero;
+        } finally {
+            if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
+        }
+    }
+    public static bool IsScenePointExposed(IntPtr window, int x, int y) {
+        IntPtr previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
+        try {
+            var point = new Point { X = x, Y = y };
+            return ClientToScreen(window, ref point) && WindowFromPoint(point) == window;
         } finally {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
@@ -426,7 +435,16 @@ function Click-ScenePoint([IntPtr]$Banner, [double]$X, [double]$Y, [int]$Expecte
     $rect = [AboutSceneWindow]::ScreenClient($Banner)
     $width = $rect.Right - $rect.Left
     $height = $rect.Bottom - $rect.Top
-    $position = [AboutSceneWindow]::XY([int]($width/2 + $height*$X), [int]($height*$Y))
+    $pointX = [int]($width/2 + $height*$X)
+    $pointY = [int]($height*$Y)
+    $position = [AboutSceneWindow]::XY($pointX, $pointY)
+    if ($script:aboutDiagnostic) {
+        $script:aboutDiagnostic.lastPick = [ordered]@{
+            expected=$Expected; actual=$null; x=$pointX; y=$pointY
+            width=$width; height=$height; renderWidth=(Read-Scene $Banner 24); renderHeight=(Read-Scene $Banner 25)
+            exposed=[AboutSceneWindow]::IsScenePointExposed($Banner, $pointX, $pointY)
+        }
+    }
     [void][AboutSceneWindow]::Send($Banner, 0x0201, 1, $position)
     [void][AboutSceneWindow]::Send($Banner, 0x0202, 0, $position)
     Assert-Scene ((Read-Scene $Banner 5) -eq 1) 'A single click did not start its timer.'
@@ -434,6 +452,7 @@ function Click-ScenePoint([IntPtr]$Banner, [double]$X, [double]$Y, [int]$Expecte
     $frames = Read-Scene $Banner 1
     [void](Wait-Scene { (Read-Scene $Banner 1) -gt $frames } 'A single click did not reach a presented frame.')
     $picked = Read-Scene $Banner 4
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.lastPick.actual = $picked }
     Assert-Scene ($picked -eq $Expected) "Expected object $Expected at ($X, $Y), got $picked."
 }
 function Test-WinterObjectClicks([IntPtr]$Banner) {
