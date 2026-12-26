@@ -25,7 +25,7 @@ if ($DiagnosticOutput) {
     $script:aboutDiagnostic = [ordered]@{
         schemaVersion=1; status='RUNNING'; stage='start'; checkSource='test-about-scenes-runtime.ps1'; checkSourceLine=$null; failureSource=$null; failureSourceLine=$null
         requestedCycles=$Cycles; warmupCycles=$null; cycle=$null; warmup=$null; renderer=$null
-        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); elapsedMs=0
+        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; elapsedMs=0
     }
 }
 function Save-AboutDiagnostic {
@@ -315,12 +315,20 @@ function Set-FrostDelay([IntPtr]$Window, [int]$DelayMilliseconds) {
     [void][AboutSceneWindow]::Send($Window, 0x8103, 27, $DelayMilliseconds)
 }
 function Set-FrostViewport([IntPtr]$Dialog, [IntPtr]$Window, [int]$Width, [int]$Height) {
+    $viewport = [ordered]@{ requestedWidth=$Width; requestedHeight=$Height; attempts=@() }
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.viewport = $viewport }
     for ($attempt = 0; $attempt -lt 4; ++$attempt) {
         $previousFrame = Read-Scene $Window 1
-        Assert-Scene ([AboutSceneWindow]::ResizeScene($Dialog, $Window, $Width, $Height)) 'Cannot resize About.'
+        $sample = [ordered]@{ beforeWidth=(Read-Scene $Window 24); beforeHeight=(Read-Scene $Window 25);
+            resizeSucceeded=$null; afterWidth=$null; afterHeight=$null }
+        $viewport.attempts += $sample
+        $sample.resizeSucceeded = [AboutSceneWindow]::ResizeScene($Dialog, $Window, $Width, $Height)
+        Assert-Scene $sample.resizeSucceeded 'Cannot resize About.'
         [void](Wait-Scene { (Read-Scene $Window 1) -gt $previousFrame } 'Resized scene did not present.')
-        if ([Math]::Abs((Read-Scene $Window 24) - $Width) -le 2 -and
-            [Math]::Abs((Read-Scene $Window 25) - $Height) -le 2) { return }
+        $sample.afterWidth = Read-Scene $Window 24
+        $sample.afterHeight = Read-Scene $Window 25
+        if ([Math]::Abs($sample.afterWidth - $Width) -le 2 -and
+            [Math]::Abs($sample.afterHeight - $Height) -le 2) { return }
     }
     throw "Cannot reach viewport ${Width}x${Height}; actual $((Read-Scene $Window 24))x$((Read-Scene $Window 25))."
 }
