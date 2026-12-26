@@ -66,7 +66,8 @@ try {
             @{ Key = 'one'; Folder = '09_Стихи'; Pattern = '50_*.js' },
             @{ Key = 'many'; Folder = '09_Стихи'; Pattern = '55_*.js' },
             @{ Key = 'exportMap'; Folder = '05_Иллюстрации'; Pattern = '48_*.js' },
-            @{ Key = 'applyMap'; Folder = '05_Иллюстрации'; Pattern = '49_*.js' }
+            @{ Key = 'applyMap'; Folder = '05_Иллюстрации'; Pattern = '49_*.js' },
+            @{ Key = 'statistics'; Folder = '10_Статистика'; Pattern = '07_*.js' }
         )) {
             $scripts[$entry.Key] = Get-CoreScript $entry.Folder $entry.Pattern
         }
@@ -256,7 +257,7 @@ function Run() {
         }
     }
     $passed = $true
-    if ($FinalAcceptance) { Write-Host 'PASS: реперная карта и стихи со сносками в MSHTML.' }
+    if ($FinalAcceptance) { Write-Host 'PASS: реперная карта, стихи со сносками и общая статистика в MSHTML.' }
     Write-Host 'PASS: позиции курсора, outerHTML, оформление подзаголовков и абзацев, Undo/Redo и повторное открытие FB2.'
 } finally {
     if ($desktop) { $desktop.Dispose() }
