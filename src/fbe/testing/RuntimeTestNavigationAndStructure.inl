@@ -1890,7 +1890,7 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			output.Flush(); output.Close(); ::PostQuitMessage(passed ? 0 : 1); return 0;
 		}
 
-		CStringA header("case\tnormalized_nested_title\tnormalized_direct_titles\ttext_order\tformatting\tneighbor_unchanged\tundo\tredo\tvalidate\tvalidation_line\tvalidation_column\tsave\tresult\r\n");
+		CStringA header("case\tnormalized_nested_title\tnormalized_direct_titles\ttext_order\tformatting\tneighbor_unchanged\tundo\tredo\tvalidate\tvalidation_line\tvalidation_column\tsave\tresult\tstage\thresult\tcopy_sequence_before\tcopy_sequence_after\tcopy_sequence_last\tcopy_sequence_verified\tcopy_sequence_at_paste\tcopy_html\tcopy_text\tcopy_text_matches\tcopy_rich\tcopy_origin\tclipboard_verified\ttarget_found\ttarget_dom_before\ttarget_selected\ttarget_range\ttarget_collapsed\ttarget_scope\ttarget_endpoint\ttarget_start_delta\ttarget_end_delta\ttarget_dom_after\tbrowser_hresult\tbrowser_result\tpaste_event\tpaste_pending\tcallback_hresult\thandler\thtml\treadable\tinternal\tsame_document\tprepared\trange\tpaste_mutated\r\n");
 		DWORD written = 0; output.Write(header, static_cast<DWORD>(header.GetLength()), &written);
 		MSHTML::IHTMLDocument2Ptr document(m_doc->m_body.Document());
 		MSHTML::IHTMLElementPtr body(document ? MSHTML::IHTMLElementPtr(document->body) : MSHTML::IHTMLElementPtr());
@@ -1928,7 +1928,51 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 		};
 		bool normalizedNested = false, normalizedDuplicate = false;
 		bool textOrder = false, formatting = false, neighborUnchanged = false, undo = false, redo = false, validated = false, saved = false;
+		bool completed = false;
 		int validationLine = 0, validationColumn = 0;
+		const char* stage = "select-source";
+		HRESULT outcome = S_OK, browserResultHr = E_PENDING, callbackResultHr = E_PENDING;
+		VARIANT_BOOL browserResult = VARIANT_FALSE;
+		DWORD sequenceBefore = 0, sequenceAfter = 0, sequenceLast = 0, sequenceVerified = 0, sequenceAtPaste = 0;
+		bool copyHtml = false, copyText = false, copyTextMatches = false, copyRich = false, copyOrigin = false;
+		bool clipboardVerified = false, pasteEvent = false, pastePending = false, pasteMutated = false;
+		bool targetFound = false, targetDomBefore = false, targetSelected = false, targetRange = false;
+		bool targetCollapsed = false, targetScope = false, targetEndpoint = false, targetDomAfter = false;
+		long targetStartDelta = LONG_MIN, targetEndDelta = LONG_MIN;
+		CFBEView::ClipboardPasteProbe probe;
+		FB::Doc* const originalDocument = m_doc;
+		auto requireDocument = [&]() {
+			if (!m_doc || m_doc != originalDocument || m_doc->m_body.Document() != document) CheckError(E_UNEXPECTED);
+		};
+		auto pumpClipboardMessages = [&](DWORD duration) {
+			const ULONGLONG until = ::GetTickCount64() + duration;
+			for (;;) {
+				MSG message{};
+				while (::PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) {
+					if (message.message == WM_QUIT) {
+						::PostQuitMessage(static_cast<int>(message.wParam));
+						CheckError(E_ABORT);
+					}
+					::TranslateMessage(&message);
+					::DispatchMessage(&message);
+					requireDocument();
+					if (::GetTickCount64() >= until) return;
+				}
+				const ULONGLONG now = ::GetTickCount64();
+				if (now >= until) return;
+				if (::MsgWaitForMultipleObjectsEx(0, nullptr, static_cast<DWORD>(until - now),
+					QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_FAILED) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
+			}
+		};
+		auto recordText = [&](const wchar_t* suffix, const CString& value) {
+			const CStringA utf8(CW2A(value, CP_UTF8));
+			if (!WritePortableStateTestText(AU::_ARGS.source_memory_benchmark_path + suffix, utf8)) CheckError(E_FAIL);
+		};
+		auto comparableClipboardText = [](CString value) {
+			// MSHTML may include a final paragraph break in CF_UNICODETEXT.
+			value.Replace(L"\r\n", L"\n"); value.Replace(L"\r", L"\n"); value.TrimRight(L"\n");
+			return value;
+		};
 		try {
 			MSHTML::IHTMLElementPtr sourceTitle(byId(L"title-source") ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLElement2Ptr(byId(L"title-source"))->getElementsByTagName(L"DIV")->item(0L)) : MSHTML::IHTMLElementPtr());
 			MSHTML::IHTMLElementCollectionPtr sourceParagraphs(sourceTitle ? MSHTML::IHTMLElementCollectionPtr(MSHTML::IHTMLElement2Ptr(sourceTitle)->getElementsByTagName(L"P")) : MSHTML::IHTMLElementCollectionPtr());
@@ -1940,6 +1984,7 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			MSHTML::IHTMLElementPtr neighbor(byId(L"title-neighbor"));
 			const CString before(static_cast<LPCWSTR>(editable->innerHTML));
 			const CString neighborBefore(neighbor ? static_cast<LPCWSTR>(neighbor->outerHTML) : L"");
+			recordText(L".before.html", before);
 			BOOL handled = FALSE;
 			m_doc->m_body.SetFocus();
 			if (!sourceTitle || !sourceFirst) throw _com_error(E_FAIL);
@@ -1954,16 +1999,167 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			MSHTML::IHTMLTxtRangePtr copiedRange(document->selection->createRange());
 			const CString copiedText(copiedRange ? static_cast<LPCWSTR>(copiedRange->text) : L"");
 			if (copiedText.IsEmpty()) throw _com_error(E_FAIL);
+			recordText(L".selected.txt", copiedText);
+			stage = "copy";
+			sequenceBefore = ::GetClipboardSequenceNumber();
 			m_doc->m_body.OnCopy(0, ID_EDIT_COPY, m_doc->m_body, handled);
-			if (!selectElement(targetTitle, true)) throw _com_error(E_FAIL);
-			// Exercise the normal Ctrl+V route: MSHTML raises onpaste, OnRealPaste
-			// routes it through WM_COMMAND, and the editor runs CFBEView::OnPaste.
-			document->execCommand(L"Paste", VARIANT_FALSE, _variant_t());
-			MSG pendingPaste = {};
-			while (::PeekMessage(&pendingPaste, m_doc->m_body, WM_COMMAND, WM_COMMAND, PM_REMOVE))
-				::DispatchMessage(&pendingPaste);
-			while (::PeekMessage(&pendingPaste, m_doc->m_body, AU::WM_FINALIZE_HTML_PASTE, AU::WM_FINALIZE_HTML_PASTE, PM_REMOVE))
-				::DispatchMessage(&pendingPaste);
+			sequenceAfter = ::GetClipboardSequenceNumber();
+			auto recordCopyOwner = [&](const wchar_t* suffix) {
+				const HWND owner = ::GetClipboardOwner();
+				DWORD ownerProcess = 0;
+				if (owner) ::GetWindowThreadProcessId(owner, &ownerProcess);
+				const UINT htmlFormat = ::RegisterClipboardFormatW(L"HTML Format");
+				CString details;
+				details.Format(L"owner-present=%d\r\nowner-in-editor-process=%d\r\nhtml-advertised=%d\r\nsequence=%lu\r\n",
+					owner != NULL, ownerProcess == ::GetCurrentProcessId(),
+					htmlFormat && ::IsClipboardFormatAvailable(htmlFormat), ::GetClipboardSequenceNumber());
+				recordText(suffix, details);
+			};
+			recordCopyOwner(L".copy-owner.txt");
+			// Copy and Paste are separate UI actions, allowing the same STA to
+			// serve delayed OLE clipboard rendering before moving the selection.
+			stage = "clipboard-verify";
+			pumpClipboardMessages(75);
+			CString fragment, plain;
+			for (int attempt = 0; attempt < 40 && !clipboardVerified; ++attempt) {
+				requireDocument();
+				const DWORD currentSequence = sequenceLast = ::GetClipboardSequenceNumber();
+				if (currentSequence && currentSequence != sequenceBefore) {
+					GUID origin = GUID_NULL;
+					CString htmlSnapshot, textSnapshot;
+					copyHtml = FbeClipboard::HtmlPasteSanitizer::ReadClipboardFragment(m_hWnd, htmlSnapshot);
+					copyText = FbeClipboard::HtmlPasteSanitizer::ReadPlainText(m_hWnd, textSnapshot);
+					const bool marked = FbeClipboard::HtmlPasteSanitizer::GetInternalCopyOrigin(m_hWnd, origin);
+					requireDocument();
+					copyOrigin = marked && ::IsEqualGUID(origin, originalDocument->ClipboardIdentity());
+					if (copyHtml) fragment = htmlSnapshot;
+					if (copyText) plain = textSnapshot;
+					const CString observedText = comparableClipboardText(textSnapshot);
+					const CString selectedText = comparableClipboardText(copiedText);
+					CString serializedParagraphText(selectedText);
+					// CF_UNICODETEXT can serialize separate HTML paragraphs with a blank line.
+					if (multipleParagraphs) serializedParagraphText.Replace(L"\n", L"\n\n");
+					copyTextMatches = copyText && (observedText == selectedText || observedText == serializedParagraphText);
+					CString lower(htmlSnapshot); lower.MakeLower();
+					copyRich = copyHtml && (lower.Find(L"<strong") >= 0 || lower.Find(L"<b>") >= 0 || lower.Find(L"<b ") >= 0) &&
+						(lower.Find(L"<em") >= 0 || lower.Find(L"<i>") >= 0 || lower.Find(L"<i ") >= 0) && lower.Find(L"<a ") >= 0;
+					const DWORD readSequence = sequenceLast = ::GetClipboardSequenceNumber();
+					// Delayed rendering itself may update the sequence. Require one
+					// coherent read after rendering settles, with the original copy marker.
+					clipboardVerified = readSequence == currentSequence && copyTextMatches && copyRich && copyOrigin;
+					if (clipboardVerified) sequenceVerified = readSequence;
+				}
+				if (!clipboardVerified) pumpClipboardMessages(25);
+			}
+			recordText(L".clipboard.html", fragment);
+			recordText(L".clipboard.txt", plain);
+			recordCopyOwner(L".clipboard-verification-owner.txt");
+			if (!clipboardVerified) CheckError(!copyHtml || !copyText ? CLIPBRD_E_CANT_OPEN : E_FAIL);
+			stage = "target-found";
+			targetFound = targetSection && targetTitle && U::scmp(targetTitle->className, L"title") == 0 && MSHTML::IHTMLElementPtr(targetTitle->parentElement) == targetSection;
+			if (!targetFound) CheckError(E_FAIL);
+			auto withinTarget = [&](MSHTML::IHTMLElementPtr ancestor) {
+				for (; ancestor; ancestor = ancestor->parentElement) if (ancestor == targetTitle) return true;
+				return false;
+			};
+			stage = "target-dom-before";
+			m_doc->m_body.SetFocus();
+			const CString beforeTarget(static_cast<LPCWSTR>(editable->innerHTML));
+			recordText(L".before-target.html", beforeTarget);
+			targetDomBefore = beforeTarget == before;
+			if (!targetDomBefore) CheckError(E_FAIL);
+			MSHTML::IHTMLTxtRangePtr caret(MSHTML::IHTMLBodyElementPtr(body)->createTextRange());
+			if (!caret) CheckError(E_FAIL);
+			MSHTML::IHTMLElementPtr emptyParagraph;
+			if (!emptyTarget) {
+				stage = "target-find-text";
+				// Find within this title's text, so collapsing does not use a virtual
+				// block-end separator or the beginning of the following paragraph.
+				CheckError(caret->moveToElementText(targetTitle));
+				if (caret->findText(L"Target existing", 0, 0) != VARIANT_TRUE ||
+					CString(static_cast<LPCWSTR>(caret->text)) != L"Target existing" || !withinTarget(caret->parentElement())) CheckError(E_FAIL);
+				stage = "target-select-text-end";
+				CheckError(caret->collapse(VARIANT_FALSE));
+			} else {
+				stage = "target-find-empty-paragraph";
+				// An editor-created empty title has a paragraph for the caret.
+				// After loading FB2, MSHTML can represent that paragraph with a space.
+				MSHTML::IHTMLElementCollectionPtr paragraphs(MSHTML::IHTMLElement2Ptr(targetTitle)->getElementsByTagName(L"P"));
+				emptyParagraph = paragraphs && paragraphs->length == 1 ?
+					MSHTML::IHTMLElementPtr(paragraphs->item(0L)) : MSHTML::IHTMLElementPtr();
+				if (!emptyParagraph || MSHTML::IHTMLElementPtr(emptyParagraph->parentElement) != targetTitle) CheckError(E_FAIL);
+				CString blank(static_cast<LPCWSTR>(emptyParagraph->innerText));
+				blank.Trim(L" \t\r\n\u00a0");
+				if (!blank.IsEmpty()) CheckError(E_FAIL);
+				stage = "target-select-empty-paragraph";
+				CheckError(caret->moveToElementText(emptyParagraph));
+				CheckError(caret->collapse(VARIANT_TRUE));
+				// MSHTML can report the end of the preceding paragraph for this
+				// boundary. Move across the blank placeholder in that case.
+				if (!withinTarget(caret->parentElement()) && caret->move(L"character", 1) != 1) CheckError(E_FAIL);
+			}
+			stage = "target-caret-scope-before-select";
+			MSHTML::IHTMLTxtRangePtr expectedCaret(caret->duplicate());
+			MSHTML::IHTMLElementPtr expectedParent(expectedCaret ? MSHTML::IHTMLElementPtr(expectedCaret->parentElement()) : MSHTML::IHTMLElementPtr());
+			if (!withinTarget(expectedParent)) {
+				recordText(L".target-requested-caret-parent.html", expectedParent ? CString(static_cast<LPCWSTR>(expectedParent->outerHTML)) : CString());
+				CheckError(E_FAIL);
+			}
+			CheckError(caret->select());
+			targetSelected = true;
+			stage = "target-pump";
+			pumpClipboardMessages(75);
+			stage = "target-dom-after";
+			const CString beforePaste(static_cast<LPCWSTR>(editable->innerHTML));
+			recordText(L".before-paste.html", beforePaste);
+			targetDomAfter = beforePaste == before;
+			if (!targetDomAfter) CheckError(E_FAIL);
+			stage = "target-range";
+			MSHTML::IHTMLTxtRangePtr actualCaret(document->selection->createRange());
+			targetRange = !!actualCaret;
+			if (!targetRange) CheckError(E_FAIL);
+			const MSHTML::IHTMLElementPtr actualParent(actualCaret->parentElement());
+			recordText(L".target-caret-parent.html", actualParent ? CString(static_cast<LPCWSTR>(actualParent->outerHTML)) : CString());
+			targetCollapsed = actualCaret->compareEndPoints(L"StartToEnd", actualCaret) == 0;
+			targetScope = emptyParagraph ? actualParent == emptyParagraph : withinTarget(actualParent);
+			targetStartDelta = actualCaret->compareEndPoints(L"StartToStart", expectedCaret);
+			targetEndDelta = actualCaret->compareEndPoints(L"EndToEnd", expectedCaret);
+			// Selecting the empty paragraph can canonicalize its collapsed caret
+			// to the other side of the placeholder, still inside that same P.
+			targetEndpoint = targetStartDelta == targetEndDelta &&
+				(targetStartDelta == 0 || (emptyParagraph && targetScope && targetStartDelta == -1));
+			stage = "target-collapsed"; if (!targetCollapsed) CheckError(E_FAIL);
+			stage = "target-scope"; if (!targetScope) CheckError(E_FAIL);
+			stage = "target-endpoint"; if (!targetEndpoint) CheckError(E_FAIL);
+			actualCaret = nullptr; expectedCaret = nullptr; caret = nullptr; copiedRange = nullptr;
+			stage = "target-clipboard-sequence";
+			sequenceAtPaste = ::GetClipboardSequenceNumber();
+			if (sequenceAtPaste != sequenceVerified) CheckError(CLIPBRD_E_CANT_OPEN);
+			stage = "paste-command";
+			{
+				auto& editor = m_doc->m_body;
+				if (editor.m_pendingHtmlPaste || editor.m_activeHtmlPaste || FAILED(editor.m_htmlPasteCallbackFailure) || editor.m_clipboardPasteProbe) CheckError(E_UNEXPECTED);
+				const auto generation = editor.m_htmlPasteGeneration;
+				struct ProbeScope {
+					FB::Doc*& current;
+					FB::Doc* original;
+					CFBEView::ClipboardPasteProbe*& slot;
+					~ProbeScope() { if (current == original) slot = nullptr; }
+				} scope{m_doc, originalDocument, editor.m_clipboardPasteProbe};
+				editor.m_clipboardPasteProbe = &probe;
+				// Keep the real Ctrl+V/onpaste path. A canceled MSHTML event can
+				// return VARIANT_FALSE even when the editor accepts the queued paste.
+				browserResultHr = document->raw_execCommand(_bstr_t(L"Paste"), VARIANT_FALSE, _variant_t(), &browserResult);
+				requireDocument();
+				stage = "paste-dispatch";
+				for (int attempt = 0; attempt < 40; ++attempt) {
+					pumpClipboardMessages(25);
+					pasteEvent = editor.m_htmlPasteGeneration != generation;
+					pastePending = !!editor.m_pendingHtmlPaste || !!editor.m_activeHtmlPaste;
+					callbackResultHr = editor.m_htmlPasteCallbackFailure;
+					if (FAILED(browserResultHr) || FAILED(callbackResultHr) || (pasteEvent && probe.reached && !pastePending)) break;
+				}
+			}
 			editable = document->all->item(L"fbw_body"); targetSection = byId(emptyTarget ? L"title-target-empty" : L"title-target");
 			normalizedNested = countNestedTitle(targetSection) > 0;
 			normalizedDuplicate = countDirectTitles(targetSection) > 1;
@@ -1976,7 +2172,13 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			const CString normalized(static_cast<LPCWSTR>(editable->innerHTML));
 			const CString normalizedTrace(AU::_ARGS.source_memory_benchmark_path + L".after-normalization.html");
 			const CStringA normalizedTraceUtf8(CW2A(normalized, CP_UTF8));
-			WritePortableStateTestText(normalizedTrace, normalizedTraceUtf8);
+			if (!WritePortableStateTestText(normalizedTrace, normalizedTraceUtf8)) CheckError(E_FAIL);
+			pasteMutated = normalized != before;
+			// Do not award undo/redo/validate/save for an unchanged original document.
+			CheckError(browserResultHr); CheckError(callbackResultHr);
+			if (!pasteEvent || pastePending || !probe.reached || !probe.html || !probe.readable ||
+				!probe.internal || !probe.sameDocument || !probe.range || !pasteMutated) CheckError(E_FAIL);
+			stage = "round-trip";
 			m_doc->m_body.SetFocus();
 			::SetFocus(m_doc->m_body);
 			SendMessage(WM_COMMAND, MAKEWPARAM(ID_EDIT_UNDO, 0), 0);
@@ -1991,16 +2193,29 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			MSHTML::IHTMLElementPtr redoEditable(document->all->item(L"fbw_body"));
 			redo = redoEditable && CString(static_cast<LPCWSTR>(redoEditable->innerHTML)) == normalized;
 			validated = redo && m_doc->Validate(validationLine, validationColumn); saved = validated && m_doc->Save();
+			stage = "serialize";
 			ShowView(SOURCE);
+			if (!IsSourceActive()) CheckError(E_FAIL);
 			const sptr_t sourceLength = m_source.SendMessage(SCI_GETLENGTH);
+			if (sourceLength <= 0) CheckError(E_FAIL);
 			std::vector<char> source(static_cast<size_t>(sourceLength) + 1);
 			m_source.SendMessage(SCI_GETTEXT, sourceLength + 1, reinterpret_cast<LPARAM>(source.data()));
-			WritePortableStateTestText(AU::_ARGS.source_memory_benchmark_path + L".serialized.xml", source.data());
+			if (!WritePortableStateTestText(AU::_ARGS.source_memory_benchmark_path + L".serialized.xml", source.data())) CheckError(E_FAIL);
 			ShowView(BODY);
+			completed = m_editor_view_state.Current() == BODY;
 		}
-		catch (const _com_error&) {}
-		const bool passed = !normalizedNested && !normalizedDuplicate && textOrder && formatting && neighborUnchanged && undo && redo && validated && saved;
-		CStringA row; row.Format("%S\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\r\n", static_cast<LPCWSTR>(pasteCase), normalizedNested ? 1 : 0, normalizedDuplicate ? 1 : 0, textOrder ? 1 : 0, formatting ? 1 : 0, neighborUnchanged ? 1 : 0, undo ? 1 : 0, redo ? 1 : 0, validated ? 1 : 0, validationLine, validationColumn, saved ? 1 : 0, passed ? "pass" : "fail");
+		catch (const _com_error& error) { outcome = error.Error(); }
+		catch (const CAtlException& error) { outcome = error.m_hr; }
+		catch (const std::bad_alloc&) { outcome = E_OUTOFMEMORY; }
+		const bool passed = SUCCEEDED(outcome) && completed && clipboardVerified && pasteMutated && !normalizedNested && !normalizedDuplicate && textOrder && formatting && neighborUnchanged && undo && redo && validated && saved;
+		if (!passed && SUCCEEDED(outcome)) { if (completed) stage = "criteria"; outcome = E_FAIL; }
+		CStringA row; row.Format("%S\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t0x%08lX\t%lu\t%lu\t%lu\t%lu\t%lu\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%ld\t%ld\t%d\t0x%08lX\t%d\t%d\t%d\t0x%08lX\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\r\n",
+			static_cast<LPCWSTR>(pasteCase), normalizedNested ? 1 : 0, normalizedDuplicate ? 1 : 0, textOrder ? 1 : 0, formatting ? 1 : 0, neighborUnchanged ? 1 : 0, undo ? 1 : 0, redo ? 1 : 0, validated ? 1 : 0, validationLine, validationColumn, saved ? 1 : 0, passed ? "pass" : "fail",
+			passed ? "complete" : stage, static_cast<unsigned long>(outcome), sequenceBefore, sequenceAfter, sequenceLast, sequenceVerified, sequenceAtPaste,
+			copyHtml, copyText, copyTextMatches, copyRich, copyOrigin, clipboardVerified,
+			targetFound, targetDomBefore, targetSelected, targetRange, targetCollapsed, targetScope, targetEndpoint, targetStartDelta, targetEndDelta, targetDomAfter,
+			static_cast<unsigned long>(browserResultHr), browserResult == VARIANT_TRUE,
+			pasteEvent, pastePending, static_cast<unsigned long>(callbackResultHr), probe.reached, probe.html, probe.readable, probe.internal, probe.sameDocument, probe.prepared, probe.range, pasteMutated);
 		output.Write(row, static_cast<DWORD>(row.GetLength()), &written); output.Flush(); output.Close(); ::PostQuitMessage(passed ? 0 : 1); return 0;
 	}
 	if (IsFbeTestScenario(L"link-navigation-runtime"))

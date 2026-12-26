@@ -25,6 +25,7 @@ public static class FbeRuntimeClipboardNative {
 }
 
 function Save-FbeRuntimeClipboard {
+    param([switch]$KeepExistingContents)
     if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne [Threading.ApartmentState]::STA) { throw 'Clipboard test requires PowerShell -STA.' }
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
@@ -37,7 +38,7 @@ function Save-FbeRuntimeClipboard {
                 # A disposable hosted runner may retain an unrenderable delayed
                 # format from an earlier test. Never discard such data on a
                 # developer desktop, where it may belong to the user.
-                if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+                if ($KeepExistingContents -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
                     throw "Cannot capture clipboard format: $format"
                 }
                 Write-Warning "Discarding unavailable clipboard format on disposable hosted runner: $format"
@@ -53,7 +54,7 @@ function Save-FbeRuntimeClipboard {
         }
     }
     $snapshot = [pscustomobject]@{ HadData = $null -ne $original; Data = $copy }
-    Clear-FbeRuntimeClipboard
+    if (!$KeepExistingContents) { Clear-FbeRuntimeClipboard }
     return $snapshot
 }
 
