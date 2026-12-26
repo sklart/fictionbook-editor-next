@@ -202,8 +202,13 @@ try {
         if (Select-String -LiteralPath $exportLog -Pattern 'mismatched data' -Quiet) {
             $debugLog = Join-Path $moduleDirectory 'hash-mismatches.log'
             $debugOutput = Join-Path $moduleDirectory 'dump-output.txt'
-            & $cov export $binary @profileOptions --summary-only --dump > $debugOutput 2> $debugLog
-            if ($LASTEXITCODE) { throw "LLVM coverage mismatch audit failed for $name." }
+            # Debug summaries write to one stream from each file-report worker.
+            & $cov export $binary @profileOptions --summary-only --dump --num-threads=1 > $debugOutput 2> $debugLog
+            $debugExit = $LASTEXITCODE
+            if ($debugExit) {
+                Copy-Item -LiteralPath $binary -Destination $moduleDirectory -ErrorAction Continue
+                throw "LLVM coverage mismatch audit failed for $name (exit $debugExit). See $debugLog."
+            }
             $audit = & python (Join-Path $PSScriptRoot 'check-coverage-placeholders.py') $binary $debugLog
             $auditExit = $LASTEXITCODE
             if ($audit) {
