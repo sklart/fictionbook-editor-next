@@ -159,3 +159,13 @@ jobs:
             out/ubsan/${{ matrix.platform == 'x64' && 'x64/' || '' }}Release/fbe-ubsan-toolchain.json
           if-no-files-found: error
           retention-days: 14
+      - name: Upload sanitizer runtime failure artifacts
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ubsan-runtime-failure${{ matrix.platform == 'x64' && '-x64' || '' }}
+          path: |
+            out/tests/ubsan/**/*.dmp
+            out/tests/runtime-failure/
+          if-no-files-found: ignore
+          retention-days: 14
