@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 CONVERTER = None
+REDIRECTED_PROCESS_FLAGS = getattr(subprocess, 'DETACHED_PROCESS', 0)
 
 
 class ImportLogPreservation(unittest.TestCase):
@@ -26,7 +27,8 @@ class ImportLogPreservation(unittest.TestCase):
                 '--epub-preset', 'full', '--set', f'import-epub.WriteImportLog={int(log)}', '--no-report']
 
     def run_import(self, name, log=True):
-        return subprocess.run(self.command(name, log), capture_output=True, timeout=30)
+        return subprocess.run(self.command(name, log), capture_output=True, timeout=30,
+                              creationflags=REDIRECTED_PROCESS_FLAGS)
 
     def test_existing_log_is_preserved(self):
         previous = self.root / 'book.ImportEPUB.log'
@@ -59,7 +61,8 @@ class ImportLogPreservation(unittest.TestCase):
         self.assertIn('Source:', (self.root / 'book.1.ImportEPUB.log').read_text(encoding='utf-8-sig'))
 
     def test_concurrent_imports_keep_both_logs(self):
-        processes = [subprocess.Popen(self.command(i), stdout=subprocess.PIPE, stderr=subprocess.PIPE) for i in range(2)]
+        processes = [subprocess.Popen(self.command(i), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      creationflags=REDIRECTED_PROCESS_FLAGS) for i in range(2)]
         for process in processes:
             stdout, stderr = process.communicate(timeout=30)
             self.assertEqual(process.returncode, 0, stdout + stderr)

@@ -53,7 +53,7 @@ class LongArchive(m.Fidelity):
    z.writestr('OEBPS/book.opf',f'<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Fixture</dc:title><dc:language>en</dc:language><dc:identifier id="uid">test</dc:identifier></metadata><manifest><item id="c" href="{longpath}" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>')
    z.writestr('OEBPS/'+longpath,f'<!DOCTYPE html [<!ENTITY xxe SYSTEM "{secret.as_uri()}">]><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body><p>Safe &xxe;</p></body></html>')
   env=os.environ.copy();env['TEMP']=env['TMP']=str(scratch)
-  result=subprocess.run(m.import_command(epub,output),capture_output=True,timeout=30,env=env)
+  result=subprocess.run(m.import_command(epub,output),capture_output=True,timeout=30,env=env,creationflags=m.REDIRECTED_PROCESS_FLAGS)
   self.assertEqual(result.returncode,0,result.stdout+result.stderr)
   text=''.join(m.ET.parse(output).getroot().itertext())
   self.assertIn('Safe',text)
@@ -70,7 +70,7 @@ class LongArchive(m.Fidelity):
     z.writestr('OEBPS/'+'a'*90+'/'+'b'*90+'/'+'c'*90+'/ok.txt','ok')
     z.writestr('OEBPS/'+'a'*90+'/'+'b'*90+'/'+'c'*90+'/../../../../outside.txt','attack')
    env=os.environ.copy();env['TEMP']=env['TMP']=str(scratch)
-   result=subprocess.run(m.import_command(epub,output),capture_output=True,timeout=30,env=env)
+   result=subprocess.run(m.import_command(epub,output),capture_output=True,timeout=30,env=env,creationflags=m.REDIRECTED_PROCESS_FLAGS)
    self.assertEqual(result.returncode,5)
    self.assertFalse(output.exists())
    self.assertEqual(sentinel.read_bytes(),b'unchanged')
@@ -104,7 +104,7 @@ class LongArchive(m.Fidelity):
   env=os.environ.copy();env['TEMP']=env['TMP']=requested
   env['FBE_NEXT_TEST_MODE']='1';env['FBE_NEXT_TEST_EPUB_DELAY_ENTRY']='chapter.xhtml'
   env['FBE_NEXT_TEST_EPUB_ROOT_REPORT']=str(root/'actual-extraction-root.txt')
-  result=subprocess.run(m.import_command(epub,output),capture_output=True,timeout=30,env=env)
+  result=subprocess.run(m.import_command(epub,output),capture_output=True,timeout=30,env=env,creationflags=m.REDIRECTED_PROCESS_FLAGS)
   self.assertEqual(result.returncode,0,result.stdout+result.stderr)
   actual=(root/'actual-extraction-root.txt').read_text(encoding='utf-8')
   self.assertTrue(actual.casefold().startswith((expected+'\\').casefold()),f'Extraction did not use the requested TEMP directory: {actual!r}')
@@ -122,7 +122,7 @@ class LongArchive(m.Fidelity):
     z.writestr('OEBPS/'+'x'*100+'/'+'y'*100+'/item.xhtml','<p>unexpected</p>')
    env=os.environ.copy();env['TEMP']=env['TMP']=str(scratch)
    env['FBE_NEXT_TEST_MODE']='1';env['FBE_NEXT_TEST_EPUB_DELAY_ENTRY']='item.xhtml';env['FBE_NEXT_TEST_EPUB_ROOT_REPORT']=str(report)
-   proc=subprocess.Popen(m.import_command(epub,output),stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
+   proc=subprocess.Popen(m.import_command(epub,output),stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,creationflags=m.REDIRECTED_PROCESS_FLAGS)
    link=None
    try:
     deadline=time.monotonic()+10
