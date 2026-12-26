@@ -352,11 +352,24 @@ def statistics(values):
     }
 
 
-def write_acceptance(path, results, failures, labels):
+def write_acceptance(path, results, failures, labels, fixtures):
     by_fixture = {(row["fixture"], row["metric"]): row for row in results}
     failure_counts = defaultdict(int)
     for failure in failures:
         failure_counts[failure["fixture"], failure.get("build", "baseline")] += 1
+
+    def fixture_size(fixture):
+        match = re.fullmatch(r"text-(\d+)mib(?:-.+)?", fixture)
+        return int(match[1]) if match else float("inf")
+
+    standard_fixtures = {f"text-{size}mib" for size in (1, 5, 10, 25, 50, 100)}
+    report_fixtures = set(fixtures)
+    if not report_fixtures or report_fixtures & standard_fixtures:
+        report_fixtures.update(standard_fixtures)
+    fixture_rows = [
+        (fixture, f"{fixture_size(fixture)} МиБ" if fixture in standard_fixtures else fixture)
+        for fixture in sorted(report_fixtures, key=lambda fixture: (fixture_size(fixture), fixture))
+    ]
 
     def availability(row, fixture):
         if row.get("baseline") and row.get("optimized"):
@@ -380,9 +393,8 @@ def write_acceptance(path, results, failures, labels):
         ("workload_save_ms",), ("workload_body_source_ms",), ("workload_source_body_edited_ms",),
         ("open_peak_private_bytes", "workload_open_document_peak_private_bytes"), ("workload_integrated_ms",),
     )
-    for size in (1, 5, 10, 25, 50, 100):
-        fixture = f"text-{size}mib"
-        columns = [f"{size} МиБ"]
+    for fixture, fixture_label in fixture_rows:
+        columns = [fixture_label]
         for metrics in overview:
             rows = [by_fixture.get((fixture, metric), {}) for metric in metrics]
             for index, row in enumerate(rows):
@@ -394,9 +406,8 @@ def write_acceptance(path, results, failures, labels):
                 columns.append(availability(next((row for row in rows if row), {}), fixture))
         lines.append("| " + " | ".join(columns) + " |")
     lines.append("")
-    for size in (1, 5, 10, 25, 50, 100):
-        fixture = f"text-{size}mib"
-        lines += [f"## {size} МиБ", ""]
+    for fixture, fixture_label in fixture_rows:
+        lines += [f"## {fixture_label}", ""]
         for mapping, title, scale in ((OPERATIONS, "Время (мс)", 1), (MEMORY, "Память (МиБ)", 1 / 1024**2)):
             lines += [title, "", f"| Показатель | {labels['baseline']} (n) | {labels['optimized']} (n) | Сокращение | × |",
                       "|---|---:|---:|---:|---:|"]
@@ -699,7 +710,7 @@ def main():
         lines += ["", f"Фазовых замеров памяти: {len(source_memory)}. Строки сохраняют номер прогона, "
                   "признак прогрева и результат процесса. [Протокол памяти](source-memory.tsv)"]
     (args.output / "measurements.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    write_acceptance(args.output / "acceptance.md", results, failures, labels)
+    write_acceptance(args.output / "acceptance.md", results, failures, labels, fixture_checksums)
 
 
 if __name__ == "__main__":
