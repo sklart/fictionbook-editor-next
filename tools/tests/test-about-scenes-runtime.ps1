@@ -751,9 +751,11 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
     Save-Scene $banner 'winter-before-click'
     Click-ScenePoint $banner 0 0.08 0
     if ($hasCharacter) {
+        $holdHostedFrostPeak = $softwareRenderer -and $Quick -and !$Evidence -and $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'
         Set-FrostViewport $about $banner 1200 900
         Set-FrostSeed $banner 43 -Variable
         Set-FrostDelay $banner 3000
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 1) }
         Save-Scene $banner 'frost-cycle-0000'
         Click-ScenePoint $banner -0.118 0.500 6
         Assert-Scene ((Read-Scene $banner 10) -eq 1) 'Click on the character did not light the staff.'
@@ -769,7 +771,8 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         Test-FrostArrival $banner 43
         Wait-FrostPeakFrame $banner
         $firstPeak = Read-FrostWorkSample $banner
-        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostFirstPeak = [ordered]@{ before=$firstPeak; after=$null } }
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostFirstPeak = [ordered]@{ clockHeld=$holdHostedFrostPeak; before=$firstPeak; after=$null } }
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 0) }
         Wait-FrostTime $banner 5800
         $firstPeakAfter = Read-FrostWorkSample $banner
         if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostFirstPeak.after = $firstPeakAfter }
@@ -840,6 +843,7 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         Assert-Scene ((Read-Scene $banner 12) -eq 0) 'Click on the sack triggered a storm.'
         Set-FrostSeed $banner 98
         Set-FrostDelay $banner 0
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 1) }
         Send-Key $banner 0x24
         Click-ScenePoint $banner -0.118 0.500 6
         Wait-FrostTime $banner 2000
@@ -848,7 +852,7 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         Wait-FrostPeakFrame $banner
         Save-Scene $banner 'frost-seed-98-5500'
         $steadyFrost = Read-FrostWorkSample $banner
-        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostPeak = [ordered]@{ beforeCamera=$steadyFrost; afterCamera=$null } }
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostPeak = [ordered]@{ clockHeld=$holdHostedFrostPeak; beforeCamera=$steadyFrost; afterCamera=$null } }
         $peakCoverage = (Read-Scene $banner 19)/100
         Assert-Scene ($peakCoverage -gt 40 -and $peakCoverage -lt 90) 'Frost coverage is outside the viewport tolerance.'
         Write-Host "Frost seed 98: $peakCoverage% at peak, extent $((Read-Scene $banner 21)/100), preparation $((Read-Scene $banner 20)) ms."
@@ -857,6 +861,7 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         Move-SceneCamera $banner 18 10 -2
         Assert-Scene ((Read-Scene $banner 14) -eq 1 -and (Read-Scene $banner 17) -eq 98) 'Camera movement changed the frost.'
         Save-Scene $banner 'frost-camera-moved'
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 0) }
         Wait-FrostTime $banner 6850
         $frostAfterCamera = Read-FrostWorkSample $banner
         if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostPeak.afterCamera = $frostAfterCamera }

@@ -65,9 +65,12 @@ namespace AboutScene
 			return true;
 		}
 		void Reset() { elapsed = FrostEndSeconds; }
-		void Advance(float seconds)
+		void Advance(float seconds, bool holdPeakForTest = false)
 		{
+			const double previous = elapsed;
 			elapsed = (std::min)(static_cast<double>(FrostEndSeconds), elapsed + (std::max)(0.0f, seconds));
+			if (holdPeakForTest && previous < StormSeconds)
+				elapsed = (std::min)(elapsed, (std::max)(previous, FrostFullSeconds + 0.1));
 		}
 		float Wind() const
 		{

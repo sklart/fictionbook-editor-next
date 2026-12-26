@@ -62,6 +62,16 @@ int main()
 		assert(uneven.elapsed == before);
 	}
 	assert(uneven.elapsed == FrostEndSeconds);
+	StormCycle held;
+	held.Advance(0.1f, true);
+	assert(held.Clean() && held.Start());
+	held.Advance(6.0f, true);
+	const double heldAt = held.elapsed;
+	assert(heldAt > FrostFullSeconds && heldAt < StormSeconds);
+	held.Advance(0.1f, true);
+	assert(held.elapsed == heldAt);
+	held.Advance(2.0f);
+	assert(held.Frozen() && !held.Active());
 
 	// The raster is the isolated frost layer, so coverage excludes all snow and scene pixels.
 	double mean = 0;
