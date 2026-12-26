@@ -38,7 +38,7 @@ namespace AboutScene
 		unsigned FrostExtentHundredths() const { return static_cast<unsigned>(frostExtent*100+0.5); }
 		void SetFrostSeed(unsigned seed, bool variable = false) { testFrostSeed = seed; testFrostVariable = variable; }
 		void SetFrostDelay(unsigned milliseconds) { testFrostDelay = milliseconds; }
-		void HoldFrostPeakForTest(bool hold) { testHoldFrostPeak = hold; }
+		void SetFrostTestClockLimit(unsigned milliseconds) { testFrostClockLimit = milliseconds; }
 		unsigned FrostFullGenerations() const { return frostFullGenerations; }
 		unsigned FrostAlphaPasses() const { return frostAlphaPasses; }
 		unsigned FrostUploads() const { return frostUploads; }
@@ -105,8 +105,7 @@ namespace AboutScene
 		bool frostDrawn = false, frostDisabled = false, frostReduced = false, softwareFrost = false;
 		double frostExtent = FrostReferenceExtent, frostResumeTime = -1, frostReadyTime = -1;
 		bool frostTextureDirty = true, frostCalibrate = false, frostFirstSeen = false, testFrostVariable = false;
-		bool testHoldFrostPeak = false;
-		unsigned testFrostDelay = 0, frostCycle = 0;
+		unsigned testFrostDelay = 0, testFrostClockLimit = 0, frostCycle = 0;
 		unsigned frostFullGenerations = 0, frostAlphaPasses = 0, frostUploads = 0;
 		unsigned frostFirstCoverage = 0, frostMaxGrowthIncrease = 0, frostFirstMilliseconds = 0, frostPreviousCoverage = 0;
 		unsigned frostDiscarded = 0, frostAdoptions = 0, frostUncovered = 0, frostEstimationMilliseconds = 0;

@@ -381,7 +381,7 @@ void AboutScene::WinterScene::Forget()
 	landscape = gift = topper = pageInk = 0;
 	characterLoaded = false;
 	storm.Reset();
-	testHoldFrostPeak = false;
+	testFrostClockLimit = 0;
 	ResetFrost();
 	frostTexture = 0;
 	frostTextureWidth = frostTextureHeight = frostTextureLimit = 0;
@@ -485,7 +485,7 @@ void AboutScene::WinterScene::Enter(Season value)
 	magic = 0;
 	snowFallTime = 0;
 	storm.Reset();
-	testHoldFrostPeak = false;
+	testFrostClockLimit = 0;
 	ResetFrost();
 	snowDrift = settledSnow = 0;
 	lights = 0;
@@ -1168,7 +1168,7 @@ void AboutScene::WinterScene::Draw(int width, int height, GLuint logo, float sec
 	settledSnow = std::clamp(settledSnow + seconds*(storm.Active() ? 1.0f : -0.95f), 0.0f, 1.0f);
 	// The hosted input checks hold only the storm phase. Camera movement,
 	// frame presentation and background work still run normally.
-	storm.Advance(seconds, testHoldFrostPeak);
+	storm.Advance(seconds, testFrostClockLimit);
 	if (storm.Clean() && (frostJob || !frost.Empty() || frostDrawn)) ResetFrost();
 	react = (std::max)(0.0f, react - 0.8f*seconds);
 	burst = (std::max)(0.0f, burst - 0.65f*seconds);

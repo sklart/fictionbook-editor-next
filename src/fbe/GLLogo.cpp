@@ -1010,7 +1010,7 @@ LRESULT CGLLogoView::OnTestQuery(UINT, WPARAM query, LPARAM value, BOOL&)
 	case 36: return m_winter ? m_winterScene.FrostUncovered() : 0;
 	case 37: return m_winter ? m_winterScene.FrostEstimationMilliseconds() : 0;
 	case 38: return m_winter && m_winterScene.FrostPending();
-	case 39: if (m_winter) m_winterScene.HoldFrostPeakForTest(value != 0); return 0;
+	case 39: if (m_winter) m_winterScene.SetFrostTestClockLimit(static_cast<unsigned>(value)); return 0;
 	default: return 0;
 	}
 }

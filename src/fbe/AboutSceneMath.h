@@ -65,12 +65,15 @@ namespace AboutScene
 			return true;
 		}
 		void Reset() { elapsed = FrostEndSeconds; }
-		void Advance(float seconds, bool holdPeakForTest = false)
+		void Advance(float seconds, unsigned testLimitMilliseconds = 0)
 		{
 			const double previous = elapsed;
 			elapsed = (std::min)(static_cast<double>(FrostEndSeconds), elapsed + (std::max)(0.0f, seconds));
-			if (holdPeakForTest && previous < StormSeconds)
-				elapsed = (std::min)(elapsed, (std::max)(previous, FrostFullSeconds + 0.1));
+			if (testLimitMilliseconds != 0) {
+				const double limit = testLimitMilliseconds / 1000.0;
+				if (limit >= FrostFullSeconds && limit < FrostEndSeconds && previous <= limit)
+					elapsed = (std::min)(elapsed, limit);
+			}
 		}
 		float Wind() const
 		{
