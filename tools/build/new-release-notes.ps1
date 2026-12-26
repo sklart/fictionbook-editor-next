@@ -67,8 +67,11 @@ if (-not (Test-Path -LiteralPath $curatedNotesPath -PathType Leaf) -and
     $curatedNotesVersion = $Matches.stable
     $curatedNotesPath = Join-Path $repoRoot "docs\release-notes\$curatedNotesVersion.md"
 }
+$releaseNotesSource = 'CHANGELOG.md'
+$releaseNotesAnchor = ''
 if (Test-Path -LiteralPath $curatedNotesPath -PathType Leaf) {
     $body = Get-Content -LiteralPath $curatedNotesPath
+    $releaseNotesSource = "docs/release-notes/$curatedNotesVersion.md"
 }
 else {
     $body = $null
@@ -78,8 +81,9 @@ if ($null -eq $body) {
     $lines = Get-Content -LiteralPath $changelogPath
     $start = $null
     for ($i = 0; $i -lt $lines.Count; $i++) {
-        if ($lines[$i] -match '^##\s+Unreleased\s*$') {
+        if ($lines[$i] -match '^##\s+(?:Unreleased|\[Unreleased\])\s*$') {
             $start = $i + 1
+            $releaseNotesAnchor = '#unreleased'
             break
         }
     }
@@ -113,7 +117,7 @@ $releaseNotesSourceUrl = $null
 
 if (-not [string]::IsNullOrWhiteSpace($repository) -and
     -not [string]::IsNullOrWhiteSpace($currentTag)) {
-    $releaseNotesSourceUrl = "https://github.com/$repository/blob/$currentTag/docs/release-notes/$curatedNotesVersion.md"
+    $releaseNotesSourceUrl = "https://github.com/$repository/blob/$currentTag/$releaseNotesSource$releaseNotesAnchor"
     $previousTag = $null
     try {
         $previousTag = (& git -C $repoRoot describe --tags --abbrev=0 "$currentTag^" 2>$null)
@@ -139,7 +143,7 @@ if (-not [string]::IsNullOrWhiteSpace($releaseNotesSourceUrl)) {
     $notes.Add("")
     $notes.Add("### Исходник заметок")
     $notes.Add("")
-    $notes.Add("- [docs/release-notes/$curatedNotesVersion.md]($releaseNotesSourceUrl)")
+    $notes.Add("- [$releaseNotesSource]($releaseNotesSourceUrl)")
 }
 
 if (-not [string]::IsNullOrWhiteSpace($commitsUrl)) {
