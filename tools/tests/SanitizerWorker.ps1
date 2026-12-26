@@ -9,7 +9,6 @@ $Platform=if($case.platform){$case.platform}else{'Win32'}
 if($Platform -notin @('Win32','x64')) {throw 'Unsupported sanitizer architecture.'}
 $targetArch=if($Platform -eq 'x64') {'x64'} else {'x86'}
 $env:FBE_SANITIZER_TARGET_ARCH=$targetArch
-$global:FbeUbsanTarget=if($Platform -eq 'x64') {'x86_64-pc-windows-msvc'} else {'i686-pc-windows-msvc'}
 $epubSmokePath=Join-Path (Split-Path -Parent $outputDir) 'tests/export-epub-cyrillic/fb2-metadata-cyrillic-smoke.epub'
 $env:MSBUILDDISABLENODEREUSE='1'
 Set-Location -LiteralPath $repoRoot
@@ -28,9 +27,16 @@ try {
         # Existing standalone test compilers share the same diagnostic toolchain.
         # MSVC /GL is incompatible with this separate non-LTO clang contour.
         function global:cl.exe {
+            # Shell Drop also builds an opposite-bitness driver after selecting
+            # its VC environment. Match that compiler target to the active LIB paths.
+            $clangTarget = switch ($env:VSCMD_ARG_TGT_ARCH) {
+                'x86' { 'i686-pc-windows-msvc' }
+                'x64' { 'x86_64-pc-windows-msvc' }
+                default { throw 'UBSan helper requires an active x86 or x64 VC environment.' }
+            }
             $forward=@($args | Where-Object {$_ -ne '/GL'} | ForEach-Object {if($_ -eq '/MD'){'/MT'}else{$_}})
             [string[]]$compilerOptions=$global:FbeUbsanHelperOptions
-            & $env:FBE_UBSAN_CLANG ("--target="+$global:FbeUbsanTarget) @compilerOptions @forward
+            & $env:FBE_UBSAN_CLANG "--target=$clangTarget" @compilerOptions @forward
             $global:LASTEXITCODE=$LASTEXITCODE
         }
     }
