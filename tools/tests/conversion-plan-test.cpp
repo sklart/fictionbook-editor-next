@@ -166,7 +166,7 @@ void TestWorker(const fs::path& executable, const fs::path& root)
     const auto result = RunIsolatedConversion(executable, job, true, {});
     Require(result.outcome == Outcome::Warning && result.message == L"worker warning"
         && result.information == L"worker inventory" && fs::file_size(target) == 1,
-        "publish an isolated worker result and preserve both message levels");
+        "publish both worker messages without attaching a console");
     for (const auto& entry : fs::directory_iterator(root))
         Require(!entry.is_directory(), "worker must clean temporary directories");
 }
@@ -179,7 +179,8 @@ int wmain(int argc, wchar_t** argv)
         if (std::wstring_view(argv[4]) == L"crash") ::ExitProcess(0xC0000005);
         if (std::wstring_view(argv[4]) == L"wait") ::Sleep(10000);
         std::ofstream{fs::path(argv[3])} << 'x';
-        return static_cast<int>(SaveWorkerResult({Outcome::Warning, L"worker warning", L"worker inventory"}, argv[6]));
+        const auto inventory = ::GetConsoleCP() ? L"worker inventory (console attached)" : L"worker inventory";
+        return static_cast<int>(SaveWorkerResult({Outcome::Warning, L"worker warning", inventory}, argv[6]));
     }
     if (argc != 2) return 2;
     try {

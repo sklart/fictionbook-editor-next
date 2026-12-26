@@ -224,8 +224,9 @@ JobResult RunIsolatedConversion(const fs::path& worker, const Job& job, bool rep
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION processInfo{};
+    // The worker exchanges results through files and does not use a console.
     if (!::CreateProcessW(worker.c_str(), command.data(), nullptr, nullptr, FALSE,
-        CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr, nullptr, &startup, &processInfo))
+        DETACHED_PROCESS | CREATE_SUSPENDED, nullptr, nullptr, &startup, &processInfo))
         return {Outcome::Error, L"Could not start the conversion worker"};
     const Handle process(processInfo.hProcess), thread(processInfo.hThread);
     const Handle group(::CreateJobObjectW(nullptr, nullptr));
