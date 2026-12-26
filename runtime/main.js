@@ -3373,6 +3373,7 @@ function IsEmpty(ii)
 var fbeAnalysisSnapshot = false;
 var fbeAnalysisMarkup = null;
 var fbeAnalysisDescription = null;
+var fbeAnalysisDocument = null;
 
 function DescriptionControls()
 {
@@ -3394,7 +3395,7 @@ function ReadLanguageValue(id)
  var pattern=new RegExp("<SELECT\\b[^>]*\\bid=(?:\\\""+id+"\\\"|'"+id+"'|"+id+")(?:\\s|>)[\\s\\S]*?</SELECT>","i");
  var match=pattern.exec(fbeAnalysisMarkup);
  if(!match) return "";
- var detached=document.createElement("DIV");
+ var detached=fbeAnalysisDocument.createElement("DIV");
  detached.innerHTML=match[0];
  var select=detached.getElementsByTagName("SELECT")[0];
  return select ? select.value : "";
@@ -3763,11 +3764,17 @@ function GetDescForAnalysis(doc,ann,hist,annotationPresent)
  fbeAnalysisSnapshot=true;
  try {
   fbeAnalysisMarkup=document.getElementById("fbw_desc").outerHTML;
-  fbeAnalysisDescription=document.createElement("DIV");
+  // IE8 clears the editor's undo history when innerHTML is assigned even on
+  // a detached node belonging to the editor document.
+  fbeAnalysisDocument=new ActiveXObject("htmlfile");
+  fbeAnalysisDocument.open();
+  fbeAnalysisDocument.write("<html><head><title></title></head><body></body></html>");
+  fbeAnalysisDocument.close();
+  fbeAnalysisDescription=fbeAnalysisDocument.createElement("DIV");
   fbeAnalysisDescription.innerHTML=fbeAnalysisMarkup;
   GetDesc(doc,ann,hist,annotationPresent);
  }
- finally { fbeAnalysisDescription=null; fbeAnalysisMarkup=null; fbeAnalysisSnapshot=false; }
+ finally { fbeAnalysisDescription=null; fbeAnalysisDocument=null; fbeAnalysisMarkup=null; fbeAnalysisSnapshot=false; }
 }
 
 function BinarySerializationElements(root, tag)
