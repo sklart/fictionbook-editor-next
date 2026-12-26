@@ -641,11 +641,6 @@ jobs:
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           ./tools/build/build-fbv-verb-mui.ps1 -Configuration Release -PlatformToolset v143
-      - name: Write Runtime build provenance
-        shell: pwsh
-        run: |
-          ./tools/build/Initialize-CiUtf8.ps1
-          ./tools/build/build-provenance.ps1 -Action Write -Kind Runtime -Configuration Release -ProfileDirectory out/editor-runtime -BatchDirectory out/target-batches -PlatformToolset v143
       - name: Ensure NSIS 3.13
         if: github.event_name == 'pull_request'
         shell: pwsh
@@ -972,6 +967,8 @@ jobs:
         id: x64-release-verification
         if: needs.scope.outputs.mode == 'FULL'
         shell: pwsh
+        env:
+          FBE_RUNTIME_FAILURE_ARTIFACTS: out/x64/tests/runtime-failure
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           . ./tools/build/ReleaseVerificationReceipt.ps1
@@ -1006,6 +1003,7 @@ jobs:
             out/x64/build-provenance/CommonCore-Release.json
             out/x64/tests/clipboard-ole/**
             out/x64/tests/shy-undo-matrix/**
+            out/x64/tests/runtime-failure/**
           if-no-files-found: warn
       - name: Package verified x64 FULL
         id: x64-package

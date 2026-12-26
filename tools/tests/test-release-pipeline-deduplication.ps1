@@ -41,7 +41,12 @@ $propertyHandler = Text 'tools\build\build-shell-integration.ps1'
 $fbvMui = Text 'tools\build\build-fbv-verb-mui.ps1'
 $pluginUpgradeSmoke = Text 'tools\tests\test-bundled-plugin-upgrade-uninstall.ps1'
 
-foreach ($needle in @('validate:', 'build:', 'package:', 'publish:', 'Restore universal editor runtime cache', 'Build Release Win32', 'Write Runtime build provenance', 'Verify universal release binaries', 'Create release artifacts without compiling', 'Verify release archives')) { Require $workflow $needle 'workflow' }
+foreach ($needle in @('validate:', 'build:', 'package:', 'publish:', 'Restore universal editor runtime cache', 'Build Release Win32', 'Verify universal release binaries', 'Create release artifacts without compiling', 'Verify release archives')) { Require $workflow $needle 'workflow' }
+Forbid $workflow 'build-provenance.ps1 -Action Write -Kind Runtime' 'workflow runtime provenance overwrite'
+$runtimeWrite = [regex]::Matches($build, '(?m)^& [^\r\n]*build-provenance\.ps1[^\r\n]* -Action Write -Kind Runtime[^\r\n]*(?:\r?\n[ \t]+-[^\r\n]*)*')
+if ($runtimeWrite.Count -ne 1 -or $runtimeWrite[0].Value -notmatch '-ReleaseVersion \$ReleaseVersion\b') {
+    throw 'The authoritative build must write one runtime provenance receipt with its effective release version.'
+}
 Require $workflow 'git -C third_party/pcre2 submodule update --init --depth=1 deps/sljit' 'package license checkout'
 Require $workflow 'Smoke bundled plugin upgrade and uninstall' 'workflow installer smoke'
 Require $workflow 'test-bundled-plugin-upgrade-uninstall.ps1' 'workflow installer smoke invocation'
