@@ -2658,18 +2658,101 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			output.Write(line, line.GetLength(), &bytes);
 			if (!ok) { output.Close(); StartupTrace::Flush(); ::TerminateProcess(::GetCurrentProcess(), 1); }
 		};
+		wchar_t statisticsMode[16] = {}, evidenceDirectory[MAX_PATH] = {};
+		const DWORD statisticsModeLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_STATS_MODE", statisticsMode, _countof(statisticsMode));
+		const bool statisticsProbe = statisticsModeLength != 0;
+		const bool injectedStatistics = wcscmp(statisticsMode, L"Injected") == 0;
+		if (statisticsProbe) {
+			const DWORD pathLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_STATS_EVIDENCE", evidenceDirectory, _countof(evidenceDirectory));
+			require(statisticsModeLength < _countof(statisticsMode) && (injectedStatistics || wcscmp(statisticsMode, L"Natural") == 0) &&
+				pathLength > 0 && pathLength < _countof(evidenceDirectory), "statistics-configuration");
+		}
 		const auto replaceMarker = [&](const char* from, const char* to) {
 			ShowView(SOURCE);
+			if (!IsSourceActive()) return false;
 			const auto length = m_source.SendMessage(SCI_GETLENGTH);
-			std::vector<char> source(static_cast<size_t>(length) + 1);
-			m_source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(source.data()));
-			const char* marker = strstr(source.data(), from);
-			if (!marker) return false;
-			const auto offset = static_cast<sptr_t>(marker - source.data());
-			m_source.SendMessage(SCI_SETSEL, offset, offset + strlen(from));
+			if (length <= 0) return false;
+			Sci_TextToFindFull marker{{0, length}, from, {}};
+			if (m_source.SendMessage(SCI_FINDTEXTFULL, SCFIND_MATCHCASE, reinterpret_cast<LPARAM>(&marker)) < 0) return false;
+			Sci_TextToFindFull duplicate{{marker.chrgText.cpMax, length}, from, {}};
+			if (m_source.SendMessage(SCI_FINDTEXTFULL, SCFIND_MATCHCASE, reinterpret_cast<LPARAM>(&duplicate)) >= 0) return false;
+			m_source.SendMessage(SCI_SETSEL, marker.chrgText.cpMin, marker.chrgText.cpMax);
 			m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(to));
 			ShowView(BODY);
-			return !IsSourceActive() && DocChanged();
+			return m_editor_view_state.Current() == BODY && DocChanged();
+		};
+		// The large-book corpus assigns the exact recovery marker to perf-last.
+		// After Statistics, edit the live Body text range through the normal DOM
+		// edit/Undo path. A stale hidden Source buffer is never a substitute.
+		const auto statisticsParagraph = [&]() -> MSHTML::IHTMLElementPtr {
+			if (!m_doc || m_editor_view_state.Current() != BODY) return nullptr;
+			const MSHTML::IHTMLDocument2Ptr dom(m_doc->m_body.Document());
+			if (!dom) return nullptr;
+			return MSHTML::IHTMLDocument3Ptr(dom)->getElementById(L"perf-last");
+		};
+		const auto statisticsMarkerIs = [&](const wchar_t* expected) {
+			const auto paragraph = statisticsParagraph();
+			return paragraph && U::scmp(paragraph->tagName, L"P") == 0 &&
+				CString(static_cast<LPCWSTR>(paragraph->innerText)) == expected;
+		};
+		const auto replaceStatisticsBodyMarker = [&]() {
+			require(statisticsMarkerIs(L"RECOVERY_CLEANUP_A"), "b-body-marker-before");
+			const auto paragraph = statisticsParagraph();
+			require(paragraph != nullptr, "b-body-paragraph");
+			const MSHTML::IHTMLDocument2Ptr dom(m_doc->m_body.Document());
+			const MSHTML::IHTMLTxtRangePtr range(MSHTML::IHTMLBodyElementPtr(dom->body)->createTextRange());
+			require(range != nullptr, "b-body-range-created");
+			require(SUCCEEDED(range->moveToElementText(paragraph)), "b-body-range-positioned");
+			// The entire target paragraph is exactly one marker. Use its already
+			// exact text range, otherwise narrow it via the standard text search.
+			// Never search or replace outside the known paragraph.
+			if (CString(static_cast<LPCWSTR>(range->text)) != L"RECOVERY_CLEANUP_A") {
+				const MSHTML::IHTMLTxtRangePtr paragraphRange(range->duplicate());
+				require(paragraphRange && range->findText(L"RECOVERY_CLEANUP_A", 0, 0) == VARIANT_TRUE &&
+					range->compareEndPoints(L"StartToStart", paragraphRange) >= 0 &&
+					range->compareEndPoints(L"EndToEnd", paragraphRange) <= 0, "b-body-range-found");
+			} else require(true, "b-body-range-direct");
+			require(CString(static_cast<LPCWSTR>(range->text)) == L"RECOVERY_CLEANUP_A", "b-body-range-exact");
+			m_doc->m_body.SetFocus();
+			require(SUCCEEDED(range->select()), "b-body-select-returned");
+			const MSHTML::IHTMLTxtRangePtr selected(dom->selection->createRange());
+			require(selected && CString(static_cast<LPCWSTR>(selected->text)) == L"RECOVERY_CLEANUP_A" &&
+				selected->compareEndPoints(L"StartToStart", range) == 0 &&
+				selected->compareEndPoints(L"EndToEnd", range) == 0, "b-body-selection-exact");
+			{
+				FbeDom::MarkupUndoUnitScope undo(m_doc->m_body.MarkupServices(), L"Recovery Body edit");
+				range->text = L"RECOVERY_CLEANUP_B";
+				undo.Close();
+			}
+			require(true, "b-body-native-edit-returned");
+		};
+		const auto replaceStatisticsSourceMarker = [&]() {
+			require(IsSourceActive(), "b-source-active");
+			const auto length = m_source.SendMessage(SCI_GETLENGTH);
+			require(length > 0, "b-source-length");
+			Sci_TextToFindFull marker{{0, length}, "RECOVERY_CLEANUP_A", {}};
+			const bool found = m_source.SendMessage(SCI_FINDTEXTFULL, SCFIND_MATCHCASE, reinterpret_cast<LPARAM>(&marker)) >= 0;
+			Sci_TextToFindFull duplicate{{marker.chrgText.cpMax, length}, "RECOVERY_CLEANUP_A", {}};
+			Sci_TextToFindFull prematureB{{0, length}, "RECOVERY_CLEANUP_B", {}};
+			require(found && m_source.SendMessage(SCI_FINDTEXTFULL, SCFIND_MATCHCASE, reinterpret_cast<LPARAM>(&duplicate)) < 0 &&
+				m_source.SendMessage(SCI_FINDTEXTFULL, SCFIND_MATCHCASE, reinterpret_cast<LPARAM>(&prematureB)) < 0, "b-source-marker-before");
+			m_source.SendMessage(SCI_SETSEL, marker.chrgText.cpMin, marker.chrgText.cpMax);
+			require(m_source.SendMessage(SCI_GETSELECTIONSTART) == marker.chrgText.cpMin &&
+				m_source.SendMessage(SCI_GETSELECTIONEND) == marker.chrgText.cpMax, "b-source-selection-exact");
+			m_source.SendMessage(SCI_SETSTATUS, SC_STATUS_OK);
+			m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>("RECOVERY_CLEANUP_B"));
+			require(m_source.SendMessage(SCI_GETSTATUS) == SC_STATUS_OK, "b-source-native-edit-returned");
+			const auto updatedLength = m_source.SendMessage(SCI_GETLENGTH);
+			Sci_TextToFindFull newMarker{{0, updatedLength}, "RECOVERY_CLEANUP_B", {}};
+			const bool foundB = m_source.SendMessage(SCI_FINDTEXTFULL, SCFIND_MATCHCASE, reinterpret_cast<LPARAM>(&newMarker)) >= 0;
+			Sci_TextToFindFull duplicateB{{newMarker.chrgText.cpMax, updatedLength}, "RECOVERY_CLEANUP_B", {}};
+			Sci_TextToFindFull retainedA{{0, updatedLength}, "RECOVERY_CLEANUP_A", {}};
+			require(updatedLength == length && foundB &&
+				newMarker.chrgText.cpMin == marker.chrgText.cpMin && newMarker.chrgText.cpMax == marker.chrgText.cpMax &&
+				m_source.SendMessage(SCI_FINDTEXTFULL, SCFIND_MATCHCASE, reinterpret_cast<LPARAM>(&duplicateB)) < 0 &&
+				m_source.SendMessage(SCI_FINDTEXTFULL, SCFIND_MATCHCASE, reinterpret_cast<LPARAM>(&retainedA)) < 0, "b-source-marker-after");
+			ShowView(BODY);
+			require(m_editor_view_state.Current() == BODY, "b-source-committed-body");
 		};
 		const CString original = m_document_session.Location().storagePath;
 		const GUID identity = m_doc->ClipboardIdentity();
@@ -2678,7 +2761,8 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		const CString snapshot = m_recovery.SnapshotPath();
 		FbeRecovery::RestoreCandidate a = {}, b = {};
 		require(m_doc->m_namevalid && !original.IsEmpty() && !store.HasSnapshot() && store.HashSnapshot(original, digestOriginal), "fresh-profile");
-		require(replaceMarker("RECOVERY_CLEANUP_BASE", "RECOVERY_CLEANUP_A"), "edit-a");
+		require(replaceMarker("RECOVERY_CLEANUP_BASE", "RECOVERY_CLEANUP_A") &&
+			(!statisticsProbe || statisticsMarkerIs(L"RECOVERY_CLEANUP_A")), "edit-a");
 		require(SaveRecoveryNow() && m_recovery.GetRestoreCandidate(false, a) && a.ownership.valid &&
 			a.ownership.snapshot.present && !a.ownership.sidecar.present && !a.archiveBacked &&
 			store.ConfirmOwnership(a.ownership) && store.HashSnapshot(snapshot, digestA), "owned-a");
@@ -2687,21 +2771,145 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_CLEANUP_WRITE", writeMode, _countof(writeMode));
 		const bool transaction = wcscmp(lockKind, L"Transaction") == 0;
 		const bool timer = wcscmp(writeMode, L"Timer") == 0;
-		require((transaction || wcscmp(lockKind, L"Snapshot") == 0) && (timer || wcscmp(writeMode, L"Forced") == 0), "configuration");
-		CHandle blocked(transaction ? ::CreateFileW(snapshot + L".transaction.lock", GENERIC_WRITE | DELETE, 0, nullptr,
-			OPEN_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr) :
-			::CreateFileW(snapshot, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
-		require(blocked.m_h != INVALID_HANDLE_VALUE, "lock-acquired");
-		require(SaveFile(false) == OK && !DocChanged() && m_doc->ClipboardIdentity() == identity &&
-			store.HashSnapshot(original, digestAfterSave) && digestAfterSave != digestOriginal, "save-a-committed");
-		require(store.HashSnapshot(snapshot, digestRetained) && digestRetained == digestA, "locked-a-retained");
-		blocked.Close();
-		require(store.ConfirmOwnership(a.ownership), "a-stamp-retained");
+		bool statisticsSourceTransition = false;
+		if (statisticsProbe) {
+			require(timer || wcscmp(writeMode, L"Forced") == 0, "statistics-write-mode");
+			const CString evidence(evidenceDirectory);
+			require(::CopyFileW(snapshot, evidence + L"\\snapshot-a.fb2", TRUE) != FALSE, "snapshot-a-copied");
+			const CString script = injectedStatistics ? evidence + L"\\statistics-failure.js" :
+				U::GetProgDirFile(L"Scripts\\10_Статистика\\07_Общая статистика.js");
+			require(::GetFileAttributesW(script) != INVALID_FILE_ATTRIBUTES, "statistics-script-present");
+			FbeScripts::BatchScriptInvocation invocation;
+			invocation.noninteractive = true;
+			MSHTML::IHTMLWindow2Ptr statisticsWindow(m_doc->m_body.Document()->parentWindow);
+			require(statisticsWindow && SUCCEEDED(statisticsWindow->execScript(
+				L"var rc89Stats='', rc89Msg=MsgBox, rc89Ask=AskYesNo;"
+				L"MsgBox=function(text){rc89Stats+=String(text)+'\\n';};"
+				L"AskYesNo=function(text){MsgBox(text);return false;};"
+				L"function Rc89ReadStats(){ MsgBox=rc89Msg; AskYesNo=rc89Ask; return rc89Stats; }", L"JScript")),
+				"statistics-dialogs-captured");
+			HRESULT statisticsResult = E_UNEXPECTED;
+			{
+				FbeScriptDiagnostics::ScopedDialogSuppression suppressDialogs;
+				statisticsResult = m_doc->RunScript(script, true, &invocation);
+			}
+			const bool errorReported = FbeScriptDiagnostics::ErrorReported();
+			CComVariant statisticsText;
+			require(SUCCEEDED(m_doc->InvokeFunc(L"Rc89ReadStats", nullptr, 0, statisticsText)) && statisticsText.vt == VT_BSTR,
+				"statistics-dialogs-restored");
+			statisticsWindow = nullptr;
+			CStringA result; result.Format("statistics_hresult=0x%08lX\nstatistics_error_reported=%d\n", static_cast<unsigned long>(statisticsResult),
+				errorReported ? 1 : 0);
+			DWORD resultBytes = 0;
+			output.Write(result, result.GetLength(), &resultBytes);
+			require(resultBytes == static_cast<DWORD>(result.GetLength()), "statistics-result-recorded");
+			const CStringA error(CW2A(invocation.errorMessage, CP_UTF8));
+			CAtlFile message;
+			require(SUCCEEDED(message.Create(evidence + L"\\statistics-message.txt", GENERIC_WRITE, FILE_SHARE_READ, CREATE_NEW)), "statistics-message-created");
+			DWORD messageBytes = 0;
+			require(SUCCEEDED(message.Write(error.GetString(), static_cast<DWORD>(error.GetLength()), &messageBytes)) &&
+				messageBytes == static_cast<DWORD>(error.GetLength()), "statistics-message-written");
+			message.Close();
+			const CStringA statisticsOutput(CW2A(statisticsText.bstrVal, CP_UTF8));
+			require(SUCCEEDED(message.Create(evidence + L"\\statistics-output.txt", GENERIC_WRITE, FILE_SHARE_READ, CREATE_NEW)), "statistics-output-created");
+			messageBytes = 0;
+			require(SUCCEEDED(message.Write(statisticsOutput.GetString(), static_cast<DWORD>(statisticsOutput.GetLength()), &messageBytes)) &&
+				messageBytes == static_cast<DWORD>(statisticsOutput.GetLength()), "statistics-output-written");
+			message.Close();
+			if (injectedStatistics) require(statisticsResult == E_FAIL && invocation.errorMessage.Find(L"RC89 statistics fault") >= 0, "statistics-controlled-failure");
+			require(store.ConfirmOwnership(a.ownership) && store.HashSnapshot(snapshot, digestRetained) && digestRetained == digestA,
+				"snapshot-a-retained-after-statistics");
+			// Reproduce the original post-Statistics BODY -> SOURCE transition
+			// separately. Its failure must not substitute a hidden Source edit
+			// for the real Body edit B or bypass the independent recovery checks.
+			require(statisticsMarkerIs(L"RECOVERY_CLEANUP_A") && m_doc->ClipboardIdentity() == identity,
+				"statistics-source-body-before");
+			ShowView(SOURCE);
+			statisticsSourceTransition = IsSourceActive();
+			CStringA transitionLine;
+			transitionLine.Format("statistics-source-transition=%d\n", statisticsSourceTransition ? 1 : 0);
+			DWORD transitionBytes = 0;
+			require(SUCCEEDED(output.Write(transitionLine.GetString(), static_cast<DWORD>(transitionLine.GetLength()), &transitionBytes)) &&
+				transitionBytes == static_cast<DWORD>(transitionLine.GetLength()), "statistics-source-transition-recorded");
+			if (statisticsSourceTransition) ShowView(BODY);
+			require(statisticsMarkerIs(L"RECOVERY_CLEANUP_A") && m_doc->ClipboardIdentity() == identity,
+				"statistics-source-body-ready");
+			require(store.ConfirmOwnership(a.ownership) && store.HashSnapshot(snapshot, digestRetained) && digestRetained == digestA,
+				"snapshot-a-retained-after-source-transition");
+			digestAfterSave = digestOriginal;
+		} else {
+			require((transaction || wcscmp(lockKind, L"Snapshot") == 0) && (timer || wcscmp(writeMode, L"Forced") == 0), "configuration");
+			CHandle blocked(transaction ? ::CreateFileW(snapshot + L".transaction.lock", GENERIC_WRITE | DELETE, 0, nullptr,
+				OPEN_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr) :
+				::CreateFileW(snapshot, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+			require(blocked.m_h != INVALID_HANDLE_VALUE, "lock-acquired");
+			require(SaveFile(false) == OK && !DocChanged() && m_doc->ClipboardIdentity() == identity &&
+				store.HashSnapshot(original, digestAfterSave) && digestAfterSave != digestOriginal, "save-a-committed");
+			require(store.HashSnapshot(snapshot, digestRetained) && digestRetained == digestA, "locked-a-retained");
+			blocked.Close();
+			require(store.ConfirmOwnership(a.ownership), "a-stamp-retained");
+		}
+		if (statisticsProbe) {
+			require(statisticsMarkerIs(L"RECOVERY_CLEANUP_A"), "b-marker-before");
+			if (statisticsSourceTransition) {
+				// Prefer the already demonstrated user Source path for the control.
+				// A second refusal is separately observable; it may only fall back
+				// before any Source edit and after proving the live Body A again.
+				ShowView(SOURCE);
+				const bool entered = IsSourceActive();
+				CStringA entryLine;
+				entryLine.Format("b-source-entry=%d\n", entered ? 1 : 0);
+				DWORD entryBytes = 0;
+				require(SUCCEEDED(output.Write(entryLine.GetString(), static_cast<DWORD>(entryLine.GetLength()), &entryBytes)) &&
+					entryBytes == static_cast<DWORD>(entryLine.GetLength()), "b-source-entry-recorded");
+			}
+			require(m_doc && m_doc->ClipboardIdentity() == identity, "b-document-identity-before");
+		}
 		const auto beforeB = m_recovery_generation;
-		require(replaceMarker("RECOVERY_CLEANUP_A", "RECOVERY_CLEANUP_B") && m_doc->ClipboardIdentity() == identity &&
-			m_recovery_generation != beforeB, "edit-b-new-generation");
+		const auto writesBeforeStatisticsB = g_recoveryDiagnostics.written;
+		if (statisticsProbe) {
+			const long previousVersion = m_doc->m_body.GetVersionNumber();
+			require(previousVersion >= 0, "b-markup-version-before");
+			try {
+				if (IsSourceActive()) {
+					require(true, "b-edit-path-source");
+					replaceStatisticsSourceMarker();
+				} else {
+					require(true, "b-edit-path-body");
+					replaceStatisticsBodyMarker();
+				}
+			} catch (const _com_error& error) {
+				StartupTrace::HResult(L"test", L"RC891", error.Error(), L"B edit COM failure");
+				require(false, "b-native-edit-exception");
+			} catch (const CAtlException& error) {
+				StartupTrace::HResult(L"test", L"RC892", error.m_hr, L"B edit ATL failure");
+				require(false, "b-native-edit-exception");
+			}
+			require(statisticsMarkerIs(L"RECOVERY_CLEANUP_B"), "b-live-marker-after");
+			const long currentVersion = m_doc->m_body.GetVersionNumber();
+			require(currentVersion >= 0 && currentVersion != previousVersion, "b-markup-version-changed");
+			require(DocChanged(), "b-document-dirty");
+			require(m_doc && m_doc->ClipboardIdentity() == identity, "b-document-identity-after");
+			// Run the ordinary message loop so MSHTML can deliver its deferred
+			// change notification for the already verified live DOM edit.
+			const auto editNotificationDeadline = ::GetTickCount64() + 2000;
+			while (m_recovery_generation == beforeB && ::GetTickCount64() < editNotificationDeadline) {
+				MSG message{};
+				if (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+					if (message.message == WM_QUIT) require(false, "message-loop-live");
+					::TranslateMessage(&message);
+					::DispatchMessageW(&message);
+					if (!m_doc || m_doc->ClipboardIdentity() != identity || m_editor_view_state.Current() != BODY)
+						require(false, "b-notification-document-stable");
+				} else ::MsgWaitForMultipleObjectsEx(0, nullptr, 20, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+			}
+			require(m_recovery_generation != beforeB, "edit-b-new-generation");
+		} else {
+			require(replaceMarker("RECOVERY_CLEANUP_A", "RECOVERY_CLEANUP_B") && m_doc->ClipboardIdentity() == identity &&
+				m_recovery_generation != beforeB, "edit-b-new-generation");
+		}
 		const auto generationB = m_recovery_generation;
-		const auto writesBefore = g_recoveryDiagnostics.written;
+		const auto writesBefore = statisticsProbe ? writesBeforeStatisticsB : g_recoveryDiagnostics.written;
 		bool written = false;
 		if (timer) {
 			// Use the original application interval, debounce and worker polling, and dispatch only real messages.
@@ -2720,7 +2928,8 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		require(m_recovery.GetRestoreCandidate(false, b) && b.ownership.valid && b.ownership.snapshot.present &&
 			!b.ownership.sidecar.present && !b.archiveBacked && store.ConfirmOwnership(b.ownership) &&
 			!store.ConfirmOwnership(a.ownership) && store.HashSnapshot(snapshot, digestB) && digestB != digestA, "b-replaced-a-stamp");
-		require(store.HashSnapshot(original, digestFinal) && digestFinal == digestAfterSave, "original-still-a");
+		if (statisticsProbe) require(::CopyFileW(snapshot, CString(evidenceDirectory) + L"\\snapshot-b.fb2", TRUE) != FALSE, "snapshot-b-copied");
+		require(store.HashSnapshot(original, digestFinal) && digestFinal == digestAfterSave, statisticsProbe ? "original-unchanged" : "original-still-a");
 		require(DocChanged() && m_doc->ClipboardIdentity() == identity, "b-remains-dirty");
 		output.Close(); StartupTrace::Flush();
 		::TerminateProcess(::GetCurrentProcess(), 0); // Deliberately skip graceful shutdown.
@@ -2728,20 +2937,41 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 	}
 	if (IsFbeTestScenario(L"recovery-cleanup-verify"))
 	{
-		ShowView(SOURCE);
-		const auto length = m_source.SendMessage(SCI_GETLENGTH);
-		std::vector<char> source(static_cast<size_t>(length) + 1);
-		m_source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(source.data()));
-		const bool latest = strstr(source.data(), "RECOVERY_CLEANUP_B") && !strstr(source.data(), "RECOVERY_CLEANUP_A");
+		wchar_t restoredPath[MAX_PATH] = {};
+		const DWORD restoredLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_RESTORED_COPY", restoredPath, _countof(restoredPath));
+		bool latest = false;
+		if (restoredLength) {
+			ShowView(BODY);
+			if (m_editor_view_state.Current() == BODY) {
+				const MSHTML::IHTMLDocument2Ptr dom(m_doc->m_body.Document());
+				const MSHTML::IHTMLElementPtr paragraph(MSHTML::IHTMLDocument3Ptr(dom)->getElementById(L"perf-last"));
+				latest = paragraph && U::scmp(paragraph->tagName, L"P") == 0 &&
+					CString(static_cast<LPCWSTR>(paragraph->innerText)) == L"RECOVERY_CLEANUP_B";
+			}
+		} else {
+			ShowView(SOURCE);
+			const auto length = IsSourceActive() ? m_source.SendMessage(SCI_GETLENGTH) : 0;
+			auto containsMarker = [&](const char* marker) {
+				Sci_TextToFindFull needle{{0, length}, marker, {}};
+				return length > 0 && m_source.SendMessage(SCI_FINDTEXTFULL, SCFIND_MATCHCASE, reinterpret_cast<LPARAM>(&needle)) >= 0;
+			};
+			latest = containsMarker("RECOVERY_CLEANUP_B") && !containsMarker("RECOVERY_CLEANUP_A");
+		}
 		const bool identity = CString(m_doc->m_filename) == L"Untitled.fb2" && !m_doc->m_namevalid && m_document_session.Location().storagePath.IsEmpty();
 		const bool saveAs = DocumentSavePlan::Create(false, m_doc->m_namevalid, m_document_session.Location()).target == DocumentSaveTarget::SaveAs;
 		FbeRecovery::RestoreCandidate candidate = {};
 		const bool retained = m_recovery.GetRestoreCandidate(false, candidate) && candidate.ownership.valid &&
 			FbeRecovery::RecoveryStore().ConfirmOwnership(candidate.ownership);
 		const bool dirty = DocChanged();
+		bool copied = true;
+		if (restoredLength) {
+			ShowView(BODY);
+			copied = restoredLength < _countof(restoredPath) && !IsSourceActive() && latest && identity && saveAs && dirty && retained && m_doc->SaveRecoveryCopy(restoredPath);
+		}
 		CStringA report; report.Format("latest=%d identity=%d save_as=%d dirty=%d retained=%d\n", latest, identity, saveAs, dirty, retained);
+		if (restoredLength) report.AppendFormat("restored_copy=%d\n", copied);
 		DWORD bytes = 0; output.Write(report, report.GetLength(), &bytes); output.Close();
-		::PostQuitMessage(latest && identity && saveAs && dirty && retained ? 0 : 1);
+		::PostQuitMessage(latest && identity && saveAs && dirty && retained && copied ? 0 : 1);
 		return 0;
 	}
 
@@ -3366,6 +3596,24 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
 		output.Close();
 		::PostQuitMessage(prepared && changedDocument && discarded && (force ? preserved : absent) ? 0 : 1);
+		return 0;
+	}
+	if (IsFbeTestScenario(L"recovery-binary-missing-baseline"))
+	{
+		const bool cleanBefore = !DocChanged();
+		m_recoveryBinaryValid = false; // Simulate a failed previous baseline capture.
+		m_recovery_last_edit_tick = 0;
+		const ULONGLONG firstBefore = g_recoveryDiagnostics.written;
+		const bool firstWritten = finishAutomaticRecovery() && g_recoveryDiagnostics.written == firstBefore + 1;
+		m_recovery_last_edit_tick = 0;
+		const ULONGLONG secondBefore = g_recoveryDiagnostics.written;
+		const bool noExtra = finishAutomaticRecovery() && g_recoveryDiagnostics.written == secondBefore;
+		CStringA row;
+		row.Format("clean-before=%d first-written=%d no-extra=%d\n", cleanBefore, firstWritten, noExtra);
+		DWORD written = 0;
+		output.Write(row, row.GetLength(), &written);
+		output.Close();
+		::PostQuitMessage(cleanBefore && firstWritten && noExtra ? 0 : 1);
 		return 0;
 	}
 	if (IsFbeTestScenario(L"recovery-binary-crash-create") || IsFbeTestScenario(L"recovery-binary-revision") || IsFbeTestScenario(L"recovery-binary-reverted"))

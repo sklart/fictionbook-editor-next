@@ -3770,19 +3770,41 @@ function GetDescForAnalysis(doc,ann,hist,annotationPresent)
  finally { fbeAnalysisDescription=null; fbeAnalysisMarkup=null; fbeAnalysisSnapshot=false; }
 }
 
+function BinarySerializationElements(root, tag)
+{
+ var elements=[];
+ for(var node=root.firstChild; node;)
+ {
+  if(node.nodeType==1 && node.nodeName==tag) elements.push(node);
+  if(node.firstChild) { node=node.firstChild; continue; }
+  while(node!=root && !node.nextSibling) node=node.parentNode;
+  if(node==root) break;
+  node=node.nextSibling;
+ }
+ return elements;
+}
+
 function GetBinaries(doc)
 {
- var bo=document.all.binobj.getElementsByTagName("DIV");
+ // MSHTML live collections can fail after running statistics on a large book.
+ var bo=BinarySerializationElements(document.getElementById("binobj"),"DIV");
  var progressStep=25;
  var progressText=LocalizedBinaryMessage("fbe.binary.processing_images");
  for(var i=0; i<bo.length; i++)
  {
+  var fields=BinarySerializationElements(bo[i],"INPUT"), id=null, type=null;
+  for(var field=0; field<fields.length; field++)
+  {
+   if(fields[field].id=="id" && !id) id=fields[field];
+   if(fields[field].id=="type" && !type) type=fields[field];
+  }
+  if(!id || !type) throw new Error("Missing binary metadata");
   var newb=doc.createNode(1,"binary",fbNS);
   newb.dataType="bin.base64";
   newb.nodeTypedValue=bo[i].base64data;
 
-  SetAttr(newb,"id",bo[i].all.id.value);
-  SetAttr(newb,"content-type",bo[i].all.type.value);
+  SetAttr(newb,"id",id.value);
+  SetAttr(newb,"content-type",type.value);
 
   newb.dataType=undefined;
   Indent(doc.documentElement,1);

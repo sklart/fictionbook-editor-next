@@ -39,6 +39,7 @@ foreach($required in @(
     'CSplitUndoProbeParent',
     'split-undo-probe',
     'body-source-transition-runtime',
+	'recovery-binary-missing-baseline',
 	'phase-b-cache-runtime',
     'settings-dialog-runtime',
     'backup-settings-save-runtime')) {

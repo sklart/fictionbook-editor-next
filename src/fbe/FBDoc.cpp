@@ -19,6 +19,7 @@
 #include "apputils.h"
 
 #include "FBDoc.h"
+#include "dom/MshtmlTagSnapshot.h"
 #include "view/VisualDomNormalizer.h"
 #include "scripts/ScriptExecutionContext.h"
 #include "Scintilla.h"
@@ -2628,26 +2629,25 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   const auto SnapshotNativeTables = FBE_COVERAGE_LAMBDA(MSHTML::IHTMLElementPtr root, const TableSnapshot* expected = nullptr) -> TableSnapshot {
     TableSnapshot result = {};
     if (!root) return result;
-    MSHTML::IHTMLElementCollectionPtr tables(MSHTML::IHTMLElement2Ptr(root)->getElementsByTagName(L"TABLE"));
-    if (!tables) return result;
-    const long tableCount = tables->length;
-    for (long index = 0; index < tableCount; ++index) {
-      MSHTML::IHTMLElementPtr table(tables->item(_variant_t(index), _variant_t()));
-      if (!table || U::scmp(table->className, L"table") != 0) continue;
-      MSHTML::IHTMLElement2Ptr nativeTable(table);
-      const MSHTML::IHTMLElementCollectionPtr nativeRows(nativeTable->getElementsByTagName(L"TR"));
-      const long rows = nativeRows->length;
-      const long td = nativeTable->getElementsByTagName(L"TD")->length;
-      const long th = nativeTable->getElementsByTagName(L"TH")->length;
+    StartupTrace::Event(L"table-profile", L"X313", L"native-table-snapshot-start");
+    bool useNodes = false;
+    const auto tables = FbeDom::SnapshotTaggedDescendants(root, L"TABLE", useNodes);
+    StartupTrace::Event(L"table-profile", L"X315", L"native-table-snapshot-complete");
+    for (const auto& table : tables) {
+      if (U::scmp(table->className, L"table") != 0) continue;
+      const auto nativeRows = FbeDom::SnapshotTaggedDescendants(table, L"TR", useNodes);
+      const long rows = static_cast<long>(nativeRows.size());
+      const long td = static_cast<long>(FbeDom::SnapshotTaggedDescendants(table, L"TD", useNodes).size());
+      const long th = static_cast<long>(FbeDom::SnapshotTaggedDescendants(table, L"TH", useNodes).size());
       ++result.tables; result.rows += rows; result.td += td; result.th += th;
 	  _bstr_t tableId(table->id);
       CString part;
       part.Format(L"T%ld[id=%s;rows=%ld;td=%ld;th=%ld];", result.tables,
 		tableId.length() ? static_cast<const wchar_t*>(tableId) : L"", rows, td, th);
 	  for (long rowIndex = 0; rowIndex < rows; ++rowIndex) {
-		MSHTML::IHTMLElementPtr row(nativeRows->item(_variant_t(rowIndex), _variant_t()));
+		const auto& row = nativeRows[static_cast<size_t>(rowIndex)];
 		part.AppendFormat(L"R%ld[", rowIndex);
-		for (MSHTML::IHTMLDOMNodePtr node(row ? MSHTML::IHTMLDOMNodePtr(row)->firstChild : 0); node; node = node->nextSibling) {
+		for (MSHTML::IHTMLDOMNodePtr node(MSHTML::IHTMLDOMNodePtr(row)->firstChild); node; node = node->nextSibling) {
 			if (node->nodeType != NODE_ELEMENT) continue;
 			MSHTML::IHTMLElementPtr cell(node);
 			const _bstr_t tag(cell->tagName);
@@ -2712,6 +2712,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
   const MSHTML::IHTMLElementPtr liveRoot(MSHTML::IHTMLDocument3Ptr(m_editor.Document())->getElementById(L"fbw_body"));
   if (!liveRoot) _com_issue_error(E_FAIL);
+  markTableSerializationPhase(L"native-live-root-complete", L"X311");
   const long recoveryVersion = normalizeDetached ? m_editor.GetVersionNumber() : -1;
   // Only FB2 trees proven to need no normalization can use the existing
   // read-only serializers. FBD synthetic bodies and noncanonical tables stay on the
@@ -2728,6 +2729,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   const bool cloneForRecovery = normalizeDetached && !recoveryReadOnly;
   const MSHTML::IHTMLElementPtr visualRoot(cloneForRecovery ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLDOMNodePtr(liveRoot)->cloneNode(VARIANT_TRUE)) : liveRoot);
   const long tableSnapshotVersion = m_editor.GetVersionNumber();
+  markTableSerializationPhase(L"native-table-version-complete", L"X312");
   const TableSnapshot tablesBeforeNormalize = SnapshotNativeTables(visualRoot);
   markTableSerializationPhase(L"native-before-normalize-complete", L"T311");
 

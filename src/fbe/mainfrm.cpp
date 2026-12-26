@@ -5307,6 +5307,15 @@ bool CMainFrame::TryAutoRecovery()
     const bool preparationApplicable = applicable && m_recovery_generation == m_backgroundRecoveryGeneration &&
         !IsSourceActive() && !m_bad_xml;
     const auto background = m_recovery.FinishBackground(applicable, m_document_session.Location(), preparationApplicable);
+    if (background != BackgroundResult::Pending && StartupTrace::Enabled()) {
+        switch (background) {
+        case BackgroundResult::Idle: StartupTrace::Event(L"recovery", L"R140", L"timer finish idle"); break;
+        case BackgroundResult::Saved: StartupTrace::Event(L"recovery", L"R141", L"timer published"); break;
+        case BackgroundResult::Failed: StartupTrace::Event(L"recovery", L"R142", L"timer background failed"); break;
+        case BackgroundResult::Discarded: StartupTrace::Event(L"recovery", L"R143", L"timer background discarded"); break;
+        default: break;
+        }
+    }
     if (background == BackgroundResult::Pending) {
         SetTimer(RECOVERY_TIMER_ID, RECOVERY_BACKGROUND_POLL_MS);
         return true;
@@ -5331,6 +5340,7 @@ bool CMainFrame::TryAutoRecovery()
     // A successful Save may have left an owned snapshot temporarily locked,
     // even if the current document is clean or has already been closed.
     if (!m_recovery.RetryPendingCleanup()) {
+        StartupTrace::Event(L"recovery", L"R144", L"timer cleanup blocked");
         ReportRecoveryFailure();
         SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
         return false;
@@ -5340,12 +5350,15 @@ bool CMainFrame::TryAutoRecovery()
         return true;
     }
     FB::Doc::RecoveryBinarySnapshot current;
+    StartupTrace::Event(L"recovery", L"R145", L"timer binary capture started");
     const bool captured = m_doc->CaptureRecoveryBinaries(current);
+    StartupTrace::Event(L"recovery", captured ? L"R146" : L"R147", L"timer binary capture result");
     const bool binaryChanged = !captured || !m_recoveryBinaryValid ||
         m_recoveryBinaryIdentity != m_doc->ClipboardIdentity() ||
         !FB::Doc::SameRecoveryBinaries(m_recoveryBinarySnapshot, current);
 	if (!DocChanged() && !binaryChanged)
 	{
+        StartupTrace::Event(L"recovery", L"R148", L"timer clean document");
 		m_recovery_typing_deadline = 0;
 		++g_recoveryDiagnostics.skippedClean;
 		g_recoveryDiagnostics.Report();
@@ -5354,6 +5367,7 @@ bool CMainFrame::TryAutoRecovery()
 	}
 	if (m_recovery_generation == m_recovery_saved_generation && !binaryChanged)
 	{
+        StartupTrace::Event(L"recovery", L"R149", L"timer generation unchanged");
 		m_recovery_typing_deadline = 0;
 		SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
 		return true;
@@ -5383,7 +5397,9 @@ bool CMainFrame::TryAutoRecovery()
 	++g_recoveryDiagnostics.attempts;
 	const GUID identity = m_doc->ClipboardIdentity();
 	const ULONGLONG generation = m_recovery_generation;
+	StartupTrace::Event(L"recovery", L"R150", L"timer begin background");
 	const bool started = captured && m_recovery.BeginBackground(*m_doc, m_document_session.Location());
+	StartupTrace::Event(L"recovery", started ? L"R151" : L"R152", L"timer background start result");
 	if (started) {
 		m_backgroundRecoveryBinaries.swap(current);
 		m_backgroundRecoveryIdentity = identity;
@@ -6068,7 +6084,8 @@ LRESULT CMainFrame::OnPostCreate(UINT, WPARAM, LPARAM, BOOL&)
 	StartupTrace::AppendTestStartupBreadcrumb("postcreate-recovery-start");
 	TryRestoreRecovery();
 	StartupTrace::AppendTestStartupBreadcrumb("postcreate-recovery-complete");
-	SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
+	const UINT_PTR recoveryTimer = SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
+	StartupTrace::Event(L"recovery", recoveryTimer ? L"R153" : L"R154", L"startup timer arm result");
 
 	_Settings.LoadHotkeyGroups();
 	RebuildRuntimeHotkeys();

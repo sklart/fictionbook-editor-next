@@ -128,19 +128,6 @@
 		::PostQuitMessage(saved && hookRan && bytesChanged && dirtyAfter && dirtyAfterReconcile && recoveryWritten && noExtra && copiesMade && cleanAfterRevert && dirtyAfterSecondEdit && cleanAfterSecondSave ? 0 : 1);
 		return 0;
 	}
-	if (IsFbeTestScenario(L"recovery-binary-missing-baseline"))
-	{
-		const bool cleanBefore = !DocChanged();
-		m_recovery_binary_valid = false; // Simulate a failed previous baseline capture.
-		m_recovery_last_edit_tick = 0; const ULONGLONG firstBefore = g_recoveryDiagnostics.written; TryAutoRecovery();
-		const bool firstWritten = g_recoveryDiagnostics.written == firstBefore + 1;
-		m_recovery_last_edit_tick = 0; const ULONGLONG secondBefore = g_recoveryDiagnostics.written; TryAutoRecovery();
-		const bool noExtra = g_recoveryDiagnostics.written == secondBefore;
-		CStringA row; row.Format("clean-before=%d first-written=%d no-extra=%d\n", cleanBefore, firstWritten, noExtra);
-		DWORD written = 0; output.Write(row, row.GetLength(), &written); output.Close();
-		::PostQuitMessage(cleanBefore && firstWritten && noExtra ? 0 : 1);
-		return 0;
-	}
 	if (IsFbeTestScenario(L"recovery-binary-reentrant-write"))
 	{
 		wchar_t directory[32768] = {}; ::GetEnvironmentVariableW(L"FBE_NEXT_SCRIPT_API_ROOT", directory, _countof(directory));

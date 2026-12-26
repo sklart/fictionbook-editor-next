@@ -17,7 +17,8 @@ $helpers = [regex]::Match($source, '(?s)function IsImageBinaryType\(type\).*?\r?
 $controls = [regex]::Match($source, '(?s)function BinaryStoreChanged\(action, element\).*?function BuildBinaryControls\(div, fullpath, id, type, data\).*?\r?\n}\r?\n\r?\nfunction SaveBinary\(binary\).*?\r?\n}').Value
 $addBinary = [regex]::Match($source, '(?s)function apiAddBinary\(fullpath, id, type, data\).*?\r?\n}\r?\n\r?\nfunction GetImageData').Value
 $remove = [regex]::Match($source, '(?s)function Remove\(obj\).*?\r?\n}\r?\n//-------------------').Value
-if($helpers.Length -eq 0 -or $controls.Length -eq 0 -or $addBinary.Length -eq 0 -or $remove.Length -eq 0) { throw 'Could not extract binary reliability handlers from canonical runtime/main.js.' }
+$serialize = [regex]::Match($source, '(?s)function BinarySerializationElements\(root, tag\).*?(?=// load a list of binary objects from document)').Value
+if($helpers.Length -eq 0 -or $controls.Length -eq 0 -or $addBinary.Length -eq 0 -or $remove.Length -eq 0 -or $serialize.Length -eq 0) { throw 'Could not extract binary reliability handlers from canonical runtime/main.js.' }
 $helpers = $helpers -replace '\r?\n//--------------------------------------\r?\n// Adds a binary object$', ''
 $addBinary = $addBinary -replace '\r?\n\r?\nfunction GetImageData$', ''
 $remove = $remove -replace '\r?\n//-------------------$', ''
@@ -46,6 +47,7 @@ $helpers
 $controls
 $addBinary
 $remove
+$serialize
 function RebuildImagesInfo(){ImagesInfo.length=0; rebuilds++; for(var i=0;i<binaries.length;i++){var b=binaries[i]; if(IsImageBinaryType(b.all.type.value)) ImagesInfo.push({id:b.all.id.value,src:'fbw-internal:#'+b.all.id.value,width:'2',height:'3'});}}
 function FillLists(){fills++; for(var i=0;i<covers.length;i++){covers[i].options=[]; for(var j=0;j<binaries.length;j++){if(IsImageBinaryType(binaries[j].all.type.value)) covers[i].options.push({value:'#'+binaries[j].all.id.value});}}}
 
@@ -104,6 +106,48 @@ assert(generated[0]=='cover-part-01.jpg' && generated[1]=='_image.jpg' && genera
 assert(collision=='image_01.jpg_0', 'normalized binary ID collision must be unique');
 references.push(new Ref('#'+collision, 'fbw-internal:#'+collision));
 assert(references[0].href=='#image_01.jpg_0' && references[0].src=='fbw-internal:#image_01.jpg_0', 'generated binary ID must match href and src references');
+
+var fbNS='http://www.gribuser.ru/xml/fictionbook/2.0';
+var serialized=new ActiveXObject('Msxml2.DOMDocument.6.0');
+serialized.loadXML('<FictionBook/>');
+var decoder=serialized.createNode(1,'binary',fbNS);
+decoder.dataType='bin.base64';
+decoder.text='AQID';
+function SetAttr(node,name,value){node.setAttribute(name,value);}
+function Indent(){}
+function DomNode(tag, type){
+ return {nodeName:tag,nodeType:type || 1,getElementsByTagName:function(){throw new Error('Rejected live collection');}};
+}
+function LinkChildren(parent, children){
+ parent.firstChild=children[0] || null;
+ for(var child=0;child<children.length;child++){
+  children[child].parentNode=parent;
+  children[child].nextSibling=children[child+1] || null;
+ }
+}
+var root=DomNode('DIV'), group=DomNode('SPAN'), outside=DomNode('DIV'), rows=[], progress=[];
+LinkChildren(DomNode('BODY'),[root,outside]);
+LinkChildren(root,[DomNode('#text',3),group]);
+for(var rowIndex=0;rowIndex<51;rowIndex++){
+ var row=DomNode('DIV'), id=DomNode('INPUT'), mime=DomNode('INPUT'), label=DomNode('LABEL');
+ id.id='id'; id.value='attachment-'+rowIndex;
+ mime.id='type'; mime.value='application/octet-stream';
+ row.base64data=decoder.nodeTypedValue;
+ LinkChildren(label,[mime]);
+ LinkChildren(row,[id,label]);
+ rows.push(row);
+}
+LinkChildren(group,rows);
+document.getElementById=function(id){return id=='binobj' ? root : null;};
+window.external.SetStatusBarText=function(text){progress.push(text);};
+GetBinaries(serialized);
+var savedBinaries=serialized.documentElement.childNodes;
+assert(savedBinaries.length==51, 'serialize nested attachment rows without a live collection or the sibling outside the attachment root');
+for(var savedIndex=0;savedIndex<savedBinaries.length;savedIndex++){
+ var savedBinary=savedBinaries.item(savedIndex);
+ assert(savedBinary.getAttribute('id')=='attachment-'+savedIndex && savedBinary.getAttribute('content-type')=='application/octet-stream' && savedBinary.text=='AQID', 'retain attachment order, fields and bytes');
+}
+assert(progress.join('|')=='Processing images: 25 / 51|Processing images: 50 / 51|Processing images: 51 / 51', 'retain progress cadence for a large attachment list');
 WScript.Echo('main.js binary behavioral test passed.');
 "@
     [IO.File]::WriteAllText($runner, $script, [Text.Encoding]::ASCII)
