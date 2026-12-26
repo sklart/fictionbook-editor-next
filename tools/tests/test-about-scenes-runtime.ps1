@@ -157,14 +157,20 @@ public static class AboutSceneWindow {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
     }
-    public static bool ResizeScene(IntPtr window, IntPtr banner, int width, int height) {
+    public static bool ResizeScene(IntPtr window, IntPtr banner, int width, int height, bool fixedRenderViewport) {
+        const uint noZOrder = 0x0004;
+        const uint noActivate = 0x0010;
+        const uint noSendChanging = 0x0400;
         IntPtr previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
         try {
             if (!GetWindowRect(window, out Rect outer) || !GetClientRect(banner, out Rect client))
                 return false;
+            // Hosted rendering checks can request a larger client area than the
+            // monitor's track limit. WM_WINDOWPOSCHANGED still delivers WM_SIZE.
+            uint flags = noZOrder | noActivate | (fixedRenderViewport ? noSendChanging : 0u);
             return SetWindowPos(window, IntPtr.Zero, 36, 36,
                 outer.Right - outer.Left + width - client.Right,
-                outer.Bottom - outer.Top + height - client.Bottom, 0x14);
+                outer.Bottom - outer.Top + height - client.Bottom, flags);
         } finally {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
@@ -317,12 +323,14 @@ function Set-FrostDelay([IntPtr]$Window, [int]$DelayMilliseconds) {
 function Set-FrostViewport([IntPtr]$Dialog, [IntPtr]$Window, [int]$Width, [int]$Height) {
     $viewport = [ordered]@{ requestedWidth=$Width; requestedHeight=$Height; attempts=@() }
     if ($script:aboutDiagnostic) { $script:aboutDiagnostic.viewport = $viewport }
+    $allowFixedViewport = $Quick -and !$Evidence -and $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'
     for ($attempt = 0; $attempt -lt 4; ++$attempt) {
         $previousFrame = Read-Scene $Window 1
+        $fixedViewport = $allowFixedViewport -and $attempt -gt 0
         $sample = [ordered]@{ beforeWidth=(Read-Scene $Window 24); beforeHeight=(Read-Scene $Window 25);
-            resizeSucceeded=$null; afterWidth=$null; afterHeight=$null }
+            fixedRenderViewport=$fixedViewport; resizeSucceeded=$null; afterWidth=$null; afterHeight=$null }
         $viewport.attempts += $sample
-        $sample.resizeSucceeded = [AboutSceneWindow]::ResizeScene($Dialog, $Window, $Width, $Height)
+        $sample.resizeSucceeded = [AboutSceneWindow]::ResizeScene($Dialog, $Window, $Width, $Height, $fixedViewport)
         Assert-Scene $sample.resizeSucceeded 'Cannot resize About.'
         [void](Wait-Scene { (Read-Scene $Window 1) -gt $previousFrame } 'Resized scene did not present.')
         $sample.afterWidth = Read-Scene $Window 24
