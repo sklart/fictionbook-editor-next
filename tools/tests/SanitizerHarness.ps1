@@ -55,6 +55,34 @@ function Get-FbeObservedEpubRefusal {
     }
 }
 
+function Get-FbeObservedRecoveryExits {
+    param([string]$CaseName, [int]$WorkerExit, [object[]]$Children, [string]$Stdout)
+    $expected = [ordered]@{}
+    if ($CaseName -match '^release\.fbe-recovery-runtime\.[1-5]$') {
+        $expected['recovery-create-killed'] = [uint32]::MaxValue
+        if ($CaseName.EndsWith('.5')) { $expected['recovery-missing-snapshot'] = 1 }
+    }
+    $processes = @(if ($WorkerExit -eq 0) {
+        foreach ($receipt in $expected.GetEnumerator()) {
+            $markers = @(Select-String -LiteralPath $Stdout -Pattern ('^' + $receipt.Key + '-pid=([1-9][0-9]{0,9})$'))
+            if ($markers.Count -ne 1) { continue }
+            $childId = [uint32]0
+            if (![uint32]::TryParse($markers[0].Matches[0].Groups[1].Value, [ref]$childId)) { continue }
+            $matched = @($Children | Where-Object {
+                $_.Id -eq $childId -and $_.Name -ieq 'FBE.exe' -and $_.Instrumented -and $_.ExitCode -eq $receipt.Value
+            })
+            if ($matched.Count -eq 1) { $childId }
+        }
+    })
+    $confirmed = $expected.Count -gt 0 -and $processes.Count -eq $expected.Count -and
+        @($processes | Select-Object -Unique).Count -eq $expected.Count
+    [pscustomobject]@{
+        expected = $expected.Count
+        confirmed = $confirmed
+        processes = if ($confirmed) { $processes } else { @() }
+    }
+}
+
 function Invoke-SanitizerCase {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Worker,
         [string[]]$WorkerArguments=@(), [Parameter(Mandatory)][string]$Directory,
@@ -129,9 +157,13 @@ function Invoke-SanitizerCase {
         }
         # The worker must also verify the output and diagnostics for each refusal.
         $epubRefusal = Get-FbeObservedEpubRefusal -CaseName $Name -WorkerExit $workerExit -Children $children
+        # A Recovery case proves both its intentional termination and any expected
+        # refusal by PID, while still treating sanitizer findings as failures.
+        $recoveryExits = Get-FbeObservedRecoveryExits -CaseName $Name -WorkerExit $workerExit -Children $children -Stdout $stdout
         $childFailures=@($children | Where-Object {
             $_.ExitCode -notin $ExpectedChildExitCodes -and
                 $_.Id -notin $epubRefusal.processes -and
+                $_.Id -notin $recoveryExits.processes -and
                 -not ($_.Id -eq $cancelledBatchId -and $_.ExitCode -eq 3 -and $_.Name -eq 'FBE.exe' -and $_.Instrumented)
         })
         $uninstrumented=@($children | Where-Object { $_.Name -in @('FBE.exe','FBEConvertCLI.exe','FBV.exe') -and -not $_.Instrumented })
@@ -146,10 +178,12 @@ function Invoke-SanitizerCase {
         }
         $dumps=@(Get-ChildItem -LiteralPath $directoryPath -File -Filter '*.dmp')
         $missingRefusal = $epubRefusal.expected -gt 0 -and !$epubRefusal.confirmed
-        $failure=($null -ne $monitor.ObservationError) -or $timedOut -or $workerExit -ne 0 -or $childFailures.Count -gt 0 -or $diagnostics.Count -gt 0 -or $dumps.Count -gt 0 -or $uninstrumented.Count -gt 0 -or $missingRefusal
+        $missingRecoveryExit = $recoveryExits.expected -gt 0 -and !$recoveryExits.confirmed
+        $failure=($null -ne $monitor.ObservationError) -or $timedOut -or $workerExit -ne 0 -or $childFailures.Count -gt 0 -or $diagnostics.Count -gt 0 -or $dumps.Count -gt 0 -or $uninstrumented.Count -gt 0 -or $missingRefusal -or $missingRecoveryExit
         $result=[ordered]@{name=$Name;executable=$Executable;commit=(& git -C (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path rev-parse HEAD).Trim();sanitizer=$Sanitizer;status=$(if($failure){'FAIL'}else{'PASS'});exitCode=$workerExit;workerId=$workerId;allProcesses=$trace;timedOut=$timedOut;stdout=$stdout;stderr=$stderr;observationError=$monitor.ObservationError;stackTraceFiles=@($diagnostics | ForEach-Object FullName);dumpPaths=@($dumps | ForEach-Object FullName);childFailures=$childFailures;processes=$children}
         $result['expectedChildExitCodes']=$ExpectedChildExitCodes
         if ($epubRefusal.expected) { $result['epubRefusal'] = $epubRefusal }
+        if ($recoveryExits.expected) { $result['recoveryExits'] = $recoveryExits }
         $result['infrastructureCleanup']=$monitor.InfrastructureCleanup
         $result.stackTraceFiles+=@($completedStacks)
         $result['uninstrumentedProductProcesses']=$uninstrumented

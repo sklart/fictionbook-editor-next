@@ -39,8 +39,11 @@ try {
    }
    if(!$ready -or $process.HasExited){ throw "Recovery creation failed in $env:FBE_NEXT_TEST_SCENARIO" }
   } finally {
-   $null=Stop-IsolatedRuntimeProcess $process
-   $process.Dispose()
+   try {
+    if (Stop-IsolatedRuntimeProcess $process) {
+     Write-Host "recovery-create-killed-pid=$($process.Id)"
+    }
+   } finally { $process.Dispose() }
   }
   $snapshot=[Xml.XmlDocument]::new()
   $snapshotPath = Join-Path $isolation.DataPath 'Recovery/Recovery.fb2'
@@ -56,6 +59,7 @@ try {
    $env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH = $null
    $probe = Join-Path $root 'missing-snapshot.txt'
    $process = $desktop.Start($FbeExe,$root,@('--portable','-b',$probe),$null)
+   $missingSnapshotPid = $process.Id
    try { $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario 'missing-snapshot' -Report $probe -TimeoutSeconds $TimeoutSeconds }
    finally { $process.Dispose() }
    $state = Get-Content -LiteralPath $probe
@@ -65,6 +69,7 @@ try {
    if ((Get-FileHash -LiteralPath $file).Hash -cne $originalHash -or (Test-Path -LiteralPath $snapshotPath)) {
     throw 'Startup without a recovery snapshot changed the original or created an unexpected snapshot.'
    }
+   Write-Host "recovery-missing-snapshot-pid=$missingSnapshotPid"
    Write-Host 'Recovery with no snapshot preserved the original book.'
    [IO.File]::WriteAllBytes($snapshotPath, $validBytes)
   }
