@@ -27,7 +27,7 @@ if ($DiagnosticOutput) {
         schemaVersion=1; status='RUNNING'; stage='start'; checkSource='test-about-scenes-runtime.ps1'; checkSourceLine=$null; failureSource=$null; failureSourceLine=$null
         requestedCycles=$Cycles; warmupCycles=$null; cycle=$null; warmup=$null; renderer=$null
         resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; lastPick=$null
-        frostResize=$null; frostPeak=$null; elapsedMs=0
+        frostResize=$null; frostFirstPeak=$null; frostPeak=$null; elapsedMs=0
     }
 }
 function Save-AboutDiagnostic {
@@ -451,6 +451,12 @@ function Read-FrostWorkSample([IntPtr]$Window) {
         timeAfter=(Read-Scene $Window 16)
     }
 }
+function Wait-FrostPeakFrame([IntPtr]$Window) {
+    Wait-FrostTime $Window 5500
+    # The scene clock can reach the peak while that frame is still rendering.
+    $frame = Read-Scene $Window 1
+    [void](Wait-Scene { (Read-Scene $Window 1) -gt $frame } 'Frost peak did not present a complete frame.')
+}
 function Wait-FrostClear([IntPtr]$Window) {
     [void](Wait-Scene { (Read-Scene $Window 12) -eq 0 } 'Snow speed did not return to normal.' 20000)
     Assert-Scene ((Read-Scene $Window 14) -eq 1) 'Frost vanished with the storm.'
@@ -761,10 +767,14 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         Write-Host "Staff glow ended at $glowEndedAt ms of scene animation."
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'The storm ended with the staff glow.'
         Test-FrostArrival $banner 43
-        $alphaAtPeak = Read-Scene $banner 29
-        $uploadsAtPeak = Read-Scene $banner 30
+        Wait-FrostPeakFrame $banner
+        $firstPeak = Read-FrostWorkSample $banner
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostFirstPeak = [ordered]@{ before=$firstPeak; after=$null } }
         Wait-FrostTime $banner 5800
-        Assert-Scene ((Read-Scene $banner 29) -eq $alphaAtPeak -and (Read-Scene $banner 30) -eq $uploadsAtPeak) 'Peak repeated alpha or texture work.'
+        $firstPeakAfter = Read-FrostWorkSample $banner
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostFirstPeak.after = $firstPeakAfter }
+        Assert-Scene ($firstPeak.timeBefore -ge 5500 -and $firstPeak.timeAfter -lt 5800 -and $firstPeakAfter.timeBefore -ge 5800 -and $firstPeakAfter.timeAfter -lt 7000) 'Frost samples did not cover the expected part of the initial plateau.'
+        Assert-Scene ($firstPeakAfter.alpha -eq $firstPeak.alpha -and $firstPeakAfter.uploads -eq $firstPeak.uploads) 'Peak repeated alpha or texture work.'
         Write-Host 'Frost peak: 0 extra alpha passes, 0 extra uploads.'
         $beforeResize = Read-FrostResizeState $banner
         Set-FrostDelay $banner 600
@@ -835,7 +845,7 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         Wait-FrostTime $banner 2000
         Click-ScenePoint $banner -0.175 0.400 7
         Assert-Scene ((Read-Scene $banner 16) -ge 2000) 'A repeated click reset the active storm.'
-        Wait-FrostTime $banner 5500
+        Wait-FrostPeakFrame $banner
         Save-Scene $banner 'frost-seed-98-5500'
         $steadyFrost = Read-FrostWorkSample $banner
         if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostPeak = [ordered]@{ beforeCamera=$steadyFrost; afterCamera=$null } }
