@@ -19,13 +19,14 @@ if ($Quick) {
 }
 $script:aboutDiagnostic = $null
 $script:aboutDiagnosticClock = [Diagnostics.Stopwatch]::StartNew()
+$script:hostedFrostResizeClamped = $false
 if ($DiagnosticOutput) {
     $DiagnosticOutput = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DiagnosticOutput)
     $null = New-Item -ItemType Directory -Force (Split-Path -Parent $DiagnosticOutput)
     $script:aboutDiagnostic = [ordered]@{
         schemaVersion=1; status='RUNNING'; stage='start'; checkSource='test-about-scenes-runtime.ps1'; checkSourceLine=$null; failureSource=$null; failureSourceLine=$null
         requestedCycles=$Cycles; warmupCycles=$null; cycle=$null; warmup=$null; renderer=$null
-        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; lastPick=$null; elapsedMs=0
+        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; lastPick=$null; frostResize=$null; elapsedMs=0
     }
 }
 function Save-AboutDiagnostic {
@@ -353,7 +354,7 @@ function Set-FrostViewport([IntPtr]$Dialog, [IntPtr]$Window, [int]$Width, [int]$
     $allowFixedViewport = $Quick -and !$Evidence -and $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'
     for ($attempt = 0; $attempt -lt 4; ++$attempt) {
         $previousFrame = Read-Scene $Window 1
-        $fixedViewport = $allowFixedViewport -and $attempt -gt 0
+        $fixedViewport = $allowFixedViewport -and ($script:hostedFrostResizeClamped -or $attempt -gt 0)
         $sample = [ordered]@{ beforeWidth=(Read-Scene $Window 24); beforeHeight=(Read-Scene $Window 25);
             fixedRenderViewport=$fixedViewport; resizeSucceeded=$null; afterWidth=$null; afterHeight=$null }
         $viewport.attempts += $sample
@@ -364,6 +365,9 @@ function Set-FrostViewport([IntPtr]$Dialog, [IntPtr]$Window, [int]$Width, [int]$
         $sample.afterHeight = Read-Scene $Window 25
         if ([Math]::Abs($sample.afterWidth - $Width) -le 2 -and
             [Math]::Abs($sample.afterHeight - $Height) -le 2) { return }
+        # A second clamped resize inserts a frame at another size into the
+        # active frost cycle. Keep subsequent hosted resizes on the exact path.
+        if ($allowFixedViewport -and !$fixedViewport) { $script:hostedFrostResizeClamped = $true }
     }
     throw "Cannot reach viewport ${Width}x${Height}; actual $((Read-Scene $Window 24))x$((Read-Scene $Window 25))."
 }
@@ -380,6 +384,9 @@ function Read-FrostResizeState([IntPtr]$Window) {
     }
 }
 function Assert-FrostResizeResult($Before, $After, [int]$Width, [int]$Height) {
+    if ($script:aboutDiagnostic) {
+        $script:aboutDiagnostic.frostResize = [ordered]@{targetWidth=$Width; targetHeight=$Height; before=$Before; after=$After}
+    }
     $details = "viewport $($Before.Width)x$($Before.Height) -> $($After.Width)x$($After.Height) (target ${Width}x${Height}); map $($Before.MapWidth)x$($Before.MapHeight) -> $($After.MapWidth)x$($After.MapHeight); adoptions $($Before.Adoptions) -> $($After.Adoptions); uncovered $($After.Uncovered); alpha $($Before.Alpha) -> $($After.Alpha); uploads $($Before.Uploads) -> $($After.Uploads)"
     Assert-Scene ($Before.Width -gt 0 -and $Before.Height -gt 0 -and
         $Before.MapWidth -gt 0 -and $Before.MapHeight -gt 0 -and
