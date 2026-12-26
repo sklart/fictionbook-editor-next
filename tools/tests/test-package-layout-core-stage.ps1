@@ -43,6 +43,15 @@ try {
     $license = 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt'
     if (-not (Test-Path -LiteralPath (Join-Path $portable $license) -PathType Leaf)) { throw 'Portable package omitted the interface palette license.' }
     if ((Get-FileHash -LiteralPath (Join-Path $portable $license)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $repoRoot $license)).Hash) { throw 'Portable palette license differs from its source.' }
+    $archiveLicense = 'THIRD-PARTY-LICENSES\libarchive.txt'
+    $archiveLicenseHash = (Get-FileHash -LiteralPath (Join-Path $repoRoot 'third_party/libarchive/COPYING')).Hash
+    foreach ($directory in @($stage, $portable)) {
+        $stagedLicense = Join-Path $directory $archiveLicense
+        if (-not (Test-Path -LiteralPath $stagedLicense -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $stagedLicense).Hash -ne $archiveLicenseHash) {
+            throw "Staged libarchive license differs from its pinned source: $directory"
+        }
+    }
     if (Test-Path -LiteralPath (Join-Path $portable $retiredUtility)) { throw 'Portable stage contains the retired Save Sections utility.' }
     if (Test-Path -LiteralPath (Join-Path $portable 'Utilities\fb2recode')) { throw 'Portable stage must not contain retired Utilities\fb2recode.' }
     if (Test-Path -LiteralPath (Join-Path $portable 'Utilities\FB2CheckContentTypes')) { throw 'Portable stage must not contain retired Utilities\FB2CheckContentTypes.' }

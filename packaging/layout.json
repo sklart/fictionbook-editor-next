@@ -45,6 +45,7 @@
       { "sourceRoot": "thirdParty", "source": "libde265/COPYING", "destination": "THIRD-PARTY-LICENSES/libde265.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "aom/LICENSE", "destination": "THIRD-PARTY-LICENSES/libaom.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "aom/PATENTS", "destination": "THIRD-PARTY-LICENSES/libaom-PATENTS.txt", "kind": "thirdPartyLicense", "required": true },
+      { "sourceRoot": "thirdParty", "source": "libarchive/COPYING", "destination": "THIRD-PARTY-LICENSES/libarchive.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "lunaSvg", "source": "LICENSE", "destination": "THIRD-PARTY-LICENSES/LunaSVG.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "plutoVg", "source": "LICENSE", "destination": "THIRD-PARTY-LICENSES/PlutoVG.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "uac/License.txt", "destination": "THIRD-PARTY-LICENSES/UAC.txt", "kind": "thirdPartyLicense", "required": true }

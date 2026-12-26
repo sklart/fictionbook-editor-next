@@ -1061,7 +1061,7 @@ jobs:
           # Packaging stages only license notices from these sources. Keep this
           # checkout shallow and explicit; do not recursively fetch build-only
           # third-party trees.
-          git submodule update --init --depth=1 third_party/scintilla third_party/pcre2 third_party/hunspell third_party/libwebp third_party/openjpeg third_party/libheif third_party/libde265 third_party/aom third_party/lunasvg third_party/uac
+          git submodule update --init --depth=1 third_party/scintilla third_party/pcre2 third_party/hunspell third_party/libwebp third_party/openjpeg third_party/libheif third_party/libde265 third_party/aom third_party/lunasvg third_party/uac third_party/libarchive
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           git -C third_party/pcre2 submodule update --init --depth=1 deps/sljit
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

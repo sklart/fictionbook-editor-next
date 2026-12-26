@@ -84,7 +84,7 @@ if ($verifiedCalls.Count -ne 1 -or $verifiedCalls[0].Extent.Text -notmatch '-Scr
 
 $packageBlock = [regex]::Match($workflow, '(?s)package:.*?publish:').Value
 if ($packageBlock -match '(?m)^\s*submodules:\s*recursive\s*$' -or
-    $packageBlock -notmatch 'git submodule update --init --depth=1 third_party/scintilla third_party/pcre2 third_party/hunspell third_party/libwebp third_party/openjpeg third_party/libheif third_party/libde265 third_party/aom third_party/lunasvg third_party/uac' -or
+    $packageBlock -notmatch 'git submodule update --init --depth=1 third_party/scintilla third_party/pcre2 third_party/hunspell third_party/libwebp third_party/openjpeg third_party/libheif third_party/libde265 third_party/aom third_party/lunasvg third_party/uac third_party/libarchive' -or
     $packageBlock -notmatch 'git -C third_party/lunasvg submodule update --init --depth=1 plutovg') {
     throw 'Package must use the explicit shallow license-submodule checkout, including only the required nested PlutoVG license.'
 }

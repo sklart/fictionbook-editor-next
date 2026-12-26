@@ -90,7 +90,9 @@ try {
         if ($entries -notcontains $name) { throw "Portable archive is missing release component: $name" }
     }
 
+    $libarchiveLicense = 'THIRD-PARTY-LICENSES\libarchive.txt'
     $sharedPayload = @($manifest.core.required | Where-Object { $_ -like 'Help\*' -or $_ -match '\.(exe|dll)$' })
+    $sharedPayload += $libarchiveLicense
     $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
     if (-not $sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
     if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to verify shared installer resources.' }
@@ -126,6 +128,10 @@ try {
             try { $zipHash = (Get-FileHash -InputStream $stream).Hash }
             finally { $stream.Dispose() }
             if ($zipHash -ne (Get-FileHash -LiteralPath $installedFile).Hash) { throw "Resource differs between the installer and portable archive: $name" }
+            if ($name -eq $libarchiveLicense -and
+                $zipHash -ne (Get-FileHash -LiteralPath (Join-Path $repoRoot 'third_party/libarchive/COPYING')).Hash) {
+                throw 'Packaged libarchive license differs from the pinned source.'
+            }
         }
         & (Join-Path $repoRoot 'tools/tests/test-windows-icon-resources.ps1') -Platform $Platform -BinaryDirectory $extractPath -Installer $setupExe
     }

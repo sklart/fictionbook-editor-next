@@ -15,6 +15,7 @@ Portable and Installer consume that Core unchanged. The files are:
 | `libde265.txt` | `third_party/libde265/COPYING` |
 | `libaom.txt` | `third_party/aom/LICENSE` |
 | `libaom-PATENTS.txt` | `third_party/aom/PATENTS` |
+| `libarchive.txt` | `third_party/libarchive/COPYING` |
 | `LunaSVG.txt` | `third_party/lunasvg/LICENSE` |
 | `PlutoVG.txt` | `third_party/lunasvg/plutovg/LICENSE` |
 | `Theme-palettes-MIT.txt` | adapted interface and XML palette attribution and MIT text |
