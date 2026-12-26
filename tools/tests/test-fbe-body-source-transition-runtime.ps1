@@ -5,6 +5,7 @@ param(
     [int]$TimeoutSeconds = 90,
     [ValidateRange(6, 20000)]
     [int]$ParagraphCount = 6,
+    [string]$ReportPath,
     [switch]$Clipboard,
     [switch]$ValidationOnly
 )
@@ -70,6 +71,11 @@ try {
 		$timer.Stop()
         if($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $report)) { $diagnostics = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { '<report missing>' }; throw "FBE BODY/SOURCE transition scenario failed: exit $($process.ExitCode).`n$diagnostics" }
     } finally { $env:FBE_NEXT_TEST_MODE=$oldMode; $env:FBE_NEXT_TEST_SCENARIO=$oldScenario; $env:FBE_NEXT_TEST_SOURCE_CLIPBOARD=$oldClipboard }
+    if ($ReportPath) {
+        $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath)
+        $null = New-Item -ItemType Directory -Force (Split-Path -Parent $destination)
+        [IO.File]::Copy($report, $destination)
+    }
     $rows = @{}; foreach($line in Get-Content -LiteralPath $report) { $parts = $line -split '='; if($parts.Count -eq 2) { $rows[$parts[0]] = $parts[1] } }
     if ($ValidationOnly) {
         foreach($key in @('body-error-before-selection','body-error-after-selection','body-error-after-cleared-selection',
