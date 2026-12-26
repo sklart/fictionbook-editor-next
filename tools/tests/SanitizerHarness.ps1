@@ -160,6 +160,10 @@ function Invoke-SanitizerCase {
         # A Recovery case proves both its intentional termination and any expected
         # refusal by PID, while still treating sanitizer findings as failures.
         $recoveryExits = Get-FbeObservedRecoveryExits -CaseName $Name -WorkerExit $workerExit -Children $children -Stdout $stdout
+        $exemptedIds = @($epubRefusal.processes) + @($recoveryExits.processes)
+        if ($cancelledBatchId) { $exemptedIds += $cancelledBatchId }
+        $ambiguousExemptions = @($trace | Where-Object { $_.Id -in $exemptedIds } |
+            Group-Object Id | Where-Object Count -gt 1 | ForEach-Object { [uint32]$_.Name })
         $childFailures=@($children | Where-Object {
             $_.ExitCode -notin $ExpectedChildExitCodes -and
                 $_.Id -notin $epubRefusal.processes -and
@@ -179,13 +183,17 @@ function Invoke-SanitizerCase {
         $dumps=@(Get-ChildItem -LiteralPath $directoryPath -File -Filter '*.dmp')
         $missingRefusal = $epubRefusal.expected -gt 0 -and !$epubRefusal.confirmed
         $missingRecoveryExit = $recoveryExits.expected -gt 0 -and !$recoveryExits.confirmed
-        $failure=($null -ne $monitor.ObservationError) -or $timedOut -or $workerExit -ne 0 -or $childFailures.Count -gt 0 -or $diagnostics.Count -gt 0 -or $dumps.Count -gt 0 -or $uninstrumented.Count -gt 0 -or $missingRefusal -or $missingRecoveryExit
+        $failure=($null -ne $monitor.ObservationError) -or $timedOut -or $workerExit -ne 0 -or $childFailures.Count -gt 0 -or $diagnostics.Count -gt 0 -or $dumps.Count -gt 0 -or $uninstrumented.Count -gt 0 -or $missingRefusal -or $missingRecoveryExit -or $ambiguousExemptions.Count -gt 0
         $result=[ordered]@{name=$Name;executable=$Executable;commit=(& git -C (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path rev-parse HEAD).Trim();sanitizer=$Sanitizer;status=$(if($failure){'FAIL'}else{'PASS'});exitCode=$workerExit;workerId=$workerId;allProcesses=$trace;timedOut=$timedOut;stdout=$stdout;stderr=$stderr;observationError=$monitor.ObservationError;stackTraceFiles=@($diagnostics | ForEach-Object FullName);dumpPaths=@($dumps | ForEach-Object FullName);childFailures=$childFailures;processes=$children}
         $result['expectedChildExitCodes']=$ExpectedChildExitCodes
         if ($epubRefusal.expected) { $result['epubRefusal'] = $epubRefusal }
         if ($recoveryExits.expected) { $result['recoveryExits'] = $recoveryExits }
         $result['infrastructureCleanup']=$monitor.InfrastructureCleanup
         $result['releasedChildHandles']=$monitor.ReleasedChildHandles
+        $result['jobTotalProcesses']=$monitor.JobTotalProcesses
+        $result['jobActiveProcesses']=$monitor.JobActiveProcesses
+        $result['reusedProcessIds']=$monitor.ReusedProcessIds
+        if ($ambiguousExemptions.Count) { $result['ambiguousProcessExemptions']=$ambiguousExemptions }
         $result.stackTraceFiles+=@($completedStacks)
         $result['uninstrumentedProductProcesses']=$uninstrumented
         $result['executables']=@($children | ForEach-Object Executable | Select-Object -Unique)

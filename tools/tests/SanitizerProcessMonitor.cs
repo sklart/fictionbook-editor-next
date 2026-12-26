@@ -51,6 +51,7 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     [DllImport("kernel32.dll",SetLastError=true)] static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
     [DllImport("kernel32.dll",SetLastError=true)] static extern uint ResumeThread(IntPtr thread);
     [DllImport("kernel32.dll",SetLastError=true)] static extern IntPtr OpenProcess(uint access, bool inherit, uint id);
+    [DllImport("kernel32.dll",SetLastError=true)] static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool inJob);
     [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, StringBuilder name, ref uint capacity);
     [DllImport("kernel32.dll",SetLastError=true)] static extern bool GetExitCodeProcess(IntPtr process, out uint code);
     [DllImport("kernel32.dll",SetLastError=true)] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
@@ -58,14 +59,19 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     readonly IntPtr job, port;
     readonly Thread reader;
     readonly Dictionary<uint,Entry> entries=new Dictionary<uint,Entry>();
+    readonly List<Entry> earlierProcesses=new List<Entry>();
     readonly object gate=new object();
     readonly HashSet<string> compilerTelemetryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly string sanitizer;
     uint workerId;
     int releasedChildHandles;
+    int reusedProcessIds;
     readonly List<string> infrastructureCleanup=new List<string>();
     public string[] InfrastructureCleanup { get { lock(gate) return infrastructureCleanup.ToArray(); } }
     public int ReleasedChildHandles { get { lock(gate) return releasedChildHandles; } }
+    public uint JobTotalProcesses { get; private set; }
+    public uint JobActiveProcesses { get; private set; }
+    public int ReusedProcessIds { get { lock(gate) return reusedProcessIds; } }
     public string ObservationError { get; private set; }
     static void Require(bool value) { if(!value) throw new Win32Exception(Marshal.GetLastWin32Error()); }
     static bool HasSanitizerRuntime(string path, string sanitizer) {
@@ -121,16 +127,31 @@ public sealed class SanitizerProcessMonitor : IDisposable {
     }
     void Observe(uint id, IntPtr existing) {
         lock(gate) {
-            if(entries.ContainsKey(id)) return;
+            if(entries.TryGetValue(id,out Entry previous)) {
+                // A retained process handle prevents PID reuse. The worker can
+                // be seen both here and in the explicit Launch registration.
+                if(id==workerId || previous.Handle!=IntPtr.Zero) return;
+                earlierProcesses.Add(previous);
+                if(previous.ExitCode.HasValue) ++reusedProcessIds;
+            }
             IntPtr handle=existing==IntPtr.Zero ? OpenProcess(0x1000|0x100000,false,id) : existing;
+            if(existing==IntPtr.Zero && handle!=IntPtr.Zero &&
+                (!IsProcessInJob(handle,job,out bool inJob) || !inJob)) {
+                CloseHandle(handle);
+                handle=IntPtr.Zero;
+            }
             var path=new StringBuilder(32768); uint size=(uint)path.Capacity;
             bool named=handle!=IntPtr.Zero && QueryFullProcessImageNameW(handle,0,path,ref size);
             bool instrumented=false;
             try { if(named) instrumented=HasSanitizerRuntime(path.ToString(),sanitizer); }
             catch(IOException) { ObservationError="A launched executable could not be inspected."; }
             catch(UnauthorizedAccessException) { ObservationError="A launched executable could not be inspected."; }
-            entries.Add(id,new Entry {Id=id,Handle=handle,Path=named ? path.ToString() : null,Instrumented=instrumented});
+            entries[id]=new Entry {Id=id,Handle=handle,Path=named ? path.ToString() : null,Instrumented=instrumented};
         }
+    }
+    IEnumerable<Entry> AllEntries() {
+        foreach(var entry in earlierProcesses) yield return entry;
+        foreach(var entry in entries.Values) yield return entry;
     }
     void Read() {
         for(;;) {
@@ -193,12 +214,13 @@ public sealed class SanitizerProcessMonitor : IDisposable {
             Accounting accounting;
             Require(QueryInformationJobObject(job,1,out accounting,(uint)Marshal.SizeOf<Accounting>(),IntPtr.Zero));
             lock(gate) {
-                if(accounting.Active==0 && accounting.Total==entries.Count) return true;
+                int observedCount=entries.Count+earlierProcesses.Count;
+                if(accounting.Active==0 && accounting.Total==observedCount) return true;
                 // CL telemetry can outlive compilation. Clean only exact selected-
                 // toolchain paths in this job, after all other children exited.
-                if(compilerTelemetryPaths.Count>0 && accounting.Total==entries.Count && accounting.Active>0) {
+                if(compilerTelemetryPaths.Count>0 && accounting.Total==observedCount && accounting.Active>0) {
                     var active=new List<Entry>(); bool complete=true;
-                    foreach(var entry in entries.Values) {
+                    foreach(var entry in AllEntries()) {
                         CaptureExit(entry);
                         if(entry.Path==null || (!entry.ExitCode.HasValue && entry.Handle==IntPtr.Zero)) { complete=false; break; }
                         if(!entry.ExitCode.HasValue) active.Add(entry);
@@ -207,7 +229,7 @@ public sealed class SanitizerProcessMonitor : IDisposable {
                     foreach(var entry in active) {
                         bool allowed=compilerTelemetryPaths.Contains(entry.Path);
                         bool toolSeen=false;
-                        if(allowed) foreach(var observed in entries.Values) {
+                        if(allowed) foreach(var observed in AllEntries()) {
                             string directory=Path.GetDirectoryName(entry.Path);
                             if(String.Equals(observed.Path,Path.Combine(directory,"cl.exe"),StringComparison.OrdinalIgnoreCase) ||
                                String.Equals(observed.Path,Path.Combine(directory,"link.exe"),StringComparison.OrdinalIgnoreCase)) toolSeen=true;
@@ -229,14 +251,17 @@ public sealed class SanitizerProcessMonitor : IDisposable {
         Require(QueryInformationJobObject(job,1,out accounting,(uint)Marshal.SizeOf<Accounting>(),IntPtr.Zero));
         var result=new List<Record>();
         lock(gate) {
-            if(accounting.Total!=entries.Count || accounting.Active!=0) ObservationError="Job accounting does not match a fully observed, completed process tree.";
-            foreach(var entry in entries.Values) {
+            JobTotalProcesses=accounting.Total;
+            JobActiveProcesses=accounting.Active;
+            if(accounting.Total!=entries.Count+earlierProcesses.Count || accounting.Active!=0)
+                ObservationError="Job accounting does not match a fully observed, completed process tree (total="+accounting.Total+", observed="+(entries.Count+earlierProcesses.Count)+", active="+accounting.Active+").";
+            foreach(var entry in AllEntries()) {
                 CaptureExit(entry);
                 uint code=entry.ExitCode.GetValueOrDefault(StillActive);
                 if(entry.Path==null || (!entry.ExitCode.HasValue && entry.Handle==IntPtr.Zero))
-                    ObservationError="A child process identity/exit status could not be established (PID="+entry.Id+").";
+                    ObservationError=ObservationError ?? "A child process identity/exit status could not be established (PID="+entry.Id+").";
                 else if(!entry.ExitCode.HasValue)
-                    ObservationError="An observed child remains active (PID="+entry.Id+", image="+entry.Path+").";
+                    ObservationError=ObservationError ?? "An observed child remains active (PID="+entry.Id+", image="+entry.Path+").";
                 result.Add(new Record {Id=entry.Id,Name=entry.Path==null ? "<unknown>" : Path.GetFileName(entry.Path),Executable=entry.Path,Started=false,ExitCode=code,Instrumented=entry.Instrumented});
             }
         }
