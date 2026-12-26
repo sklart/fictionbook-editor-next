@@ -26,7 +26,8 @@ if ($DiagnosticOutput) {
     $script:aboutDiagnostic = [ordered]@{
         schemaVersion=1; status='RUNNING'; stage='start'; checkSource='test-about-scenes-runtime.ps1'; checkSourceLine=$null; failureSource=$null; failureSourceLine=$null
         requestedCycles=$Cycles; warmupCycles=$null; cycle=$null; warmup=$null; renderer=$null
-        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; lastPick=$null; frostResize=$null; elapsedMs=0
+        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; lastPick=$null
+        frostResize=$null; frostPeak=$null; elapsedMs=0
     }
 }
 function Save-AboutDiagnostic {
@@ -442,6 +443,14 @@ function Test-FrostResizeReturn([IntPtr]$Dialog, [IntPtr]$Window, [string]$Phase
 function Wait-FrostTime([IntPtr]$Window, [int]$TargetMilliseconds) {
     [void](Wait-Scene { (Read-Scene $Window 16) -ge $TargetMilliseconds } "Frost did not reach $TargetMilliseconds ms." 20000)
 }
+function Read-FrostWorkSample([IntPtr]$Window) {
+    [ordered]@{
+        timeBefore=(Read-Scene $Window 16)
+        alpha=(Read-Scene $Window 29)
+        uploads=(Read-Scene $Window 30)
+        timeAfter=(Read-Scene $Window 16)
+    }
+}
 function Wait-FrostClear([IntPtr]$Window) {
     [void](Wait-Scene { (Read-Scene $Window 12) -eq 0 } 'Snow speed did not return to normal.' 20000)
     Assert-Scene ((Read-Scene $Window 14) -eq 1) 'Frost vanished with the storm.'
@@ -828,8 +837,8 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         Assert-Scene ((Read-Scene $banner 16) -ge 2000) 'A repeated click reset the active storm.'
         Wait-FrostTime $banner 5500
         Save-Scene $banner 'frost-seed-98-5500'
-        $steadyAlpha = Read-Scene $banner 29
-        $steadyUploads = Read-Scene $banner 30
+        $steadyFrost = Read-FrostWorkSample $banner
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostPeak = [ordered]@{ beforeCamera=$steadyFrost; afterCamera=$null } }
         $peakCoverage = (Read-Scene $banner 19)/100
         Assert-Scene ($peakCoverage -gt 40 -and $peakCoverage -lt 90) 'Frost coverage is outside the viewport tolerance.'
         Write-Host "Frost seed 98: $peakCoverage% at peak, extent $((Read-Scene $banner 21)/100), preparation $((Read-Scene $banner 20)) ms."
@@ -839,10 +848,13 @@ $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-priv
         Assert-Scene ((Read-Scene $banner 14) -eq 1 -and (Read-Scene $banner 17) -eq 98) 'Camera movement changed the frost.'
         Save-Scene $banner 'frost-camera-moved'
         Wait-FrostTime $banner 6850
-        Assert-Scene ((Read-Scene $banner 29) -eq $steadyAlpha -and (Read-Scene $banner 30) -eq $steadyUploads) 'Stable peak repeated work during camera movement.'
+        $frostAfterCamera = Read-FrostWorkSample $banner
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostPeak.afterCamera = $frostAfterCamera }
+        Assert-Scene ($steadyFrost.timeBefore -ge 5500 -and $frostAfterCamera.timeBefore -ge 6850 -and $frostAfterCamera.timeAfter -lt 7000) 'Frost samples did not cover the expected part of the plateau.'
+        Assert-Scene ($frostAfterCamera.alpha -eq $steadyFrost.alpha -and $frostAfterCamera.uploads -eq $steadyFrost.uploads) 'Stable peak repeated work during camera movement.'
         Write-Host 'Frost steady peak through 6.85 s and camera movement: 0 extra alpha passes and uploads.'
         Wait-FrostTime $banner 7600
-        Assert-Scene ((Read-Scene $banner 29) -gt $steadyAlpha -and (Read-Scene $banner 30) -gt $steadyUploads) 'Thaw did not resume alpha and texture work.'
+        Assert-Scene ((Read-Scene $banner 29) -gt $steadyFrost.alpha -and (Read-Scene $banner 30) -gt $steadyFrost.uploads) 'Thaw did not resume alpha and texture work.'
         Test-FrostResizeReturn $about $banner 'thaw'
         Wait-FrostTime $banner 8500
         Set-FrostSeed $banner 999
