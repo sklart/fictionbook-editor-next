@@ -27,7 +27,8 @@ if ($DiagnosticOutput) {
         schemaVersion=1; status='RUNNING'; stage='start'; checkSource='test-about-scenes-runtime.ps1'; checkSourceLine=$null; failureSource=$null; failureSourceLine=$null
         requestedCycles=$Cycles; warmupCycles=$null; cycle=$null; warmup=$null; renderer=$null
         resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; lastPick=$null
-        frostResize=$null; frostFirstPeak=$null; frostPeak=$null; elapsedMs=0
+        frostResize=$null; frostFirstPeak=$null; frostPeak=$null; frostAtStormEnd=$null; frostRestart=$null
+        frostResizeReturn=[ordered]@{}; elapsedMs=0
     }
 }
 function Save-AboutDiagnostic {
@@ -434,7 +435,6 @@ function Test-FrostResizeReturn([IntPtr]$Dialog, [IntPtr]$Window, [string]$Phase
         pending=$null; after=$null
     }
     if ($script:aboutDiagnostic) {
-        if (!$script:aboutDiagnostic.frostResizeReturn) { $script:aboutDiagnostic.frostResizeReturn = [ordered]@{} }
         $script:aboutDiagnostic.frostResizeReturn[$Phase] = $trace
     }
     Set-FrostViewport $Dialog $Window 1600 900
