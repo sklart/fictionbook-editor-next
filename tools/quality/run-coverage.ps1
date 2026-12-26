@@ -175,7 +175,24 @@ try {
         $exportLog = Join-Path $moduleDirectory 'export.log'
         $moduleReportClock = [Diagnostics.Stopwatch]::StartNew()
         & $cov export $binary @profileOptions -summary-only 2> $exportLog | Set-Content -LiteralPath $json -Encoding utf8NoBOM
-        if ($LASTEXITCODE) { throw "LLVM coverage JSON export failed for $name." }
+        $exportExit = $LASTEXITCODE
+        if ($exportExit) {
+            # Test the same mapping without recorded counters to distinguish
+            # an unreadable binary mapping from a profile-dependent failure.
+            if ($moduleProfiles.Count) {
+                $emptyLog = Join-Path $moduleDirectory 'export-empty-profile.log'
+                & $cov export $binary -empty-profile $filter -summary-only 2> $emptyLog | Out-Null
+                $emptyExit = $LASTEXITCODE
+                [ordered]@{
+                    module = $module.path
+                    recordedProfileExit = $exportExit
+                    emptyProfileExit = $emptyExit
+                    recordedProfileLog = 'export.log'
+                    emptyProfileLog = 'export-empty-profile.log'
+                } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $moduleDirectory 'export-failure.json') -Encoding utf8NoBOM
+            }
+            throw "LLVM coverage JSON export failed for $name (exit $exportExit). See $exportLog."
+        }
         $dummy = @()
         if (Select-String -LiteralPath $exportLog -Pattern 'mismatched data' -Quiet) {
             $debugLog = Join-Path $moduleDirectory 'hash-mismatches.log'
