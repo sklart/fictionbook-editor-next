@@ -4545,7 +4545,6 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		}
 		record("toolbar-commands", "");
 		// Send mouse messages to the actual toolbar, not directly to the frame's command handler.
-		ShowWindow(SW_MAXIMIZE); UpdateLayout(); OnIdle();
 		CStringA toolbarDetails;
 		auto clickToolbar = [&](UINT command) {
 			OnIdle();
@@ -4575,6 +4574,19 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		bool toolbarCommands = true;
 		_Settings.SetMainToolbarIconSize(32);
 		const bool undoToolbarRebuilt = RebuildCommandToolbarImages(UiMetrics::DpiForWindow(m_hWnd));
+		ShowWindow(SW_MAXIMIZE);
+		if (!IsZoomed()) {
+			// A frame on the hosted desktop can stay at its restored size.
+			// Give the toolbar the monitor work area before checking click geometry.
+			MONITORINFO monitor = {};
+			monitor.cbSize = sizeof(monitor);
+			if (!::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor) ||
+				!::SetWindowPos(m_hWnd, nullptr, monitor.rcWork.left, monitor.rcWork.top,
+					monitor.rcWork.right - monitor.rcWork.left, monitor.rcWork.bottom - monitor.rcWork.top,
+					SWP_NOZORDER | SWP_NOACTIVATE)) {
+				fail("toolbar-work-area"); return 0;
+			}
+		}
 		UpdateLayout(); m_doc->m_body.SetFocus();
 		InvalidateUi(UiDirtySelection | UiDirtyDocument | UiDirtyToolbar); OnIdle();
 		const HWND toolbarTestFocus = ::GetFocus();
