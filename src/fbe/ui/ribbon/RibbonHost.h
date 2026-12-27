@@ -16,6 +16,7 @@ struct Bindings
     std::function<CString(UINT)> label;
     std::function<CString(UINT)> shortcut;
     std::function<CString(UINT)> detail;
+    std::function<bool(WORD)> keyTipAvailable;
     std::function<CommandState(UINT)> state;
     std::function<void(UINT)> execute;
     std::function<void(Tab, const RECT&)> showMenu;
@@ -46,6 +47,7 @@ public:
     CString QuickAccessSettings() const;
     void FocusMenu();
     void HideScreenTip();
+    void HideKeyTips();
 
     BEGIN_MSG_MAP(Host)
         MESSAGE_HANDLER(WM_SIZE, OnSize)
@@ -58,6 +60,9 @@ public:
     END_MSG_MAP()
 
 private:
+    enum class KeyTipLevel { Off, Tabs, Commands };
+    struct KeyTip { HWND target; wchar_t key; };
+
     struct Control
     {
         HWND hwnd = nullptr;
@@ -106,6 +111,9 @@ private:
     const Command* CommandForWindow(HWND window) const;
     bool IsPasteOptions(HWND window) const;
     void RegisterScreenTip(HWND window);
+    void ShowKeyTips(KeyTipLevel level);
+    bool HandleKeyTip(const MSG& message);
+    void DrawKeyTip(HWND button, HDC dc, const RECT& bounds) const;
     void ShowCommandContextMenu(HWND window, POINT location);
     void AddMenuCommand(CMenuHandle menu, const Command& command, UINT item) const;
     UINT Track(HMENU menu, HWND anchor) const;
@@ -126,6 +134,8 @@ private:
     std::vector<GroupControls> m_groups;
     std::vector<UINT> m_quickAccess;
     std::vector<HWND> m_navigation;
+    std::vector<KeyTip> m_keyTips;
+    KeyTipLevel m_keyTipLevel = KeyTipLevel::Off;
     std::vector<int> m_groupSeparators;
     CommandButton m_quickButtons[MaxQuickAccess] = {};
     CommandButton m_viewButtons[3] = {};

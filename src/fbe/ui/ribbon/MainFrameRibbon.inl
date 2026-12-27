@@ -266,6 +266,13 @@ void CMainFrame::InitializeRibbon()
             default: return GetRuntimeToolbarToolTipText(command);
             }
         };
+        bindings.keyTipAvailable = [](WORD key) {
+            for (const auto& group : _Settings.m_hotkey_groups)
+                for (const auto& hotkey : group.m_hotkeys)
+                    if ((hotkey.m_accel.fVirt & FVIRTKEY) && !(hotkey.m_accel.fVirt & (FCONTROL | FALT | FSHIFT)) &&
+                        hotkey.m_accel.key == key) return false;
+            return true;
+        };
         bindings.state = [this](UINT command) { return RibbonCommandState(command); };
         bindings.execute = [this](UINT command) { ExecuteRibbonCommand(command); };
         bindings.showMenu = [this](FbeRibbon::Tab tab, const RECT& anchor) { ShowRibbonMenu(tab, anchor); };

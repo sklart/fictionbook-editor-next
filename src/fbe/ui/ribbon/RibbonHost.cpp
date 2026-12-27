@@ -4,6 +4,7 @@
 #include "../../UiMetrics.h"
 #include "../../toolbars/ToolbarFactory.h"
 #include "RibbonHost.h"
+#include "RibbonGlyphs.h"
 #include <algorithm>
 
 namespace FbeRibbon
@@ -24,58 +25,6 @@ CString MenuText(CString text)
 {
     text.Replace(L"&", L"&&");
     return text;
-}
-
-bool HasOutlineGlyph(UINT command)
-{
-    return command == ID_EDIT_ADD_BODY || command == ID_EDIT_SPLIT ||
-        command == ID_INSERT_TABLE || command == ID_EDIT_REPLACE;
-}
-
-LPCWSTR RibbonSymbol(UINT command)
-{
-    switch (command)
-    {
-    case ID_FILE_SAVE_AS: return L"⇥";
-    case ID_FILE_CLOSE: return L"×";
-    case ID_FILE_MERGE_FB2:
-    case ID_EDIT_MERGE: return L"⊕";
-    case ID_FILE_SPLIT_FB2: return L"÷";
-    case ID_EDIT_PASTE_TEXT: return L"T";
-    case ID_EDIT_ADD_TITLE: return L"T";
-    case ID_EDIT_ADD_EPIGRAPH:
-    case ID_EDIT_INS_CITE: return L"”";
-    case ID_EDIT_ADD_ANN: return L"≡";
-    case ID_EDIT_ADD_TA: return L"A";
-    case ID_EDIT_CLONE: return L"▣";
-    case ID_EDIT_REMOVE_OUTER_SECTION: return L"−";
-    case ID_EDIT_ADD_IMAGE: return L"▧";
-    case ID_EDIT_INS_POEM: return L"♪";
-    case ID_VIEW_FIND_RESULTS: return L"≡";
-    case ID_FILE_QUALITY_CHECK: return L"✓";
-    case ID_TOOLS_WORDS: return L"W";
-    case ID_TOOLS_REFRESH_SCRIPTS: return L"↻";
-    case ID_VIEW_SCRIPT_TOOLBARS_MANAGE: return L"☷";
-    case ID_VIEW_TREE: return L"├";
-    case ID_VIEW_STATUS_BAR: return L"▬";
-    case ID_VIEW_OPTIONS: return L"⚙";
-    case ID_APP_ABOUT: return L"ℹ";
-    case ID_HELP_SCRIPTING_API: return L"?";
-    case ID_TOOLS_DIAGNOSTIC_TRACE: return L"☷";
-    case ID_TABLE_INSERT_ROW_ABOVE: return L"↑";
-    case ID_TABLE_INSERT_ROW_BELOW: return L"↓";
-    case ID_TABLE_INSERT_COLUMN_LEFT: return L"←";
-    case ID_TABLE_INSERT_COLUMN_RIGHT: return L"→";
-    case ID_TABLE_DELETE_ROW:
-    case ID_TABLE_DELETE_COLUMN:
-    case ID_TABLE_DELETE_TABLE: return L"×";
-    case ID_TABLE_MAKE_HEADER_CELLS: return L"H";
-    case ID_TABLE_MAKE_NORMAL_CELLS: return L"▦";
-    case ID_GOTO_MATCHTAG: return L"‹›";
-    case ID_GOTO_WRONGTAG: return L"!";
-    case ID_GOTO_REFERENCE: return L"⇗";
-    default: return nullptr;
-    }
 }
 
 RECT Anchor(HWND button)
@@ -188,6 +137,7 @@ bool Host::CreateControls()
         if (!CreateGroup(m_groups.back(), group)) return false;
     }
     m_navigation.reserve(buttonCount);
+    m_keyTips.reserve(36);
     m_groupSeparators.reserve(m_groups.size());
     return true;
 }
@@ -210,7 +160,7 @@ void Host::SetCaption(Control& control, const CString& text)
     if (oldFont) ::SelectObject(dc, oldFont);
     int index = -1;
     const bool hasGlyph = control.iconCommand &&
-        (CommandImages(control.iconCommand, false, index) || HasOutlineGlyph(control.iconCommand) || RibbonSymbol(control.iconCommand) ||
+        (CommandImages(control.iconCommand, false, index) || FindRibbonOutline(control.iconCommand) ||
          ThemeManager::NativeMenuBitmap(control.iconCommand));
     control.width = max(Scale(32), extent.cx + Scale(hasGlyph ? 34 : 14));
 }
@@ -301,67 +251,6 @@ bool Host::DrawCommandGlyph(HDC dc, UINT command, const RECT& rect, bool large, 
     if (const auto images = CommandImages(command, large, index))
         return ToolbarFactory::DrawToolbarImage(images, index, dc, rect, disabled);
 
-    // These commands have no suitable large toolbar asset.
-    if (HasOutlineGlyph(command))
-    {
-        const int size = rect.right - rect.left;
-        const COLORREF color = disabled ? ThemeManager::DisabledTextColor() : ThemeManager::AccentColor();
-        CPen pen;
-        if (!pen.CreatePen(PS_SOLID, max(1, Scale(large ? 2 : 1)), color)) return false;
-        const HGDIOBJ oldPen = ::SelectObject(dc, pen);
-        const HGDIOBJ oldBrush = ::SelectObject(dc, ::GetStockObject(NULL_BRUSH));
-        const auto point = [rect, size](int x, int y) -> POINT
-        {
-            return {rect.left + ::MulDiv(x, size, 24), rect.top + ::MulDiv(y, size, 24)};
-        };
-        const auto line = [dc, point](int x1, int y1, int x2, int y2)
-        {
-            const POINT vertices[] = {point(x1, y1), point(x2, y2)};
-            ::Polyline(dc, vertices, _countof(vertices));
-        };
-        const auto box = [dc, point](int x1, int y1, int x2, int y2)
-        {
-            const auto upper = point(x1, y1);
-            const auto lower = point(x2, y2);
-            ::Rectangle(dc, upper.x, upper.y, lower.x, lower.y);
-        };
-        if (command == ID_EDIT_ADD_BODY)
-        {
-            box(4, 3, 17, 20);
-            line(7, 7, 14, 7);
-            line(7, 11, 12, 11);
-            line(14, 16, 22, 16);
-            line(18, 12, 18, 21);
-        }
-        else if (command == ID_INSERT_TABLE)
-        {
-            box(3, 4, 21, 20);
-            line(3, 9, 21, 9);
-            line(3, 14, 21, 14);
-            line(9, 4, 9, 20);
-            line(15, 4, 15, 20);
-        }
-        else if (command == ID_EDIT_SPLIT)
-        {
-            box(3, 5, 10, 19);
-            box(14, 5, 21, 19);
-            line(5, 9, 8, 9);
-            line(16, 9, 19, 9);
-        }
-        else
-        {
-            line(4, 8, 20, 8);
-            line(16, 4, 20, 8);
-            line(20, 8, 16, 12);
-            line(20, 16, 4, 16);
-            line(8, 12, 4, 16);
-            line(4, 16, 8, 20);
-        }
-        ::SelectObject(dc, oldBrush);
-        ::SelectObject(dc, oldPen);
-        return true;
-    }
-
     // Menu-only images are used at their original compact role.
     const HBITMAP image = large ? nullptr : ThemeManager::NativeMenuBitmap(command);
     BITMAP bitmap = {};
@@ -377,21 +266,22 @@ bool Host::DrawCommandGlyph(HDC dc, UINT command, const RECT& rect, bool large, 
         if (drawn) return true;
     }
 
-    const LPCWSTR symbol = RibbonSymbol(command);
-    if (!symbol) return false;
-    LOGFONTW spec = {};
-    spec.lfHeight = -(rect.bottom - rect.top);
-    wcscpy_s(spec.lfFaceName, L"Segoe UI Symbol");
-    CFont font;
-    if (!font.CreateFontIndirect(&spec)) return false;
-    const HGDIOBJ oldFont = ::SelectObject(dc, font);
-    const int oldMode = ::SetBkMode(dc, TRANSPARENT);
-    const COLORREF oldColor = ::SetTextColor(dc, disabled ? ThemeManager::DisabledTextColor() : ThemeManager::TextColor());
-    RECT target = rect;
-    ::DrawTextW(dc, symbol, -1, &target, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    ::SetTextColor(dc, oldColor);
-    ::SetBkMode(dc, oldMode);
-    ::SelectObject(dc, oldFont);
+    const auto* outline = FindRibbonOutline(command);
+    if (!outline) return false;
+    const int size = rect.right - rect.left;
+    const COLORREF color = disabled ? ThemeManager::DisabledTextColor() : ThemeManager::TextColor();
+    CPen pen;
+    if (!pen.CreatePen(PS_SOLID, max(1, Scale(large ? 2 : 1)), color)) return false;
+    const HGDIOBJ oldPen = ::SelectObject(dc, pen);
+    for (const auto& stroke : outline->strokes)
+    {
+        const POINT points[] = {
+            {rect.left + ::MulDiv(stroke.x1, size, 24), rect.top + ::MulDiv(stroke.y1, size, 24)},
+            {rect.left + ::MulDiv(stroke.x2, size, 24), rect.top + ::MulDiv(stroke.y2, size, 24)}
+        };
+        ::Polyline(dc, points, _countof(points));
+    }
+    ::SelectObject(dc, oldPen);
     return true;
 }
 
@@ -592,6 +482,7 @@ void Host::Arrange()
     }
     Show(m_collapse, right - collapseWidth, tabsY, collapseWidth, height);
     ArrangeGroups(right, tabsY + m_row + gap);
+    if (m_keyTipLevel != KeyTipLevel::Off) ShowKeyTips(m_keyTipLevel);
     if (hadRibbonFocus && !::IsWindowVisible(focus))
     {
         const HWND activeTab = m_tabs[static_cast<size_t>(m_tab)].hwnd;
@@ -900,12 +791,87 @@ void Host::Invoke(const Command& command)
 
 void Host::FocusMenu()
 {
-    ::SetFocus(m_all.hwnd);
+    HideScreenTip();
+    ::SetFocus(::IsWindowVisible(m_all.hwnd) ? m_all.hwnd : m_file.hwnd);
+    if (!ThemeManager::IsHighContrast()) ShowKeyTips(KeyTipLevel::Tabs);
+}
+
+void Host::ShowKeyTips(KeyTipLevel level)
+{
+    m_keyTipLevel = level;
+    m_keyTips.clear();
+    const int firstCommandRow = Scale(4) + 2 * m_row;
+    constexpr wchar_t keys[] = L"123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0";
+    size_t index = 0;
+    for (HWND button : m_navigation)
+    {
+        if (level == KeyTipLevel::Off || !::IsWindowVisible(button) || !::IsWindowEnabled(button)) continue;
+        POINT position = {};
+        ::MapWindowPoints(button, m_hWnd, &position, 1);
+        const bool inCommandGroups = position.y >= firstCommandRow;
+        if (inCommandGroups != (level == KeyTipLevel::Commands)) continue;
+        while (index < _countof(keys) - 1 && !m_bindings.keyTipAvailable(static_cast<WORD>(keys[index]))) ++index;
+        if (index == _countof(keys) - 1) break;
+        m_keyTips.push_back({button, keys[index++]});
+    }
+    ::RedrawWindow(m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
+
+void Host::HideKeyTips()
+{
+    if (m_keyTipLevel != KeyTipLevel::Off) ShowKeyTips(KeyTipLevel::Off);
+}
+
+bool Host::HandleKeyTip(const MSG& message)
+{
+    if (m_keyTipLevel == KeyTipLevel::Off) return false;
+    if (message.wParam == VK_ESCAPE && m_keyTipLevel == KeyTipLevel::Commands)
+    {
+        ShowKeyTips(KeyTipLevel::Tabs);
+        return true;
+    }
+    if (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_MENU) < 0 || ::GetKeyState(VK_SHIFT) < 0 ||
+        ::GetKeyState(VK_LWIN) < 0 || ::GetKeyState(VK_RWIN) < 0) return false;
+    const auto item = std::find_if(m_keyTips.cbegin(), m_keyTips.cend(), [&message](const KeyTip& tip)
+    {
+        return static_cast<WPARAM>(tip.key) == message.wParam;
+    });
+    if (item == m_keyTips.cend()) return false;
+    if (message.lParam & (1L << 30)) return true;
+    const HWND target = item->target;
+    const bool tabPicker = target == m_chooseTab.hwnd;
+    const auto targetTab = TabForWindow(target);
+    const auto initialTab = m_tab;
+    HideKeyTips();
+    if (::IsWindowVisible(target) && ::IsWindowEnabled(target))
+        ::SendMessageW(target, BM_CLICK, 0, 0);
+    if ((targetTab != Tab::Count || (tabPicker && m_tab != initialTab)) && (!m_collapsed || m_transient))
+        ShowKeyTips(KeyTipLevel::Commands);
+    return true;
+}
+
+void Host::DrawKeyTip(HWND button, HDC dc, const RECT& bounds) const
+{
+    if (m_keyTipLevel == KeyTipLevel::Off || !::IsWindowEnabled(button)) return;
+    const auto tip = std::find_if(m_keyTips.cbegin(), m_keyTips.cend(), [button](const KeyTip& entry)
+    {
+        return entry.target == button;
+    });
+    if (tip == m_keyTips.cend()) return;
+    RECT badge = {bounds.right - Scale(15), bounds.top + Scale(1), bounds.right - Scale(1), bounds.top + Scale(15)};
+    ::FillRect(dc, &badge, ThemeManager::Brush(THEME_COLOR_SELECTION_BACKGROUND));
+    ::FrameRect(dc, &badge, ThemeManager::Brush(THEME_COLOR_FOCUS));
+    const auto oldText = ::SetTextColor(dc, ThemeManager::SelectionTextColor());
+    const int oldMode = ::SetBkMode(dc, TRANSPARENT);
+    ::DrawTextW(dc, &tip->key, 1, &badge, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    ::SetBkMode(dc, oldMode);
+    ::SetTextColor(dc, oldText);
 }
 
 bool Host::PreTranslate(MSG& message)
 {
     if (!m_ready) return false;
+    if (message.message == WM_LBUTTONDOWN || message.message == WM_RBUTTONDOWN) HideKeyTips();
     if (message.message == WM_LBUTTONDOWN || message.message == WM_RBUTTONDOWN ||
         (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE)) HideScreenTip();
     if (m_transient && message.message == WM_LBUTTONDOWN && !::IsChild(m_hWnd, message.hwnd))
@@ -917,6 +883,7 @@ bool Host::PreTranslate(MSG& message)
     const HWND focus = ::GetFocus();
     if (!::IsChild(m_hWnd, focus))
     {
+        HideKeyTips();
         if (m_transient)
         {
             m_transient = false;
@@ -924,6 +891,8 @@ bool Host::PreTranslate(MSG& message)
         }
         return false;
     }
+    if (HandleKeyTip(message)) return true;
+    if (message.wParam != VK_F10) HideKeyTips();
     if (message.wParam != VK_ESCAPE)
     {
         const bool tab = message.wParam == VK_TAB;
@@ -1215,7 +1184,11 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
         drawn = true;
     }
     else if (command) drawn = DrawCommandGlyph(dc, command, glyph, large, disabled);
-    if (iconOnly && drawn) return CDRF_SKIPDEFAULT;
+    if (iconOnly && drawn)
+    {
+        DrawKeyTip(button, dc, draw->rc);
+        return CDRF_SKIPDEFAULT;
+    }
     if (drawn && large) rect.top = glyph.bottom + Scale(2);
     else if (drawn) rect.left = glyph.right + Scale(4);
 
@@ -1228,6 +1201,7 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     const UINT alignment = large || tab || !command || quickMenu || pasteOptions ? DT_CENTER : DT_LEFT;
     ::DrawTextW(dc, (quickMenu || pasteOptions) ? L"⌄" : caption, -1, &rect,
         alignment | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_HIDEPREFIX);
+    DrawKeyTip(button, dc, draw->rc);
     if (oldFont) ::SelectObject(dc, oldFont);
     return CDRF_SKIPDEFAULT;
 }

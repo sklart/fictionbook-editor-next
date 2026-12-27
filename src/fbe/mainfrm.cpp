@@ -7058,7 +7058,7 @@ LRESULT CMainFrame::OnCaretMarkerActivation(UINT message, WPARAM wParam, LPARAM,
 	if((message == WM_ACTIVATEAPP && !wParam) ||
 		(message == WM_ACTIVATE && LOWORD(wParam) == WA_INACTIVE))
 	{
-		if (m_ribbon) m_ribbon->HideScreenTip();
+		if (m_ribbon) { m_ribbon->HideScreenTip(); m_ribbon->HideKeyTips(); }
 		HideCaretMarker();
 		if(m_document_tree.m_tree.m_tree.IsWindow())
 			m_document_tree.m_tree.m_tree.HideScriptPreviewOnDeactivate();
