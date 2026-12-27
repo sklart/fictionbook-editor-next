@@ -1,4 +1,5 @@
 #include "PrintPdfWriter.h"
+#include "PrintPreview.h"
 #include "../common/ExportFileTransaction.h"
 
 #include <cairo-dwrite.h>
@@ -6,6 +7,7 @@
 
 #include <charconv>
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <new>
@@ -94,7 +96,7 @@ std::string DestinationAction(const PrintDestination& location)
 }
 
 HRESULT DrawLinks(cairo_t* context, const PrintLinkLines& lines, std::size_t line, double x, double y,
-    const MeasuredLine& box, const std::vector<PrintLinkTarget>& targets, bool underline = true)
+    const MeasuredLine& box, const std::vector<PrintLinkTarget>& targets, bool annotate, bool underline = true)
 {
     if (lines.empty())
         return S_OK;
@@ -106,24 +108,27 @@ HRESULT DrawLinks(cairo_t* context, const PrintLinkLines& lines, std::size_t lin
         const auto& target = targets[region.target];
         if (!target.destination && target.uri.empty())
             continue;
-        auto action = target.destination ? DestinationAction(*target.destination) : "uri='" + target.uri + "'";
-        action += " rect=[";
-        AppendCoordinate(action, x + region.left);
-        action += ' ';
-        AppendCoordinate(action, y);
-        action += ' ';
-        AppendCoordinate(action, region.width);
-        action += ' ';
-        AppendCoordinate(action, box.height);
-        action += ']';
-        cairo_tag_begin(context, CAIRO_TAG_LINK, action.c_str());
+        if (annotate) {
+            auto action = target.destination ? DestinationAction(*target.destination) : "uri='" + target.uri + "'";
+            action += " rect=[";
+            AppendCoordinate(action, x + region.left);
+            action += ' ';
+            AppendCoordinate(action, y);
+            action += ' ';
+            AppendCoordinate(action, region.width);
+            action += ' ';
+            AppendCoordinate(action, box.height);
+            action += ']';
+            cairo_tag_begin(context, CAIRO_TAG_LINK, action.c_str());
+        }
         if (underline) {
             cairo_set_line_width(context, 0.4);
             cairo_move_to(context, x + region.left, y + box.baseline + 1);
             cairo_rel_line_to(context, region.width, 0);
             cairo_stroke(context);
         }
-        cairo_tag_end(context, CAIRO_TAG_LINK);
+        if (annotate)
+            cairo_tag_end(context, CAIRO_TAG_LINK);
     }
     return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
 }
@@ -152,7 +157,7 @@ HRESULT DrawTocLine(cairo_t* context, const PrintTocRow& row, double left, doubl
 
 HRESULT DrawTableRows(cairo_t* context, const PrintContentBlock& block, const BlockFragment& fragment,
     double left, const std::vector<PrintLinkTarget>& targets,
-    std::unordered_map<IDWriteFontFace*, Face>& fonts)
+    std::unordered_map<IDWriteFontFace*, Face>& fonts, bool annotate)
 {
     if (block.tableRows.size() != block.box.lines.size() || fragment.firstLine > block.tableRows.size() ||
         fragment.lineCount > block.tableRows.size() - fragment.firstLine)
@@ -181,7 +186,7 @@ HRESULT DrawTableRows(cairo_t* context, const PrintContentBlock& block, const Bl
                         return hr;
                 }
                 const auto link = DrawLinks(context, cell.links, line, x + TableCellPadding, lineTop,
-                    cell.lines[line], targets);
+                    cell.lines[line], targets, annotate);
                 if (FAILED(link))
                     return link;
                 lineTop += cell.lines[line].height;
@@ -255,6 +260,94 @@ cairo_status_t WriteBytes(void* file, const unsigned char* bytes, unsigned int s
         CAIRO_STATUS_SUCCESS : CAIRO_STATUS_WRITE_ERROR;
 }
 
+using Outline = std::vector<std::pair<std::size_t, int>>;
+
+HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index,
+    std::unordered_map<IDWriteFontFace*, Face>& fonts, std::unordered_map<const PrintImage*, Surface>& images,
+    Outline* outline, const std::function<bool()>& cancelled)
+{
+    const auto& page = plan.pages[index];
+    if (page.footnoteRule) {
+        cairo_set_source_rgb(context, 0, 0, 0);
+        cairo_set_line_width(context, 0.45);
+        cairo_move_to(context, page.geometry.left, *page.footnoteRule);
+        cairo_rel_line_to(context, page.geometry.ContentWidth() * 0.28, 0);
+        cairo_stroke(context);
+    }
+    for (const auto& fragment : page.fragments) {
+        if (cancelled && cancelled())
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        if (fragment.block >= plan.blocks.size())
+            return E_INVALIDARG;
+        const auto& block = plan.blocks[fragment.block];
+        if (block.illustration) {
+            if (!block.illustration->image || fragment.firstLine != 0 || fragment.lineCount != 1 ||
+                block.lines.size() != block.glyphs.size())
+                return E_INVALIDARG;
+            const auto hr = DrawImage(context, block, page.geometry.left, fragment.top,
+                page.geometry.ContentWidth(), images, fonts);
+            if (FAILED(hr))
+                return hr;
+            continue;
+        }
+        if (!block.tableRows.empty()) {
+            const auto hr = DrawTableRows(context, block, fragment, page.geometry.left,
+                plan.linkTargets, fonts, outline != nullptr);
+            if (FAILED(hr))
+                return hr;
+            continue;
+        }
+        if (block.lines.empty())
+            continue;
+        if (outline && !fragment.firstLine && block.headingLevel && !block.heading.empty()) {
+            while (!outline->empty() && outline->back().first >= block.headingLevel)
+                outline->pop_back();
+            const int parent = outline->empty() ? CAIRO_PDF_OUTLINE_ROOT : outline->back().second;
+            const auto label = Utf8(block.heading);
+            const auto target = DestinationAction({index + 1, page.geometry.left, fragment.top});
+            const auto entry = cairo_pdf_surface_add_outline(cairo_get_target(context), parent, label.c_str(), target.c_str(), {});
+            if (!entry || label.empty())
+                return E_FAIL;
+            outline->emplace_back(block.headingLevel, entry);
+        }
+        if (fragment.firstLine > block.lines.size() || fragment.lineCount > block.lines.size() - fragment.firstLine ||
+            block.lines.size() != block.glyphs.size())
+            return E_INVALIDARG;
+        double y = fragment.top + block.textTop;
+        for (std::size_t i = 0; i < fragment.lineCount; ++i) {
+            const auto line = fragment.firstLine + i;
+            for (const auto& run : block.glyphs[line]) {
+                const auto hr = DrawRun(context, run, page.geometry.left + block.textLeft,
+                    y + block.lines[line].baseline, fonts);
+                if (FAILED(hr))
+                    return hr;
+            }
+            const auto link = DrawLinks(context, block.links, line, page.geometry.left, y,
+                block.lines[line], plan.linkTargets, outline != nullptr, !block.toc);
+            if (FAILED(link))
+                return link;
+            if (block.toc && line + 1 == block.lines.size()) {
+                const auto hr = DrawTocLine(context, *block.toc, page.geometry.left,
+                    page.geometry.ContentWidth(), y + block.lines[line].baseline, fonts);
+                if (FAILED(hr))
+                    return hr;
+            }
+            y += block.lines[line].height;
+        }
+    }
+    if (cancelled && cancelled())
+        return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    if (!plan.folios.empty() && plan.folios[index]) {
+        const auto& folio = *plan.folios[index];
+        for (const auto& run : folio.glyphs) {
+            const auto hr = DrawRun(context, run, page.geometry.left, folio.top + folio.line.baseline, fonts);
+            if (FAILED(hr))
+                return hr;
+        }
+    }
+    return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
+}
+
 HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool()>& cancelled)
 {
     if (!plan.folios.empty() && plan.folios.size() != plan.pages.size())
@@ -274,89 +367,14 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
     std::unique_ptr<cairo_t, decltype(&cairo_destroy)> context(cairo_create(pdf.get()), cairo_destroy);
     std::unordered_map<IDWriteFontFace*, Face> fonts;
     std::unordered_map<const PrintImage*, Surface> images;
-    std::vector<std::pair<std::size_t, int>> outline;
+    Outline outline;
 
     for (std::size_t index = 0; index < plan.pages.size(); ++index) {
         const auto& page = plan.pages[index];
         cairo_pdf_surface_set_size(pdf.get(), page.geometry.paper.width, page.geometry.paper.height);
-        if (page.footnoteRule) {
-            cairo_set_source_rgb(context.get(), 0, 0, 0);
-            cairo_set_line_width(context.get(), 0.45);
-            cairo_move_to(context.get(), page.geometry.left, *page.footnoteRule);
-            cairo_rel_line_to(context.get(), page.geometry.ContentWidth() * 0.28, 0);
-            cairo_stroke(context.get());
-        }
-        for (const auto& fragment : page.fragments) {
-            if (cancelled && cancelled())
-                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
-            if (fragment.block >= plan.blocks.size())
-                return E_INVALIDARG;
-            const auto& block = plan.blocks[fragment.block];
-            if (block.illustration) {
-                if (!block.illustration->image || fragment.firstLine != 0 || fragment.lineCount != 1 ||
-                    block.lines.size() != block.glyphs.size())
-                    return E_INVALIDARG;
-                const auto hr = DrawImage(context.get(), block, page.geometry.left, fragment.top,
-                    page.geometry.ContentWidth(), images, fonts);
-                if (FAILED(hr))
-                    return hr;
-                continue;
-            }
-            if (!block.tableRows.empty()) {
-                const auto hr = DrawTableRows(context.get(), block, fragment, page.geometry.left,
-                    plan.linkTargets, fonts);
-                if (FAILED(hr))
-                    return hr;
-                continue;
-            }
-            if (block.lines.empty())
-                continue;
-            if (!fragment.firstLine && block.headingLevel && !block.heading.empty()) {
-                while (!outline.empty() && outline.back().first >= block.headingLevel)
-                    outline.pop_back();
-                const int parent = outline.empty() ? CAIRO_PDF_OUTLINE_ROOT : outline.back().second;
-                const auto label = Utf8(block.heading);
-                const auto target = DestinationAction({index + 1, page.geometry.left, fragment.top});
-                const auto entry = cairo_pdf_surface_add_outline(pdf.get(), parent, label.c_str(), target.c_str(), {});
-                if (!entry || label.empty())
-                    return E_FAIL;
-                outline.emplace_back(block.headingLevel, entry);
-            }
-            if (fragment.firstLine > block.lines.size() || fragment.lineCount > block.lines.size() - fragment.firstLine ||
-                block.lines.size() != block.glyphs.size())
-                return E_INVALIDARG;
-            double y = fragment.top + block.textTop;
-            for (std::size_t i = 0; i < fragment.lineCount; ++i) {
-                const auto line = fragment.firstLine + i;
-                for (const auto& run : block.glyphs[line]) {
-                    const auto hr = DrawRun(context.get(), run, page.geometry.left + block.textLeft,
-                        y + block.lines[line].baseline, fonts);
-                    if (FAILED(hr))
-                        return hr;
-                }
-                const auto link = DrawLinks(context.get(), block.links, line, page.geometry.left, y,
-                    block.lines[line], plan.linkTargets, !block.toc);
-                if (FAILED(link))
-                    return link;
-                if (block.toc && line + 1 == block.lines.size()) {
-                    const auto hr = DrawTocLine(context.get(), *block.toc, page.geometry.left,
-                        page.geometry.ContentWidth(), y + block.lines[line].baseline, fonts);
-                    if (FAILED(hr))
-                        return hr;
-                }
-                y += block.lines[line].height;
-            }
-        }
-        if (cancelled && cancelled())
-            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
-        if (!plan.folios.empty() && plan.folios[index]) {
-            const auto& folio = *plan.folios[index];
-            for (const auto& run : folio.glyphs) {
-                const auto hr = DrawRun(context.get(), run, page.geometry.left, folio.top + folio.line.baseline, fonts);
-                if (FAILED(hr))
-                    return hr;
-            }
-        }
+        const auto hr = PaintPage(context.get(), plan, index, fonts, images, &outline, cancelled);
+        if (FAILED(hr))
+            return hr;
         cairo_show_page(context.get());
         if (cairo_status(context.get()) != CAIRO_STATUS_SUCCESS)
             return E_FAIL;
@@ -389,6 +407,61 @@ try {
     if (cancelled && cancelled())
         return HRESULT_FROM_WIN32(ERROR_CANCELLED);
     return transaction.Commit(overwrite);
+} catch (const std::bad_alloc&) {
+    return E_OUTOFMEMORY;
+}
+
+HRESULT RenderPrintPreview(const PrintBookPlan& plan, std::size_t pageIndex, double pixelsPerPoint,
+    bool showMargins, PrintPreviewBitmap& result, const std::function<bool()>& cancelled)
+try {
+    result = {};
+    if (pageIndex >= plan.pages.size() || !std::isfinite(pixelsPerPoint) || pixelsPerPoint <= 0 ||
+        (!plan.folios.empty() && plan.folios.size() != plan.pages.size()))
+        return E_INVALIDARG;
+    if (cancelled && cancelled())
+        return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+
+    const auto& page = plan.pages[pageIndex];
+    const double width = std::ceil(page.geometry.paper.width * pixelsPerPoint);
+    const double height = std::ceil(page.geometry.paper.height * pixelsPerPoint);
+    if (!std::isfinite(width) || !std::isfinite(height) ||
+        width < 1 || height < 1 || width > 8192 || height > 8192 || width * height > 16000000)
+        return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+    PrintPreviewBitmap bitmap;
+    bitmap.width = static_cast<unsigned>(width);
+    bitmap.height = static_cast<unsigned>(height);
+    bitmap.stride = bitmap.width * 4U;
+    bitmap.pixels.resize(static_cast<std::size_t>(bitmap.stride) * bitmap.height);
+    Surface surface(cairo_image_surface_create_for_data(bitmap.pixels.data(), CAIRO_FORMAT_ARGB32,
+        static_cast<int>(bitmap.width), static_cast<int>(bitmap.height), static_cast<int>(bitmap.stride)),
+        cairo_surface_destroy);
+    if (cairo_surface_status(surface.get()) != CAIRO_STATUS_SUCCESS)
+        return E_FAIL;
+    std::unique_ptr<cairo_t, decltype(&cairo_destroy)> context(cairo_create(surface.get()), cairo_destroy);
+    cairo_set_source_rgb(context.get(), 1, 1, 1);
+    cairo_paint(context.get());
+    cairo_set_source_rgb(context.get(), 0, 0, 0);
+    cairo_scale(context.get(), pixelsPerPoint, pixelsPerPoint);
+    std::unordered_map<IDWriteFontFace*, Face> fonts;
+    std::unordered_map<const PrintImage*, Surface> images;
+    const auto hr = PaintPage(context.get(), plan, pageIndex, fonts, images, nullptr, cancelled);
+    if (FAILED(hr))
+        return hr;
+    if (showMargins) {
+        const auto& box = page.geometry;
+        const double pixel = 1 / pixelsPerPoint;
+        const double dashes[]{4 * pixel, 3 * pixel};
+        cairo_set_source_rgb(context.get(), 0.32, 0.48, 0.67);
+        cairo_set_line_width(context.get(), pixel);
+        cairo_set_dash(context.get(), dashes, 2, 0);
+        cairo_rectangle(context.get(), box.left, box.top, box.ContentWidth(), box.ContentHeight());
+        cairo_stroke(context.get());
+    }
+    if (cairo_status(context.get()) != CAIRO_STATUS_SUCCESS)
+        return E_FAIL;
+    cairo_surface_flush(surface.get());
+    result = std::move(bitmap);
+    return S_OK;
 } catch (const std::bad_alloc&) {
     return E_OUTOFMEMORY;
 }

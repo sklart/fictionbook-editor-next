@@ -70,6 +70,7 @@
     <ClInclude Include="PrintPageGeometry.h" />
     <ClInclude Include="PrintPagination.h" />
     <ClInclude Include="PrintPdfWriter.h" />
+    <ClInclude Include="PrintPreview.h" />
     <ClInclude Include="PrintProfile.h" />
     <ClInclude Include="PrintTextLayout.h" />
     <None Include="ExportPDF.def" />

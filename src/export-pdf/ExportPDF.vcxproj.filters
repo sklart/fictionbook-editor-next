@@ -36,6 +36,7 @@
     <ClInclude Include="PrintPageGeometry.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintPagination.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintPdfWriter.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="PrintPreview.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintProfile.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintTextLayout.h"><Filter>Header Files</Filter></ClInclude>
     <ResourceCompile Include="ExportPDF.rc"><Filter>Resource Files</Filter></ResourceCompile>
