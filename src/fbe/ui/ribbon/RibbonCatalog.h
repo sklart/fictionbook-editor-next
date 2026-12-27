@@ -46,11 +46,15 @@ struct Group
     std::initializer_list<Command> commands;
 };
 
+inline constexpr std::initializer_list<Command> DocumentViews = {
+    Primary(ID_VIEW_DESC, true), Primary(ID_VIEW_BODY, true), Primary(ID_VIEW_SOURCE, true)
+};
+
 inline const Group Groups[] = {
     {Tab::File, {L"fbe.ribbon.group.documents", L"Documents"}, {
         Primary(ID_FILE_OPEN, false, false), Primary(ID_FILE_SAVE), {ID_FILE_NEW, false, false}, {ID_FILE_SAVE_AS}, {ID_FILE_CLOSE}}},
     {Tab::File, {L"fbe.ribbon.group.fb2", L"FB2 files"}, {{ID_FILE_MERGE_FB2, false, false}, {ID_FILE_SPLIT_FB2}}},
-    {Tab::Home, {L"fbe.ribbon.group.modes", L"Document views"}, {Primary(ID_VIEW_BODY, true), Primary(ID_VIEW_DESC, true), Primary(ID_VIEW_SOURCE, true)}},
+    {Tab::Home, {L"fbe.ribbon.group.modes", L"Document views"}, DocumentViews},
     {Tab::Home, {L"fbe.ribbon.group.clipboard", L"Clipboard"}, {Primary(ID_EDIT_PASTE), {ID_EDIT_CUT}, {ID_EDIT_COPY}, {ID_EDIT_PASTE_TEXT}}},
     {Tab::Home, {L"fbe.ribbon.group.format", L"Formatting"}, {
         {ID_EDIT_BOLD, true}, {ID_EDIT_ITALIC, true}, {ID_EDIT_STRIK, true},
@@ -69,7 +73,7 @@ inline const Group Groups[] = {
     {Tab::Review, {L"fbe.ribbon.group.validation", L"Check"}, {Primary(ID_FILE_VALIDATE), {ID_FILE_QUALITY_CHECK}, {ID_TOOLS_WORDS}, {ID_TOOLS_SPELLCHECK}}},
     {Tab::Scripts, {L"fbe.ribbon.group.scripts", L"Scripts"}, {
         Primary(ID_LAST_SCRIPT), {ID_TOOLS_REFRESH_SCRIPTS, false, false}, {ID_VIEW_SCRIPT_TOOLBARS_MANAGE, false, false}}},
-    {Tab::View, {L"fbe.ribbon.group.modes", L"Document views"}, {Primary(ID_VIEW_BODY, true), Primary(ID_VIEW_DESC, true), Primary(ID_VIEW_SOURCE, true)}},
+    {Tab::View, {L"fbe.ribbon.group.modes", L"Document views"}, DocumentViews},
     {Tab::View, {L"fbe.ribbon.group.panels", L"Panels"}, {{ID_VIEW_TREE, true}, {ID_VIEW_FIND_RESULTS, true}, {ID_VIEW_STATUS_BAR, true, false}}},
     {Tab::View, {L"fbe.ribbon.group.preferences", L"Preferences"}, {{ID_VIEW_OPTIONS, false, false}}},
     {Tab::Help, {L"fbe.ribbon.group.help", L"Help"}, {{ID_APP_ABOUT, false, false}, {ID_HELP_SCRIPTING_API, false, false}, {ID_TOOLS_DIAGNOSTIC_TRACE, false, false}}},

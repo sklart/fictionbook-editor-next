@@ -147,12 +147,11 @@ bool Host::CreateControls()
         if (!CreateButton(button.control)) return false;
         RegisterScreenTip(button.control.hwnd);
     }
-    constexpr UINT viewCommands[] = {ID_VIEW_BODY, ID_VIEW_DESC, ID_VIEW_SOURCE};
-    static_assert(_countof(viewCommands) == _countof(m_viewButtons));
+    static_assert(DocumentViews.size() == _countof(m_viewButtons));
     for (size_t index = 0; index < _countof(m_viewButtons); ++index)
     {
         auto& button = m_viewButtons[index];
-        button.command = *FindCommand(viewCommands[index]);
+        button.command = DocumentViews.begin()[index];
         if (!CreateButton(button.control, true)) return false;
         button.control.iconCommand = button.command.id;
         RegisterScreenTip(button.control.hwnd);
