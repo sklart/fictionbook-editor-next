@@ -4365,6 +4365,24 @@
         "bg-BG": "От FictionBook 3 (.fb3)..."
       }
     },
+    "fbe.plugin.import_mobi.menu": {"sourcePath":"src/fbe/plugins/PluginManager.cpp",
+      "resourceId": "RUNTIME_FBE_PLUGIN_IMPORT_MOBI_MENU",
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "From Mobipocket / Kindle...",
+        "ru-RU": "из Mobipocket / Kindle...",
+        "uk-UA": "з Mobipocket / Kindle...",
+        "de-DE": "Aus Mobipocket / Kindle...",
+        "fr-FR": "Depuis Mobipocket / Kindle...",
+        "es-ES": "Desde Mobipocket / Kindle...",
+        "it-IT": "Da Mobipocket / Kindle...",
+        "pl-PL": "Z Mobipocket / Kindle...",
+        "pt-PT": "De Mobipocket / Kindle...",
+        "nl-NL": "Uit Mobipocket / Kindle...",
+        "cs-CZ": "Z Mobipocket / Kindle...",
+        "bg-BG": "От Mobipocket / Kindle..."
+      }
+    },
     "fbe.plugin.export_fb3.menu": {"sourcePath":"src/fbe/testing/RuntimeTestEditorAndExport.inl",
       "resourceId": "RUNTIME_FBE_PLUGIN_EXPORT_FB3_MENU",
       "component": "fbe.core",

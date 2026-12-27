@@ -1,0 +1,250 @@
+#define _ATL_APARTMENT_THREADED
+#include <atlbase.h>
+#include <atlcom.h>
+#include <climits>
+#include <cstring>
+#include <filesystem>
+#include <memory>
+#include <type_traits>
+#include <utility>
+
+#include "FBE.h"
+#include "MobiConversion.h"
+#include "../common/ModernFileDialog.h"
+#include "../common/conversion/ExplicitImportSource.h"
+#include "../version.h"
+
+extern const CLSID CLSID_ImportMOBI = {
+    0x01a2b997, 0x3060, 0x73ec, {0xab, 0x78, 0xcb, 0x84, 0x60, 0x4d, 0xd7, 0xf5}};
+
+namespace {
+
+class ImportMOBIModule final : public CAtlDllModuleT<ImportMOBIModule> {};
+ImportMOBIModule module;
+
+HRESULT SelectSource(IFBEPluginHost& host, std::filesystem::path& source)
+{
+    CComBSTR supplied;
+    BOOL showOptions = FALSE;
+    const auto hr = FbeConversion::ReadImportSource(&host, supplied, showOptions);
+    if (FAILED(hr))
+        return hr;
+    if (hr == S_OK) {
+        if (!supplied.Length())
+            return E_INVALIDARG;
+        source = supplied.m_str;
+        return S_OK;
+    }
+
+    LONGLONG owner = 0;
+    const auto window = host.GetOwnerWindow(&owner);
+    if (FAILED(window))
+        return window;
+    const COMDLG_FILTERSPEC filters[] = {
+        {L"Mobipocket, Kindle, PalmDOC", L"*.mobi;*.azw;*.azw3;*.prc;*.pdb"},
+    };
+    ModernFileDialog::Request request;
+    request.filters = filters;
+    request.filterCount = _countof(filters);
+    request.filterIndex = 1;
+    request.fileMustExist = true;
+    request.pathMustExist = true;
+    auto result = ModernFileDialog::Show(reinterpret_cast<HWND>(static_cast<INT_PTR>(owner)), request);
+    if (result.outcome == ModernFileDialog::Outcome::Cancelled)
+        return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    if (result.outcome == ModernFileDialog::Outcome::Failed)
+        return result.error;
+    if (result.paths.size() != 1)
+        return E_UNEXPECTED;
+    source = std::move(result.paths.front());
+    return S_OK;
+}
+
+using Library = std::unique_ptr<std::remove_pointer_t<HMODULE>, decltype(&::FreeLibrary)>;
+
+Library LoadEpubImporter()
+{
+    std::wstring name(32768, L'\0');
+    const auto length = ::GetModuleFileNameW(_AtlBaseModule.GetModuleInstance(), name.data(),
+        static_cast<DWORD>(name.size()));
+    if (!length || length >= name.size())
+        return {nullptr, ::FreeLibrary};
+    name.resize(length);
+    const auto path = std::filesystem::path(name).parent_path() / L"ImportEPUB.dll";
+    auto handle = ::LoadLibraryExW(path.c_str(), nullptr,
+        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!handle && ::GetLastError() == ERROR_INVALID_PARAMETER)
+        handle = ::LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    return {handle, ::FreeLibrary};
+}
+
+FbeMobi::BuildEpubXml ReadEpubApi(HMODULE importer)
+{
+    if (!importer)
+        return nullptr;
+    const auto entry = ::GetProcAddress(importer, "ImportEPUB_BuildFb2XmlW");
+    FbeMobi::BuildEpubXml convert = nullptr;
+    static_assert(sizeof(convert) == sizeof(entry));
+    std::memcpy(&convert, &entry, sizeof(convert));
+    return convert;
+}
+
+HRESULT XmlStream(const CComBSTR& xml, CComPtr<IStream>& result)
+{
+    if (!xml.Length() || xml.Length() > INT_MAX)
+        return STG_E_READFAULT;
+    const auto length = static_cast<int>(xml.Length());
+    const int size = ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, xml.m_str, length,
+        nullptr, 0, nullptr, nullptr);
+    if (size <= 0)
+        return STG_E_READFAULT;
+    std::string bytes(static_cast<std::size_t>(size), '\0');
+    if (::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, xml.m_str, length,
+            bytes.data(), size, nullptr, nullptr) != size)
+        return STG_E_READFAULT;
+    auto hr = ::CreateStreamOnHGlobal(nullptr, TRUE, &result);
+    if (FAILED(hr))
+        return hr;
+    ULONG written = 0;
+    hr = result->Write(bytes.data(), static_cast<ULONG>(size), &written);
+    if (FAILED(hr))
+        return hr;
+    if (written != static_cast<ULONG>(size))
+        return STG_E_MEDIUMFULL;
+    return result->Seek({}, STREAM_SEEK_SET, nullptr);
+}
+
+void ReportFailure(IFBEPluginHost& host, const FbeMobi::PackageResult& result)
+{
+    using FbeMobi::PackageStatus;
+    using FbeMobi::ProbeStatus;
+    if (result.probeStatus == ProbeStatus::Protected) {
+        host.ReportMessage(2, CComBSTR(L"mobi-protected"), CComBSTR(L"The book is protected."));
+        return;
+    }
+    if (result.status == PackageStatus::SizeLimit) {
+        host.ReportMessage(2, CComBSTR(L"mobi-size-limit"), CComBSTR(L"The book exceeds the import size limit."));
+        return;
+    }
+    if (result.status == PackageStatus::FormatRejected || result.status == PackageStatus::UnsupportedContent) {
+        host.ReportMessage(2, CComBSTR(L"mobi-unsupported"), CComBSTR(L"Unsupported or invalid Mobipocket book."));
+        return;
+    }
+    host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), CComBSTR(L"Could not convert the book to FB2."));
+}
+
+}
+
+class ATL_NO_VTABLE ImportMOBIPlugin : public CComObjectRootEx<CComSingleThreadModel>,
+    public CComCoClass<ImportMOBIPlugin, &CLSID_ImportMOBI>, public IFBEPluginInfo2, public IFBEImportPlugin2 {
+public:
+    DECLARE_NO_REGISTRY()
+    BEGIN_COM_MAP(ImportMOBIPlugin)
+        COM_INTERFACE_ENTRY(IFBEPluginInfo2)
+        COM_INTERFACE_ENTRY(IFBEImportPlugin2)
+    END_COM_MAP()
+
+    STDMETHOD(GetPluginId)(BSTR* value) override { return String(value, L"import-mobi"); }
+    STDMETHOD(GetPluginVersion)(BSTR* value) override { return String(value, FBE_VERSION_WSTRING); }
+    STDMETHOD(GetApiVersion)(ULONG* value) override {
+        if (!value) return E_POINTER;
+        *value = 2;
+        return S_OK;
+    }
+    STDMETHOD(GetCapabilities)(ULONGLONG* value) override {
+        if (!value) return E_POINTER;
+        *value = FbeConversion::ExplicitImportSourceCapability;
+        return S_OK;
+    }
+    STDMETHOD(Import)(IFBEPluginHost* host, BSTR* suggestedFileName, IStream** fb2Xml) override;
+
+private:
+    static HRESULT String(BSTR* value, const wchar_t* text) {
+        if (!value) return E_POINTER;
+        *value = ::SysAllocString(text);
+        return *value ? S_OK : E_OUTOFMEMORY;
+    }
+};
+
+OBJECT_ENTRY_AUTO(CLSID_ImportMOBI, ImportMOBIPlugin)
+
+STDMETHODIMP ImportMOBIPlugin::Import(IFBEPluginHost* host, BSTR* suggestedFileName, IStream** fb2Xml)
+try {
+    if (suggestedFileName) *suggestedFileName = nullptr;
+    if (fb2Xml) *fb2Xml = nullptr;
+    if (!host || !suggestedFileName || !fb2Xml)
+        return E_POINTER;
+    CComPtr<IFBECancellationToken> token;
+    auto hr = host->GetCancellationToken(&token);
+    if (FAILED(hr))
+        return hr;
+    HRESULT cancelStatus = S_OK;
+    const auto cancelled = [&]() {
+        BOOL stop = FALSE;
+        cancelStatus = token ? token->IsCancellationRequested(&stop) : S_OK;
+        return FAILED(cancelStatus) || stop;
+    };
+    if (cancelled())
+        return FAILED(cancelStatus) ? cancelStatus : HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    std::filesystem::path source;
+    hr = SelectSource(*host, source);
+    if (FAILED(hr))
+        return hr;
+
+    const auto importer = LoadEpubImporter();
+    const auto convert = ReadEpubApi(importer.get());
+    if (!convert) {
+        host->ReportMessage(2, CComBSTR(L"mobi-epub-unavailable"),
+            CComBSTR(L"Cannot load the installed EPUB conversion component."));
+        return E_NOINTERFACE;
+    }
+    wchar_t temporary[MAX_PATH]{};
+    const DWORD length = ::GetTempPathW(_countof(temporary), temporary);
+    if (!length || length >= _countof(temporary))
+        return HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME);
+    CComPtr<IFBEProgressSink> progress;
+    host->GetProgressSink(&progress);
+    if (progress)
+        progress->Report(0, 1, CComBSTR(L"MOBI"));
+
+    constexpr FbeMobi::PackageLimits limits{256ULL << 20, 128U << 20, 384U << 20};
+    FbeMobi::PackageResult result{};
+    CComBSTR xml, details;
+    hr = FbeMobi::ConvertMobiFile(source.c_str(), temporary, limits, convert, cancelled,
+        result, &xml, &details);
+    if (FAILED(cancelStatus))
+        return cancelStatus;
+    if (FAILED(hr)) {
+        if (hr != HRESULT_FROM_WIN32(ERROR_CANCELLED))
+            ReportFailure(*host, result);
+        return hr;
+    }
+    CComPtr<IStream> stream;
+    hr = XmlStream(xml, stream);
+    if (FAILED(hr))
+        return hr;
+    CComBSTR name(source.replace_extension(L".fb2").c_str());
+    if (!name)
+        return E_OUTOFMEMORY;
+    if (details.Length())
+        host->ReportMessage(1, CComBSTR(L"mobi-content-warning"),
+            CComBSTR(L"The conversion reported fidelity warnings."));
+    if (progress)
+        progress->Report(1, 1, CComBSTR(L"MOBI"));
+    *suggestedFileName = name.Detach();
+    *fb2Xml = stream.Detach();
+    return S_OK;
+} catch (const ATL::CAtlException& error) {
+    return error.m_hr;
+} catch (const std::bad_alloc&) {
+    return E_OUTOFMEMORY;
+} catch (...) {
+    return E_FAIL;
+}
+
+extern "C" BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID reserved) {
+    return module.DllMain(reason, reserved);
+}
+
+STDAPI DllCanUnloadNow() { return module.DllCanUnloadNow(); }
+STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** object) { return module.DllGetClassObject(clsid, iid, object); }
