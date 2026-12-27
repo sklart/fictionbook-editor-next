@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FBE>
-	<Name>FictionBook Editor Next Release 3.0.12</Name>
-	<Date>27-11-2026</Date>
-	<Version>3.0.12</Version>
-	<ReleaseTag>v3.0.12</ReleaseTag>
-	<ReleaseType>stable</ReleaseType>
-	<Beta>false</Beta>
+	<Name>FictionBook Editor Next Release 3.1.0-rc</Name>
+	<Date>27-12-2026</Date>
+	<Version>3.1.0-rc</Version>
+	<ReleaseTag>v3.1.0-rc</ReleaseTag>
+	<ReleaseType>prerelease</ReleaseType>
+	<Beta>true</Beta>
 	<Artifacts>
-		<SetupUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.0.12/FictionBookEditorNext-3.0.12-win32-setup.exe</SetupUrl>
-		<SetupSHA256>677FAFD961A4855EF69A1ADDBFE87767560B720A454C3F29EC5ED6AC0514075C</SetupSHA256>
-		<PortableUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.0.12/FictionBookEditorNext-3.0.12-win32-portable.zip</PortableUrl>
-		<PortableSHA256>39B852D606E91C08AB21EC79A63856DC286EAB64DCDA49F65D734DC69219748E</PortableSHA256>
+		<SetupUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc/FictionBookEditorNext-3.1.0-rc-win32-setup.exe</SetupUrl>
+		<SetupSHA256>27320C2FF544297FFAB34215C42D5DB02BC1F4D7EA65E5072F478E720D0C319C</SetupSHA256>
+		<PortableUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc/FictionBookEditorNext-3.1.0-rc-win32-portable.zip</PortableUrl>
+		<PortableSHA256>4F216ED8FCABFD7F35E9A575D23C48A2D9F12DF23582B30929E7CB3BA5415AC0</PortableSHA256>
+		<X64>
+			<SetupUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc/FictionBookEditorNext-3.1.0-rc-x64-setup.exe</SetupUrl>
+			<SetupSHA256>70947BBE6A4BE89450D63E9D11F359BD6F0DEEF2E6421EE0D21E93D5AE226FA5</SetupSHA256>
+			<PortableUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc/FictionBookEditorNext-3.1.0-rc-x64-portable.zip</PortableUrl>
+			<PortableSHA256>F4470E941584628AEF352A71D8053E0BA4184072466BD69E1EFE924DB8C39E3B</PortableSHA256>
+		</X64>
 	</Artifacts>
-	<DownloadUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.0.12/FictionBookEditorNext-3.0.12-win32-setup.exe</DownloadUrl>
-	<SHA256>677FAFD961A4855EF69A1ADDBFE87767560B720A454C3F29EC5ED6AC0514075C</SHA256>
 </FBE>
