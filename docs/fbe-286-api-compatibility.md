@@ -32,6 +32,24 @@
 
 Классические имена кодировок без учёта регистра: `utf-8`, `utf-16`, `windows-1251`, `windows-1252`, `iso-8859-1`, `iso-8859-2`, `iso-8859-5`, `iso-8859-15`, `koi8-r`.
 
+Явные Boolean-вызовы FBE 2.8.7 описаны в [справочнике XML API](scripting-api.md#api-setxml). Они действуют независимо от карточки `classic-286`.
+
+Добавление абзаца в существующий раздел FB2 с одной операцией Undo:
+
+```javascript
+function Run() {
+    var api = window.external;
+    var doc = api.GetXMLDocument();
+    var section = doc.selectSingleNode("/fb:FictionBook/fb:body/fb:section");
+    if (!section) throw new Error("В книге нет раздела");
+    var paragraph = doc.createNode(1, "p", "http://www.gribuser.ru/xml/fictionbook/2.0");
+    paragraph.text = "Новый абзац";
+    section.appendChild(paragraph);
+    api.SetXMLDocument(doc, true, "Добавить абзац");
+}
+```
+
+
 ## Немодальные HTML-диалоги классических контроллеров
 
 В режиме карточки `classic-286` контроллер может передать свой `window` в аргументах `showModelessDialog()`. Из HTML можно вызвать функцию контроллера через `window.dialogArguments.window` после возврата из `Run()`. Контекст выполнения восстанавливается на время каждого вызова. Контроллер видит текущую книгу, а его переменные и локальные окна HTML сохраняются при смене книг. Во время открытого окна редактор доступен для обычной работы между вызовами.

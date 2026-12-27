@@ -139,12 +139,19 @@ public:
   STDMETHOD(BeginUndoUnit)(IDispatch *obj,BSTR name) {
     if (FbeScripts::UsesClassicCompatibility()) return ChangeClassicUndoUnit(obj, name, true);
     if (!obj) return E_POINTER;
-    MSHTML::IMarkupServices   *srv;
-    HRESULT hr=obj->QueryInterface(&srv);
-    if (FAILED(hr))
-      return hr;
-    hr=srv->raw_BeginUndoUnit(name);
-    srv->Release();
+    CComPtr<MSHTML::IMarkupServices> services;
+    const HRESULT queried = obj->QueryInterface(IID_PPV_ARGS(&services));
+    if (FAILED(queried)) return queried;
+    auto& contexts = FbeScripts::ExecutionContexts();
+    const long token = contexts.empty() ? 0 : contexts.back().token;
+    // MSHTML need not report an empty markup unit through IOleUndoManager.
+    // Remember it for XML automation even before the first native edit.
+    if (token) {
+      try { contexts.back().markupUndoDocuments.emplace_back(obj); }
+      catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+    }
+    const HRESULT hr = services->raw_BeginUndoUnit(name);
+    if (FAILED(hr) && token) FbeScripts::ForgetMarkupUndoUnit(obj, token);
     return hr;
   }
   STDMETHOD(EndUndoUnit)(IDispatch *obj) {
@@ -156,6 +163,7 @@ public:
       return hr;
     hr=srv->raw_EndUndoUnit();
     srv->Release();
+    if (SUCCEEDED(hr)) FbeScripts::ForgetMarkupUndoUnit(obj);
     return hr;
   }
   STDMETHOD(get_inflateBlock)(IDispatch *obj,BOOL *ifb) {

@@ -4418,8 +4418,9 @@ bool  Doc::SetXMLAndValidate(HWND sci,bool fValidateOnly,int& errline,int& errco
     // initialize view
     m_editor.Init();*/
 
-    // mark unchanged
-    MarkSavePoint();
+    // A scripted replacement is an edit. Keep the saved binary and form
+    // checkpoints tied to the file while the XML backend records its undo.
+    if (!sourceOverride) MarkSavePoint();
   }
   catch (_com_error& e) {
     U::ReportError(e);

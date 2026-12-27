@@ -248,8 +248,23 @@ __declspec(noinline) LRESULT CMainFrame::RunXmlScriptBackendRuntime(CAtlFile& ou
 			CString first(manual); first.Replace(L"XML_API_AFTER", L"XML_APPLY_ONE");
 			CString second(first); second.Replace(L"XML_APPLY_ONE", L"XML_APPLY_TWO");
 			first.Replace(L"AQID", L"BAUG"); second.Replace(L"AQID", L"BwgJ");
-			const bool applyOne=manualCaptured && ApplyInternalXmlScriptText(first,L"Apply 1").valid;
-			const bool applyTwo=applyOne && ApplyInternalXmlScriptText(second,L"Apply 2").valid;
+			CComPtr<IDispatch> external;
+			CheckError(dom->parentWindow->get_external(&external));
+			CComPtr<IOleUndoManager> manager;
+			CComQIPtr<IServiceProvider> services(dom.GetInterfacePtr());
+			CheckError(services->QueryService(SID_SOleUndoManager, IID_PPV_ARGS(&manager)));
+			const auto apply = [&](const CString& xml, LPCWSTR name, bool omitName, LPCWSTR expectedName) {
+				CComVariant arguments[] = {CComVariant(name), CComVariant(true), CComVariant(xml)};
+				if (omitName) { arguments[0].vt = VT_ERROR; arguments[0].scode = DISP_E_PARAMNOTFOUND; }
+				CComVariant result;
+				const HRESULT invoked = CComDispatchDriver(external).InvokeN(L"SetXML", arguments, _countof(arguments), &result);
+				CComBSTR description;
+				return SUCCEEDED(invoked) && result.vt == VT_EMPTY &&
+					manager->GetLastUndoDescription(&description) == S_OK && description &&
+					wcscmp(description, expectedName) == 0;
+			};
+			const bool applyOne = manualCaptured && apply(first, L"Правка XML", false, L"Правка XML");
+			const bool applyTwo = applyOne && apply(second, nullptr, true, L"XML document change");
 			historyChain = manualCaptured && applyOne && applyTwo;
 			historyDetails.AppendFormat("manual=%d\napply_one=%d\napply_two=%d\n",manualCaptured,applyOne,applyTwo);
 			auto transition = [&](WORD command, const wchar_t* text, bool manualExpected, const wchar_t* binaryText) {

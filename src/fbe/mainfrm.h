@@ -356,7 +356,8 @@ public:
 	 m_doc_changed(false), m_sel_changed(false), m_change_state(false), m_need_title_update(false),
 	 m_recovery_generation(0), m_recovery_saved_generation(0), m_recovery_last_edit_tick(0),
 	m_current_dpi(96), m_status_layout_posted(false), m_source_view_session(m_source, m_doc, m_editor_selection_state, m_source_selection_coordinator),
-	m_xml_script_backend(m_doc, m_source, [this]() { return IsSourceActive(); }, [this](const CString& sourceText) { SynchronizeAfterXmlScriptApply(sourceText); }), m_cb_updated(false),
+	m_xml_script_backend(m_doc, m_source, [this]() { return IsSourceActive(); }, [this](const CString& sourceText) { SynchronizeAfterXmlScriptApply(sourceText); },
+		[this]() { InvalidateAfterXmlHistoryClear(); }), m_cb_updated(false),
     m_cb_last_images(false), m_ignore_cb_changes(false), m_want_focus(0),
     m_restore_pos_cmdline(false), m_incsearch(0), m_is_fail(false),
     m_sci_find_dlg(0), m_sci_replace_dlg(0),
@@ -438,6 +439,7 @@ public:
 	XmlScriptBackend m_xml_script_backend;
 	Fb2SourceAutocomplete   m_fb2_autocomplete;
 	void SynchronizeAfterXmlScriptApply(const CString& sourceText);
+	void InvalidateAfterXmlHistoryClear();
 	// Internal native boundary for the future COM adapter. It is deliberately
 	// not an alternative public scripting API while fbe.idl is frozen.
 	bool GetInternalXmlScriptSourceText(CString& text) const;

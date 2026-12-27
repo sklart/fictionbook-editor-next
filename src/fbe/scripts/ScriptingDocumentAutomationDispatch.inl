@@ -5,10 +5,12 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
     if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
     if (parameters && parameters->cNamedArgs) return DISP_E_NONAMEDARGS;
     const UINT count = parameters ? parameters->cArgs : 0;
+    const bool xmlSetter = method == SetXML || method == SetXMLDocument;
     UINT required = 0, optional = 0;
     switch (method) {
     case OpenDocument: required = 1; optional = 2; break;
-    case SetXML: case SetXMLDocument: case SaveDocumentAs: case RunDocumentScriptEx: case InspectDocumentFile:
+    case SetXML: case SetXMLDocument: required = 1; optional = 2; break;
+    case SaveDocumentAs: case RunDocumentScriptEx: case InspectDocumentFile:
     case ScriptFindText: case FindAllText: case CountMatches: case ImportDocument: case ExportDocument:
         required = optional = 1; break;
     case ScriptReplaceText: case ReplaceAllText: case ConvertFile: required = 2; optional = 1; break;
@@ -30,6 +32,17 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
     for (UINT index = 0; index < count; ++index) {
         auto& argument = request.arguments[index];
         CheckError(::VariantCopyInd(&argument, &parameters->rgvarg[count - 1 - index]));
+        if (xmlSetter && index == 1) {
+            if (argument.vt == VT_BOOL) {
+                request.explicitXmlHistory = true;
+                request.clearXmlHistory = argument.boolVal == VARIANT_FALSE;
+                continue;
+            }
+            if (count == 3) {
+                if (argumentError) *argumentError = count - 1 - index;
+                return DISP_E_TYPEMISMATCH;
+            }
+        }
         if (index >= required && (argument.vt == VT_EMPTY ||
             (argument.vt == VT_ERROR && argument.scode == DISP_E_PARAMNOTFOUND))) {
             if (method == OpenDocument && index == 1 && count == 3) {
@@ -49,7 +62,14 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
             return DISP_E_TYPEMISMATCH;
         }
     }
-    const bool classicCommand = method == CloseDocument || (UsesClassicCompatibility() &&
+    if (request.explicitXmlHistory) {
+        CString name(L"XML document change");
+        if (!request.clearXmlHistory && request.arguments.size() == 3 && ::SysStringLen(request.arguments[2].bstrVal))
+            name.SetString(request.arguments[2].bstrVal, static_cast<int>(::SysStringLen(request.arguments[2].bstrVal)));
+        request.arguments.resize(2);
+        request.arguments[1] = name;
+    }
+    const bool classicCommand = request.explicitXmlHistory || method == CloseDocument || (UsesClassicCompatibility() &&
         (method == SaveDocument || method == 166 || method == SetDocumentEncoding ||
          (method == OpenDocument && request.arguments.size() == 1) ||
          (method == NewDocument && request.arguments.empty()) ||
