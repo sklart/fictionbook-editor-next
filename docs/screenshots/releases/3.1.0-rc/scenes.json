@@ -1,0 +1,27 @@
+{
+  "release": "v3.1.0-rc",
+  "tag_commit": "85dc1b051b17bb9b45f3839275f659666e5ecef9",
+  "windows_scale_percent": 125,
+  "scenes": [
+    {"file": "Main_Window_Light_Dark.png", "book": "Tom-01.fb2", "action": "Тело, раскрытое дерево, светлое и тёмное оформление в настройках внешнего вида"},
+    {"file": "Native_x64_Large_Book.png", "command": 57601, "action": "Однократно открыть проверенный FB2 около 50 МиБ в x64"},
+    {"file": "XML_Search_PCRE2.png", "book": "Tom-01.fb2", "commands": [127, 57636], "mode_control": 6623, "pattern": "</title>\\s*<p>Запись о маршруте</p>", "action": "Регекс PCRE2, «Найти все», показать два результата"},
+    {"file": "XML_Search_Modes.png", "commands": [127, 57636], "mode_control": 6623, "action": "Раскрыть список режимов"},
+    {"file": "FB2_Merge_Main.png", "command": 58003, "books": ["Tom-01.fb2", "Tom-02.fb2", "Tom-03.fb2", "Tom-04.fb2"], "action": "Добавить четыре тома, дождаться проверки"},
+    {"file": "FB2_Merge_Structure.png", "command": 58003, "action": "Дополнительные настройки, вкладка «Структура», раскрыть разделы"},
+    {"file": "FB2_Merge_Metadata.png", "command": 58003, "action": "Вкладка «Метаданные и оформление», заполнить название сборника"},
+    {"file": "FB2_Split_Preview.png", "book": "Tom-01.fb2", "command": 58004, "action": "Текущая книга, способ «Верхние разделы», список будущих файлов"},
+    {"file": "FB2_Batch_Operations.png", "command": 58003, "action": "Четыре проверенных тома, вкладка «Обработка и автоматизация»"},
+    {"file": "Batch_Import_EPUB_FB3.png", "command": 58006, "books": ["Putevoy-zhurnal.epub", "Karta-severnogo-berega.fb3"], "action": "Добавить оба формата, выполнить импорт и проверить итог"},
+    {"file": "Batch_Export.png", "command": 58007, "book": "Tom-01.fb2", "action": "Добавить FB2, показать список EPUB, HTML, DOCX и FB3"},
+    {"file": "Theme_Designer_2_Light.png", "command": 32834, "action": "Внешний вид, Конструктор тем, светлое оформление и предпросмотр «Тело»"},
+    {"file": "Theme_Designer_2_Dark.png", "command": 32834, "action": "Внешний вид, Конструктор тем, тёмное оформление и предпросмотр XML"},
+    {"file": "Toolbar_HiDPI_Comparison.png", "book": "Tom-01.fb2", "action": "Одинаковый масштаб Windows 125%, одинаковая область панелей Win32 3.0.12 и 3.1.0-rc"},
+    {"file": "Interface_Icon_Scaling.png", "command": 32834, "scale_control": 1891, "action": "Раскрыть масштаб значков на странице «Внешний вид»"},
+    {"file": "Profile_Export_Import.png", "commands": [58145, 58146], "action": "Сохранить ZIP тестового профиля, открыть список импорта, закрыть без применения"},
+    {"file": "Soft_Hyphens_Off_On.png", "book": "Tom-01.fb2", "command": 32834, "action": "Страница «Редактор», кадры фрагмента с U+00AD при выключенных и включённых маркерах"},
+    {"file": "Table_Selection.png", "book": "Tom-01.fb2", "action": "Глава «Полевой журнал», контекстное меню ячейки таблицы"},
+    {"file": "Scripting_API_Help.png", "command": 58005, "action": "Открыть поставляемую локальную справку Help/ru-RU/scripting-api.html"},
+    {"file": "Windows_7_SP1_x64.png", "book": "Tom-01.fb2", "action": "Открыть книгу в портативной x64-сборке в Windows 7 SP1"}
+  ]
+}
