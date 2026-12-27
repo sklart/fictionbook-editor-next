@@ -1,4 +1,5 @@
 #include "PrintBookLayout.h"
+#include "PrintFrontMatter.h"
 
 #include <algorithm>
 #include <array>
@@ -166,6 +167,12 @@ public:
     HRESULT ResolveLinks(const std::vector<PlannedPage>& pages, std::vector<PrintLinkTarget>& targets,
         std::size_t& invalid);
 
+    HRESULT AddFrontMatter(const PageGeometry& geometry, std::size_t& unnumberedPages)
+    {
+        return AddPrintFrontMatter(factory_, fonts_, options_, geometry, title, author_, language_,
+            coverBlocks_, unnumberedPages, linesLeft_, blocks, cancelled_);
+    }
+
 private:
     static void AddAnchor(const PrintNode& node, PrintContentBlock& block, std::size_t line = 0,
         double x = 0, double y = 0)
@@ -232,6 +239,38 @@ private:
         const auto* name = info ? FindChild(*info, L"book-title") : nullptr;
         std::vector<InlineStyle> unused;
         auto hr = name ? CollectText(*name, false, false, title, unused) : S_OK;
+        if (FAILED(hr) || !info)
+            return hr;
+        if (options_.navigation.includeToc) {
+            if (const auto* language = FindChild(*info, L"lang")) {
+                hr = CollectText(*language, false, false, language_, unused);
+                if (FAILED(hr))
+                    return hr;
+            }
+        }
+        if (options_.navigation.includeTitlePage) {
+            for (const auto& entry : info->children) {
+                if (entry.name != L"author")
+                    continue;
+                std::wstring nameParts;
+                for (const auto* field : {L"first-name", L"middle-name", L"last-name", L"nickname"}) {
+                    if (field == std::wstring_view(L"nickname") && !nameParts.empty())
+                        break;
+                    if (const auto* part = FindChild(entry, field)) {
+                        if (!nameParts.empty())
+                            nameParts += L' ';
+                        hr = CollectText(*part, false, false, nameParts, unused);
+                        if (FAILED(hr))
+                            return hr;
+                    }
+                }
+                if (!nameParts.empty()) {
+                    if (!author_.empty())
+                        author_ += L", ";
+                    author_ += nameParts;
+                }
+            }
+        }
         const auto* cover = info && options_.images.includeCover ? FindChild(*info, L"coverpage") : nullptr;
         if (FAILED(hr) || !cover)
             return hr;
@@ -242,6 +281,7 @@ private:
             if (FAILED(hr))
                 return hr;
             AddAnchor(child, blocks.back());
+            ++coverBlocks_;
             nextBreak_ = BreakBefore::NewPage;
         }
         return S_OK;
@@ -277,18 +317,23 @@ private:
 
     HRESULT AddTitle(const PrintNode& node, std::size_t level)
     {
-        bool first = true;
+        std::optional<std::size_t> first;
+        std::wstring heading;
         for (const auto& child : node.children) {
             if (child.kind != Kind::Paragraph && child.kind != Kind::BlankLine)
                 return E_NOTIMPL;
             const auto hr = child.kind == Kind::BlankLine ? AddBlankLine() :
-                AddParagraph(child, true, first ? (std::max)(std::size_t{1}, level) : 0);
+                AddParagraph(child, true, &heading);
             if (FAILED(hr))
                 return hr;
             blocks.back().box.keepWithNext = true;
             AddAnchor(child, blocks.back());
-            if (child.kind == Kind::Paragraph)
-                first = false;
+            if (!first && !heading.empty())
+                first = blocks.size() - 1;
+        }
+        if (first) {
+            blocks[*first].heading = std::move(heading);
+            blocks[*first].headingLevel = (std::max)(std::size_t{1}, level);
         }
         return S_OK;
     }
@@ -478,7 +523,7 @@ private:
         return S_OK;
     }
 
-    HRESULT AddParagraph(const PrintNode& node, bool titleLine = false, std::size_t heading = 0)
+    HRESULT AddParagraph(const PrintNode& node, bool titleLine = false, std::wstring* heading = nullptr)
     {
         std::wstring text;
         std::vector<InlineStyle> styles;
@@ -511,8 +556,12 @@ private:
         ApplyBreak(block.box);
         block.lines = std::move(paragraph.lines);
         if (heading) {
-            block.heading = std::move(text);
-            block.headingLevel = heading;
+            const auto first = text.find_first_not_of(L" \t\r\n");
+            if (first != text.npos) {
+                if (!heading->empty())
+                    *heading += L' ';
+                heading->append(text, first, text.find_last_not_of(L" \t\r\n") - first + 1);
+            }
         }
         blocks.push_back(std::move(block));
         return S_OK;
@@ -532,6 +581,8 @@ private:
     std::map<std::wstring_view, std::size_t> addressIndices_;
     std::vector<std::wstring_view> addresses_;
     std::size_t imageMemoryLeft_ = 128U << 20;
+    std::size_t coverBlocks_ = 0;
+    std::wstring author_, language_;
 };
 
 HRESULT Composer::ResolveLinks(const std::vector<PlannedPage>& pages, std::vector<PrintLinkTarget>& targets,
@@ -603,7 +654,10 @@ try {
     if (!geometry || book.kind != Kind::Book || !options.lineLimit || !options.pageLimit)
         return E_INVALIDARG;
     Composer compose(factory, fonts, options, *geometry, cancelled);
-    const auto hr = compose.Visit(book);
+    auto hr = compose.Visit(book);
+    std::size_t unnumberedPages = 0;
+    if (SUCCEEDED(hr))
+        hr = compose.AddFrontMatter(*geometry, unnumberedPages);
     if (FAILED(hr))
         return hr;
     std::vector<MeasuredBlock> boxes;
@@ -622,8 +676,12 @@ try {
     const auto resolved = compose.ResolveLinks(plan.pages, links, invalidLinks);
     if (FAILED(resolved))
         return resolved;
-    result = {std::move(compose.title), std::move(compose.blocks), std::move(plan.pages),
+    PrintBookPlan bookPlan{std::move(compose.title), std::move(compose.blocks), std::move(plan.pages),
         std::move(compose.lowResolutionImages), std::move(links), invalidLinks};
+    hr = FinishPrintNavigation(factory, fonts, options, unnumberedPages, bookPlan, cancelled);
+    if (FAILED(hr))
+        return hr;
+    result = std::move(bookPlan);
     return S_OK;
 } catch (const std::bad_alloc&) {
     return E_OUTOFMEMORY;

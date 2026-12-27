@@ -94,7 +94,7 @@ std::string DestinationAction(const PrintDestination& location)
 }
 
 HRESULT DrawLinks(cairo_t* context, const PrintLinkLines& lines, std::size_t line, double x, double y,
-    const MeasuredLine& box, const std::vector<PrintLinkTarget>& targets)
+    const MeasuredLine& box, const std::vector<PrintLinkTarget>& targets, bool underline = true)
 {
     if (lines.empty())
         return S_OK;
@@ -117,11 +117,35 @@ HRESULT DrawLinks(cairo_t* context, const PrintLinkLines& lines, std::size_t lin
         AppendCoordinate(action, box.height);
         action += ']';
         cairo_tag_begin(context, CAIRO_TAG_LINK, action.c_str());
-        cairo_set_line_width(context, 0.4);
-        cairo_move_to(context, x + region.left, y + box.baseline + 1);
-        cairo_rel_line_to(context, region.width, 0);
-        cairo_stroke(context);
+        if (underline) {
+            cairo_set_line_width(context, 0.4);
+            cairo_move_to(context, x + region.left, y + box.baseline + 1);
+            cairo_rel_line_to(context, region.width, 0);
+            cairo_stroke(context);
+        }
         cairo_tag_end(context, CAIRO_TAG_LINK);
+    }
+    return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
+}
+
+HRESULT DrawTocLine(cairo_t* context, const PrintTocRow& row, double left, double width, double baseline,
+    std::unordered_map<IDWriteFontFace*, Face>& fonts)
+{
+    if (row.leaderEnd - row.leaderStart > 2.5) {
+        cairo_save(context);
+        constexpr double dots[]{0.4, 2.1};
+        cairo_set_line_width(context, 0.65);
+        cairo_set_line_cap(context, CAIRO_LINE_CAP_ROUND);
+        cairo_set_dash(context, dots, 2, 0);
+        cairo_move_to(context, left + row.leaderStart, baseline - 0.4);
+        cairo_line_to(context, left + row.leaderEnd, baseline - 0.4);
+        cairo_stroke(context);
+        cairo_restore(context);
+    }
+    for (const auto& run : row.number) {
+        const auto hr = DrawRun(context, run, left + width - row.columnWidth, baseline, fonts);
+        if (FAILED(hr))
+            return hr;
     }
     return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
 }
@@ -233,6 +257,8 @@ cairo_status_t WriteBytes(void* file, const unsigned char* bytes, unsigned int s
 
 HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool()>& cancelled)
 {
+    if (!plan.folios.empty() && plan.folios.size() != plan.pages.size())
+        return E_INVALIDARG;
     const auto paper = plan.pages.front().geometry.paper;
     std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> pdf(
         cairo_pdf_surface_create_for_stream(WriteBytes, output, paper.width, paper.height),
@@ -292,23 +318,38 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
             if (fragment.firstLine > block.lines.size() || fragment.lineCount > block.lines.size() - fragment.firstLine ||
                 block.lines.size() != block.glyphs.size())
                 return E_INVALIDARG;
-            double y = fragment.top;
+            double y = fragment.top + block.textTop;
             for (std::size_t i = 0; i < fragment.lineCount; ++i) {
                 const auto line = fragment.firstLine + i;
                 for (const auto& run : block.glyphs[line]) {
-                    const auto hr = DrawRun(context.get(), run, page.geometry.left, y + block.lines[line].baseline, fonts);
+                    const auto hr = DrawRun(context.get(), run, page.geometry.left + block.textLeft,
+                        y + block.lines[line].baseline, fonts);
                     if (FAILED(hr))
                         return hr;
                 }
                 const auto link = DrawLinks(context.get(), block.links, line, page.geometry.left, y,
-                    block.lines[line], plan.linkTargets);
+                    block.lines[line], plan.linkTargets, !block.toc);
                 if (FAILED(link))
                     return link;
+                if (block.toc && line + 1 == block.lines.size()) {
+                    const auto hr = DrawTocLine(context.get(), *block.toc, page.geometry.left,
+                        page.geometry.ContentWidth(), y + block.lines[line].baseline, fonts);
+                    if (FAILED(hr))
+                        return hr;
+                }
                 y += block.lines[line].height;
             }
         }
         if (cancelled && cancelled())
             return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        if (!plan.folios.empty() && plan.folios[index]) {
+            const auto& folio = *plan.folios[index];
+            for (const auto& run : folio.glyphs) {
+                const auto hr = DrawRun(context.get(), run, page.geometry.left, folio.top + folio.line.baseline, fonts);
+                if (FAILED(hr))
+                    return hr;
+            }
+        }
         cairo_show_page(context.get());
         if (cairo_status(context.get()) != CAIRO_STATUS_SUCCESS)
             return E_FAIL;

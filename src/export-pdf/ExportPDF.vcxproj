@@ -49,6 +49,7 @@
     <ClCompile Include="ExportPDF.cpp" />
     <ClCompile Include="PrintBookLayout.cpp" />
     <ClCompile Include="PrintDocument.cpp" />
+    <ClCompile Include="PrintFrontMatter.cpp" />
     <ClCompile Include="PrintGlyphRuns.cpp" />
     <ClCompile Include="PrintImage.cpp" />
     <ClCompile Include="PrintLinks.cpp" />
@@ -60,6 +61,7 @@
     <ClCompile Include="..\common\fb2\Fb2BinaryInspector.cpp" />
     <ClInclude Include="PrintBookLayout.h" />
     <ClInclude Include="PrintDocument.h" />
+    <ClInclude Include="PrintFrontMatter.h" />
     <ClInclude Include="PrintGlyphRuns.h" />
     <ClInclude Include="PrintImage.h" />
     <ClInclude Include="PrintLinks.h" />

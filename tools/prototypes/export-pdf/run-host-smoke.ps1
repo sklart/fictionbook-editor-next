@@ -72,7 +72,7 @@ Invoke-Checked $probe @("$fontDir/DejaVuSans.ttf", "$fontDir/DejaVuSans-Bold.ttf
 Invoke-Checked $pythonPath @((Join-Path $PSScriptRoot 'check-native.py'), $run, $pdf)
 $driver = Join-Path $run 'render-fb2.exe'
 $sources = @('PrintPageGeometry', 'PrintPagination', 'PrintDocument', 'PrintTextLayout',
-    'PrintGlyphRuns', 'PrintImage', 'PrintLinks', 'PrintBookLayout', 'PrintPdfWriter') | ForEach-Object {
+    'PrintGlyphRuns', 'PrintImage', 'PrintLinks', 'PrintFrontMatter', 'PrintBookLayout', 'PrintPdfWriter') | ForEach-Object {
     Join-Path $root "src/export-pdf/$_.cpp"
 }
 Invoke-Checked $compiler ($compile + @('/DCAIRO_WIN32_STATIC_BUILD',

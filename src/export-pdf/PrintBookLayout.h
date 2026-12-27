@@ -35,6 +35,20 @@ struct PrintAnchor {
     double x, y;
 };
 
+struct PrintTocRow {
+    std::size_t chapterBlock;
+    double columnWidth;
+    double leaderStart = 0;
+    double leaderEnd = 0;
+    std::vector<PrintGlyphRun> number;
+};
+
+struct PrintFolio {
+    double top;
+    MeasuredLine line;
+    std::vector<PrintGlyphRun> glyphs;
+};
+
 struct PrintContentBlock {
     std::wstring heading;
     std::size_t headingLevel = 0;
@@ -45,6 +59,9 @@ struct PrintContentBlock {
     std::vector<std::vector<PrintTableCell>> tableRows;
     std::optional<PrintImagePlacement> illustration;
     std::vector<PrintAnchor> anchors;
+    std::optional<PrintTocRow> toc;
+    double textLeft = 0;
+    double textTop = 0;
 };
 
 struct PrintBookPlan {
@@ -54,6 +71,19 @@ struct PrintBookPlan {
     std::vector<std::wstring> lowResolutionImages;
     std::vector<PrintLinkTarget> linkTargets;
     std::size_t invalidLinkTargets = 0;
+    std::vector<std::optional<PrintFolio>> folios;
+};
+
+enum class FolioPosition { BottomCenter, BottomOuter, TopCenter, TopOuter };
+
+struct PrintNavigationOptions {
+    bool includeTitlePage = false;
+    bool includeToc = false;
+    bool includePageNumbers = false;
+    unsigned tocDepth = 3;
+    unsigned pageNumberStart = 1;
+    FolioPosition folioPosition = FolioPosition::BottomCenter;
+    std::wstring tocTitle;
 };
 
 struct BookLayoutOptions {
@@ -64,6 +94,7 @@ struct BookLayoutOptions {
     BreakBefore chapterBreak = BreakBefore::None;
     PrintImageOptions images;
     bool activeExternalLinks = true;
+    PrintNavigationOptions navigation;
 };
 
 HRESULT LayoutPrintBook(IDWriteFactory& factory, IDWriteFontCollection* fonts, const PrintNode& book,

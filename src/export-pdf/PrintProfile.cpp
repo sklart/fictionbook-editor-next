@@ -50,12 +50,28 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
 {
     auto raw = std::wstring_view(source).substr(first, last - first);
     if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"ChapterBreak" ||
-        name == L"ImageQuality" || name == L"ExternalLinks") {
+        name == L"ImageQuality" || name == L"ExternalLinks" || name == L"TocTitle" ||
+        name == L"PageNumberPosition") {
         std::wstring value;
         if (!JsonParseString(source, first, value) || first != last)
             return false;
         if (name == L"PagePreset")
             return PagePreset(value, options.page.format);
+        if (name == L"TocTitle") {
+            if (value.empty() || value.size() > 200 || value.find_first_not_of(L" \t\r\n") == value.npos ||
+                value.find(L'\0') != value.npos)
+                return false;
+            options.navigation.tocTitle = std::move(value);
+            return true;
+        }
+        if (name == L"PageNumberPosition") {
+            if (value == L"bottom-center") options.navigation.folioPosition = FolioPosition::BottomCenter;
+            else if (value == L"bottom-outer") options.navigation.folioPosition = FolioPosition::BottomOuter;
+            else if (value == L"top-center") options.navigation.folioPosition = FolioPosition::TopCenter;
+            else if (value == L"top-outer") options.navigation.folioPosition = FolioPosition::TopOuter;
+            else return false;
+            return true;
+        }
         if (name == L"ExternalLinks") {
             if (value != L"active" && value != L"text")
                 return false;
@@ -93,6 +109,9 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     if (name == L"IncludeCover") return Boolean(raw, options.images.includeCover);
     if (name == L"ImageGrayscale") return Boolean(raw, options.images.grayscale);
     if (name == L"ImageWhiteBackground") return Boolean(raw, options.images.whiteBackground);
+    if (name == L"IncludeTitlePage") return Boolean(raw, options.navigation.includeTitlePage);
+    if (name == L"IncludeToc") return Boolean(raw, options.navigation.includeToc);
+    if (name == L"IncludePageNumbers") return Boolean(raw, options.navigation.includePageNumbers);
 
     double value = 0;
     if (!Number(raw, value) || value < 0)
@@ -108,6 +127,10 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
         options.text.fontPoints = static_cast<float>(value);
     else if (name == L"LineSpacing" && value >= 1 && value <= 3)
         options.text.lineSpacing = value;
+    else if (name == L"TocDepth" && value >= 1 && value <= 12 && std::floor(value) == value)
+        options.navigation.tocDepth = static_cast<unsigned>(value);
+    else if (name == L"PageNumberStart" && value >= 1 && value <= 999999 && std::floor(value) == value)
+        options.navigation.pageNumberStart = static_cast<unsigned>(value);
     else return false;
     return true;
 }

@@ -13,6 +13,92 @@ import pymupdf
 from PIL import Image, ImageDraw
 
 
+def verify_navigation(initial, output, export):
+    source = output / "navigation.fb2"
+    cover = BytesIO()
+    Image.new("RGB", (640, 960), (100, 156, 190)).save(cover, format="PNG")
+    head = initial.split(b"<body>", 1)[0].replace(
+        b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
+    head = head.replace(b"<lang>ru</lang>", b'<coverpage><image l:href="#cover"/></coverpage><lang>ru</lang>')
+    chapters = []
+    for number in range(1, 27):
+        title = f"Глава {number:02d} с названием для печатного оглавления"
+        tail_title = "<p>Продолжение названия</p>" if number == 1 else ""
+        content = ('<section><title><p>Вложенный раздел</p></title><p>Текст подраздела.</p></section>'
+                   if number == 26 else '<p>Основной текст главы.</p>')
+        chapters.append(f'<section><title><p>{title}</p>{tail_title}</title>{content}</section>')
+    tail = (b'<binary id="cover" content-type="image/png">' + b64encode(cover.getvalue()) +
+            b'</binary></FictionBook>')
+    source.write_bytes(head + b"<body>" + "".join(chapters).encode("utf-8") + b"</body>" + tail)
+    target = output / "navigation.pdf"
+    options = ("--set", "export-pdf.PagePreset=a6", "--set", "export-pdf.ChapterBreak=recto",
+               "--set", "export-pdf.IncludeCover=true", "--set", "export-pdf.IncludeTitlePage=1",
+               "--set", "export-pdf.IncludeToc=1", "--set", "export-pdf.TocDepth=1",
+               "--set", "export-pdf.IncludePageNumbers=1", "--set", "export-pdf.PageNumberStart=95",
+               "--set", "export-pdf.PageNumberPosition=bottom-outer")
+    result = export(target, *options, source=source)
+    if result.returncode:
+        raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+    with pikepdf.open(target, attempt_recovery=False) as doc:
+        assert not doc.check_pdf_syntax()
+    with pymupdf.open(target) as doc:
+        toc = doc.get_toc()
+        assert len(toc) == 27 and [row[0] for row in toc].count(2) == 1
+        assert toc[0][1].endswith(" Продолжение названия")
+        assert toc[-1][1] == "Вложенный раздел"
+        chapter_pages = [row[2] - 1 for row in toc if row[0] == 1]
+        assert all(i % 2 == 0 for i in chapter_pages)
+        assert doc[0].get_images() and not doc[0].get_text().strip()
+        assert "Текст для печати" in " ".join(doc[1].get_text().split()) and "Fixture" in doc[1].get_text()
+        assert "Оглавление" in doc[2].get_text()
+        contents = [page for page in doc if page.number < chapter_pages[0] and page.get_links()]
+        assert len(contents) >= 2
+        assert "Продолжение названия" in " ".join(contents[0].get_text().split())
+        linked, right_edges = set(), []
+        for page in contents:
+            for link in page.get_links():
+                assert link["kind"] == pymupdf.LINK_GOTO and link["page"] in chapter_pages
+                label = str(link["page"] - 2 + 95)
+                for word in page.get_text("words"):
+                    if word[4] == label and link["from"].intersects(pymupdf.Rect(word[:4])):
+                        linked.add(link["page"])
+                        right_edges.append(word[2] if page.number % 2 == 0 else word[2] + 8 * 72 / 25.4)
+        assert linked == set(chapter_pages)
+        assert max(right_edges) - min(right_edges) < 2
+        assert all(page.get_drawings() for page in contents)
+        blank = []
+        for page in doc:
+            words = [word for word in page.get_text("words") if word[1] > page.rect.height - 18 * 72 / 25.4]
+            if page.number < 2 or not page.get_text().strip():
+                assert not words
+                if page.number >= 2:
+                    blank.append(page.number)
+                continue
+            [folio] = words
+            assert folio[4] == str(page.number - 2 + 95)
+            assert (folio[0] > page.rect.width / 2) == (page.number % 2 == 0)
+        assert blank
+        contents_pages = len(contents)
+
+    top = output / "navigation-top.pdf"
+    export(top, "--set", "export-pdf.IncludePageNumbers=1", "--set", "export-pdf.PageNumberPosition=top-center",
+           "--set", "export-pdf.PageNumberStart=8").check_returncode()
+    with pymupdf.open(top) as doc:
+        [folio] = [word for word in doc[0].get_text("words") if word[3] < 18 * 72 / 25.4]
+        assert folio[4] == "8"
+        assert abs((folio[0] + folio[2]) / 2 - doc[0].rect.width / 2) < 15
+    title_only = output / "navigation-custom.pdf"
+    export(title_only, "--set", "export-pdf.IncludeToc=1",
+           "--set", "export-pdf.TocTitle=Список глав").check_returncode()
+    with pymupdf.open(title_only) as doc:
+        assert "Список глав" in doc[0].get_text() and len(doc[0].get_links()) == 2
+    before = top.read_bytes()
+    result = export(top, "--set", "export-pdf.IncludePageNumbers=1", "--set", "export-pdf.BottomMarginMm=1")
+    assert result.returncode == 5 and b"margin is too small" in result.stderr
+    assert top.read_bytes() == before
+    return contents_pages
+
+
 def verify_links(initial, output, export):
     source = output / "links.fb2"
     book = initial.replace(b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
@@ -300,7 +386,7 @@ def verify(cli, fixture, output):
     result = export(existing, "--set", "export-pdf.PagePreset=a6", source=oversized)
     assert result.returncode == 5 and b"does not fit the printable area" in result.stderr
     assert existing.read_bytes() == previous
-    for option in ("PagePreset=no-such-preset", "TopMarginMm=9999", "IncludeToc=1",
+    for option in ("PagePreset=no-such-preset", "TopMarginMm=9999", "TocDepth=0",
                    "BodyFontFamily=Nonexistent fixture font bf647d8e"):
         assert export(existing, "--set", f"export-pdf.{option}").returncode == 5
         assert existing.read_bytes() == previous
@@ -316,6 +402,7 @@ def verify(cli, fixture, output):
     assert b"export pdf (.pdf)" not in missing.stdout and b"export epub (.epub)" in missing.stdout
     checks.append({"imageWidths": verify_images(initial, output, export)})
     checks.append({"wrappedLinkRegions": verify_links(initial, output, export)})
+    checks.append({"contentsPages": verify_navigation(initial, output, export)})
     (output / "observations.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
 
 
