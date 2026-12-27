@@ -63,6 +63,7 @@ void CSettings::SetDefaults()
 	m_ribbon_collapsed = false;
 	m_ribbon_tab = 1;
 	m_ribbon_quick_access.Empty();
+	m_ribbon_view_buttons = true;
 	m_scripts_toolbar_customize_width = 700;
 	m_scripts_toolbar_customize_height = 500;
 	m_restore_file_position	= false;

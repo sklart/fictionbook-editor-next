@@ -110,6 +110,7 @@ const wchar_t RIBBON_MODE_KEY[] = L"InterfaceStyle";
 const wchar_t RIBBON_COLLAPSED_KEY[] = L"RibbonCollapsed";
 const wchar_t RIBBON_TAB_KEY[] = L"RibbonTab";
 const wchar_t RIBBON_QUICK_ACCESS_KEY[] = L"RibbonQuickAccess";
+const wchar_t RIBBON_VIEW_BUTTONS_KEY[] = L"RibbonViewButtons";
 const wchar_t SCRIPTS_TOOLBAR_CUSTOMIZE_SIZE_KEY[] = L"ScriptsToolbarCustomizeSize";
 const wchar_t SCRIPTS_TOOLBAR_CUSTOMIZE_PLACEMENT_KEY[] = L"ScriptsToolbarCustomizePlacement";
 const wchar_t RESTORE_FILE_POS_KEY[]	= L"RestoreFilePosition";
@@ -216,6 +217,7 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.push_back(RIBBON_COLLAPSED_KEY);
 	properties.push_back(RIBBON_TAB_KEY);
 	properties.push_back(RIBBON_QUICK_ACCESS_KEY);
+	properties.push_back(RIBBON_VIEW_BUTTONS_KEY);
 	properties.push_back(SCRIPTS_TOOLBAR_CUSTOMIZE_SIZE_KEY);
 	properties.push_back(RESTORE_FILE_POS_KEY);
 	properties.push_back(INTERFACE_LANG_KEY);
@@ -474,6 +476,7 @@ bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 	else if(sProperty == RIBBON_COLLAPSED_KEY) { property = GetStringedProperty(&m_ribbon_collapsed, KEY_BOOL); return true; }
 	else if(sProperty == RIBBON_TAB_KEY) { property = GetStringedProperty(&m_ribbon_tab, KEY_INT); return true; }
 	else if(sProperty == RIBBON_QUICK_ACCESS_KEY) { property = m_ribbon_quick_access; return true; }
+	else if(sProperty == RIBBON_VIEW_BUTTONS_KEY) { property = GetStringedProperty(&m_ribbon_view_buttons, KEY_BOOL); return true; }
 	else if(sProperty == SCRIPTS_TOOLBAR_CUSTOMIZE_SIZE_KEY)
 	{
 		CString value; value.Format(L"%u;%u", m_scripts_toolbar_customize_width, m_scripts_toolbar_customize_height);
@@ -924,6 +927,7 @@ bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 		m_ribbon_tab = tab.GetLength() == 1 && tab[0] >= L'0' && tab[0] <= L'7' ? tab[0] - L'0' : 1;
 		return true;
 	}
+	else if(sProperty == RIBBON_VIEW_BUTTONS_KEY) { m_ribbon_view_buttons = StrToBool(sValue.GetStringValue()); return true; }
 	else if(sProperty == RIBBON_QUICK_ACCESS_KEY)
 	{
 		m_ribbon_quick_access = sValue.GetStringValue();

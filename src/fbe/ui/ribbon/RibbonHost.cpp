@@ -91,11 +91,13 @@ Host::~Host()
     if (IsWindow()) DestroyWindow();
 }
 
-bool Host::Initialize(HWND parent, Bindings bindings, bool collapsed, int tab, const CString& quickAccess)
+bool Host::Initialize(HWND parent, Bindings bindings, bool collapsed, int tab, const CString& quickAccess, bool viewButtons)
 {
     m_bindings = std::move(bindings);
     m_collapsed = collapsed;
-    if (tab >= 0 && tab < static_cast<int>(Tab::Table)) m_tab = static_cast<Tab>(tab);
+    m_viewButtonsVisible = viewButtons;
+    if (tab >= static_cast<int>(Tab::Home) && tab < static_cast<int>(Tab::Table))
+        m_tab = m_lastGeneralTab = static_cast<Tab>(tab);
     LoadQuickAccess(quickAccess);
     RECT initialBounds = {};
     if (!Create(parent, initialBounds, nullptr, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, WS_EX_CONTROLPARENT))
@@ -142,9 +144,10 @@ bool Host::CreateControls()
     // The WTL tooltip wrapper calculates a width and height from this rectangle.
     RECT tooltipBounds = {};
     if (!m_tooltip.Create(m_hWnd, tooltipBounds, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX)) return false;
-    for (auto* control : {&m_file, &m_all, &m_chooseTab, &m_overflow, &m_customize, &m_collapse, &m_tabMenu})
+    for (auto* control : {&m_file, &m_all, &m_chooseTab, &m_overflow, &m_customize, &m_collapse, &m_tabMenu, &m_viewMenu})
         if (!CreateButton(*control)) return false;
     m_tooltip.AddTool(m_customize.hwnd, LPSTR_TEXTCALLBACKW);
+    m_tooltip.AddTool(m_viewMenu.hwnd, LPSTR_TEXTCALLBACKW);
     for (size_t index = 0; index < _countof(m_tabs); ++index)
     {
         if (!CreateButton(m_tabs[index], true)) return false;
@@ -159,7 +162,17 @@ bool Host::CreateControls()
         if (!CreateButton(button.control)) return false;
         m_tooltip.AddTool(button.control.hwnd, LPSTR_TEXTCALLBACKW);
     }
-    size_t buttonCount = _countof(m_tabs) + _countof(m_quickButtons) + 6;
+    constexpr UINT viewCommands[] = {ID_VIEW_BODY, ID_VIEW_DESC, ID_VIEW_SOURCE};
+    static_assert(_countof(viewCommands) == _countof(m_viewButtons));
+    for (size_t index = 0; index < _countof(m_viewButtons); ++index)
+    {
+        auto& button = m_viewButtons[index];
+        button.command = *FindCommand(viewCommands[index]);
+        if (!CreateButton(button.control, true)) return false;
+        button.control.iconCommand = button.command.id;
+        m_tooltip.AddTool(button.control.hwnd, LPSTR_TEXTCALLBACKW);
+    }
+    size_t buttonCount = _countof(m_tabs) + _countof(m_quickButtons) + _countof(m_viewButtons) + 8;
     for (const Group& group : Groups)
     {
         buttonCount += group.commands.size();
@@ -204,6 +217,14 @@ void Host::RefreshPresentation()
     SetCaption(m_file, TabLabel(Tab::File));
     m_file.width = max(m_file.width, Scale(68));
     SetCaption(m_all, Localize({L"fbe.ribbon.all_commands", L"All commands"}));
+    SetCaption(m_viewMenu, Localize({L"fbe.ribbon.views.quick", L"Document views"}));
+    for (auto& view : m_viewButtons)
+    {
+        SetCaption(view.control, m_bindings.label(view.command.id));
+        int imageIndex = -1;
+        view.control.iconOnly = !ThemeManager::IsHighContrast() && CommandImages(view.command.id, false, imageIndex);
+        if (view.control.iconOnly) view.control.width = Scale(29);
+    }
     SetCaption(m_chooseTab, Localize({L"fbe.ribbon.tabs", L"Tabs"}));
     SetCaption(m_overflow, Localize({L"fbe.ribbon.more", L"More commands"}));
     SetCaption(m_customize, Localize({L"fbe.ribbon.quick_access", L"Quick access"}));
@@ -394,7 +415,7 @@ void Host::RefreshState()
     if (!m_ready) return;
     if (!m_bindings.tabAvailable(m_tab))
     {
-        m_tab = Tab::Home;
+        m_tab = m_lastGeneralTab;
         SetCaption(m_tabMenu, TabLabel(m_tab) + L" …");
         m_transient = false;
         m_bindings.layoutChanged();
@@ -409,6 +430,13 @@ void Host::RefreshState()
         }
     }
     for (size_t index = 0; index < m_quickAccess.size(); ++index) UpdateButton(m_quickButtons[index]);
+    bool enabledView = false;
+    for (const auto& view : m_viewButtons)
+    {
+        UpdateButton(view);
+        enabledView |= ::IsWindowEnabled(view.control.hwnd) != FALSE;
+    }
+    if (enabledView != (::IsWindowEnabled(m_viewMenu.hwnd) != FALSE)) ::EnableWindow(m_viewMenu.hwnd, enabledView);
     if (m_collapsed && !m_transient) return;
     for (const auto& group : m_groups)
         if (group.group->tab == m_tab)
@@ -492,14 +520,28 @@ void Host::Arrange()
     const int fileWidth = min(m_file.width, max(0, right - left));
     Show(m_file, left, top, fileWidth, 2 * m_row - gap);
     x += fileWidth + Scale(5);
-    place(m_all, x, top, right, true);
-    place(m_customize, x, top, right);
+    int viewWidth = 0;
+    for (const auto& view : m_viewButtons) viewWidth += view.control.width + gap;
+    int quickWidth = m_customize.width + gap;
+    for (size_t index = 0; index < m_quickAccess.size(); ++index) quickWidth += m_quickButtons[index].control.width + gap;
+    const bool directViews = m_viewButtonsVisible && x + m_all.width + gap + quickWidth + viewWidth <= right;
+    const int viewReserve = !m_viewButtonsVisible ? 0 : (directViews ? viewWidth : m_viewMenu.width + gap);
+    const int quickRight = max(x + min(m_all.width, max(0, right - x)), right - viewReserve);
+    place(m_all, x, top, quickRight, true);
+    place(m_customize, x, top, quickRight);
     for (size_t index = 0; index < _countof(m_quickButtons); ++index)
     {
         auto& control = m_quickButtons[index].control;
         if (index >= m_quickAccess.size()) Show(control, 0, 0, 0, 0);
-        else place(control, x, top, right);
+        else place(control, x, top, quickRight);
     }
+    for (auto& view : m_viewButtons)
+    {
+        if (directViews) place(view.control, x, top, right);
+        else Show(view.control, 0, 0, 0, 0);
+    }
+    if (m_viewButtonsVisible && !directViews) place(m_viewMenu, x, top, right, true);
+    else Show(m_viewMenu, 0, 0, 0, 0);
 
     x = left + fileWidth + Scale(5);
     const int tabsY = top + m_row;
@@ -638,6 +680,7 @@ void Host::SelectTab(Tab tab)
 {
     if (!m_bindings.tabAvailable(tab)) return;
     m_tab = tab;
+    if (tab < Tab::Table) m_lastGeneralTab = tab;
     SetCaption(m_tabMenu, TabLabel(m_tab) + L" …");
     m_transient = m_collapsed;
     m_bindings.layoutChanged();
@@ -650,6 +693,16 @@ UINT Host::Track(HMENU menu, HWND anchor) const
     const RECT rect = Anchor(anchor);
     return ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_VERTICAL,
         rect.left, rect.bottom, m_hWnd);
+}
+
+void Host::ShowViews(HWND anchor)
+{
+    CMenu popup;
+    if (!popup.CreatePopupMenu()) return;
+    for (const auto& view : m_viewButtons) AddMenuCommand(popup.m_hMenu, view.command, view.command.id);
+    const UINT selected = Track(popup, anchor);
+    for (const auto& view : m_viewButtons)
+        if (view.command.id == selected) { Invoke(view.command); return; }
 }
 
 void Host::ShowTabs(HWND anchor)
@@ -727,7 +780,7 @@ void Host::ShowQuickAccess(HWND anchor)
 {
     CMenu popup;
     if (!popup.CreatePopupMenu()) return;
-    constexpr UINT reset = 1, invoke = 10, remove = 20, earlier = 30, later = 40, add = 100;
+    constexpr UINT reset = 1, showViews = 2, invoke = 10, remove = 20, earlier = 30, later = 40, add = 100;
     for (size_t index = 0; index < m_quickAccess.size(); ++index)
     {
         const UINT offset = static_cast<UINT>(index);
@@ -765,7 +818,15 @@ void Host::ShowQuickAccess(HWND anchor)
             Localize({L"fbe.ribbon.quick.add", L"Add command"}))) additions.Detach();
     }
     popup.AppendMenuW(MF_STRING, reset, Localize({L"fbe.ribbon.quick.reset", L"Reset quick access"}));
+    popup.AppendMenuW(MF_STRING | (m_viewButtonsVisible ? MF_CHECKED : MF_UNCHECKED), showViews,
+        Localize({L"fbe.ribbon.views.quick", L"Document views"}));
     const UINT selected = Track(popup, anchor);
+    if (selected == showViews)
+    {
+        m_viewButtonsVisible = !m_viewButtonsVisible;
+        Arrange();
+        return;
+    }
     if (selected == reset) LoadQuickAccess(CString());
     else if (selected >= add && selected - add < candidates.size()) m_quickAccess.push_back(candidates[selected - add]);
     else if (selected >= invoke && selected - invoke < m_quickAccess.size())
@@ -905,6 +966,7 @@ LRESULT Host::OnCommand(UINT, WPARAM wParam, LPARAM lParam, BOOL& handled)
     else if (button == m_chooseTab.hwnd) ShowTabs(button);
     else if (button == m_overflow.hwnd) ShowGroups(button);
     else if (button == m_customize.hwnd) ShowQuickAccess(button);
+    else if (button == m_viewMenu.hwnd) ShowViews(button);
     else if (button == m_collapse.hwnd)
     {
         m_collapsed = !m_collapsed;
@@ -920,6 +982,8 @@ LRESULT Host::OnCommand(UINT, WPARAM wParam, LPARAM lParam, BOOL& handled)
             if (button == m_tabs[index].hwnd) { SelectTab(static_cast<Tab>(index)); return 0; }
         for (size_t index = 0; index < m_quickAccess.size(); ++index)
             if (button == m_quickButtons[index].control.hwnd) { Invoke(m_quickButtons[index].command); return 0; }
+        for (const auto& view : m_viewButtons)
+            if (button == view.control.hwnd) { Invoke(view.command); return 0; }
         for (auto& group : m_groups)
             for (auto& entry : group.buttons)
                 if (button == entry.control.hwnd) { Invoke(entry.command); return 0; }
@@ -950,6 +1014,7 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
         return entry.control.hwnd == button && entry.control.iconOnly;
     };
     const bool iconOnly = std::any_of(std::begin(m_quickButtons), std::end(m_quickButtons), iconControl) ||
+        std::any_of(std::begin(m_viewButtons), std::end(m_viewButtons), iconControl) ||
         std::any_of(m_groups.cbegin(), m_groups.cend(), [&iconControl](const GroupControls& group)
         {
             return std::any_of(group.buttons.cbegin(), group.buttons.cend(), iconControl);
@@ -967,14 +1032,17 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     if (file) background = pressed ? THEME_COLOR_PRESSED : hovered ? THEME_COLOR_HOVER : THEME_COLOR_SELECTION_BACKGROUND;
     ::FillRect(dc, &rect, ThemeManager::Brush(background));
     const HBRUSH accent = ThemeManager::Brush(THEME_COLOR_ACCENT);
-    if (tab && (checked || contextual))
+    if (contextual)
     {
-        const RECT marker = checked
-            ? RECT{rect.left + Scale(3), rect.bottom - Scale(2), rect.right - Scale(3), rect.bottom}
-            : RECT{rect.left + Scale(4), rect.top, rect.right - Scale(4), rect.top + Scale(1)};
+        const RECT marker = {rect.left + Scale(4), rect.top, rect.right - Scale(4), rect.top + Scale(1)};
         ::FillRect(dc, &marker, accent);
     }
-    else if (button == m_overflow.hwnd || button == m_tabMenu.hwnd)
+    if (tab && checked)
+    {
+        const RECT marker = {rect.left + Scale(3), rect.bottom - Scale(2), rect.right - Scale(3), rect.bottom};
+        ::FillRect(dc, &marker, accent);
+    }
+    else if (button == m_overflow.hwnd || button == m_tabMenu.hwnd || button == m_viewMenu.hwnd)
     {
         ::FrameRect(dc, &rect, ThemeManager::Brush(THEME_COLOR_SEPARATOR));
     }
@@ -987,7 +1055,9 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
 
     const bool large = rect.bottom - rect.top > m_row + Scale(3);
     const bool headerMenu = file || button == m_all.hwnd || button == m_collapse.hwnd || button == m_overflow.hwnd;
-    const UINT command = !headerMenu && !tab && id > 0 ? static_cast<UINT>(id) : 0;
+    UINT command = !headerMenu && !tab && id > 0 ? static_cast<UINT>(id) : 0;
+    for (const auto& view : m_viewButtons)
+        if (button == view.control.hwnd) { command = view.command.id; break; }
     ::InflateRect(&rect, -Scale(6), 0);
     const int iconSize = Scale(file ? 18 : (large ? 32 : 16));
     const int iconX = large || iconOnly ? rect.left + (rect.right - rect.left - iconSize) / 2 : rect.left;
@@ -1034,12 +1104,15 @@ LRESULT Host::OnToolTip(int, LPNMHDR header, BOOL& handled)
 {
     auto* info = reinterpret_cast<NMTTDISPINFOW*>(header);
     const HWND button = reinterpret_cast<HWND>(header->idFrom);
-    if (button == m_customize.hwnd)
+    if (button == m_customize.hwnd || button == m_viewMenu.hwnd)
     {
-        info->lpszText = const_cast<LPWSTR>(m_customize.text.GetString());
+        const auto& control = button == m_customize.hwnd ? m_customize : m_viewMenu;
+        info->lpszText = const_cast<LPWSTR>(control.text.GetString());
         return 0;
     }
     UINT id = 0;
+    for (const auto& view : m_viewButtons)
+        if (button == view.control.hwnd) id = view.command.id;
     for (size_t index = 0; index < m_quickAccess.size(); ++index)
         if (button == m_quickButtons[index].control.hwnd) id = m_quickButtons[index].command.id;
     for (const auto& group : m_groups)

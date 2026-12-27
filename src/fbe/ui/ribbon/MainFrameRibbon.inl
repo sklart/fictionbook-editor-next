@@ -28,6 +28,13 @@ int RibbonMenuPosition(FbeRibbon::Tab tab)
 
 CString CMainFrame::RibbonCommandLabel(UINT command) const
 {
+    switch (command)
+    {
+    case ID_VIEW_BODY: return FbeLoadRuntimeStringByKey(L"fbe.ribbon.view.body", L"Design");
+    case ID_VIEW_DESC: return FbeLoadRuntimeStringByKey(L"fbe.ribbon.view.description", L"Document description");
+    case ID_VIEW_SOURCE: return FbeLoadRuntimeStringByKey(L"fbe.ribbon.view.source", L"Source");
+    default: break;
+    }
     wchar_t text[MAX_LOAD_STRING + 1] = {};
     if (::GetMenuStringW(m_MenuBar.GetMenu(), command, text, _countof(text), MF_BYCOMMAND))
     {
@@ -235,7 +242,7 @@ void CMainFrame::InitializeRibbon()
         bindings.tabAvailable = [this](FbeRibbon::Tab tab) { return RibbonTabAvailable(tab); };
         bindings.layoutChanged = [this]() { UpdateRibbonBand(); };
         bindings.focusEditor = [this]() { m_view.SetFocus(); };
-        if (!host->Initialize(m_rebar, std::move(bindings), _Settings.RibbonCollapsed(), _Settings.RibbonTab(), _Settings.RibbonQuickAccess()))
+        if (!host->Initialize(m_rebar, std::move(bindings), _Settings.RibbonCollapsed(), _Settings.RibbonTab(), _Settings.RibbonQuickAccess(), _Settings.RibbonViewButtons()))
             host.reset();
     }
     catch (const std::bad_alloc&) { host.reset(); }

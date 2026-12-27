@@ -241,6 +241,7 @@ class CSettings : public ISerializable, public IObjectFactory
 	bool m_ribbon_collapsed = false;
 	int m_ribbon_tab = 1;
 	CString m_ribbon_quick_access;
+	bool m_ribbon_view_buttons = true;
 	DWORD		m_scripts_toolbar_customize_width;
 	DWORD		m_scripts_toolbar_customize_height;
 
@@ -401,11 +402,13 @@ public:
 	bool RibbonCollapsed() const { return m_ribbon_collapsed; }
 	int RibbonTab() const { return m_ribbon_tab; }
 	const CString& RibbonQuickAccess() const { return m_ribbon_quick_access; }
-	void SetRibbonLayout(bool collapsed, int tab, const CString& quickAccess)
+	bool RibbonViewButtons() const { return m_ribbon_view_buttons; }
+	void SetRibbonLayout(bool collapsed, int tab, const CString& quickAccess, bool viewButtons)
 	{
 		m_ribbon_collapsed = collapsed;
 		m_ribbon_tab = tab;
 		m_ribbon_quick_access = quickAccess;
+		m_ribbon_view_buttons = viewButtons;
 	}
 	void SetInterfaceIconScale(int percent);
 	UINT InterfaceIconDpi(UINT systemDpi) const;

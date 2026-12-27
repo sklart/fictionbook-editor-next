@@ -5170,7 +5170,8 @@ void CMainFrame::PersistProfileState()
 	{
 		const auto tab = m_ribbon->SelectedTab();
 		_Settings.SetRibbonLayout(m_ribbon->Collapsed(),
-			static_cast<int>(tab < FbeRibbon::Tab::Table ? tab : FbeRibbon::Tab::Home), m_ribbon->QuickAccessSettings());
+			static_cast<int>(tab < FbeRibbon::Tab::Table ? tab : FbeRibbon::Tab::Home),
+			m_ribbon->QuickAccessSettings(), m_ribbon->ViewButtonsVisible());
 	}
 	_Settings.SaveHotkeyGroups();
 	_Settings.SaveWords();

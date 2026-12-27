@@ -34,13 +34,14 @@ public:
     static constexpr int FileMenuControl = 123;
 
     ~Host();
-    bool Initialize(HWND parent, Bindings bindings, bool collapsed, int tab, const CString& quickAccess);
+    bool Initialize(HWND parent, Bindings bindings, bool collapsed, int tab, const CString& quickAccess, bool viewButtons);
     void RefreshPresentation();
     void RefreshState();
     int PreferredHeight() const;
     bool PreTranslate(MSG& message);
     bool Collapsed() const { return m_collapsed; }
     Tab SelectedTab() const { return m_tab; }
+    bool ViewButtonsVisible() const { return m_viewButtonsVisible; }
     CString QuickAccessSettings() const;
     void FocusMenu();
 
@@ -93,6 +94,7 @@ private:
     void UpdateButton(const CommandButton& button);
     void SelectTab(Tab tab);
     void ShowTabs(HWND anchor);
+    void ShowViews(HWND anchor);
     void ShowGroups(HWND anchor);
     void ShowQuickAccess(HWND anchor);
     void AddMenuCommand(CMenuHandle menu, const Command& command, UINT item) const;
@@ -115,17 +117,20 @@ private:
     std::vector<HWND> m_navigation;
     std::vector<int> m_groupSeparators;
     CommandButton m_quickButtons[MaxQuickAccess] = {};
+    CommandButton m_viewButtons[3] = {};
     Control m_tabs[static_cast<size_t>(Tab::Count)] = {};
-    Control m_file, m_all, m_chooseTab, m_overflow, m_customize, m_collapse, m_tabMenu;
+    Control m_file, m_all, m_chooseTab, m_overflow, m_customize, m_collapse, m_tabMenu, m_viewMenu;
     CToolTipCtrl m_tooltip;
     CImageList m_smallImages, m_largeImages, m_smallScriptImages, m_largeScriptImages;
     std::vector<UINT> m_imageCommands;
     std::vector<UINT> m_scriptImageCommands;
     CString m_tooltipText;
     Tab m_tab = Tab::Home;
+    Tab m_lastGeneralTab = Tab::Home;
     UINT m_dpi = 96;
     int m_row = 28;
     bool m_collapsed = false;
+    bool m_viewButtonsVisible = true;
     bool m_transient = false;
     bool m_ready = false;
 };
