@@ -97,7 +97,7 @@ bool Host::CreateControls()
     ::SetWindowLongPtrW(m_overflow.hwnd, GWLP_ID, OverflowControl);
     for (auto& button : m_quickButtons)
     {
-        if (!CreateButton(button.control, true)) return false;
+        if (!CreateButton(button.control)) return false;
         m_tooltip.AddTool(button.control.hwnd, LPSTR_TEXTCALLBACKW);
     }
     size_t buttonCount = _countof(m_tabs) + _countof(m_quickButtons) + 6;
@@ -164,6 +164,8 @@ void Host::UpdateQuickButtons()
         auto& button = m_quickButtons[index];
         button.command = *FindCommand(m_quickAccess[index]);
         button.control.iconCommand = button.command.id;
+        const DWORD style = button.command.toggle ? BS_CHECKBOX | BS_PUSHLIKE : BS_PUSHBUTTON;
+        ::SendMessageW(button.control.hwnd, BM_SETSTYLE, style, TRUE);
         ::SetWindowLongPtrW(button.control.hwnd, GWLP_ID, static_cast<LONG_PTR>(button.command.id));
         SetCaption(button.control, m_bindings.label(button.command.id));
         UpdateButton(button);

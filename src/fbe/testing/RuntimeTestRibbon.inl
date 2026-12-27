@@ -44,6 +44,32 @@ __declspec(noinline) LRESULT CMainFrame::RunRibbonRuntime(CAtlFile& output)
             OnIdle();
             return true;
         };
+        const auto accessibleButton = [&](int id, bool enabled) {
+            const HWND control = button(id);
+            if (!control) return false;
+            HMODULE library = ::LoadLibraryW(L"oleacc.dll");
+            if (!library) return false;
+            using QueryAccessible = HRESULT (WINAPI*)(HWND, DWORD, REFIID, void**);
+            const auto query = reinterpret_cast<QueryAccessible>(::GetProcAddress(library, "AccessibleObjectFromWindow"));
+            IAccessible* accessible = nullptr;
+            bool matched = false;
+            if (query && SUCCEEDED(query(control, static_cast<DWORD>(OBJID_CLIENT),
+                __uuidof(IAccessible), reinterpret_cast<void**>(&accessible))) && accessible)
+            {
+                CComVariant self(static_cast<long>(CHILDID_SELF));
+                CComVariant state, role;
+                CComBSTR name;
+                matched = SUCCEEDED(accessible->get_accName(self, &name)) && name.Length() > 0 &&
+                    SUCCEEDED(accessible->get_accRole(self, &role)) && role.vt == VT_I4 && role.lVal == ROLE_SYSTEM_PUSHBUTTON &&
+                    SUCCEEDED(accessible->get_accState(self, &state)) && state.vt == VT_I4 &&
+                    enabled == ((state.lVal & STATE_SYSTEM_UNAVAILABLE) == 0);
+                accessible->Release();
+            }
+            ::FreeLibrary(library);
+            return matched;
+        };
+        check(accessibleButton(ID_FILE_OPEN, true) && accessibleButton(ID_EDIT_UNDO, false), "msaa-quick-access-name-role-state");
+
         struct MenuProbe
         {
             HMENU root;
