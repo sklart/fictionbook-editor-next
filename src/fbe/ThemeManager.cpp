@@ -44,6 +44,7 @@ ULONGLONG g_nativeMenuGeneration = 0;
 const wchar_t kAppliedThemeGenerationProperty[] = L"FBE.AppliedThemeGeneration";
 const wchar_t kNativeFileDialogProperty[] = L"FBE.NativeFileDialog";
 const wchar_t kOwnedWindowProperty[] = L"FBE.OwnedWindow";
+const wchar_t kButtonCustomDrawProperty[] = L"FBE.ButtonCustomDraw";
 const UINT kApplyNewThemeChild = WM_APP + 0x147;
 DWORD g_paletteGeneration = 1;
 ThemeManager::ApplyDiagnostics g_applyDiagnostics = {};
@@ -352,7 +353,7 @@ bool IsCheckBox(HWND window)
 
 bool IsPalettePushButton(HWND window)
 {
-	if(!IsClass(window, L"Button")) return false;
+	if(!IsClass(window, L"Button") || ::GetPropW(window, kButtonCustomDrawProperty)) return false;
 	const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_STYLE);
 	const LONG_PTR type = style & BS_TYPEMASK;
 	return (type == BS_PUSHBUTTON || type == BS_DEFPUSHBUTTON) && !(style & (BS_BITMAP | BS_ICON));
@@ -955,6 +956,7 @@ LRESULT CALLBACK ThemeControlSubclassProc(HWND window, UINT message, WPARAM wPar
 	{
 		if(IsHeader(window)) delete reinterpret_cast<HeaderThemeState*>(::RemovePropW(window, kHeaderThemeStateProperty));
 		::RemovePropW(window, kPaletteButtonHotProperty);
+		::RemovePropW(window, kButtonCustomDrawProperty);
 		::RemovePropW(window, kPaletteComboHotProperty);
 		::RemovePropW(window, kPaletteComboOwnerProperty);
 		::RemovePropW(window, kPaletteSpinHotProperty);
@@ -2859,6 +2861,12 @@ COLORREF SuccessColor() { return Color(THEME_COLOR_SUCCESS); }
 HBRUSH Brush(ThemeColorRole role) { if(!g_brushes[role]) RebuildBrushes(); return g_brushes[role]; }
 HBRUSH WindowBrush() { if(!g_windowBrush) RebuildBrushes(); return g_windowBrush; }
 HBRUSH ControlBrush() { if(!g_controlBrush) RebuildBrushes(); return g_controlBrush; }
+
+bool UseButtonCustomDraw(HWND button)
+{
+	// Let the native button notify its owner before any palette painting.
+	return ::SetPropW(button, kButtonCustomDrawProperty, reinterpret_cast<HANDLE>(1)) != FALSE;
+}
 
 void ApplyToWindow(HWND window)
 {

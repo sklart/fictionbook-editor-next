@@ -172,6 +172,7 @@ namespace ThemeManager
 	// Applies the appropriate system theme, DWM title-bar attribute and colours
 	// to a window and all its children.  Safe to call on Windows 7.
 	void ApplyToWindow(HWND window);
+	bool UseButtonCustomDraw(HWND button);
 	// Remove application palette overrides when system accessibility colours take precedence.
 	void RestoreSystemControlColors(HWND window);
 	void ApplyToAllThreadWindows(DWORD threadId);

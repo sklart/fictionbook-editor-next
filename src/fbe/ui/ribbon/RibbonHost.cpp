@@ -2,7 +2,9 @@
 #include "../../RuntimeLocalization.h"
 #include "../../ThemeManager.h"
 #include "../../UiMetrics.h"
+#include "../../toolbars/ToolbarFactory.h"
 #include "RibbonHost.h"
+#include <algorithm>
 
 namespace FbeRibbon
 {
@@ -22,6 +24,12 @@ CString MenuText(CString text)
 {
     text.Replace(L"&", L"&&");
     return text;
+}
+
+bool HasOutlineGlyph(UINT command)
+{
+    return command == ID_EDIT_ADD_BODY || command == ID_EDIT_SPLIT ||
+        command == ID_INSERT_TABLE || command == ID_EDIT_REPLACE;
 }
 
 RECT Anchor(HWND button)
@@ -62,7 +70,7 @@ bool Host::CreateButton(Control& control, bool toggle)
     const DWORD style = toggle ? BS_CHECKBOX | BS_PUSHLIKE : BS_PUSHBUTTON;
     control.hwnd = ::CreateWindowExW(0, L"BUTTON", nullptr, WS_CHILD | WS_TABSTOP | style, 0, 0, 0, 0,
         m_hWnd, nullptr, _Module.GetModuleInstance(), nullptr);
-    return control.hwnd != nullptr;
+    return control.hwnd && ThemeManager::UseButtonCustomDraw(control.hwnd);
 }
 
 bool Host::CreateGroup(GroupControls& controls, const Group& group)
@@ -90,6 +98,7 @@ bool Host::CreateControls()
     if (!m_tooltip.Create(m_hWnd, tooltipBounds, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX)) return false;
     for (auto* control : {&m_all, &m_chooseTab, &m_overflow, &m_customize, &m_collapse, &m_tabMenu})
         if (!CreateButton(*control)) return false;
+    m_tooltip.AddTool(m_customize.hwnd, LPSTR_TEXTCALLBACKW);
     for (size_t index = 0; index < _countof(m_tabs); ++index)
     {
         if (!CreateButton(m_tabs[index], true)) return false;
@@ -131,7 +140,11 @@ void Host::SetCaption(Control& control, const CString& text)
     SIZE extent = {};
     ::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent);
     if (oldFont) ::SelectObject(dc, oldFont);
-    control.width = max(Scale(36), extent.cx + Scale(18 + (control.iconCommand ? 20 : 0)));
+    int index = -1;
+    const bool hasGlyph = control.iconCommand &&
+        (CommandImages(control.iconCommand, false, index) || HasOutlineGlyph(control.iconCommand) ||
+         ThemeManager::NativeMenuBitmap(control.iconCommand));
+    control.width = max(Scale(32), extent.cx + Scale(hasGlyph ? 34 : 14));
 }
 
 void Host::RefreshPresentation()
@@ -140,10 +153,13 @@ void Host::RefreshPresentation()
     m_dpi = UiMetrics::DpiForWindow(m_hWnd);
     m_row = Scale(27);
     ThemeManager::ApplyToWindow(m_hWnd);
+    RefreshImages();
     SetCaption(m_all, Localize({L"fbe.ribbon.all_commands", L"All commands"}));
     SetCaption(m_chooseTab, Localize({L"fbe.ribbon.tabs", L"Tabs"}));
     SetCaption(m_overflow, Localize({L"fbe.ribbon.more", L"More commands"}));
     SetCaption(m_customize, Localize({L"fbe.ribbon.quick_access", L"Quick access"}));
+    m_customize.iconOnly = !ThemeManager::IsHighContrast();
+    if (m_customize.iconOnly) m_customize.width = Scale(27);
     SetCaption(m_collapse, Localize(m_collapsed ? Text{L"fbe.ribbon.expand", L"Expand"} : Text{L"fbe.ribbon.collapse", L"Collapse"}));
     for (size_t index = 0; index < _countof(m_tabs); ++index)
         SetCaption(m_tabs[index], TabLabel(static_cast<Tab>(index)));
@@ -160,6 +176,117 @@ void Host::RefreshPresentation()
     Invalidate();
 }
 
+void Host::RefreshImages()
+{
+    m_imageCommands = ToolbarFactory::ToolbarImageCommands(IDR_MAINFRAME);
+    m_scriptImageCommands = ToolbarFactory::ToolbarImageCommands(IDR_SCRIPTS);
+    const auto refresh = [this](CImageList& images, UINT resource, int size)
+    {
+        if (images.m_hImageList) images.Destroy();
+        ToolbarFactory::CreateCommandToolbarImages(images, resource, m_dpi, size);
+    };
+    refresh(m_smallImages, IDR_MAINFRAME, 16);
+    refresh(m_largeImages, IDR_MAINFRAME, 32);
+    refresh(m_smallScriptImages, IDR_SCRIPTS, 16);
+    refresh(m_largeScriptImages, IDR_SCRIPTS, 32);
+}
+
+HIMAGELIST Host::CommandImages(UINT command, bool large, int& index) const
+{
+    const auto find = [command, &index](const std::vector<UINT>& commands, HIMAGELIST images) -> HIMAGELIST
+    {
+        if (!images) return nullptr;
+        const auto position = std::find(commands.cbegin(), commands.cend(), command);
+        if (position == commands.cend()) return nullptr;
+        index = static_cast<int>(position - commands.cbegin());
+        return images;
+    };
+    if (const auto images = find(m_imageCommands, large ? m_largeImages : m_smallImages)) return images;
+    return find(m_scriptImageCommands, large ? m_largeScriptImages : m_smallScriptImages);
+}
+
+bool Host::DrawCommandGlyph(HDC dc, UINT command, const RECT& rect, bool large, bool disabled) const
+{
+    int index = -1;
+    if (const auto images = CommandImages(command, large, index))
+        return ToolbarFactory::DrawToolbarImage(images, index, dc, rect, disabled);
+
+    // These commands have no suitable large toolbar asset.
+    if (HasOutlineGlyph(command))
+    {
+        const int size = rect.right - rect.left;
+        const COLORREF color = disabled ? ThemeManager::DisabledTextColor() : ThemeManager::AccentColor();
+        CPen pen;
+        if (!pen.CreatePen(PS_SOLID, max(1, Scale(large ? 2 : 1)), color)) return false;
+        const HGDIOBJ oldPen = ::SelectObject(dc, pen);
+        const HGDIOBJ oldBrush = ::SelectObject(dc, ::GetStockObject(NULL_BRUSH));
+        const auto point = [rect, size](int x, int y) -> POINT
+        {
+            return {rect.left + ::MulDiv(x, size, 24), rect.top + ::MulDiv(y, size, 24)};
+        };
+        const auto line = [dc, point](int x1, int y1, int x2, int y2)
+        {
+            const POINT vertices[] = {point(x1, y1), point(x2, y2)};
+            ::Polyline(dc, vertices, _countof(vertices));
+        };
+        const auto box = [dc, point](int x1, int y1, int x2, int y2)
+        {
+            const auto upper = point(x1, y1);
+            const auto lower = point(x2, y2);
+            ::Rectangle(dc, upper.x, upper.y, lower.x, lower.y);
+        };
+        if (command == ID_EDIT_ADD_BODY)
+        {
+            box(4, 3, 17, 20);
+            line(7, 7, 14, 7);
+            line(7, 11, 12, 11);
+            line(14, 16, 22, 16);
+            line(18, 12, 18, 21);
+        }
+        else if (command == ID_INSERT_TABLE)
+        {
+            box(3, 4, 21, 20);
+            line(3, 9, 21, 9);
+            line(3, 14, 21, 14);
+            line(9, 4, 9, 20);
+            line(15, 4, 15, 20);
+        }
+        else if (command == ID_EDIT_SPLIT)
+        {
+            box(3, 5, 10, 19);
+            box(14, 5, 21, 19);
+            line(5, 9, 8, 9);
+            line(16, 9, 19, 9);
+        }
+        else
+        {
+            line(4, 8, 20, 8);
+            line(16, 4, 20, 8);
+            line(20, 8, 16, 12);
+            line(20, 16, 4, 16);
+            line(8, 12, 4, 16);
+            line(4, 16, 8, 20);
+        }
+        ::SelectObject(dc, oldBrush);
+        ::SelectObject(dc, oldPen);
+        return true;
+    }
+
+    // Menu-only images are used at their original compact role.
+    if (large) return false;
+    const HBITMAP image = ThemeManager::NativeMenuBitmap(command);
+    BITMAP bitmap = {};
+    if (!image || !::GetObjectW(image, sizeof(bitmap), &bitmap) || bitmap.bmBitsPixel != 32) return false;
+    CDC memory;
+    if (!memory.CreateCompatibleDC(dc)) return false;
+    const HGDIOBJ oldImage = ::SelectObject(memory, image);
+    const BLENDFUNCTION blend = {AC_SRC_OVER, 0, static_cast<BYTE>(disabled ? 115 : 255), AC_SRC_ALPHA};
+    const BOOL drawn = ::AlphaBlend(dc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+        memory, 0, 0, bitmap.bmWidth, bitmap.bmHeight, blend);
+    ::SelectObject(memory, oldImage);
+    return drawn != FALSE;
+}
+
 void Host::UpdateQuickButtons()
 {
     for (size_t index = 0; index < m_quickAccess.size(); ++index)
@@ -171,6 +298,9 @@ void Host::UpdateQuickButtons()
         ::SendMessageW(button.control.hwnd, BM_SETSTYLE, style, TRUE);
         ::SetWindowLongPtrW(button.control.hwnd, GWLP_ID, static_cast<LONG_PTR>(button.command.id));
         SetCaption(button.control, m_bindings.label(button.command.id));
+        int imageIndex = -1;
+        button.control.iconOnly = !ThemeManager::IsHighContrast() && CommandImages(button.command.id, false, imageIndex);
+        if (button.control.iconOnly) button.control.width = Scale(29);
         UpdateButton(button);
     }
 }
@@ -218,9 +348,41 @@ void Host::RefreshState()
             for (const auto& button : group.buttons) UpdateButton(button);
 }
 
+Tab Host::TabForWindow(HWND window) const
+{
+    for (size_t index = 0; index < _countof(m_tabs); ++index)
+        if (m_tabs[index].hwnd == window) return static_cast<Tab>(index);
+    return Tab::Count;
+}
+
+bool Host::CompactFormattingIcon(UINT command) const
+{
+    if (ThemeManager::IsHighContrast()) return false;
+    switch (command)
+    {
+    case ID_EDIT_BOLD:
+    case ID_EDIT_ITALIC:
+    case ID_EDIT_STRIK:
+    case ID_EDIT_SUP:
+    case ID_EDIT_SUB:
+    case ID_EDIT_CODE:
+    {
+        int index = -1;
+        return CommandImages(command, false, index) != nullptr;
+    }
+    default:
+        return false;
+    }
+}
+
+int Host::ActionRow() const
+{
+    return Scale(24);
+}
+
 int Host::PreferredHeight() const
 {
-    return Scale(8) + m_row * 2 + ((!m_collapsed || m_transient) ? 2 * m_row + Scale(25) : 0);
+    return Scale(8) + m_row * 2 + ((!m_collapsed || m_transient) ? 3 * ActionRow() + Scale(21) : 0);
 }
 
 void Host::Show(Control& control, int x, int y, int width, int height)
@@ -238,6 +400,8 @@ void Host::Show(Control& control, int x, int y, int width, int height)
 void Host::Arrange()
 {
     if (!m_ready) return;
+    const HWND focus = ::GetFocus();
+    const bool hadRibbonFocus = focus && ::IsChild(m_hWnd, focus);
     RECT rect = {};
     GetClientRect(&rect);
     int left = Scale(4);
@@ -290,59 +454,114 @@ void Host::Arrange()
     }
     Show(m_collapse, right - collapseWidth, tabsY, collapseWidth, height);
     ArrangeGroups(right, tabsY + m_row + gap);
+    if (hadRibbonFocus && !::IsWindowVisible(focus))
+    {
+        const HWND activeTab = m_tabs[static_cast<size_t>(m_tab)].hwnd;
+        const bool headerFocus = focus == m_chooseTab.hwnd || TabForWindow(focus) != Tab::Count;
+        HWND replacement = m_all.hwnd;
+        if (headerFocus && ::IsWindowVisible(activeTab)) replacement = activeTab;
+        else if (headerFocus && ::IsWindowVisible(m_chooseTab.hwnd)) replacement = m_chooseTab.hwnd;
+        else if (::IsWindowVisible(m_overflow.hwnd)) replacement = m_overflow.hwnd;
+        ::SetFocus(replacement);
+    }
     Invalidate();
+}
+
+int Host::LayoutGroup(GroupControls& group, int x, int y, bool arrange)
+{
+    const int gap = Scale(4);
+    const int row = ActionRow();
+    const int start = x;
+    size_t index = 0;
+    while (index < group.buttons.size())
+    {
+        auto& first = group.buttons[index];
+        if (first.command.large && !group.compact)
+        {
+            const int width = max(Scale(66), first.control.width);
+            if (arrange)
+            {
+                first.control.iconOnly = false;
+                Show(first.control, x, y, width, row * 3 - gap);
+            }
+            x += width + gap;
+            ++index;
+            continue;
+        }
+
+        const size_t columnStart = index;
+        int width = 0;
+        while (index < group.buttons.size() && index - columnStart < 3 &&
+            (!group.buttons[index].command.large || group.compact))
+        {
+            auto& entry = group.buttons[index];
+            const bool iconOnly = group.compact && CompactFormattingIcon(entry.command.id);
+            if (arrange) entry.control.iconOnly = iconOnly;
+            width = max(width, iconOnly ? Scale(30) : entry.control.width);
+            ++index;
+        }
+        if (arrange)
+            for (size_t item = columnStart; item < index; ++item)
+                Show(group.buttons[item].control, x, y + static_cast<int>(item - columnStart) * row, width, row - gap);
+        x += width + gap;
+    }
+    const int width = max(x - start - gap, group.caption.width);
+    if (arrange) Show(group.caption, start, y + 3 * row, width, Scale(17));
+    return width;
 }
 
 void Host::ArrangeGroups(int right, int y)
 {
-    const int gap = Scale(4);
+    const int gap = Scale(5);
+    const int between = Scale(10);
     int x = gap;
     const bool expanded = !m_collapsed || m_transient;
-    const bool menu = m_tab == Tab::File || m_tab == Tab::Scripts || m_tab == Tab::Help;
-    const int available = right - m_overflow.width - gap;
-    bool overflow = false;
-    if (expanded && menu && x + m_tabMenu.width <= available)
+    const bool tabMenu = m_tab == Tab::File || m_tab == Tab::Scripts || m_tab == Tab::Help;
+    const bool showTabMenu = expanded && tabMenu &&
+        x + m_tabMenu.width + between + m_overflow.width <= right;
+
+    Show(m_tabMenu, x, y, showTabMenu ? m_tabMenu.width : 0, ActionRow());
+    if (showTabMenu) x += m_tabMenu.width + between;
+
+    int total = x;
+    for (auto& group : m_groups)
     {
-        Show(m_tabMenu, x, y, m_tabMenu.width, m_row - gap);
-        x += m_tabMenu.width + gap;
+        group.compact = false;
+        group.overflowed = false;
+        if (expanded && group.group->tab == m_tab) total += LayoutGroup(group, 0, 0, false) + between;
     }
-    else Show(m_tabMenu, 0, 0, 0, 0);
+    // Preserve larger, earlier groups for as long as space permits.
+    for (auto group = m_groups.rbegin(); total > right && group != m_groups.rend(); ++group)
+    {
+        if (group->group->tab != m_tab) continue;
+        const int naturalWidth = LayoutGroup(*group, 0, 0, false);
+        group->compact = true;
+        const int compactWidth = LayoutGroup(*group, 0, 0, false);
+        if (compactWidth < naturalWidth) total -= naturalWidth - compactWidth;
+        else group->compact = false;
+    }
+
+    const bool useOverflow = expanded && (total > right || (tabMenu && !showTabMenu));
+    const int available = useOverflow ? max(x, right - m_overflow.width - between) : right;
     for (auto& group : m_groups)
     {
         const bool active = expanded && group.group->tab == m_tab;
-        int buttonWidth = 0;
-        const size_t rows = group.group->large ? 1 : 2;
-        for (size_t index = 0; index < group.buttons.size(); index += rows)
+        const int width = active ? LayoutGroup(group, 0, 0, false) : 0;
+        if (active && x + width <= available)
         {
-            const int first = group.buttons[index].control.width;
-            const int second = rows == 2 && index + 1 < group.buttons.size() ? group.buttons[index + 1].control.width : 0;
-            buttonWidth += max(first, second) + gap;
+            LayoutGroup(group, x, y, true);
+            x += width + between;
+            m_groupSeparators.push_back(x - between / 2);
         }
-        const int groupWidth = max(buttonWidth, group.caption.width);
-        const bool fits = active && x + groupWidth <= available;
-        overflow |= active && !fits;
-        const int groupStart = x;
-        int column = x;
-        for (size_t index = 0; index < group.buttons.size(); index += rows)
+        else
         {
-            auto& first = group.buttons[index].control;
-            Control* second = rows == 2 && index + 1 < group.buttons.size() ? &group.buttons[index + 1].control : nullptr;
-            const int width = fits ? max(first.width, second ? second->width : 0) : 0;
-            Show(first, column, y, width, (rows == 1 ? 2 * m_row : m_row) - gap);
-            if (second) Show(*second, column, y + m_row, width, m_row - gap);
-            if (fits) column += width + gap;
-        }
-        Show(group.caption, groupStart, y + 2 * m_row, fits ? groupWidth : 0, Scale(19));
-        if (fits)
-        {
-            x = groupStart + groupWidth + 2 * gap;
-            m_groupSeparators.push_back(x - gap);
+            group.overflowed = active;
+            for (auto& button : group.buttons) Show(button.control, 0, 0, 0, 0);
+            Show(group.caption, 0, 0, 0, 0);
         }
     }
-    if (expanded && (overflow || menu))
-        Show(m_overflow, x, y, min(m_overflow.width, right - x), m_row - gap);
-    else
-        Show(m_overflow, 0, 0, 0, 0);
+
+    Show(m_overflow, x, y, useOverflow ? max(0, min(m_overflow.width, right - x)) : 0, ActionRow());
 }
 
 void Host::SelectTab(Tab tab)
@@ -394,11 +613,11 @@ void Host::ShowGroups(HWND anchor)
     CMenu popup;
     if (!popup.CreatePopupMenu()) return;
     constexpr UINT tabMenu = 1;
-    if (m_tab == Tab::File || m_tab == Tab::Scripts || m_tab == Tab::Help)
+    if ((m_tab == Tab::File || m_tab == Tab::Scripts || m_tab == Tab::Help) && !::IsWindowVisible(m_tabMenu.hwnd))
         popup.AppendMenuW(MF_STRING, tabMenu, MenuText(TabLabel(m_tab) + L" …"));
     for (const auto& group : m_groups)
     {
-        if (group.group->tab != m_tab) continue;
+        if (group.group->tab != m_tab || !group.overflowed) continue;
         CMenu submenu;
         if (!submenu.CreatePopupMenu()) continue;
         for (const auto& button : group.buttons) AddMenuCommand(submenu.m_hMenu, button.command, button.command.id);
@@ -651,9 +870,20 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     const bool pressed = (draw->uItemState & CDIS_SELECTED) != 0;
     const bool hovered = (draw->uItemState & CDIS_HOT) != 0;
     const bool focused = ::GetFocus() == button;
-    const bool allCommands = button == m_all.hwnd;
     const int id = ::GetDlgCtrlID(button);
-    const bool tab = id >= FirstTabControl && id < FirstTabControl + static_cast<int>(Tab::Count);
+    const Tab buttonTab = TabForWindow(button);
+    const bool tab = buttonTab != Tab::Count;
+    const bool contextual = tab && buttonTab >= Tab::Table;
+    const auto iconControl = [button](const CommandButton& entry)
+    {
+        return entry.control.hwnd == button && entry.control.iconOnly;
+    };
+    const bool iconOnly = std::any_of(std::begin(m_quickButtons), std::end(m_quickButtons), iconControl) ||
+        std::any_of(m_groups.cbegin(), m_groups.cend(), [&iconControl](const GroupControls& group)
+        {
+            return std::any_of(group.buttons.cbegin(), group.buttons.cend(), iconControl);
+        });
+    const bool quickMenu = button == m_customize.hwnd && m_customize.iconOnly;
     const HDC dc = draw->hdc;
     RECT rect = draw->rc;
     POINT buttonPosition = {};
@@ -661,15 +891,17 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     ThemeColorRole background = buttonPosition.y < Scale(4) + 2 * m_row ? THEME_COLOR_CONTROL : THEME_COLOR_WINDOW;
     if (pressed || (checked && !tab)) background = THEME_COLOR_PRESSED;
     else if (hovered) background = THEME_COLOR_HOVER;
-    else if (checked) background = THEME_COLOR_WINDOW;
-    if (allCommands && !pressed && !hovered) background = THEME_COLOR_SELECTION_BACKGROUND;
+    else if (checked && tab) background = THEME_COLOR_WINDOW;
     ::FillRect(dc, &rect, ThemeManager::Brush(background));
-    if (tab && checked)
+    const HBRUSH accent = ThemeManager::Brush(THEME_COLOR_ACCENT);
+    if (tab && (checked || contextual))
     {
-        const RECT marker = {rect.left + Scale(3), rect.bottom - Scale(2), rect.right - Scale(3), rect.bottom};
-        ::FillRect(dc, &marker, ThemeManager::Brush(THEME_COLOR_ACCENT));
+        const RECT marker = checked
+            ? RECT{rect.left + Scale(3), rect.bottom - Scale(2), rect.right - Scale(3), rect.bottom}
+            : RECT{rect.left + Scale(4), rect.top, rect.right - Scale(4), rect.top + Scale(1)};
+        ::FillRect(dc, &marker, accent);
     }
-    else if (button == m_overflow.hwnd || button == m_customize.hwnd || button == m_tabMenu.hwnd)
+    else if (button == m_overflow.hwnd || button == m_tabMenu.hwnd)
     {
         ::FrameRect(dc, &rect, ThemeManager::Brush(THEME_COLOR_SEPARATOR));
     }
@@ -680,37 +912,27 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
         ::FrameRect(dc, &focus, ThemeManager::Brush(THEME_COLOR_FOCUS));
     }
 
-    ::InflateRect(&rect, -Scale(5), 0);
     const bool large = rect.bottom - rect.top > m_row + Scale(3);
-    const UINT command = id >= ID_VIEW_SOURCE ? static_cast<UINT>(id) : 0;
-    const HBITMAP image = !disabled && command ? ThemeManager::NativeMenuBitmap(command) : nullptr;
-    BITMAP bitmap = {};
-    if (image && ::GetObjectW(image, sizeof(bitmap), &bitmap) && bitmap.bmBitsPixel == 32)
-    {
-        CDC memory;
-        if (memory.CreateCompatibleDC(dc))
-        {
-            const HGDIOBJ oldImage = ::SelectObject(memory, image);
-            const int size = Scale(large ? 22 : 16);
-            const int iconX = large ? rect.left + (rect.right - rect.left - size) / 2 : rect.left + Scale(2);
-            const int iconY = large ? rect.top + Scale(5) : rect.top + (rect.bottom - rect.top - size) / 2;
-            const BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-            ::AlphaBlend(dc, iconX, iconY, size, size, memory, 0, 0, bitmap.bmWidth, bitmap.bmHeight, blend);
-            ::SelectObject(memory, oldImage);
-            if (large) rect.top = iconY + size + Scale(1);
-            else rect.left += size + Scale(7);
-        }
-    }
+    const UINT command = !tab && id > 0 ? static_cast<UINT>(id) : 0;
+    ::InflateRect(&rect, -Scale(6), 0);
+    const int iconSize = Scale(large ? 32 : 16);
+    const int iconX = large || iconOnly ? rect.left + (rect.right - rect.left - iconSize) / 2 : rect.left;
+    const int iconY = large ? rect.top + Scale(7) : rect.top + (rect.bottom - rect.top - iconSize) / 2;
+    const RECT glyph = {iconX, iconY, iconX + iconSize, iconY + iconSize};
+    const bool drawn = command && DrawCommandGlyph(dc, command, glyph, large, disabled);
+    if (iconOnly && drawn) return CDRF_SKIPDEFAULT;
+    if (drawn && large) rect.top = glyph.bottom + Scale(2);
+    else if (drawn) rect.left = glyph.right + Scale(4);
 
     wchar_t caption[512] = {};
     ::GetWindowTextW(button, caption, _countof(caption));
     const HFONT font = reinterpret_cast<HFONT>(::SendMessageW(button, WM_GETFONT, 0, 0));
     const HGDIOBJ oldFont = font ? ::SelectObject(dc, font) : nullptr;
     ::SetBkMode(dc, TRANSPARENT);
-    const COLORREF text = disabled ? ThemeManager::DisabledTextColor() :
-        background == THEME_COLOR_SELECTION_BACKGROUND ? ThemeManager::SelectionTextColor() : ThemeManager::TextColor();
-    ::SetTextColor(dc, text);
-    ::DrawTextW(dc, caption, -1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_HIDEPREFIX);
+    ::SetTextColor(dc, disabled ? ThemeManager::DisabledTextColor() : ThemeManager::TextColor());
+    const UINT alignment = large || tab || !command || quickMenu ? DT_CENTER : DT_LEFT;
+    ::DrawTextW(dc, quickMenu ? L"⌄" : caption, -1, &rect,
+        alignment | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_HIDEPREFIX);
     if (oldFont) ::SelectObject(dc, oldFont);
     return CDRF_SKIPDEFAULT;
 }
@@ -719,6 +941,11 @@ LRESULT Host::OnToolTip(int, LPNMHDR header, BOOL& handled)
 {
     auto* info = reinterpret_cast<NMTTDISPINFOW*>(header);
     const HWND button = reinterpret_cast<HWND>(header->idFrom);
+    if (button == m_customize.hwnd)
+    {
+        info->lpszText = const_cast<LPWSTR>(m_customize.text.GetString());
+        return 0;
+    }
     UINT id = 0;
     for (size_t index = 0; index < m_quickAccess.size(); ++index)
         if (button == m_quickButtons[index].control.hwnd) id = m_quickButtons[index].command.id;

@@ -59,6 +59,7 @@ private:
         CString text;
         int width = 0;
         UINT iconCommand = 0;
+        bool iconOnly = false;
     };
     struct CommandButton
     {
@@ -70,6 +71,8 @@ private:
         const Group* group = nullptr;
         Control caption;
         std::vector<CommandButton> buttons;
+        bool compact = false;
+        bool overflowed = false;
     };
 
     bool CreateControls();
@@ -79,6 +82,13 @@ private:
     void Show(Control& control, int x, int y, int width, int height);
     void Arrange();
     void ArrangeGroups(int width, int y);
+    int LayoutGroup(GroupControls& group, int x, int y, bool arrange);
+    int ActionRow() const;
+    Tab TabForWindow(HWND window) const;
+    bool CompactFormattingIcon(UINT command) const;
+    void RefreshImages();
+    HIMAGELIST CommandImages(UINT command, bool large, int& index) const;
+    bool DrawCommandGlyph(HDC dc, UINT command, const RECT& rect, bool large, bool disabled) const;
     void UpdateButton(const CommandButton& button);
     void SelectTab(Tab tab);
     void ShowTabs(HWND anchor);
@@ -107,6 +117,9 @@ private:
     Control m_tabs[static_cast<size_t>(Tab::Count)] = {};
     Control m_all, m_chooseTab, m_overflow, m_customize, m_collapse, m_tabMenu;
     CToolTipCtrl m_tooltip;
+    CImageList m_smallImages, m_largeImages, m_smallScriptImages, m_largeScriptImages;
+    std::vector<UINT> m_imageCommands;
+    std::vector<UINT> m_scriptImageCommands;
     CString m_tooltipText;
     Tab m_tab = Tab::Home;
     UINT m_dpi = 96;
