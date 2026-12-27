@@ -5179,13 +5179,24 @@ void CMainFrame::PersistProfileState()
 
 LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-  if (m_closing_modeless_controllers) return 0;
+  StartupTrace::AppendTestStartupBreadcrumb("close-request");
+  if (m_closing_modeless_controllers) {
+    StartupTrace::AppendTestStartupBreadcrumb("close-modeless-in-progress");
+    return 0;
+  }
   if (m_pruning_modeless_controllers) {
+    StartupTrace::AppendTestStartupBreadcrumb("close-deferred-modeless-poll");
     m_editor_close_after_modeless_poll = true;
     return 0;
   }
-  if (m_document_close_active || !FbeScripts::ExecutionContexts().empty() || m_automation_controller_token) return 0;
-  if (m_doc && m_doc->RecoverySnapshotInProgress() && m_script_exit_mode == FbeScripts::SaveMode::None) return 0;
+  if (m_document_close_active || !FbeScripts::ExecutionContexts().empty() || m_automation_controller_token) {
+    StartupTrace::AppendTestStartupBreadcrumb("close-editor-action-in-progress");
+    return 0;
+  }
+  if (m_doc && m_doc->RecoverySnapshotInProgress() && m_script_exit_mode == FbeScripts::SaveMode::None) {
+    StartupTrace::AppendTestStartupBreadcrumb("close-recovery-snapshot-in-progress");
+    return 0;
+  }
   const auto scriptMode = m_script_exit_mode;
   m_script_exit_mode = FbeScripts::SaveMode::None;
   const bool scriptExit = scriptMode != FbeScripts::SaveMode::None;
@@ -5223,6 +5234,7 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
         !RuntimeTests::IsScenario(L"save-decision-reentrant-close");
 	if (scriptExit || unattendedTest || unattendedBatch || DiscardChanges())
   {
+    StartupTrace::AppendTestStartupBreadcrumb("close-save-decision-complete");
     CloseModelessControllers();
     m_ui_watchdog.Stop();
 	m_recovery.DeleteIfWritten();
@@ -5236,11 +5248,13 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
     _Settings.Save();
 	_Settings.Close();
 
+	StartupTrace::AppendTestStartupBreadcrumb("close-dispatch-destroy");
 	DefWindowProc(WM_CLOSE,0,0);
 	// A handled, successful close must not be reported as a process failure.
 	// In particular, unattended Save/benchmark runs use WM_CLOSE to finish.
 	return 0;
   }
+  StartupTrace::AppendTestStartupBreadcrumb("close-save-decision-cancelled");
   m_ui_watchdog.Resume();
   return 0;
 }
