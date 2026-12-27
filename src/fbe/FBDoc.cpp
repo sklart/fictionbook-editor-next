@@ -486,7 +486,6 @@ void Doc::SetSavePoint(const _bstr_t* verifiedBody, const CString* verifiedDescr
 		m_hasDescriptionSavepoint = true;
 	} else m_hasDescriptionSavepoint = CaptureDescriptionState(m_savedDescriptionState);
 	m_savedBinaryRevision = m_binaryStore.payloads.Revision();
-	m_savedLegacyEpoch = m_binaryLegacyEpoch;
 	m_body_ver = m_editor.GetVersionNumber();
 	// All potentially throwing work has completed. Transfer persisted payloads once.
 	if (persistedBinaries) ProtectSavedBinaries(*persistedBinaries);
@@ -526,11 +525,12 @@ void Doc::FinalizeNativeSave(bool changed, const _bstr_t& verifiedBody, const CS
 
 void Doc::ReconcileDescriptionSavepoint() {
 	if (!DocChanged() || !m_hasDescriptionSavepoint || m_binaryLegacyDepth) return;
+	if (m_script_encoding_override && m_encoding.CompareNoCase(m_saved_script_encoding) != 0) return;
 	try { ReconcileBinaryStore(); } catch (...) { return; }
-	// A script can replace legacy binary properties outside the catalog. Do not
-	// infer a clean state across script execution or a payload revision change.
+	// A legacy call can touch binary properties outside the catalog. Verify
+	// the reconciled payloads and revision before accepting the savepoint.
 	if (m_binaryStore.Dirty() || !SavedBinaryMatches() ||
-		m_savedBinaryRevision != m_binaryStore.payloads.Revision() || m_savedLegacyEpoch != m_binaryLegacyEpoch) return;
+		m_savedBinaryRevision != m_binaryStore.payloads.Revision()) return;
 	_bstr_t body;
 	CString description;
 	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(body) || !SameCapturedBodyHtml(body, m_savedBodyHtml) ||

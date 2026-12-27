@@ -1,7 +1,8 @@
 <# Empty scripts must not disturb the real edit, Undo/Redo or clean state. #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$FbeExe, [int]$TimeoutSeconds = 90, [switch]$SkipIntermediateNoop, [switch]$PreserveTitle)
+param([Parameter(Mandatory)][string]$FbeExe, [int]$TimeoutSeconds = 90, [switch]$SkipIntermediateNoop, [switch]$PreserveTitle, [switch]$PreserveEncoding)
 $ErrorActionPreference = 'Stop'
+if ($PreserveTitle -and $PreserveEncoding) { throw 'Use one independent change per probe.' }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'script-noop-undo'
 $passed = $false
@@ -21,10 +22,39 @@ function CompatResult(){return editResult;}
     $undo='function Run(){} function CompatResult(){var p=testParagraph(),text=p?p.innerText:"<missing>",dirty=window.external.IsDocumentModified(),title=document.getElementById("tiTitle").value,ok=window.expectIndependentTitle?(title==="Independent title" && dirty):!dirty;return text==="Original body" && ok?"PASS":"FAIL undo text="+text+" dirty="+dirty+" title="+title;}'
     $redo='function Run(){} function CompatResult(){var p=testParagraph();return p && p.innerText===window.expectedEditedText && window.external.IsDocumentModified()?"PASS":"FAIL redo or dirty state";}'
     $title='function Run(){window.expectIndependentTitle=true;document.getElementById("tiTitle").value="Independent title";} function CompatResult(){return document.getElementById("tiTitle").value==="Independent title"?"PASS":"FAIL title";}'
+    if ($PreserveEncoding) {
+        $encoding = @'
+var changedEncoding = false;
+function Run() {
+    var api = window.external;
+    var previous = String(api.GetDocumentEncoding()).toLowerCase();
+    changedEncoding = previous !== "windows-1251" && !!api.SetDocumentEncoding("windows-1251");
+}
+function CompatResult() {
+    var api = window.external;
+    return changedEncoding && String(api.GetDocumentEncoding()).toLowerCase() === "windows-1251" && api.IsDocumentModified()
+        ? "PASS" : "FAIL independent encoding change";
+}
+'@
+        $undo = @'
+function Run() {}
+function CompatResult() {
+    var api = window.external, p = testParagraph();
+    return p && p.innerText === "Original body" && api.IsDocumentModified() &&
+        String(api.GetDocumentEncoding()).toLowerCase() === "windows-1251"
+        ? "PASS" : "FAIL undo did not preserve the independent encoding change";
+}
+'@
+        [IO.File]::WriteAllText((Join-Path $iso.Root 'encoding.js'), $encoding, [Text.UTF8Encoding]::new($false))
+    }
     foreach($item in @(@('edit.js',$edit),@('noop.js',$noop),@('undo.js',$undo),@('redo.js',$redo),@('title.js',$title))){[IO.File]::WriteAllText((Join-Path $iso.Root $item[0]),$item[1],[Text.UTF8Encoding]::new($false))}
     $suite='<suite><step name="edit" script="edit.js"/><step name="noop-dirty" script="noop.js" rawDirty="unchanged"/><step name="undo" command="undo"/><step name="check-undo" script="undo.js"/><step name="noop-clean" script="noop.js" rawDirty="unchanged"/><step name="redo" command="redo"/><step name="check-redo" script="redo.js"/></suite>'
     if ($SkipIntermediateNoop) { $suite=$suite.Replace('<step name="noop-dirty" script="noop.js" rawDirty="unchanged"/>','') }
     if ($PreserveTitle) { $suite=$suite.Replace('<step name="undo" command="undo"/>','<step name="independent-title" script="title.js"/><step name="undo" command="undo"/>') }
+    if ($PreserveEncoding) {
+        $suite = $suite.Replace('<step name="undo" command="undo"/>',
+            '<step name="independent-encoding" script="encoding.js"/><step name="undo" command="undo"/>')
+    }
     [IO.File]::WriteAllText((Join-Path $iso.Root 'suite.xml'),$suite,[Text.UTF8Encoding]::new($false))
     $env:FBE_NEXT_TEST_MODE='1'; $env:FBE_NEXT_TEST_SCENARIO='binary-scripting-compatibility'; $env:FBE_NEXT_SCRIPT_API_ROOT=$iso.Root
     $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY=Join-Path $iso.DataPath 'Settings'; $report=Join-Path $iso.Root 'report.txt'
