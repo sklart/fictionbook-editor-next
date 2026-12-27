@@ -188,6 +188,8 @@ try {
         return Report(*host, hr, L"export-pdf-layout",
             hr == E_NOTIMPL ? L"The book contains an element that this PDF exporter cannot yet lay out." :
             hr == DWRITE_E_NOFONT ? L"A required PDF font or glyph is unavailable." :
+            hr == HRESULT_FROM_WIN32(ERROR_INVALID_DATA) ? L"The book contains an invalid table grid." :
+            hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) ? L"A table row or another block does not fit the printable area." :
             L"Could not lay out the document for printing.");
     if (progress)
         progress->Report(2, 3, CComBSTR(L"PDF"));

@@ -5,12 +5,26 @@
 
 namespace FbePrint {
 
+struct PrintTableCell {
+    double left;
+    double top;
+    double width;
+    double height;
+    double textTop;
+    bool header;
+    std::vector<MeasuredLine> lines;
+    PrintGlyphLines glyphs;
+};
+
+inline constexpr double TableCellPadding = 3.0;
+
 struct PrintContentBlock {
     std::wstring heading;
     std::size_t headingLevel = 0;
     MeasuredBlock box;
     std::vector<MeasuredLine> lines;
     PrintGlyphLines glyphs;
+    std::vector<std::vector<PrintTableCell>> tableRows;
 };
 
 struct PrintBookPlan {

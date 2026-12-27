@@ -7,6 +7,7 @@
 namespace FbePrint {
 
 enum class BreakBefore { None, NewPage, Recto };
+enum class BlockFlow { Paragraph, Rows, RowsWithHeader };
 
 struct MeasuredBlock {
     // Consecutive line-box heights or indivisible rows, in PDF points.
@@ -15,6 +16,7 @@ struct MeasuredBlock {
     BreakBefore breakBefore = BreakBefore::None;
     bool keepWithNext = false;
     bool keepTogether = false;
+    BlockFlow flow = BlockFlow::Paragraph;
 };
 
 struct BlockFragment {

@@ -1,6 +1,7 @@
 #include "PrintBookLayout.h"
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <new>
 #include <utility>
@@ -15,6 +16,88 @@ const PrintNode* FindChild(const PrintNode& parent, std::wstring_view name)
     const auto it = std::find_if(parent.children.begin(), parent.children.end(),
         [&](const PrintNode& node) { return node.name == name; });
     return it == parent.children.end() ? nullptr : &*it;
+}
+
+std::wstring_view Attribute(const PrintNode& node, std::wstring_view name)
+{
+    const auto it = std::find_if(node.attributes.begin(), node.attributes.end(), [&](const PrintAttribute& attr) {
+        return attr.nameSpace.empty() && attr.name == name;
+    });
+    return it == node.attributes.end() ? std::wstring_view{} : std::wstring_view{it->value};
+}
+
+bool ParseSpan(std::wstring_view text, std::size_t limit, std::size_t& span)
+{
+    span = 1;
+    if (text.empty())
+        return true;
+    const auto first = text.find_first_not_of(L" \t\r\n");
+    if (first == text.npos)
+        return false;
+    text = text.substr(first, text.find_last_not_of(L" \t\r\n") - first + 1);
+    if (text.front() == L'+')
+        text.remove_prefix(1);
+    std::size_t value = 0;
+    for (const wchar_t ch : text) {
+        if (ch < L'0' || ch > L'9' || value > limit / 10)
+            return false;
+        value = value * 10 + static_cast<std::size_t>(ch - L'0');
+    }
+    if (!value || value > limit)
+        return false;
+    span = value;
+    return true;
+}
+
+struct TableSlot {
+    const PrintNode* node;
+    std::size_t row, rowEnd, column, columnEnd;
+};
+
+struct TableGrid {
+    std::vector<TableSlot> cells;
+    std::size_t columns = 0;
+    std::size_t headerRows = 0;
+};
+
+HRESULT ReadGrid(const PrintNode& table, TableGrid& grid, const std::function<bool()>& cancelled)
+{
+    const auto invalidTable = HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+    std::array<std::size_t, 128> occupiedUntil{};
+    const auto rows = table.children.size();
+    for (std::size_t row = 0; row < rows; ++row) {
+        if (cancelled && cancelled())
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        const auto& source = table.children[row];
+        if (source.kind != Kind::Row || source.children.empty())
+            return invalidTable;
+        bool header = row == grid.headerRows;
+        std::size_t column = 0;
+        for (const auto& cell : source.children) {
+            if (cell.kind != Kind::Cell && cell.kind != Kind::HeaderCell)
+                return invalidTable;
+            header = header && cell.kind == Kind::HeaderCell;
+            while (column < occupiedUntil.size() && occupiedUntil[column] > row)
+                ++column;
+            std::size_t across = 0, down = 0;
+            if (column == occupiedUntil.size() ||
+                !ParseSpan(Attribute(cell, L"colspan"), occupiedUntil.size() - column, across) ||
+                !ParseSpan(Attribute(cell, L"rowspan"), rows - row, down))
+                return invalidTable;
+            const auto end = column + across;
+            for (std::size_t col = column; col < end; ++col) {
+                if (occupiedUntil[col] > row)
+                    return invalidTable;
+                occupiedUntil[col] = row + down;
+            }
+            grid.cells.push_back({&cell, row, row + down, column, end});
+            column = end;
+        }
+        grid.columns = (std::max)(grid.columns, column);
+        if (header)
+            ++grid.headerRows;
+    }
+    return rows ? S_OK : invalidTable;
 }
 
 HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
@@ -33,7 +116,7 @@ HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
     case Kind::Strong: bold = true; break;
     case Kind::Emphasis: italic = true; break;
     case Kind::Style: case Kind::Paragraph: case Kind::Subtitle: case Kind::Verse:
-    case Kind::TextAuthor: case Kind::Date: case Kind::Metadata: break;
+    case Kind::TextAuthor: case Kind::Date: case Kind::Metadata: case Kind::HeaderCell: case Kind::Cell: break;
     default: return E_NOTIMPL;
     }
 
@@ -69,6 +152,7 @@ public:
         case Kind::Subtitle: case Kind::Paragraph: case Kind::Verse: case Kind::TextAuthor: case Kind::Date:
             return AddParagraph(node);
         case Kind::BlankLine: return AddBlankLine();
+        case Kind::Table: return AddTable(node);
         case Kind::Book: case Kind::Body: case Kind::Poem: case Kind::Stanza:
         case Kind::Cite: case Kind::Epigraph: case Kind::Annotation: return Children(node, sectionLevel);
         default: return E_NOTIMPL;
@@ -129,6 +213,113 @@ private:
             if (child.kind == Kind::Paragraph)
                 first = false;
         }
+        return S_OK;
+    }
+
+    HRESULT MeasureCell(const PrintNode& node, double width, PrintTableCell& cell, double& height)
+    {
+        if (!linesLeft_)
+            return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+        std::wstring text;
+        std::vector<InlineStyle> styles;
+        auto hr = CollectText(node, cell.header, false, text, styles);
+        if (FAILED(hr))
+            return hr;
+        MeasuredParagraph paragraph;
+        hr = MeasureParagraph(factory_, fonts_, text, styles, options_.text, width, linesLeft_, paragraph);
+        if (FAILED(hr))
+            return hr;
+        const auto alignment = Attribute(node, L"align");
+        if (alignment == L"center" || alignment == L"right") {
+            hr = paragraph.layout->SetTextAlignment(alignment == L"center" ?
+                DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_TRAILING);
+            if (FAILED(hr))
+                return hr;
+        }
+        DWRITE_TEXT_METRICS metrics{};
+        hr = paragraph.layout->GetMetrics(&metrics);
+        if (FAILED(hr) || metrics.width > width + 0.01)
+            return FAILED(hr) ? hr : HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
+        hr = CapturePrintGlyphRuns(paragraph, cell.glyphs);
+        if (FAILED(hr))
+            return hr;
+        for (const auto& line : paragraph.lines)
+            height += line.height;
+        linesLeft_ -= paragraph.lines.size();
+        cell.lines = std::move(paragraph.lines);
+        return S_OK;
+    }
+
+    HRESULT AddTable(const PrintNode& node)
+    {
+        const auto rows = node.children.size();
+        if (rows > linesLeft_)
+            return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+        TableGrid grid;
+        auto hr = ReadGrid(node, grid, cancelled_);
+        if (FAILED(hr))
+            return hr;
+        const double columnWidth = width_ / static_cast<double>(grid.columns);
+        std::vector<double> rowHeights(rows, 2 * TableCellPadding);
+        std::vector<double> textHeights(grid.cells.size(), 0);
+        std::vector<PrintTableCell> measured;
+        measured.reserve(grid.cells.size());
+        bool repeatHeader = grid.headerRows > 0 && grid.headerRows < rows;
+        for (std::size_t i = 0; i < grid.cells.size(); ++i) {
+            if (cancelled_ && cancelled_())
+                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            const auto& slot = grid.cells[i];
+            PrintTableCell cell{};
+            cell.header = slot.node->kind == Kind::HeaderCell;
+            cell.left = static_cast<double>(slot.column) * columnWidth;
+            cell.width = static_cast<double>(slot.columnEnd - slot.column) * columnWidth;
+            if (cell.width <= 2 * TableCellPadding)
+                return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
+            hr = MeasureCell(*slot.node, cell.width - 2 * TableCellPadding, cell, textHeights[i]);
+            if (FAILED(hr))
+                return hr;
+            if (slot.row < grid.headerRows && slot.rowEnd > grid.headerRows)
+                repeatHeader = false;
+            if (slot.rowEnd == slot.row + 1)
+                rowHeights[slot.row] = (std::max)(rowHeights[slot.row], textHeights[i] + 2 * TableCellPadding);
+            measured.push_back(std::move(cell));
+        }
+        // Extend the last row of each span after measuring single-row cells.
+        // Extending later spans can only increase the space already available.
+        for (std::size_t i = 0; i < grid.cells.size(); ++i) {
+            const auto& slot = grid.cells[i];
+            double needed = textHeights[i] + 2 * TableCellPadding;
+            for (std::size_t row = slot.row; row < slot.rowEnd; ++row)
+                needed -= rowHeights[row];
+            if (needed > 0)
+                rowHeights[slot.rowEnd - 1] += needed;
+        }
+        std::vector<double> offsets(rows + 1, 0);
+        for (std::size_t row = 0; row < rows; ++row)
+            offsets[row + 1] = offsets[row] + rowHeights[row];
+        PrintContentBlock block;
+        block.box.flow = repeatHeader ? BlockFlow::RowsWithHeader : BlockFlow::Rows;
+        block.box.spaceBefore = 4;
+        ApplyBreak(block.box);
+        std::size_t index = 0;
+        for (std::size_t row = 0; row < rows;) {
+            std::size_t end = row == 0 && repeatHeader ? grid.headerRows : row + 1;
+            auto& group = block.tableRows.emplace_back();
+            for (; index < grid.cells.size() && grid.cells[index].row < end; ++index) {
+                const auto& slot = grid.cells[index];
+                end = (std::max)(end, slot.rowEnd);
+                auto& cell = measured[index];
+                cell.top = offsets[slot.row] - offsets[row];
+                cell.height = offsets[slot.rowEnd] - offsets[slot.row];
+                const auto valign = Attribute(*slot.node, L"valign");
+                const double space = (std::max)(0.0, cell.height - 2 * TableCellPadding - textHeights[index]);
+                cell.textTop = TableCellPadding + (valign == L"middle" ? space * 0.5 : valign == L"bottom" ? space : 0);
+                group.push_back(std::move(cell));
+            }
+            block.box.lines.push_back(offsets[end] - offsets[row]);
+            row = end;
+        }
+        blocks.push_back(std::move(block));
         return S_OK;
     }
 
@@ -196,6 +387,8 @@ try {
     for (auto& block : compose.blocks)
         boxes.push_back(std::move(block.box));
     auto plan = Paginate(options.page, boxes, options.pageLimit);
+    if (plan.status == PaginationStatus::ContentDoesNotFit)
+        return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
     if (plan.status != PaginationStatus::Ok || plan.pages.empty())
         return plan.status == PaginationStatus::PageLimit ? HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE) : E_FAIL;
     for (std::size_t i = 0; i < boxes.size(); ++i)

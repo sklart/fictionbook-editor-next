@@ -74,6 +74,43 @@ HRESULT DrawRun(cairo_t* context, const PrintGlyphRun& run, double x, double y,
     return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
 }
 
+HRESULT DrawTableRows(cairo_t* context, const PrintContentBlock& block, const BlockFragment& fragment,
+    double left, std::unordered_map<IDWriteFontFace*, Face>& fonts)
+{
+    if (block.tableRows.size() != block.box.lines.size() || fragment.firstLine > block.tableRows.size() ||
+        fragment.lineCount > block.tableRows.size() - fragment.firstLine)
+        return E_INVALIDARG;
+    double top = fragment.top;
+    for (std::size_t row = fragment.firstLine; row < fragment.firstLine + fragment.lineCount; ++row) {
+        for (const auto& cell : block.tableRows[row]) {
+            if (cell.lines.size() != cell.glyphs.size())
+                return E_INVALIDARG;
+            const double x = left + cell.left;
+            const double y = top + cell.top;
+            cairo_rectangle(context, x, y, cell.width, cell.height);
+            if (cell.header) {
+                cairo_set_source_rgb(context, 0.94, 0.94, 0.94);
+                cairo_fill_preserve(context);
+            }
+            cairo_set_source_rgb(context, 0, 0, 0);
+            cairo_set_line_width(context, 0.45);
+            cairo_stroke(context);
+            double lineTop = y + cell.textTop;
+            for (std::size_t line = 0; line < cell.lines.size(); ++line) {
+                for (const auto& run : cell.glyphs[line]) {
+                    const auto hr = DrawRun(context, run, x + TableCellPadding,
+                        lineTop + cell.lines[line].baseline, fonts);
+                    if (FAILED(hr))
+                        return hr;
+                }
+                lineTop += cell.lines[line].height;
+            }
+        }
+        top += block.box.lines[row];
+    }
+    return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
+}
+
 std::string Utf8(std::wstring_view text)
 {
     if (text.empty() || text.size() > INT_MAX)
@@ -121,6 +158,12 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
             if (fragment.block >= plan.blocks.size())
                 return E_INVALIDARG;
             const auto& block = plan.blocks[fragment.block];
+            if (!block.tableRows.empty()) {
+                const auto hr = DrawTableRows(context.get(), block, fragment, page.geometry.left, fonts);
+                if (FAILED(hr))
+                    return hr;
+                continue;
+            }
             if (block.lines.empty())
                 continue;
             if (!fragment.firstLine && block.headingLevel && !block.heading.empty()) {

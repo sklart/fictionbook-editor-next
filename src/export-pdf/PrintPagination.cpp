@@ -11,6 +11,7 @@ namespace {
 bool ValidBlock(const MeasuredBlock& block)
 {
     return !block.lines.empty() && std::isfinite(block.spaceBefore) && block.spaceBefore >= 0 &&
+        (block.flow != BlockFlow::RowsWithHeader || block.lines.size() >= 2) &&
         std::all_of(block.lines.begin(), block.lines.end(), [](double height) {
             return std::isfinite(height) && height > 0;
         });
@@ -31,8 +32,9 @@ double RequiredOpening(const std::vector<MeasuredBlock>& blocks, std::size_t ind
         ++index;
     }
     const auto& current = blocks[index];
+    const auto openingLines = current.flow == BlockFlow::Rows ? std::size_t{1} : std::size_t{2};
     const auto count = current.keepTogether ? current.lines.size() :
-        (std::min)(std::size_t{2}, current.lines.size());
+        (std::min)(openingLines, current.lines.size());
     return height + Height(current, 0, count);
 }
 
@@ -104,8 +106,12 @@ PaginationResult Paginate(const PageOptions& options, const std::vector<Measured
         while (firstLine < block.lines.size()) {
             const double gap = firstLine == 0 && used > 0 ? block.spaceBefore : 0;
             const std::size_t remaining = block.lines.size() - firstLine;
-            auto count = FitLines(block, firstLine, fullHeight - used - gap);
-            if (count < remaining && !block.keepWithNext) {
+            const double repeatedHeader = firstLine > 0 && block.flow == BlockFlow::RowsWithHeader ?
+                block.lines.front() : 0;
+            auto count = FitLines(block, firstLine, fullHeight - used - gap - repeatedHeader);
+            if (!firstLine && count == 1 && block.flow == BlockFlow::RowsWithHeader)
+                count = 0;
+            if (count < remaining && !block.keepWithNext && block.flow == BlockFlow::Paragraph) {
                 if (count == 1 && used > 0 && FitLines(block, firstLine, fullHeight) >= 2)
                     count = 0;
                 if (remaining - count == 1 && count >= 3)
@@ -117,8 +123,11 @@ PaginationResult Paginate(const PageOptions& options, const std::vector<Measured
             } else {
                 const double height = Height(block, firstLine, count);
                 auto& page = pages.back();
-                page.fragments.push_back({i, firstLine, count, page.geometry.top + used + gap, height});
-                used += gap + height;
+                const double top = page.geometry.top + used + gap;
+                if (repeatedHeader > 0)
+                    page.fragments.push_back({i, 0, 1, top, repeatedHeader});
+                page.fragments.push_back({i, firstLine, count, top + repeatedHeader, height});
+                used += gap + repeatedHeader + height;
                 firstLine += count;
                 if (firstLine == block.lines.size())
                     break;

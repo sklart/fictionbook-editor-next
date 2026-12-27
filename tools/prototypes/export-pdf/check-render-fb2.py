@@ -65,8 +65,9 @@ def verify(driver, output):
     previous = pdf.read_bytes()
     result = subprocess.run([driver, source, pdf, "--cancel"], capture_output=True, timeout=30)
     assert result.returncode == 8 and pdf.read_bytes() == previous
-    unsupported = output / "native-table.fb2"
-    unsupported.write_text(FIXTURE.replace("<poem>", "<table><tr><td>Cell</td></tr></table><poem>"), encoding="utf-8")
+    unsupported = output / "native-invalid-table.fb2"
+    unsupported.write_text(FIXTURE.replace("<poem>", '<table><tr><td rowspan="4">Cell</td></tr></table><poem>'),
+                           encoding="utf-8")
     result = subprocess.run([driver, unsupported, pdf], capture_output=True, timeout=30)
     assert result.returncode == 7 and pdf.read_bytes() == previous
     print("FB2 snapshot, selectable Unicode PDF, recto, embedding and atomic rejection: PASS")

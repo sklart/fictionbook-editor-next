@@ -45,6 +45,19 @@ int main()
 
     const auto oversizedRow = Paginate(options, {Block({55, 55}, BreakBefore::None, false, true)}, 4);
     assert(oversizedRow.status == PaginationStatus::ContentDoesNotFit && oversizedRow.pages.empty());
+    auto table = Block({20, 45, 50, 25});
+    table.flow = BlockFlow::RowsWithHeader;
+    const auto repeatedHeader = Paginate(options, {Block({75}), table}, 4);
+    assert(repeatedHeader.status == PaginationStatus::Ok && repeatedHeader.pages.size() == 3);
+    assert(repeatedHeader.pages[0].fragments.size() == 1);
+    assert(repeatedHeader.pages[1].fragments.back().lineCount == 2);
+    const auto& continuation = repeatedHeader.pages[2].fragments;
+    assert(continuation.size() == 2);
+    assert(continuation[0].firstLine == 0 && continuation[0].lineCount == 1 && continuation[0].top == 0);
+    assert(continuation[1].firstLine == 2 && continuation[1].lineCount == 2 && continuation[1].top == 20);
+    table.lines.back() = 90;
+    const auto tooTallForHeader = Paginate(options, {table}, 4);
+    assert(tooTallForHeader.status == PaginationStatus::ContentDoesNotFit && tooTallForHeader.pages.empty());
     const auto limit = Paginate(options, chapters, 2);
     assert(limit.status == PaginationStatus::PageLimit && limit.pages.empty());
     const auto invalid = Paginate(options, {Block({0})}, 2);
