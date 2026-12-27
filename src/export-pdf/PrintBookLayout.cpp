@@ -194,6 +194,8 @@ public:
             coverBlocks_, unnumberedPages, linesLeft_, blocks, cancelled_);
     }
 
+    HRESULT AddFootnotes(std::size_t bodyBlocks, std::vector<FootnoteLayout>& layout);
+
 private:
     static void AddAnchor(const PrintNode& node, PrintContentBlock& block, std::size_t line = 0,
         double x = 0, double y = 0)
@@ -253,7 +255,8 @@ private:
         }
         if (options_.notes == PrintNotesMode::SourceOrder)
             return Children(book, 0);
-        auto hr = notes_.Prepare(book, cancelled_);
+        const bool atEnd = options_.notes == PrintNotesMode::Endnotes;
+        auto hr = notes_.Prepare(book, atEnd, cancelled_);
         if (FAILED(hr))
             return hr;
         if (notes_.Ordered().empty())
@@ -261,7 +264,7 @@ private:
         const PrintNode* originalTitle = nullptr;
         for (const auto& node : book.children) {
             if (PrintNotes::IsNotesBody(node)) {
-                if (!originalTitle)
+                if (atEnd && !originalTitle)
                     originalTitle = FindChild(node, L"title");
             } else if (!PrintNotes::IsCommentsBody(node)) {
                 hr = Visit(node);
@@ -269,11 +272,18 @@ private:
                     return hr;
             }
         }
-        hr = AddEndnotes(originalTitle);
-        if (FAILED(hr))
-            return hr;
+        if (atEnd) {
+            hr = AddEndnotes(originalTitle);
+            if (FAILED(hr))
+                return hr;
+        }
         for (const auto& node : book.children) {
             if (!PrintNotes::IsNotesBody(node) && !PrintNotes::IsCommentsBody(node))
+                continue;
+            if (!atEnd && PrintNotes::IsNotesBody(node) &&
+                std::all_of(node.children.begin(), node.children.end(), [&](const PrintNode& child) {
+                    return child.kind == Kind::Title || notes_.IsMoved(child);
+                }))
                 continue;
             for (const auto& child : node.children) {
                 if (&child != originalTitle) {
@@ -296,35 +306,42 @@ private:
         if (FAILED(hr))
             return hr;
         for (const auto& note : notes_.Ordered()) {
-            if (cancelled_ && cancelled_())
-                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
-            const PrintNode marker{Kind::Paragraph, L"p", {}, {}, {
-                {Kind::Strong, L"strong", {}, {}, {{Kind::Text, {}, note.label, {}, {}}}},
-            }};
-            const auto before = blocks.size();
-            // Use the address stored in the note index, not the temporary XML node.
-            hr = AddParagraph(marker, false, nullptr, note.backwardHref);
+            hr = AddNote(note);
             if (FAILED(hr))
                 return hr;
-            AddAnchor(*note.section, blocks.back());
-            blocks.back().anchors.push_back({note.forwardHref.substr(1), 0, 0, 0});
-            for (const auto& child : note.section->children) {
-                if (child.kind == Kind::Title && child.children.size() == 1) {
-                    std::wstring oldNumber;
-                    std::vector<InlineStyle> unused;
-                    if (SUCCEEDED(CollectText(child.children.front(), false, false, oldNumber, unused)) &&
-                        PrintNotes::IsNumericMarker(oldNumber)) {
-                        AddAnchor(child, blocks[before]);
-                        AddAnchor(child.children.front(), blocks[before]);
-                        continue;
-                    }
-                }
-                hr = Visit(child, 2);
-                if (FAILED(hr))
-                    return hr;
-            }
-            blocks[before].box.keepWithNext = blocks.size() > before + 1;
         }
+        return S_OK;
+    }
+
+    HRESULT AddNote(const PrintEndnote& note)
+    {
+        if (cancelled_ && cancelled_())
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        const PrintNode marker{Kind::Paragraph, L"p", {}, {}, {
+            {Kind::Strong, L"strong", {}, {}, {{Kind::Text, {}, note.label, {}, {}}}},
+        }};
+        const auto before = blocks.size();
+        auto hr = AddParagraph(marker, false, nullptr, note.backwardHref);
+        if (FAILED(hr))
+            return hr;
+        AddAnchor(*note.section, blocks.back());
+        blocks.back().anchors.push_back({note.forwardHref.substr(1), 0, 0, 0});
+        for (const auto& child : note.section->children) {
+            if (child.kind == Kind::Title && child.children.size() == 1) {
+                std::wstring oldNumber;
+                std::vector<InlineStyle> unused;
+                if (SUCCEEDED(CollectText(child.children.front(), false, false, oldNumber, unused)) &&
+                    PrintNotes::IsNumericMarker(oldNumber)) {
+                    AddAnchor(child, blocks[before]);
+                    AddAnchor(child.children.front(), blocks[before]);
+                    continue;
+                }
+            }
+            hr = Visit(child, 2);
+            if (FAILED(hr))
+                return hr;
+        }
+        blocks[before].box.keepWithNext = blocks.size() > before + 1;
         return S_OK;
     }
 
@@ -336,7 +353,7 @@ private:
         auto hr = name ? CollectText(*name, false, false, title, unused) : S_OK;
         if (FAILED(hr) || !info)
             return hr;
-        if (options_.navigation.includeToc || options_.notes == PrintNotesMode::Endnotes) {
+        if (options_.navigation.includeToc || options_.notes != PrintNotesMode::SourceOrder) {
             if (const auto* language = FindChild(*info, L"lang")) {
                 hr = CollectText(*language, false, false, language_, unused);
                 if (FAILED(hr))
@@ -404,7 +421,7 @@ private:
             return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
         --linesLeft_;
         PrintContentBlock blank;
-        blank.box.lines.push_back(options_.text.fontPoints * options_.text.lineSpacing);
+        blank.box.lines.push_back(TextTypography().fontPoints * options_.text.lineSpacing);
         ApplyBreak(blank.box);
         blocks.push_back(std::move(blank));
         return S_OK;
@@ -426,7 +443,7 @@ private:
             if (!first && !heading.empty())
                 first = blocks.size() - 1;
         }
-        if (first) {
+        if (first && !footnoteText_) {
             blocks[*first].heading = std::move(heading);
             blocks[*first].headingLevel = (std::max)(std::size_t{1}, level);
         }
@@ -636,9 +653,9 @@ private:
         }
         if (!linesLeft_)
             return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
-        auto typography = options_.text;
+        auto typography = TextTypography();
         if (headline)
-            typography.fontPoints *= titleLine ? 1.4f : 1.15f;
+            typography.fontPoints *= footnoteText_ ? 1.1f : titleLine ? 1.4f : 1.15f;
         MeasuredParagraph paragraph;
         hr = MeasureParagraph(factory_, fonts_, text, styles, typography, width_, linesLeft_, paragraph);
         if (FAILED(hr))
@@ -667,6 +684,14 @@ private:
         return S_OK;
     }
 
+    ParagraphTypography TextTypography() const
+    {
+        auto text = options_.text;
+        if (footnoteText_)
+            text.fontPoints = (std::clamp)(text.fontPoints * 0.82f, 7.0f, 12.0f);
+        return text;
+    }
+
     IDWriteFactory& factory_;
     IDWriteFontCollection* fonts_;
     const BookLayoutOptions& options_;
@@ -684,7 +709,82 @@ private:
     std::size_t coverBlocks_ = 0;
     std::wstring author_, language_;
     PrintNotes notes_;
+    bool footnoteText_ = false;
 };
+
+HRESULT Composer::AddFootnotes(std::size_t bodyBlocks, std::vector<FootnoteLayout>& layout)
+{
+    const auto& notes = notes_.Ordered();
+    if (options_.notes != PrintNotesMode::Footnotes || notes.empty())
+        return S_OK;
+    const auto containsGraphic = [&](const auto& visit, const PrintNode& node) -> bool {
+        return node.kind == Kind::Image || node.kind == Kind::Table ||
+            std::any_of(node.children.begin(), node.children.end(),
+                [&](const PrintNode& child) { return !notes_.IsMoved(child) && visit(visit, child); });
+    };
+    footnoteText_ = true;
+    nextBreak_ = BreakBefore::None;
+    for (const auto& note : notes) {
+        if (containsGraphic(containsGraphic, *note.section))
+            return FootnoteUnsupported;
+        const auto start = blocks.size();
+        auto hr = AddNote(note);
+        if (FAILED(hr))
+            return hr;
+        auto& placement = layout.emplace_back();
+        placement.openingLines = 0;
+        for (std::size_t i = start; i < blocks.size(); ++i) {
+            const auto& box = blocks[i].box;
+            for (std::size_t line = 0; line < box.lines.size(); ++line)
+                placement.lines.push_back({i, line, box.lines[line], line == 0 && i != start ? box.spaceBefore : 0});
+            if (!placement.openingLines && !box.keepWithNext)
+                placement.openingLines = placement.lines.size() - box.lines.size() + 1;
+        }
+        if (!placement.openingLines)
+            placement.openingLines = placement.lines.size();
+        const auto continuation = blocks.size();
+        const PrintNode label{Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {},
+            note.label + L" — " + std::wstring(PrintNotes::Continuation(language_)), {}, {}}}};
+        hr = AddParagraph(label);
+        if (FAILED(hr))
+            return hr;
+        if (blocks.back().box.lines.size() != 1)
+            return FootnoteTooLarge;
+        placement.continuation = {continuation, 0, blocks.back().box.lines.front(), 0};
+    }
+    footnoteText_ = false;
+    const auto noNote = notes.size();
+    std::vector<std::size_t> noteByTarget(addresses_.size(), noNote);
+    for (std::size_t i = 0; i < notes.size(); ++i) {
+        const auto target = addressIndices_.find(notes[i].forwardHref);
+        if (target != addressIndices_.end())
+            noteByTarget[target->second] = i;
+    }
+    std::vector<bool> attached(notes.size(), false);
+    for (std::size_t b = 0; b < bodyBlocks; ++b) {
+        auto& block = blocks[b];
+        if (block.toc)
+            continue;
+        const auto bind = [&](const std::vector<PrintLinkRegion>& regions, std::size_t line) {
+            for (const auto& region : regions) {
+                const auto note = noteByTarget[region.target];
+                if (note == noNote || attached[note])
+                    continue;
+                attached[note] = true;
+                if (block.box.footnoteStarts.empty())
+                    block.box.footnoteStarts.resize(block.box.lines.size());
+                block.box.footnoteStarts[line].push_back(note);
+            }
+        };
+        for (std::size_t i = 0; i < block.links.size(); ++i)
+            bind(block.links[i], i);
+        for (std::size_t i = 0; i < block.tableRows.size(); ++i)
+            for (const auto& cell : block.tableRows[i])
+                for (const auto& line : cell.links)
+                    bind(line, i);
+    }
+    return std::all_of(attached.begin(), attached.end(), [](bool found) { return found; }) ? S_OK : E_UNEXPECTED;
+}
 
 HRESULT Composer::ResolveLinks(const std::vector<PlannedPage>& pages, std::vector<PrintLinkTarget>& targets,
     std::size_t& invalid)
@@ -740,7 +840,7 @@ HRESULT Composer::ResolveLinks(const std::vector<PlannedPage>& pages, std::vecto
                 if (!entry.second && entry.first->second.anchor != &*anchor)
                     entry.first->second.ambiguous = true;
             }
-            if (endnotes.empty())
+            if (endnotes.empty() || block.toc)
                 continue;
             top = fragment.top + block.textTop;
             for (line = fragment.firstLine; line < fragment.firstLine + fragment.lineCount; ++line) {
@@ -802,11 +902,18 @@ try {
         hr = compose.AddFrontMatter(*geometry, unnumberedPages);
     if (FAILED(hr))
         return hr;
+    const auto bodyBlocks = compose.blocks.size();
+    std::vector<FootnoteLayout> footnotes;
+    hr = compose.AddFootnotes(bodyBlocks, footnotes);
+    if (FAILED(hr))
+        return hr;
     std::vector<MeasuredBlock> boxes;
-    boxes.reserve(compose.blocks.size());
-    for (auto& block : compose.blocks)
-        boxes.push_back(std::move(block.box));
-    auto plan = Paginate(options.page, boxes, options.pageLimit);
+    boxes.reserve(bodyBlocks);
+    for (std::size_t i = 0; i < bodyBlocks; ++i)
+        boxes.push_back(std::move(compose.blocks[i].box));
+    auto plan = Paginate(options.page, boxes, options.pageLimit, footnotes);
+    if (plan.status == PaginationStatus::FootnoteDoesNotFit)
+        return FootnoteTooLarge;
     if (plan.status == PaginationStatus::ContentDoesNotFit)
         return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
     if (plan.status != PaginationStatus::Ok || plan.pages.empty())

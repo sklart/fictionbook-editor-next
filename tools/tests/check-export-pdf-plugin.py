@@ -13,6 +13,88 @@ import pymupdf
 from PIL import Image, ImageDraw
 
 
+def verify_footnotes(initial, output, export):
+    head = initial.split(b"<body>", 1)[0].replace(
+        b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
+    notes = (
+        '<body name="notes"><section id="sh"><p>Короткая сноска.</p></section>'
+        '<section id="lo"><p>Начало длинной сноски.</p>'
+        + "".join(f"<p>Подробность сноски {i:03d}.</p>" for i in range(52))
+        + '<p>Конец длинной сноски.</p></section></body>'
+    )
+    text = (
+        '<body><section id="a"><title><p>Глава со сносками</p></title>'
+        + "".join(f"<p>Основная фраза {i:03d}.</p>" for i in range(12))
+        + '<table><tr><td>Маркер в таблице <a type="note" l:href="#sh">20</a>.</td></tr></table>'
+        '<p>Маркер длинной сноски <a type="note" l:href="#lo">[35]</a>.</p>'
+        + "".join(f"<p>Основная фраза {i:03d}.</p>" for i in range(12, 39))
+        + '</section><section id="b"><title><p>Следующая глава</p></title>'
+        '<p>Повторный маркер <a type="note" l:href="#lo">35</a>.</p></section></body>'
+    )
+    source = output / "footnotes.fb2"
+    original = head + (text + notes + "</FictionBook>").encode("utf-8")
+    source.write_bytes(original)
+    target = output / "footnotes.pdf"
+    switches = ("--set", "export-pdf.PagePreset=a6", "--set", "export-pdf.NotesMode=footnotes",
+                "--set", "export-pdf.ChapterBreak=recto", "--set", "export-pdf.IncludeToc=1",
+                "--set", "export-pdf.IncludePageNumbers=1")
+    result = export(target, *switches, source=source)
+    if result.returncode:
+        raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+    with pikepdf.open(target, attempt_recovery=False) as doc:
+        assert not doc.check_pdf_syntax()
+    with pymupdf.open(target) as doc:
+        def find_page(phrase):
+            return next(page for page in doc if page.search_for(phrase))
+
+        def rule(page):
+            paths = [path for path in page.get_drawings()
+                     if path["width"] and abs(path["width"] - 0.45) < 0.001
+                     and len(path["items"]) == 1 and path["items"][0][0] == "l"
+                     and 45 < path["rect"].width < 60 and path["rect"].height < 0.01]
+            assert len(paths) == 1
+            return paths[0]["rect"].y0
+
+        for marker, note in (("Маркер в таблице", "Короткая сноска."),
+                             ("Маркер длинной сноски", "Начало длинной сноски.")):
+            page = find_page(marker)
+            assert find_page(note).number == page.number
+            separator = rule(page)
+            assert max(rect.y1 for rect in page.search_for(marker)) < separator
+            assert min(rect.y0 for rect in page.search_for(note)) > separator
+            backlinks = [link for link in page.get_links()
+                         if link["from"].y0 > separator and link["page"] == page.number]
+            assert any(abs(link["to"].y - page.search_for(marker)[0].y0) < 16 for link in backlinks)
+
+        first = find_page("Начало длинной сноски.")
+        final = find_page("Конец длинной сноски.")
+        assert final.number > first.number + 1
+        repeat = find_page("Повторный маркер")
+        assert any(link["page"] == first.number for link in repeat.get_links())
+        assert find_page("Следующая глава").number % 2 == 0
+        contents = " ".join(" ".join(page.get_text().split()) for page in doc)
+        assert contents.count("Короткая сноска.") == contents.count("Начало длинной сноски.") == 1
+        assert all(contents.count(f"Подробность сноски {i:03d}.") == 1 for i in range(52))
+        for i in range(first.number + 1, final.number + 1):
+            page = doc[i]
+            separator = rule(page)
+            assert page.search_for("[2] — продолжение")
+            assert all(rect.y1 < separator for rect in page.search_for("Основная фраза"))
+            assert all(rect.y0 > separator for rect in page.search_for("Подробность сноски"))
+            assert all(rect.y1 < page.rect.height - 18 * 72 / 25.4
+                       for rect in page.search_for("Подробность сноски"))
+        continued = final.number - first.number
+
+    previous = target.read_bytes()
+    graphic = output / "footnotes-graphic.fb2"
+    graphic.write_bytes(original.replace("Короткая сноска.</p>".encode(),
+                                         'Короткая сноска.</p><table><tr><td>Ячейка</td></tr></table>'.encode()))
+    result = export(target, *switches, source=graphic)
+    assert result.returncode == 5 and b"Select endnotes to print it" in result.stderr
+    assert target.read_bytes() == previous
+    return continued
+
+
 def verify_endnotes(initial, output, export):
     source = output / "endnotes.fb2"
     head = initial.split(b"<body>", 1)[0].replace(
@@ -478,6 +560,7 @@ def verify(cli, fixture, output):
     checks.append({"wrappedLinkRegions": verify_links(initial, output, export)})
     checks.append({"contentsPages": verify_navigation(initial, output, export)})
     checks.append({"endnotes": verify_endnotes(initial, output, export)})
+    checks.append({"footnoteContinuationPages": verify_footnotes(initial, output, export)})
     (output / "observations.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
 
 

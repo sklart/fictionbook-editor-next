@@ -193,6 +193,8 @@ try {
             hr == HRESULT_FROM_WIN32(ERROR_BAD_FORMAT) ? L"An embedded FB2 illustration is damaged or has a different image format." :
             hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ? L"Only embedded PNG and JPEG illustrations are supported." :
             hr == HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE) ? L"The document exceeds the PDF layout or image size limit." :
+            hr == FbePrint::FootnoteUnsupported ? L"A footnote contains a table or image. Select endnotes to print it." :
+            hr == FbePrint::FootnoteTooLarge ? L"A footnote and its marker do not fit together. Use a larger page or select endnotes." :
             hr == HRESULT_FROM_WIN32(ERROR_INVALID_PARAMETER) ? L"The selected margin is too small for the PDF page number." :
             hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) ? L"A table row or another block does not fit the printable area." :
             L"Could not lay out the document for printing.");

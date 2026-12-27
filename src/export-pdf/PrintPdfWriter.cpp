@@ -279,6 +279,13 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
     for (std::size_t index = 0; index < plan.pages.size(); ++index) {
         const auto& page = plan.pages[index];
         cairo_pdf_surface_set_size(pdf.get(), page.geometry.paper.width, page.geometry.paper.height);
+        if (page.footnoteRule) {
+            cairo_set_source_rgb(context.get(), 0, 0, 0);
+            cairo_set_line_width(context.get(), 0.45);
+            cairo_move_to(context.get(), page.geometry.left, *page.footnoteRule);
+            cairo_rel_line_to(context.get(), page.geometry.ContentWidth() * 0.28, 0);
+            cairo_stroke(context.get());
+        }
         for (const auto& fragment : page.fragments) {
             if (cancelled && cancelled())
                 return HRESULT_FROM_WIN32(ERROR_CANCELLED);

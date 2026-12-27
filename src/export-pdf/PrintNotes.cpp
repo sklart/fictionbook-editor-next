@@ -61,7 +61,22 @@ std::wstring_view PrintNotes::Heading(std::wstring_view language)
     return L"Notes";
 }
 
-HRESULT PrintNotes::Prepare(const PrintNode& book, const std::function<bool()>& cancelled)
+std::wstring_view PrintNotes::Continuation(std::wstring_view language)
+{
+    language = language.substr(0, language.find_first_of(L"-_"));
+    constexpr struct { std::wstring_view code, title; } titles[] = {
+        {L"ru", L"продолжение"}, {L"uk", L"продовження"}, {L"de", L"Fortsetzung"},
+        {L"fr", L"suite"}, {L"es", L"continuación"}, {L"it", L"continua"},
+        {L"nl", L"vervolg"}, {L"pl", L"ciąg dalszy"}, {L"pt", L"continuação"},
+        {L"cs", L"pokračování"}, {L"bg", L"продължение"},
+    };
+    for (const auto& entry : titles)
+        if (language == entry.code)
+            return entry.title;
+    return L"continued";
+}
+
+HRESULT PrintNotes::Prepare(const PrintNode& book, bool followNotes, const std::function<bool()>& cancelled)
 {
     struct Definition {
         const PrintNode* node;
@@ -119,7 +134,7 @@ HRESULT PrintNotes::Prepare(const PrintNode& book, const std::function<bool()>& 
     }
     // Number references in the main text first. Then follow links from the
     // selected endnotes. A cycle cannot create a new entry or revisit a node.
-    for (std::size_t i = 0; i < ordered_.size(); ++i) {
+    for (std::size_t i = 0; followNotes && i < ordered_.size(); ++i) {
         const auto* note = ordered_[i].section;
         if (!findReferences(findReferences, *note, true))
             return HRESULT_FROM_WIN32(ERROR_CANCELLED);

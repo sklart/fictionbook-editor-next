@@ -60,6 +60,7 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
         if (name == L"NotesMode") {
             if (value == L"source") options.notes = PrintNotesMode::SourceOrder;
             else if (value == L"endnotes") options.notes = PrintNotesMode::Endnotes;
+            else if (value == L"footnotes") options.notes = PrintNotesMode::Footnotes;
             else return false;
             return true;
         }

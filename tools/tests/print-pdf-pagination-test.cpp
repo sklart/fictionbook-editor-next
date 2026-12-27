@@ -76,4 +76,21 @@ int main()
         nextLine += text.lineCount;
     }
     assert(nextLine == longParagraph.lines.size());
+
+    auto marked = Block({15, 15});
+    marked.footnoteStarts = {{0}, {}};
+    FootnoteLayout note{{{20, 0, 8, 0}, {20, 1, 8, 0}, {20, 2, 8, 0}, {20, 3, 8, 0},
+        {20, 4, 8, 0}, {20, 5, 8, 0}}, 2, {21, 0, 6, 0}};
+    const auto footnotes = Paginate(options, {Block({70}), marked}, 5, {note});
+    assert(footnotes.status == PaginationStatus::Ok && footnotes.pages.size() == 3);
+    assert(!footnotes.pages[0].footnoteRule);
+    assert(footnotes.pages[1].fragments.front().block == 1);
+    assert(footnotes.pages[1].footnoteRule && *footnotes.pages[1].footnoteRule > 30);
+    assert(footnotes.pages[2].fragments.front().block == 21);
+    assert(footnotes.pages[2].fragments.back().firstLine == 5);
+    const auto endLimit = Paginate(options, {Block({70}), marked}, 2, {note});
+    assert(endLimit.status == PaginationStatus::PageLimit && endLimit.pages.empty());
+    note.lines[0].height = 70;
+    const auto tooTall = Paginate(options, {marked}, 4, {note});
+    assert(tooTall.status == PaginationStatus::FootnoteDoesNotFit && tooTall.pages.empty());
 }
