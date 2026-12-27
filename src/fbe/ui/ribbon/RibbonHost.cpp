@@ -43,7 +43,8 @@ bool Host::Initialize(HWND parent, Bindings bindings, bool collapsed, int tab, c
     m_collapsed = collapsed;
     if (tab >= 0 && tab < static_cast<int>(Tab::Table)) m_tab = static_cast<Tab>(tab);
     LoadQuickAccess(quickAccess);
-    if (!Create(parent, rcDefault, nullptr, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, WS_EX_CONTROLPARENT))
+    RECT initialBounds = {};
+    if (!Create(parent, initialBounds, nullptr, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, WS_EX_CONTROLPARENT))
         return false;
     if (!CreateControls())
     {
@@ -84,7 +85,9 @@ bool Host::CreateGroup(GroupControls& controls, const Group& group)
 
 bool Host::CreateControls()
 {
-    if (!m_tooltip.Create(m_hWnd, rcDefault, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX)) return false;
+    // The WTL tooltip wrapper calculates a width and height from this rectangle.
+    RECT tooltipBounds = {};
+    if (!m_tooltip.Create(m_hWnd, tooltipBounds, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX)) return false;
     for (auto* control : {&m_all, &m_chooseTab, &m_overflow, &m_customize, &m_collapse, &m_tabMenu})
         if (!CreateButton(*control)) return false;
     for (size_t index = 0; index < _countof(m_tabs); ++index)
