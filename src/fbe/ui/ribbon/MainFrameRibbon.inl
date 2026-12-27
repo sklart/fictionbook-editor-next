@@ -36,6 +36,7 @@ CString CMainFrame::RibbonCommandLabel(UINT command) const
     case ID_VIEW_BODY: return FbeLoadRuntimeStringByKey(L"fbe.ribbon.view.body", L"Design");
     case ID_VIEW_DESC: return FbeLoadRuntimeStringByKey(L"fbe.ribbon.view.description", L"Document description");
     case ID_VIEW_SOURCE: return FbeLoadRuntimeStringByKey(L"fbe.ribbon.view.source", L"Source");
+    case ID_GOTO_REFERENCE: return FbeLoadRuntimeStringByKey(L"fbe.ribbon.goto_reference", L"Go to reference");
     default: break;
     }
     wchar_t text[MAX_LOAD_STRING + 1] = {};
