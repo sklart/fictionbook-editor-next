@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "../../RuntimeLocalization.h"
+#include "../../StartupTrace.h"
 #include "../../ThemeManager.h"
 #include "../../UiMetrics.h"
 #include "../../toolbars/ToolbarFactory.h"
@@ -199,7 +200,6 @@ void Host::RefreshPresentation()
     m_row = Scale(27);
     ThemeManager::ApplyToWindow(m_hWnd);
     ThemeManager::ApplyToWindow(m_tooltip);
-    m_tooltip.SetMaxTipWidth(Scale(300));
     RefreshImages();
     SetCaption(m_file, TabLabel(Tab::File));
     m_file.width = max(m_file.width, Scale(68));
@@ -1264,7 +1264,8 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
 void Host::RegisterScreenTip(HWND window)
 {
     CToolInfo tool(TTF_SUBCLASS, window, 0, nullptr, LPSTR_TEXTCALLBACKW);
-    ATLVERIFY(m_tooltip.AddTool(&tool));
+    if (!m_tooltip.AddTool(&tool))
+        StartupTrace::AppendTestStartupBreadcrumb("ribbon-tooltip-registration-failed");
 }
 
 void Host::HideScreenTip()
