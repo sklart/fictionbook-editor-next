@@ -526,32 +526,42 @@ bool Host::PreTranslate(MSG& message)
         }
         return false;
     }
-    if (message.wParam == VK_ESCAPE)
+    if (message.wParam != VK_ESCAPE)
     {
-        if (m_transient)
+        const bool tab = message.wParam == VK_TAB;
+        const bool enter = message.wParam == VK_RETURN;
+        if (!tab && !enter && message.wParam != VK_LEFT && message.wParam != VK_RIGHT) return false;
+        if (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_MENU) < 0) return false;
+        const auto current = std::find(m_navigation.begin(), m_navigation.end(), focus);
+        if (current == m_navigation.end()) return false;
+        if (enter)
         {
-            m_transient = false;
-            m_bindings.layoutChanged();
+            if (!(message.lParam & (1L << 30)) && ::IsWindowEnabled(focus))
+                ::SendMessageW(focus, BM_CLICK, 0, 0);
+            return true;
         }
-        m_bindings.focusEditor();
-        return true;
+        const bool back = message.wParam == VK_LEFT || (tab && ::GetKeyState(VK_SHIFT) < 0);
+        const int count = static_cast<int>(m_navigation.size());
+        const int start = static_cast<int>(current - m_navigation.begin());
+        for (int step = 1; step <= count; ++step)
+        {
+            const int next = start + (back ? -step : step);
+            if (tab && (next < 0 || next >= count)) break;
+            const HWND target = m_navigation[(next + count) % count];
+            if (::IsWindowEnabled(target))
+            {
+                ::SetFocus(target);
+                return true;
+            }
+        }
+        if (!tab) return true;
     }
-    if (message.wParam != VK_TAB && message.wParam != VK_LEFT && message.wParam != VK_RIGHT) return false;
-    if (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_MENU) < 0) return false;
-    const bool back = message.wParam == VK_LEFT || (message.wParam == VK_TAB && ::GetKeyState(VK_SHIFT) < 0);
-    const auto current = std::find(m_navigation.begin(), m_navigation.end(), focus);
-    if (current == m_navigation.end()) return false;
-    const int count = static_cast<int>(m_navigation.size());
-    const int start = static_cast<int>(current - m_navigation.begin());
-    for (int step = 1; step <= count; ++step)
+    if (m_transient)
     {
-        const int next = (start + (back ? count - step : step)) % count;
-        if (::IsWindowEnabled(m_navigation[next]))
-        {
-            ::SetFocus(m_navigation[next]);
-            break;
-        }
+        m_transient = false;
+        m_bindings.layoutChanged();
     }
+    m_bindings.focusEditor();
     return true;
 }
 

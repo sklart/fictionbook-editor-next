@@ -149,6 +149,44 @@ __declspec(noinline) LRESULT CMainFrame::RunRibbonRuntime(CAtlFile& output)
 
         const auto collapse = FbeRibbon::Host::CollapseControl;
         const int expanded = m_ribbon->PreferredHeight();
+        const auto ribbonKey = [&](WPARAM key, LPARAM flags = 0) {
+            MSG message = {};
+            message.hwnd = ::GetFocus();
+            message.message = WM_KEYDOWN;
+            message.wParam = key;
+            message.lParam = flags;
+            return PreTranslateMessage(&message) != FALSE;
+        };
+        const auto editorHasFocus = [&]() {
+            const HWND focused = ::GetFocus();
+            return focused == static_cast<HWND>(m_view) || ::IsChild(m_view, focused);
+        };
+        m_ribbon->FocusMenu();
+        const HWND allCommands = button(FbeRibbon::Host::AllCommandsControl);
+        check(::GetFocus() == allCommands && ribbonKey(VK_RIGHT) &&
+            ::IsChild(*m_ribbon, ::GetFocus()) && ::GetFocus() != allCommands &&
+            ribbonKey(VK_LEFT) && ::GetFocus() == allCommands, "arrow-focus");
+        ::SetFocus(button(collapse));
+        check(ribbonKey(VK_RETURN) && m_ribbon->Collapsed() && ribbonKey(VK_RETURN, 1L << 30) &&
+            m_ribbon->Collapsed() && ribbonKey(VK_RETURN) && !m_ribbon->Collapsed(), "enter-activates-once");
+        m_ribbon->FocusMenu();
+        int tabStops = 0;
+        while (tabStops < 64 && ::IsChild(*m_ribbon, ::GetFocus()) && ribbonKey(VK_TAB))
+            ++tabStops;
+        check(tabStops > 1 && tabStops < 64 && editorHasFocus(), "tab-returns-to-editor");
+        BYTE keyState[256] = {};
+        const bool hasKeyState = ::GetKeyboardState(keyState) != FALSE;
+        if (hasKeyState)
+        {
+            BYTE shiftState[256] = {};
+            memcpy(shiftState, keyState, sizeof(shiftState));
+            shiftState[VK_SHIFT] |= 0x80;
+            m_ribbon->FocusMenu();
+            const bool backwards = ::SetKeyboardState(shiftState) && ribbonKey(VK_TAB) && editorHasFocus();
+            ::SetKeyboardState(keyState);
+            check(backwards, "shift-tab-returns-to-editor");
+        }
+        else check(false, "shift-tab-returns-to-editor");
         check(click(collapse) && m_ribbon->Collapsed() && m_ribbon->PreferredHeight() < expanded, "collapse-frees-space");
         check(snapshot(L".collapsed.png"), "capture-collapsed");
         check(click(viewTab) && m_ribbon->Collapsed() && m_ribbon->PreferredHeight() == expanded, "temporary-expand");
