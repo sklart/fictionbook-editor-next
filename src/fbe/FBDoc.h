@@ -140,7 +140,7 @@ public:
   bool	  SetXMLAndValidate(HWND sci,bool fValidateOnly,int& errline,int& errcol,CString* errorMessage=NULL, BSTR sourceOverride=NULL);
   HRESULT ValidateForScripting(BSTR sourceOverride, bool& valid, int& line, int& column, CString& message,
       FictionBookFileType targetType = FictionBookFileType::Unknown);
-  bool	  TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr *xml);
+  HRESULT TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr *xml);
 
   //bool	  SetXML(MSXML2::IXMLDOMDocument2 *dom);
   bool	  Save();
