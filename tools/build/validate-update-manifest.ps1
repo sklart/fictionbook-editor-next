@@ -1,15 +1,21 @@
-﻿<# Validates an update manifest without tying a checked-in feed to src/version.h. #>
+<# Validates an update manifest without tying a checked-in feed to src/version.h. #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string]$ManifestPath,
     [string]$ExpectedReleaseTag,
     [ValidateSet('StableFeed', 'PrereleaseFeed', 'Any')] [string]$Feed = 'Any',
-    [switch]$RequireX64
+    [switch]$RequireX64,
+    [string]$ArtifactsRoot
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'UpdateVersion.ps1')
 function Require([bool]$Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
+function Assert-ArtifactHash([string]$Name, [string]$Hash) {
+    if (!$ArtifactsRoot) { return }
+    $path = Join-Path $ArtifactsRoot $Name
+    Require ((Test-Path -LiteralPath $path -PathType Leaf) -and (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ieq $Hash) "Manifest hash does not match local artifact $Name."
+}
 function Get-One([xml]$Document, [string]$Name) {
     $nodes = @($Document.FBE.SelectNodes($Name))
     Require ($nodes.Count -eq 1) "Ожидался один <$Name>."
@@ -45,6 +51,7 @@ if (-not $hasArtifacts) {
     Require ($legacyHash -match '^[0-9A-Fa-f]{64}$') 'Legacy SHA256 недопустим.'
     $legacyExpected = "https://github.com/sklart/fictionbook-editor-next/releases/download/$tag/FictionBookEditorNext-$assetVersion-win32-setup.exe"
     Require ($legacyUrl -ceq $legacyExpected) 'Legacy DownloadUrl не является доверенным URL ожидаемого артефакта.'
+    Assert-ArtifactHash -Name "FictionBookEditorNext-$assetVersion-win32-setup.exe" -Hash $legacyHash
     Write-Host "Проверен legacy manifest: $ManifestPath"
     return
 }
@@ -63,6 +70,7 @@ function Test-ArtifactPair {
         Require ($hash -match '^[0-9A-Fa-f]{64}$') "$Label $kind SHA256 недопустим."
         $expected = "https://github.com/sklart/fictionbook-editor-next/releases/download/$tag/$($Names[$kind])"
         Require ($url -ceq $expected) "$Label $kind URL не является доверенным URL ожидаемого артефакта."
+        Assert-ArtifactHash -Name $Names[$kind] -Hash $hash
     }
 }
 
@@ -107,5 +115,6 @@ if ($type -eq 'stable' -and $document.FBE.DownloadUrl) {
     Require ($legacyHash -match '^[0-9A-Fa-f]{64}$') 'Legacy SHA256 недопустим.'
     $legacyExpected = "https://github.com/sklart/fictionbook-editor-next/releases/download/$tag/FictionBookEditorNext-$assetVersion-win32-setup.exe"
     Require ($legacyUrl -ceq $legacyExpected) 'Legacy DownloadUrl не является доверенным URL ожидаемого артефакта.'
+    Assert-ArtifactHash -Name "FictionBookEditorNext-$assetVersion-win32-setup.exe" -Hash $legacyHash
 }
 Write-Host "Манифест обновления проверен: $ManifestPath"

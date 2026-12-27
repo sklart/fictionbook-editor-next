@@ -9,7 +9,6 @@ $Platform=if($case.platform){$case.platform}else{'Win32'}
 if($Platform -notin @('Win32','x64')) {throw 'Unsupported sanitizer architecture.'}
 $targetArch=if($Platform -eq 'x64') {'x64'} else {'x86'}
 $env:FBE_SANITIZER_TARGET_ARCH=$targetArch
-$global:FbeUbsanTarget=if($Platform -eq 'x64') {'x86_64-pc-windows-msvc'} else {'i686-pc-windows-msvc'}
 $epubSmokePath=Join-Path (Split-Path -Parent $outputDir) 'tests/export-epub-cyrillic/fb2-metadata-cyrillic-smoke.epub'
 $env:MSBUILDDISABLENODEREUSE='1'
 Set-Location -LiteralPath $repoRoot
@@ -25,12 +24,28 @@ try {
         $env:FBE_UBSAN_CLANG=$case.clangClPath
         if(-not $case.helperOptions.Count) { throw 'Missing explicit UBSan helper compiler options.' }
         $global:FbeUbsanHelperOptions=@($case.helperOptions)
+        $resourceDirectory = ((& $case.clangClPath -print-resource-dir) -join '').Trim()
+        if ($LASTEXITCODE -ne 0 -or !$resourceDirectory) { throw 'Could not locate UBSan helper resources.' }
+        $global:FbeUbsanHelperRuntimeDirectory = Join-Path $resourceDirectory 'lib/windows'
         # Existing standalone test compilers share the same diagnostic toolchain.
         # MSVC /GL is incompatible with this separate non-LTO clang contour.
         function global:cl.exe {
+            # Shell Drop also builds an opposite-bitness driver after selecting
+            # its VC environment. Match that compiler target to the active LIB paths.
+            $clangTarget = switch ($env:VSCMD_ARG_TGT_ARCH) {
+                'x86' { 'i686-pc-windows-msvc' }
+                'x64' { 'x86_64-pc-windows-msvc' }
+                default { throw 'UBSan helper requires an active x86 or x64 VC environment.' }
+            }
+            $runtimeArch = if ($env:VSCMD_ARG_TGT_ARCH -eq 'x86') { 'i386' } else { 'x86_64' }
+            foreach ($library in "clang_rt.ubsan_standalone-$runtimeArch.lib", "clang_rt.ubsan_standalone_cxx-$runtimeArch.lib") {
+                if (!(Test-Path -LiteralPath (Join-Path $global:FbeUbsanHelperRuntimeDirectory $library) -PathType Leaf)) {
+                    throw "Missing UBSan helper runtime $library. Prepare compiler-rt for the active VC architecture."
+                }
+            }
             $forward=@($args | Where-Object {$_ -ne '/GL'} | ForEach-Object {if($_ -eq '/MD'){'/MT'}else{$_}})
             [string[]]$compilerOptions=$global:FbeUbsanHelperOptions
-            & $env:FBE_UBSAN_CLANG ("--target="+$global:FbeUbsanTarget) @compilerOptions @forward
+            & $env:FBE_UBSAN_CLANG "--target=$clangTarget" @compilerOptions @forward
             $global:LASTEXITCODE=$LASTEXITCODE
         }
     }

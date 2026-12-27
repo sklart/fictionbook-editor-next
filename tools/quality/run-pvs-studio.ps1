@@ -62,6 +62,22 @@ if (!$commands.Count -or $commands.Count -ne $inputs.Count) {
     throw 'Compilation database is empty or disagrees with the exported input manifest.'
 }
 
+# The COM declarations are generated from Windows type libraries. Keep them in
+# the preprocessed input, but treat their implementation as external SDK code.
+# No translation unit may be excluded by this directory boundary.
+$typeLibraryRoot = [IO.Path]::GetFullPath($typeLibraries).TrimEnd([IO.Path]::DirectorySeparatorChar) +
+    [IO.Path]::DirectorySeparatorChar
+if (@($commands | Where-Object {
+    [IO.Path]::GetFullPath($_.file).StartsWith($typeLibraryRoot, [StringComparison]::OrdinalIgnoreCase)
+}).Count) {
+    throw 'The generated type-library directory contains a compilation database input.'
+}
+$excludedDependencyPaths = @((Join-Path $root 'third_party'), $typeLibraries)
+$excludeArguments = foreach ($dependencyPath in $excludedDependencyPaths) {
+    '--exclude-path'
+    $dependencyPath
+}
+
 $report = Join-Path $output 'diagnostics.log'
 $analyzerLog = Join-Path $output 'analyzer.log'
 $chunks = [Collections.Generic.List[object]]::new()
@@ -78,6 +94,7 @@ $metadata = [ordered]@{
     batchSize = $BatchSize
     analysisTimeoutSeconds = $AnalysisTimeoutSeconds
     compilationSha256 = (Get-FileHash -LiteralPath $compilation).Hash
+    excludedDependencyPaths = $excludedDependencyPaths
 }
 $summaryPath = Join-Path $output 'summary.json'
 function Save-FbePvsCheckpoint {
@@ -101,7 +118,7 @@ for ($offset = 0; $offset -lt $commands.Count; $offset += $BatchSize) {
     $batchLog = Join-Path $folder 'analyzer.log'
     $clock = [Diagnostics.Stopwatch]::StartNew()
     & $Executable analyze --file $batchDatabase --output-file $batchReport --cfg $profile `
-        --project-root $root --threads $Threads --exclude-path (Join-Path $root 'third_party') @licenseArguments *> $batchLog
+        --project-root $root --threads $Threads @excludeArguments @licenseArguments *> $batchLog
     $exitCode = $LASTEXITCODE
     $clock.Stop()
     $hasReport = Test-Path -LiteralPath $batchReport -PathType Leaf

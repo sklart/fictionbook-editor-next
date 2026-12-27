@@ -13,23 +13,42 @@ bool Doc::CaptureRecoveryBinaries(RecoveryBinarySnapshot& snapshot)
 {
     // Reentrant document replacement must not invalidate this Doc while COM
     // is enumerating its binary elements.
-    if (m_recoverySnapshotInProgress) return false;
+    if (m_recoverySnapshotInProgress) {
+        StartupTrace::Event(L"recovery", L"R155", L"binary capture reentrant");
+        return false;
+    }
     struct Guard { bool& active; explicit Guard(bool& value) : active(value) { active = true; } ~Guard() { active = false; } } guard(m_recoverySnapshotInProgress);
+    const wchar_t* capturePhase = L"R160";
     try {
         ReconcileBinaryStore();
+        capturePhase = L"R161";
         RecoveryBinarySnapshot result;
         const auto objects = FbeScripts::Binary::Objects(m_body.Document());
         result.reserve(objects.size());
+        capturePhase = L"R162";
         for (const auto& object : objects) {
             const auto payload = m_binaryStore.payloads.Snapshot(object.element);
-            if (!payload) return false;
+            if (!payload) {
+                StartupTrace::Event(L"recovery", L"R156", L"binary capture payload missing");
+                return false;
+            }
             result.push_back({object.id, object.mime, payload});
         }
         snapshot.swap(result);
         return true;
-    } catch (const _com_error&) { return false; }
-    catch (const CAtlException&) { return false; }
-    catch (const std::bad_alloc&) { return false; }
+    } catch (const _com_error& error) {
+        try {
+            StartupTrace::HResult(L"recovery", L"R157", error.Error(), L"binary capture COM failure");
+            StartupTrace::HResult(L"recovery", capturePhase, error.Error(), L"binary capture failed phase");
+        } catch (...) {}
+        return false;
+    } catch (const CAtlException& error) {
+        try { StartupTrace::HResult(L"recovery", L"R158", error.m_hr, L"binary capture ATL failure"); } catch (...) {}
+        return false;
+    } catch (const std::bad_alloc&) {
+        try { StartupTrace::HResult(L"recovery", L"R159", E_OUTOFMEMORY, L"binary capture allocation failure"); } catch (...) {}
+        return false;
+    }
 }
 
 bool Doc::SameRecoveryBinaries(const RecoveryBinarySnapshot& left, const RecoveryBinarySnapshot& right)

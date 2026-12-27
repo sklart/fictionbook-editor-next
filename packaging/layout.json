@@ -45,6 +45,7 @@
       { "sourceRoot": "thirdParty", "source": "libde265/COPYING", "destination": "THIRD-PARTY-LICENSES/libde265.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "aom/LICENSE", "destination": "THIRD-PARTY-LICENSES/libaom.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "aom/PATENTS", "destination": "THIRD-PARTY-LICENSES/libaom-PATENTS.txt", "kind": "thirdPartyLicense", "required": true },
+      { "sourceRoot": "thirdParty", "source": "libarchive/COPYING", "destination": "THIRD-PARTY-LICENSES/libarchive.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "lunaSvg", "source": "LICENSE", "destination": "THIRD-PARTY-LICENSES/LunaSVG.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "plutoVg", "source": "LICENSE", "destination": "THIRD-PARTY-LICENSES/PlutoVG.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "uac/License.txt", "destination": "THIRD-PARTY-LICENSES/UAC.txt", "kind": "thirdPartyLicense", "required": true }
@@ -53,7 +54,7 @@
       { "source": "genres.txt_L", "destination": "genres.librusec.txt", "required": true },
       { "source": "genres.rus.txt_L", "destination": "genres.rus.librusec.txt", "required": true }
     ],
-    "remove": ["FBShell.dll", "FBShell64.dll", "FBE.Sequence.propdesc", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "gpl-3.0.txt", "Themes/licenses"]
+    "remove": ["FBShell.dll", "FBShell64.dll", "FBE.Sequence.propdesc", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "gpl-3.0.txt", "Themes/licenses", "Utilities/Save Sections As Separate Documents"]
   },
   "integration": {
     "copy": [

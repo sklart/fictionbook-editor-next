@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param([string]$FbeExe=(Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),[switch]$ProbeOnly,[switch]$FullNativeMatrix)
+param([string]$FbeExe=(Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),[switch]$ProbeOnly,[switch]$FullNativeMatrix,
+    [ValidateSet('Win32','x64')][string]$Platform='Win32', [string]$SummaryPath)
 $ErrorActionPreference='Stop'
 # This launcher creates a disposable batch logon with its own noninteractive
 # window station (and therefore its own clipboard), never the runner desktop.
@@ -8,6 +9,20 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 }
 $source=if(!$ProbeOnly){(Resolve-Path -LiteralPath $FbeExe).Path}else{$null}
 $id=[guid]::NewGuid().ToString('N')
+$archive=$null
+if (!$ProbeOnly) {
+    . (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
+    . (Join-Path $PSScriptRoot 'CiOleRuntimeMatrix.ps1')
+    $machine=(Get-FbePeMetrics -Path $source).machine
+    $expectedMachine=if($Platform -eq 'x64'){'0x8664'}else{'0x014c'}
+    if ($machine -ne $expectedMachine) { throw 'OLE runtime platform disagrees with FBE.exe.' }
+    $sourceHash=(Get-FileHash -LiteralPath $source).Hash
+    if ($SummaryPath) {
+        $SummaryPath=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SummaryPath)
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $SummaryPath) | Out-Null
+        @{status='RUNNING'; producerId=$id; platform=$Platform} | ConvertTo-Json | Set-Content -LiteralPath $SummaryPath -Encoding utf8
+    }
+}
 $userName='fbeole'+$id.Substring(0,10)
 $taskName='FBE-OLE-'+$id
 $root=Join-Path $env:PUBLIC ('fo-'+$id.Substring(0,10))
@@ -121,7 +136,7 @@ public static class FbePrivateClipboardStation {
             & (Join-Path $PSScriptRoot 'tools/tests/test-fbe-native-copy-paste-runtime.ps1') -FbeExe (Join-Path $PSScriptRoot 'runtime/FBE.exe') -Cases $cases *>&1 |
                 Out-File (Join-Path $evidence 'native-copy-paste.log') -Encoding utf8
             if($fullMatrix) {
-                & (Join-Path $PSScriptRoot 'tools/tests/test-fbe-html-paste-runtime.ps1') -FbeExe (Join-Path $PSScriptRoot 'runtime/FBE.exe') -Cases @('queue-reentrant','queue-reentrant-post-failure','queue-description-focus','queue-description-reentrant') *>&1 |
+                & (Join-Path $PSScriptRoot 'tools/tests/test-fbe-html-paste-runtime.ps1') -FbeExe (Join-Path $PSScriptRoot 'runtime/FBE.exe') -EvidenceDirectory (Join-Path $evidence 'html-paste') -Cases @('queue-reentrant','queue-reentrant-post-failure','queue-description-focus','queue-description-reentrant') *>&1 |
                     Out-File (Join-Path $evidence 'reentrant-paste.log') -Encoding utf8
             }
             $nativeStatus='PASS'
@@ -154,7 +169,24 @@ public static class FbePrivateClipboardStation {
                 }
             }
         }
-        @{stage3c=$stageStatus;nativeCopyPaste=$nativeStatus;themeCodeClipboard=$themeCodeStatus;stageError=$stageError;nativeError=$nativeError;themeCodeError=$themeCodeError} |
+        $nativeReportIds=@(Get-ChildItem -LiteralPath $nativeEvidence -Recurse -File -Filter '*.txt' | Where-Object BaseName -ne 'executable-sha256' | ForEach-Object {
+            $content=Get-Content -LiteralPath $_.FullName -Raw
+            if ($content -notmatch '(?m)^result=PASS\r?$' -or $content -match '(?m)^[a-z_]+=0\r?$') { throw "Invalid native case report: $($_.Name)" }
+            $_.BaseName
+        })
+        $nativeCaseIds=@($nativeReportIds | Where-Object { $_ -notin 'cross-source','cross-target' })
+        if ('cross-source' -in $nativeReportIds -and 'cross-target' -in $nativeReportIds) { $nativeCaseIds+='cross-document' }
+        $htmlIds=@()
+        if (Test-Path -LiteralPath (Join-Path $evidence 'html-paste')) {
+            $htmlIds=@(Get-ChildItem -LiteralPath (Join-Path $evidence 'html-paste') -File -Filter '*.tsv' | ForEach-Object {
+                $rows=@(Import-Csv -LiteralPath $_.FullName -Delimiter ([char]9))
+                if ($rows.Count -ne 1 -or $rows[0].result -cne 'pass') { throw "Invalid HTML case report: $($_.Name)" }
+                $_.BaseName
+            })
+        }
+        @{stage3c=$stageStatus;nativeCopyPaste=$nativeStatus;themeCodeClipboard=$themeCodeStatus;stageError=$stageError;nativeError=$nativeError;themeCodeError=$themeCodeError;
+            fullMatrix=$fullMatrix;nativeCases=$nativeCaseIds;nativeReports=$nativeReportIds;htmlCases=$htmlIds;
+            executableSha256=(Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'runtime/FBE.exe')).Hash} |
             ConvertTo-Json | Set-Content (Join-Path $evidence 'clipboard-summary.json') -Encoding utf8
         "Stage3C=$stageStatus; native Copy/Paste=$nativeStatus" | Add-Content (Join-Path $PSScriptRoot 'result.txt')
         if($stageError){'Stage3C: '+$stageError | Add-Content (Join-Path $PSScriptRoot 'result.txt')}
@@ -189,6 +221,11 @@ public static class FbePrivateClipboardStation {
             Where-Object { $_.Message -like "*$taskName*" } | ForEach-Object {Write-Host $_.Message}
         throw ('Private-user OLE Clipboard roundtrip failed or timed out; task result=0x{0:X8}; state={1}' -f $info.LastTaskResult,(Get-ScheduledTask -TaskName $taskName).State)
     }
+    $deadline=[DateTime]::UtcNow.AddSeconds(15)
+    while ((Get-ScheduledTask -TaskName $taskName).State -eq 'Running' -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    if ((Get-ScheduledTask -TaskName $taskName).State -eq 'Running' -or (Get-ScheduledTaskInfo -TaskName $taskName).LastTaskResult -ne 0) {
+        throw 'Private OLE worker did not exit successfully.'
+    }
     if(!$ProbeOnly){Write-Host 'Real OLE Clipboard: PASS (disposable account, separate batch logon and window station)'}
 } finally {
     $cleanupErrors=[Collections.Generic.List[string]]::new()
@@ -213,7 +250,8 @@ public static class FbePrivateClipboardStation {
     try {
         $evidence=Join-Path $root 'evidence'
         if($rootCreated -and (Test-Path -LiteralPath $evidence -PathType Container)) {
-            $archive=Join-Path $PSScriptRoot ('../../out/tests/clipboard-ole/'+$id)
+            $outputPrefix=if($Platform -eq 'x64'){'../../out/x64'}else{'../../out'}
+            $archive=Join-Path $PSScriptRoot "$outputPrefix/tests/clipboard-ole/$id"
             New-Item -ItemType Directory -Path $archive -Force -ErrorAction Stop | Out-Null
             Copy-Item -LiteralPath $evidence -Destination $archive -Recurse -Force -ErrorAction Stop
             Write-Host "Clipboard test evidence: $archive"
@@ -226,4 +264,21 @@ public static class FbePrivateClipboardStation {
     if($rootCreated -and -not $evidenceError -and -not $cleanupErrors.Count -and (Test-Path -LiteralPath $root)){Remove-Item -LiteralPath $root -Recurse -Force}
     if($evidenceError){throw "Clipboard evidence copy failed; staging retained at ${root}: $evidenceError"}
     if($cleanupErrors.Count){throw "Clipboard cleanup failed; staging retained at ${root}: $($cleanupErrors -join '; ')"}
+}
+if (!$ProbeOnly) {
+    if (!$archive) { throw 'Private OLE evidence was not preserved.' }
+    $summary=Get-Content -LiteralPath (Join-Path $archive 'evidence/clipboard-summary.json') -Raw | ConvertFrom-Json
+    Assert-FbeOleProducerMatrix -Producer $summary -Full:$FullNativeMatrix
+    if ($summary.executableSha256 -ne $sourceHash) { throw 'Private OLE editor does not match the source editor.' }
+    if ($SummaryPath) {
+        $summary | Add-Member -NotePropertyName status -NotePropertyValue 'PASS'
+        $summary | Add-Member -NotePropertyName cleanup -NotePropertyValue 'PASS'
+        $summary | Add-Member -NotePropertyName platform -NotePropertyValue $Platform
+        $summary | Add-Member -NotePropertyName machine -NotePropertyValue $machine
+        $summary | Add-Member -NotePropertyName producerId -NotePropertyValue $id
+        $summary | Add-Member -NotePropertyName head -NotePropertyValue $env:GITHUB_SHA
+        $summary | Add-Member -NotePropertyName runId -NotePropertyValue $env:GITHUB_RUN_ID
+        $summary | Add-Member -NotePropertyName runAttempt -NotePropertyValue $env:GITHUB_RUN_ATTEMPT
+        $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $SummaryPath -Encoding utf8
+    }
 }

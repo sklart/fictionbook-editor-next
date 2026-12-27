@@ -450,8 +450,8 @@ if ($CandidateExe) {
     compareSaveValidationModes = [bool]$CompareSaveValidationModes
     sourceTransitionsOnly = [bool]$SourceTransitionsOnly
     sourceEdit = if ($Scenario -eq 'workload' -and !$RoundtripOnly -and !$SearchSnapshotOnly -and !$PasteOnly -and !$RecoveryOnly) { 'paragraph-prefix-v2' } else { $null }
-    treeBranchEdit = ($Scenario -eq 'workload' -and !$RoundtripOnly -and !$SourceTransitionsOnly -and !$SearchSnapshotOnly -and !$PasteOnly -and !$RecoveryOnly)
-    largePasteLines = if ($Scenario -eq 'workload' -and !$RoundtripOnly -and !$SourceTransitionsOnly -and !$SearchSnapshotOnly -and !$RecoveryOnly) { 2048 } else { 0 }
+    treeBranchEdit = ($Scenario -eq 'workload' -and !$AcceptanceRoundtrip -and !$RoundtripOnly -and !$SourceTransitionsOnly -and !$SearchSnapshotOnly -and !$PasteOnly -and !$RecoveryOnly)
+    largePasteLines = if ($Scenario -eq 'workload' -and !$AcceptanceRoundtrip -and !$RoundtripOnly -and !$SourceTransitionsOnly -and !$SearchSnapshotOnly -and !$RecoveryOnly) { 2048 } else { 0 }
     searchSnapshotOnly = [bool]$SearchSnapshotOnly
     pasteOnly = [bool]$PasteOnly
     compareSourceBlockModes = [bool]$CompareSourceBlockModes

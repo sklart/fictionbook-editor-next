@@ -26,13 +26,16 @@ foreach ($fragment in @(
     }
 }
 
-$expectedScriptsDescription = @{
-    'English.nsh' = 'Useful community scripts.'
-    'Russian.nsh' = 'Сборка полезных скриптов от сообщества.'
-    'Ukrainian.nsh' = 'Збірка корисних скриптів спільноти.'
+$catalogPath = Join-Path $repoRoot 'localization\installer-ui\catalog.json'
+$catalog = Get-Content -Raw -LiteralPath $catalogPath -Encoding UTF8 | ConvertFrom-Json
+$scriptDescriptions = $catalog.strings.'nsis.DESC_Scripts'.translations
+$baseLocales = @{
+    'English.nsh' = 'en-US'
+    'Russian.nsh' = 'ru-RU'
+    'Ukrainian.nsh' = 'uk-UA'
 }
 
-foreach ($entry in $expectedScriptsDescription.GetEnumerator()) {
+foreach ($entry in $baseLocales.GetEnumerator()) {
     $path = Join-Path $repoRoot (Join-Path 'packaging\nsis\Installer\Localization' $entry.Key)
     $lines = Get-Content -LiteralPath $path -Encoding UTF8
     $descriptions = @($lines | Where-Object { $_ -match '^LangString DESC_' })
@@ -49,9 +52,12 @@ foreach ($entry in $expectedScriptsDescription.GetEnumerator()) {
         }
     }
 
-    $scriptsLine = $descriptions | Where-Object { $_ -match '^LangString DESC_Scripts\s+' } | Select-Object -First 1
-    if ($scriptsLine -notmatch [regex]::Escape('"' + $entry.Value + '"')) {
-        throw "В $path не обновлено описание набора скриптов."
+    $scriptsLines = @($descriptions | Where-Object { $_ -match '^LangString DESC_Scripts\s+' })
+    $expected = $scriptDescriptions.($entry.Value)
+    if ([string]::IsNullOrWhiteSpace($expected) -or $scriptsLines.Count -ne 1 -or
+        $scriptsLines[0] -cnotmatch '^LangString\s+DESC_Scripts\s+\$\{[^}]+\}\s+"(?<value>.*)"$' -or
+        $Matches.value -cne $expected) {
+        throw "Описание набора скриптов в $path не совпадает с каталогом ($($entry.Value))."
     }
 }
 

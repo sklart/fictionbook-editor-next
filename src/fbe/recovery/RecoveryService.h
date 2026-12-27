@@ -12,6 +12,7 @@ struct RestoreCandidate
 	CString snapshotPath;
 	DocumentLocation archiveLocation;
 	bool archiveBacked;
+    RecoveryOwnership ownership;
 };
 
 enum class BackgroundResult { Idle, Pending, Saved, Failed, Discarded };
@@ -25,9 +26,11 @@ public:
 		const char* sourceText, size_t sourceTextLength, const DocumentLocation& location);
 	bool BeginBackground(FB::Doc& document, const DocumentLocation& location);
 	BackgroundResult FinishBackground(bool applicable, const DocumentLocation& currentLocation, bool preparationApplicable = true);
-	void DeleteIfWritten();
+	bool DeleteIfWritten();
+    bool RetryPendingCleanup();
 	bool GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const;
-	void CompleteRestore();
+	bool AcquireRestoreLease(const RestoreCandidate& candidate, CHandle& lease) const;
+	void CompleteRestore(const RestoreCandidate& candidate);
 	CString SnapshotPath() const;
 
 private:
@@ -37,7 +40,8 @@ private:
 	bool FinishWrittenSnapshot();
 	bool SaveSourceSnapshot(const CString& filename, const char* sourceText, size_t sourceTextLength, const DocumentLocation& location);
 	RecoveryStore m_store;
-	bool m_written;
+	RecoveryOwnership m_ownership;
+    bool m_cleanupPending = false;
 	std::unique_ptr<BackgroundSave> m_background;
 	GUID m_immediateRetryIdentity = GUID_NULL;
 };

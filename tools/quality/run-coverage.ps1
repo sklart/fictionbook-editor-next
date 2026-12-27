@@ -24,33 +24,9 @@ try {
     if ($Contour -eq 'Selected' -and !$Id) { throw 'The Selected contour requires at least one test ID.' }
     if ($Contour -ne 'Selected' -and $Id) { throw 'Specify IDs with the Selected contour.' }
     if ($Contour -eq 'Full' -and $env:GITHUB_ACTIONS -ne 'true') { throw 'The full catalog includes GUI tests. Run Full on the isolated GitHub Actions runner.' }
-    if (!$UseExistingBuild) {
-        $arguments = @('-NoLogo','-NoProfile','-File',(Join-Path $root 'tools/build/build.ps1'),'-EnableCoverage')
-        if ($LlvmRoot) { $arguments += @('-LlvmRoot',$LlvmRoot) }
-        if ($RuntimeDirectory) { $arguments += @('-CoverageRuntimeDirectory',$RuntimeDirectory) }
-        $buildClock = [Diagnostics.Stopwatch]::StartNew()
-        & pwsh @arguments
-        $code = $LASTEXITCODE
-        $report.timings.buildSeconds = $buildClock.Elapsed.TotalSeconds
-        if ($code) { throw "Coverage build failed ($code)." }
-    }
-    $build = Get-Content -Raw -LiteralPath (Join-Path $outputDir 'fbe-coverage.json') | ConvertFrom-Json
     $report.revision = (& git -C $root rev-parse HEAD).Trim()
-    if ($LASTEXITCODE -or $build.mode -ne 'coverage' -or $build.publishable -or $report.revision -cne $build.commit) {
-        throw 'Coverage build provenance differs from the current revision.'
-    }
-    $changes = @(& git -C $root -c diff.ignoreSubmodules=all status --porcelain -- src runtime tools/msbuild)
-    if ($LASTEXITCODE -or $build.sourceChanges.Count -or $changes.Count) {
-        $changed = @($build.sourceChanges) + $changes | Sort-Object -Unique
-        throw "Cannot verify committed source and build policy for coverage. Changed paths: $($changed -join '; ')"
-    }
-    $report.toolchain = $build.toolchain
-    $report.excluded = $build.uninstrumented
-    foreach ($module in $build.modules) {
-        if ((Get-FileHash -LiteralPath (Join-Path $outputDir $module.path)).Hash -cne $module.sha256) {
-            throw "Coverage binary changed after build: $($module.path)"
-        }
-    }
+    if ($LASTEXITCODE -or $report.revision -notmatch '^[a-f0-9]{40}$') { throw 'Cannot determine coverage source revision.' }
+    $report.scope = if ($env:GITHUB_ACTIONS -eq 'true') { 'isolated CI' } elseif ($IncludeHiddenDesktopTests) { 'console and hidden desktop' } else { 'console only' }
 
     . (Join-Path $root 'tools/tests/SanitizerCatalog.ps1')
     $catalog = ((& (Join-Path $root 'tools/tests/get-release-test-catalog.ps1') -AsJson -Validate) | ConvertFrom-Json).tests
@@ -114,7 +90,33 @@ try {
     }
     Assert-FbeSanitizerRegistrationIsolation -Cases $cases
     if (!$cases.Count) { throw 'No coverage cases selected.' }
-    $report.scope = if ($env:GITHUB_ACTIONS -eq 'true') { 'isolated CI' } elseif ($IncludeHiddenDesktopTests) { 'console and hidden desktop' } else { 'console only' }
+
+    if (!$UseExistingBuild) {
+        $arguments = @('-NoLogo','-NoProfile','-File',(Join-Path $root 'tools/build/build.ps1'),'-EnableCoverage')
+        if ($LlvmRoot) { $arguments += @('-LlvmRoot',$LlvmRoot) }
+        if ($RuntimeDirectory) { $arguments += @('-CoverageRuntimeDirectory',$RuntimeDirectory) }
+        $buildClock = [Diagnostics.Stopwatch]::StartNew()
+        & pwsh @arguments
+        $code = $LASTEXITCODE
+        $report.timings.buildSeconds = $buildClock.Elapsed.TotalSeconds
+        if ($code) { throw "Coverage build failed ($code)." }
+    }
+    $build = Get-Content -Raw -LiteralPath (Join-Path $outputDir 'fbe-coverage.json') | ConvertFrom-Json
+    if ($build.mode -ne 'coverage' -or $build.publishable -or $report.revision -cne $build.commit) {
+        throw 'Coverage build provenance differs from the current revision.'
+    }
+    $changes = @(& git -C $root -c diff.ignoreSubmodules=all status --porcelain -- src runtime tools/msbuild)
+    if ($LASTEXITCODE -or $build.sourceChanges.Count -or $changes.Count) {
+        $changed = @($build.sourceChanges) + $changes | Sort-Object -Unique
+        throw "Cannot verify committed source and build policy for coverage. Changed paths: $($changed -join '; ')"
+    }
+    $report.toolchain = $build.toolchain
+    $report.excluded = $build.uninstrumented
+    foreach ($module in $build.modules) {
+        if ((Get-FileHash -LiteralPath (Join-Path $outputDir $module.path)).Hash -cne $module.sha256) {
+            throw "Coverage binary changed after build: $($module.path)"
+        }
+    }
     & (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -PlatformToolset v143 -VcVarsVersion '14.44'
     $raw = @()
     $caseFailures = $false
@@ -175,13 +177,38 @@ try {
         $exportLog = Join-Path $moduleDirectory 'export.log'
         $moduleReportClock = [Diagnostics.Stopwatch]::StartNew()
         & $cov export $binary @profileOptions -summary-only 2> $exportLog | Set-Content -LiteralPath $json -Encoding utf8NoBOM
-        if ($LASTEXITCODE) { throw "LLVM coverage JSON export failed for $name." }
+        $exportExit = $LASTEXITCODE
+        if ($exportExit) {
+            # Keep the exact module so a reader failure can be investigated
+            # without rebuilding a potentially different binary.
+            Copy-Item -LiteralPath $binary -Destination $moduleDirectory -ErrorAction Continue
+            # Test the same mapping without recorded counters to distinguish
+            # an unreadable binary mapping from a profile-dependent failure.
+            if ($moduleProfiles.Count) {
+                $emptyLog = Join-Path $moduleDirectory 'export-empty-profile.log'
+                & $cov export $binary -empty-profile $filter -summary-only 2> $emptyLog | Out-Null
+                $emptyExit = $LASTEXITCODE
+                [ordered]@{
+                    module = $module.path
+                    recordedProfileExit = $exportExit
+                    emptyProfileExit = $emptyExit
+                    recordedProfileLog = 'export.log'
+                    emptyProfileLog = 'export-empty-profile.log'
+                } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $moduleDirectory 'export-failure.json') -Encoding utf8NoBOM
+            }
+            throw "LLVM coverage JSON export failed for $name (exit $exportExit). See $exportLog."
+        }
         $dummy = @()
         if (Select-String -LiteralPath $exportLog -Pattern 'mismatched data' -Quiet) {
             $debugLog = Join-Path $moduleDirectory 'hash-mismatches.log'
             $debugOutput = Join-Path $moduleDirectory 'dump-output.txt'
-            & $cov export $binary @profileOptions --summary-only --dump > $debugOutput 2> $debugLog
-            if ($LASTEXITCODE) { throw "LLVM coverage mismatch audit failed for $name." }
+            # Debug summaries write to one stream from each file-report worker.
+            & $cov export $binary @profileOptions --summary-only --dump --num-threads=1 > $debugOutput 2> $debugLog
+            $debugExit = $LASTEXITCODE
+            if ($debugExit) {
+                Copy-Item -LiteralPath $binary -Destination $moduleDirectory -ErrorAction Continue
+                throw "LLVM coverage mismatch audit failed for $name (exit $debugExit). See $debugLog."
+            }
             $audit = & python (Join-Path $PSScriptRoot 'check-coverage-placeholders.py') $binary $debugLog
             $auditExit = $LASTEXITCODE
             if ($audit) {

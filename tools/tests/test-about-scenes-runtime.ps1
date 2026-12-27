@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$FbeExe,
     [string]$Evidence,
+    [string]$DiagnosticOutput,
     [ValidateRange(1, 200)][int]$Cycles = 100,
     [switch]$SkipAnimationCapture,
     [switch]$Quick,
@@ -16,6 +17,52 @@ if ($Quick) {
     if (!$PSBoundParameters.ContainsKey('Cycles')) { $Cycles = 3 }
     $SkipAnimationCapture = $true
 }
+$script:aboutDiagnostic = $null
+$script:aboutDiagnosticClock = [Diagnostics.Stopwatch]::StartNew()
+$script:hostedFrostResizeClamped = $false
+if ($DiagnosticOutput) {
+    $DiagnosticOutput = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DiagnosticOutput)
+    $null = New-Item -ItemType Directory -Force (Split-Path -Parent $DiagnosticOutput)
+    $script:aboutDiagnostic = [ordered]@{
+        schemaVersion=1; status='RUNNING'; stage='start'; checkSource='test-about-scenes-runtime.ps1'; checkSourceLine=$null; failureSource=$null; failureSourceLine=$null
+        requestedCycles=$Cycles; warmupCycles=$null; cycle=$null; warmup=$null; renderer=$null
+        resourceCase=$null; gdi=$null; user=$null; handles=$null; samples=@(); viewport=$null; lastPick=$null
+        frostResize=$null; frostFirstPeak=$null; frostPeak=$null; frostAtStormEnd=$null; frostRestart=$null
+        frostResizeReturn=[ordered]@{}; elapsedMs=0
+    }
+}
+function Save-AboutDiagnostic {
+    if (!$script:aboutDiagnostic) { return }
+    try {
+        $script:aboutDiagnostic.elapsedMs=$script:aboutDiagnosticClock.ElapsedMilliseconds
+        $temporary="$DiagnosticOutput.$([guid]::NewGuid().ToString('N')).tmp"
+        $script:aboutDiagnostic | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $temporary -Encoding utf8NoBOM
+        [IO.File]::Move($temporary, $DiagnosticOutput, $true)
+    } catch { Write-Warning 'Safe About diagnostic report could not be written.' }
+}
+function Set-AboutDiagnosticStage([string]$Stage, [Diagnostics.Process]$EditorProcess) {
+    if (!$script:aboutDiagnostic) { return }
+    $script:aboutDiagnostic.stage=$Stage
+    if ($Stage -ne 'failure') { $script:aboutDiagnostic.checkSourceLine=$MyInvocation.ScriptLineNumber }
+    if ($EditorProcess) {
+        try {
+            $EditorProcess.Refresh()
+            if (!$EditorProcess.HasExited) {
+                $script:aboutDiagnostic.gdi=[AboutSceneWindow]::GetGuiResources($EditorProcess.Handle, 0)
+                $script:aboutDiagnostic.user=[AboutSceneWindow]::GetGuiResources($EditorProcess.Handle, 1)
+                $script:aboutDiagnostic.handles=$EditorProcess.HandleCount
+            }
+        } catch { }
+    }
+    Save-AboutDiagnostic
+}
+Save-AboutDiagnostic
+$passed = $false
+$process = $null
+$isolation = $null
+$previousFailureArtifacts = $env:FBE_RUNTIME_FAILURE_ARTIFACTS
+$reports = [Collections.Generic.List[object]]::new()
+try {
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 Add-Type -TypeDefinition @'
 using System;
@@ -42,6 +89,14 @@ public static class AboutSceneWindow {
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rect rect);
+    [StructLayout(LayoutKind.Sequential)] struct MonitorInfo {
+        public int Size;
+        public Rect Monitor;
+        public Rect Work;
+        public uint Flags;
+    }
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr window, uint flags);
@@ -78,6 +133,12 @@ public static class AboutSceneWindow {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
     }
+    public static bool HasAppIcon(IntPtr dialog) {
+        IntPtr control = GetDlgItem(dialog, 1060); // IDC_STATIC_AB_APPICON
+        return control != IntPtr.Zero && IsWindowVisible(control) &&
+            SendMessageTimeout(control, 0x0171, IntPtr.Zero, IntPtr.Zero, 2, 4000, out IntPtr icon) != IntPtr.Zero &&
+            icon != IntPtr.Zero; // STM_GETICON
+    }
     public static IntPtr FindVisibleChild(IntPtr parent, string className) {
         IntPtr found = IntPtr.Zero;
         EnumChildWindows(parent, (window, data) => {
@@ -107,14 +168,30 @@ public static class AboutSceneWindow {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
     }
-    public static bool ResizeScene(IntPtr window, IntPtr banner, int width, int height) {
+    public static bool ResizeScene(IntPtr window, IntPtr banner, int width, int height, bool fixedRenderViewport) {
+        const uint noZOrder = 0x0004;
+        const uint noActivate = 0x0010;
+        const uint noSendChanging = 0x0400;
         IntPtr previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
         try {
             if (!GetWindowRect(window, out Rect outer) || !GetClientRect(banner, out Rect client))
                 return false;
-            return SetWindowPos(window, IntPtr.Zero, 36, 36,
-                outer.Right - outer.Left + width - client.Right,
-                outer.Bottom - outer.Top + height - client.Bottom, 0x14);
+            // Hosted rendering checks can request a larger client area than the
+            // monitor's track limit. WM_WINDOWPOSCHANGED still delivers WM_SIZE.
+            uint flags = noZOrder | noActivate | (fixedRenderViewport ? noSendChanging : 0u);
+            int windowWidth = outer.Right - outer.Left + width - client.Right;
+            int windowHeight = outer.Bottom - outer.Top + height - client.Bottom;
+            int x = 36, y = 36;
+            if (fixedRenderViewport) {
+                var monitor = MonitorFromWindow(window, 2);
+                var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+                if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return false;
+                // Software OpenGL draws and reads the scaled scene at the
+                // bottom-left of the window before stretching it to the viewport.
+                x = info.Work.Left;
+                y = Math.Min(info.Work.Top + 36, info.Work.Bottom - windowHeight);
+            }
+            return SetWindowPos(window, IntPtr.Zero, x, y, windowWidth, windowHeight, flags);
         } finally {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
@@ -134,6 +211,15 @@ public static class AboutSceneWindow {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
     }
+    public static bool IsScenePointExposed(IntPtr window, int x, int y) {
+        IntPtr previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
+        try {
+            var point = new Point { X = x, Y = y };
+            return ClientToScreen(window, ref point) && WindowFromPoint(point) == window;
+        } finally {
+            if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
+        }
+    }
     public static void ChangeModel(string file, int resource, bool remove) {
         IntPtr update = BeginUpdateResource(file, false);
         if (update == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
@@ -147,9 +233,11 @@ public static class AboutSceneWindow {
 '@
 
 function Assert-Scene($Condition, [string]$Message) {
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.checkSourceLine=$MyInvocation.ScriptLineNumber }
     if (-not $Condition) { throw $Message }
 }
 function Wait-Scene([scriptblock]$Probe, [string]$Message, [int]$Milliseconds = 7000) {
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.checkSourceLine=$MyInvocation.ScriptLineNumber }
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         $result = & $Probe
@@ -196,7 +284,9 @@ function Wait-EditorFrame($Process) {
 }
 function Open-Scene($Process, [IntPtr]$Frame) {
     [void][AboutSceneWindow]::PostMessage($Frame, 0x0111, [IntPtr]0xE140, [IntPtr]::Zero)
-    Wait-Scene { [AboutSceneWindow]::Find($Process.Id, $true) } 'About did not open.' 25000
+    $dialog = Wait-Scene { [AboutSceneWindow]::Find($Process.Id, $true) } 'About did not open.' 25000
+    [void](Wait-Scene { [AboutSceneWindow]::HasAppIcon($dialog) } 'About application icon missing.')
+    return $dialog
 }
 function Close-Scene([IntPtr]$Window) {
     [void][AboutSceneWindow]::PostMessage($Window, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
@@ -261,12 +351,25 @@ function Set-FrostDelay([IntPtr]$Window, [int]$DelayMilliseconds) {
     [void][AboutSceneWindow]::Send($Window, 0x8103, 27, $DelayMilliseconds)
 }
 function Set-FrostViewport([IntPtr]$Dialog, [IntPtr]$Window, [int]$Width, [int]$Height) {
+    $viewport = [ordered]@{ requestedWidth=$Width; requestedHeight=$Height; attempts=@() }
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.viewport = $viewport }
+    $allowFixedViewport = $Quick -and !$Evidence -and $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'
     for ($attempt = 0; $attempt -lt 4; ++$attempt) {
         $previousFrame = Read-Scene $Window 1
-        Assert-Scene ([AboutSceneWindow]::ResizeScene($Dialog, $Window, $Width, $Height)) 'Cannot resize About.'
+        $fixedViewport = $allowFixedViewport -and ($script:hostedFrostResizeClamped -or $attempt -gt 0)
+        $sample = [ordered]@{ beforeWidth=(Read-Scene $Window 24); beforeHeight=(Read-Scene $Window 25);
+            fixedRenderViewport=$fixedViewport; resizeSucceeded=$null; afterWidth=$null; afterHeight=$null }
+        $viewport.attempts += $sample
+        $sample.resizeSucceeded = [AboutSceneWindow]::ResizeScene($Dialog, $Window, $Width, $Height, $fixedViewport)
+        Assert-Scene $sample.resizeSucceeded 'Cannot resize About.'
         [void](Wait-Scene { (Read-Scene $Window 1) -gt $previousFrame } 'Resized scene did not present.')
-        if ([Math]::Abs((Read-Scene $Window 24) - $Width) -le 2 -and
-            [Math]::Abs((Read-Scene $Window 25) - $Height) -le 2) { return }
+        $sample.afterWidth = Read-Scene $Window 24
+        $sample.afterHeight = Read-Scene $Window 25
+        if ([Math]::Abs($sample.afterWidth - $Width) -le 2 -and
+            [Math]::Abs($sample.afterHeight - $Height) -le 2) { return }
+        # A second clamped resize inserts a frame at another size into the
+        # active frost cycle. Keep subsequent hosted resizes on the exact path.
+        if ($allowFixedViewport -and !$fixedViewport) { $script:hostedFrostResizeClamped = $true }
     }
     throw "Cannot reach viewport ${Width}x${Height}; actual $((Read-Scene $Window 24))x$((Read-Scene $Window 25))."
 }
@@ -283,6 +386,9 @@ function Read-FrostResizeState([IntPtr]$Window) {
     }
 }
 function Assert-FrostResizeResult($Before, $After, [int]$Width, [int]$Height) {
+    if ($script:aboutDiagnostic) {
+        $script:aboutDiagnostic.frostResize = [ordered]@{targetWidth=$Width; targetHeight=$Height; before=$Before; after=$After}
+    }
     $details = "viewport $($Before.Width)x$($Before.Height) -> $($After.Width)x$($After.Height) (target ${Width}x${Height}); map $($Before.MapWidth)x$($Before.MapHeight) -> $($After.MapWidth)x$($After.MapHeight); adoptions $($Before.Adoptions) -> $($After.Adoptions); uncovered $($After.Uncovered); alpha $($Before.Alpha) -> $($After.Alpha); uploads $($Before.Uploads) -> $($After.Uploads)"
     Assert-Scene ($Before.Width -gt 0 -and $Before.Height -gt 0 -and
         $Before.MapWidth -gt 0 -and $Before.MapHeight -gt 0 -and
@@ -315,32 +421,66 @@ function Test-FrostArrival([IntPtr]$Window, [int]$Seed) {
     Write-Host "Frost seed $Seed ordinary: map $((Read-Scene $Window 22))x$((Read-Scene $Window 23)); first $((Read-Scene $Window 33)) ms/$((Read-Scene $Window 31)/100)%; max growth $((Read-Scene $Window 32)/100) pp; peak $coverage%; preparation $((Read-Scene $Window 20)) ms; estimate $((Read-Scene $Window 37)) ms; full maps $((Read-Scene $Window 28))."
     Save-Scene $Window "frost-seed-$Seed-5500"
 }
-function Test-FrostResizeReturn([IntPtr]$Dialog, [IntPtr]$Window, [string]$Phase) {
+function Test-FrostResizeReturn([IntPtr]$Dialog, [IntPtr]$Window, [string]$Phase, [switch]$SlowSoftwareRenderer) {
     $adoptions = Read-Scene $Window 35
     $discarded = Read-Scene $Window 34
     $mapWidth = Read-Scene $Window 22
     $mapHeight = Read-Scene $Window 23
-    Set-FrostDelay $Window 2000
+    # Keep the intermediate worker pending while the caller samples the
+    # software-rendered viewport and resizes back to the original dimensions.
+    $delay = if ($SlowSoftwareRenderer) { 12000 } else { 2000 }
+    Set-FrostDelay $Window $delay
+    $trace = [ordered]@{
+        delay=$delay; before=[ordered]@{ Adoptions=$adoptions; Discarded=$discarded; MapWidth=$mapWidth; MapHeight=$mapHeight }
+        pending=$null; after=$null
+    }
+    if ($script:aboutDiagnostic) {
+        $script:aboutDiagnostic.frostResizeReturn[$Phase] = $trace
+    }
     Set-FrostViewport $Dialog $Window 1600 900
     [void](Wait-Scene { (Read-Scene $Window 38) -eq 1 } "Intermediate resize did not start during $Phase.")
-    Write-Host "Frost resize $Phase pending: viewport $((Read-Scene $Window 24))x$((Read-Scene $Window 25)), map $((Read-Scene $Window 22))x$((Read-Scene $Window 23)), pending $((Read-Scene $Window 38)), adoptions $((Read-Scene $Window 35))/$adoptions, uncovered hundredths $((Read-Scene $Window 36)), phase $((Read-Scene $Window 16)) ms."
-    Assert-Scene ((Read-Scene $Window 38) -eq 1 -and (Read-Scene $Window 35) -eq $adoptions -and
-        (Read-Scene $Window 36) -eq 0) "Pending map did not cover viewport during $Phase."
+    $pending = [ordered]@{ Pending=(Read-Scene $Window 38); Adoptions=(Read-Scene $Window 35); Uncovered=(Read-Scene $Window 36); Time=(Read-Scene $Window 16) }
+    $trace.pending = $pending
+    Assert-Scene ($pending.Pending -eq 1 -and $pending.Adoptions -eq $adoptions -and
+        $pending.Uncovered -eq 0) "Pending map did not cover viewport during $Phase."
+    Write-Host "Frost resize $Phase pending: $($pending | ConvertTo-Json -Compress)."
     Save-Scene $Window "frost-$Phase-wide-pending"
     Set-FrostViewport $Dialog $Window 1200 900
     [void](Wait-Scene { (Read-Scene $Window 34) -gt $discarded } "Intermediate resize was not discarded during $Phase.")
-    Assert-Scene ((Read-Scene $Window 35) -eq $adoptions -and (Read-Scene $Window 22) -eq $mapWidth -and
-        (Read-Scene $Window 23) -eq $mapHeight -and (Read-Scene $Window 36) -eq 0) "Intermediate map replaced the correct texture during $Phase."
+    $after = [ordered]@{ Adoptions=(Read-Scene $Window 35); MapWidth=(Read-Scene $Window 22); MapHeight=(Read-Scene $Window 23); Uncovered=(Read-Scene $Window 36); Discarded=(Read-Scene $Window 34) }
+    $trace.after = $after
+    Assert-Scene ($after.Adoptions -eq $adoptions -and $after.MapWidth -eq $mapWidth -and
+        $after.MapHeight -eq $mapHeight -and $after.Uncovered -eq 0) "Intermediate map replaced the correct texture during $Phase."
     Save-Scene $Window "frost-$Phase-returned"
-    Write-Host "Frost resize $Phase 1200 -> 1600 -> 1200: map ${mapWidth}x${mapHeight}, adoptions $adoptions, discarded $((Read-Scene $Window 34)), uncovered 0."
+    Write-Host "Frost resize $Phase 1200 -> 1600 -> 1200: map ${mapWidth}x${mapHeight}, adoptions $adoptions, discarded $($after.Discarded), uncovered 0."
     Set-FrostDelay $Window 0
 }
 function Wait-FrostTime([IntPtr]$Window, [int]$TargetMilliseconds) {
     [void](Wait-Scene { (Read-Scene $Window 16) -ge $TargetMilliseconds } "Frost did not reach $TargetMilliseconds ms." 20000)
 }
-function Wait-FrostClear([IntPtr]$Window) {
+function Read-FrostWorkSample([IntPtr]$Window) {
+    [ordered]@{
+        timeBefore=(Read-Scene $Window 16)
+        alpha=(Read-Scene $Window 29)
+        uploads=(Read-Scene $Window 30)
+        timeAfter=(Read-Scene $Window 16)
+    }
+}
+function Wait-FrostPeakFrame([IntPtr]$Window) {
+    Wait-FrostTime $Window 5500
+    # The scene clock can reach the peak while that frame is still rendering.
+    $frame = Read-Scene $Window 1
+    [void](Wait-Scene { (Read-Scene $Window 1) -gt $frame } 'Frost peak did not present a complete frame.')
+}
+function Wait-FrostClear([IntPtr]$Window, [switch]$HoldThaw) {
+    if ($HoldThaw) { [void][AboutSceneWindow]::Send($Window, 0x8103, 39, 7600) }
     [void](Wait-Scene { (Read-Scene $Window 12) -eq 0 } 'Snow speed did not return to normal.' 20000)
-    Assert-Scene ((Read-Scene $Window 14) -eq 1) 'Frost vanished with the storm.'
+    $frostPresent = (Read-Scene $Window 14) -eq 1
+    if ($HoldThaw -and $script:aboutDiagnostic) {
+        $script:aboutDiagnostic.frostAtStormEnd = [ordered]@{ time=(Read-Scene $Window 16); present=$frostPresent }
+    }
+    Assert-Scene $frostPresent 'Frost vanished with the storm.'
+    if ($HoldThaw) { [void][AboutSceneWindow]::Send($Window, 0x8103, 39, 0) }
     [void](Wait-Scene { (Read-Scene $Window 13) -eq 0 } 'Snow deposits did not disappear.' 12000)
     Wait-FrostTime $Window 10000
     Assert-Scene ((Read-Scene $Window 14) -eq 0) 'Frost did not finish thawing.'
@@ -356,7 +496,16 @@ function Click-ScenePoint([IntPtr]$Banner, [double]$X, [double]$Y, [int]$Expecte
     $rect = [AboutSceneWindow]::ScreenClient($Banner)
     $width = $rect.Right - $rect.Left
     $height = $rect.Bottom - $rect.Top
-    $position = [AboutSceneWindow]::XY([int]($width/2 + $height*$X), [int]($height*$Y))
+    $pointX = [int]($width/2 + $height*$X)
+    $pointY = [int]($height*$Y)
+    $position = [AboutSceneWindow]::XY($pointX, $pointY)
+    if ($script:aboutDiagnostic) {
+        $script:aboutDiagnostic.lastPick = [ordered]@{
+            expected=$Expected; actual=$null; x=$pointX; y=$pointY
+            width=$width; height=$height; renderWidth=(Read-Scene $Banner 24); renderHeight=(Read-Scene $Banner 25)
+            exposed=[AboutSceneWindow]::IsScenePointExposed($Banner, $pointX, $pointY)
+        }
+    }
     [void][AboutSceneWindow]::Send($Banner, 0x0201, 1, $position)
     [void][AboutSceneWindow]::Send($Banner, 0x0202, 0, $position)
     Assert-Scene ((Read-Scene $Banner 5) -eq 1) 'A single click did not start its timer.'
@@ -364,6 +513,7 @@ function Click-ScenePoint([IntPtr]$Banner, [double]$X, [double]$Y, [int]$Expecte
     $frames = Read-Scene $Banner 1
     [void](Wait-Scene { (Read-Scene $Banner 1) -gt $frames } 'A single click did not reach a presented frame.')
     $picked = Read-Scene $Banner 4
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.lastPick.actual = $picked }
     Assert-Scene ($picked -eq $Expected) "Expected object $Expected at ($X, $Y), got $picked."
 }
 function Test-WinterObjectClicks([IntPtr]$Banner) {
@@ -478,15 +628,10 @@ if ($Evidence) {
     Assert-Scene ($Evidence.StartsWith($localOutput, [StringComparison]::OrdinalIgnoreCase)) 'Use the local out directory for visual test evidence.'
     Assert-Scene ($env:GITHUB_ACTIONS -ne 'true') 'Visual test evidence is disabled in CI.'
 }
-$previousFailureArtifacts = $env:FBE_RUNTIME_FAILURE_ARTIFACTS
 $privateOutput = if ($env:GITHUB_ACTIONS -eq 'true') { $env:RUNNER_TEMP } else { Join-Path $repo 'out/tests' }
 Assert-Scene (![string]::IsNullOrWhiteSpace($privateOutput)) 'Private runtime output directory is unavailable.'
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'about-scenes' -AbandonedRuntimeSweepDone
 $env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-private'
-$passed = $false
-$process = $null
-$reports = [Collections.Generic.List[object]]::new()
-try {
     if ($Evidence) {
         $Evidence = [IO.Path]::GetFullPath($Evidence)
         New-Item -ItemType Directory -Force -Path $Evidence | Out-Null
@@ -497,12 +642,14 @@ try {
         ('<Settings ID="0"><ViewDocumentTree>false</ViewDocumentTree><IntefaceLangID>' + 0xFBE002 + '</IntefaceLangID>'))
     [IO.File]::WriteAllText($seed, $settings)
     $process = Start-SceneEditor $isolation.Exe '2026-11-30' ''
+    Set-AboutDiagnosticStage 'first-editor-started' $process
     $frame = Wait-EditorFrame $process
     $documentCaption = if ($FullEditor) { [AboutSceneWindow]::Caption($frame) } else { '' }
     $fixture = Join-Path $PSScriptRoot 'fb2-validate-valid-smoke.fb2'
     $documentHash = if ($FullEditor) { (Get-FileHash -LiteralPath $fixture).Hash } else { '' }
     $about = Open-Scene $process $frame
     $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
+    Set-AboutDiagnosticStage 'classic-open' $process
     $ok = [AboutSceneWindow]::GetDlgItem($about, 1)
     [void][AboutSceneWindow]::SetForegroundWindow($about)
     Assert-Scene ((Read-Scene $banner) -eq 1) 'Classic mode expected on November 30.'
@@ -544,7 +691,10 @@ try {
     Assert-Scene ((Read-Scene $banner) -eq 2) 'N did not open the winter scene.'
     Assert-Scene ((Read-Scene $banner 11) -eq 1) 'The turning page texture did not load.'
     $hasCharacter = (Read-Scene $banner 8) -eq 1
-    Write-Host "Default OpenGL software renderer: $((Read-Scene $banner 6) -eq 1)"
+    $softwareRenderer = (Read-Scene $banner 6) -eq 1
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.renderer=if($softwareRenderer){'software'}else{'other'} }
+    Set-AboutDiagnosticStage 'winter-open' $process
+    Write-Host "Default OpenGL software renderer: $softwareRenderer"
     if ($Character) { Assert-Scene $hasCharacter 'The character resource did not load.' }
     if ($hasCharacter) {
         Send-Key $banner 0x20
@@ -622,9 +772,11 @@ try {
     Save-Scene $banner 'winter-before-click'
     Click-ScenePoint $banner 0 0.08 0
     if ($hasCharacter) {
+        $holdHostedFrostPeak = $softwareRenderer -and $Quick -and !$Evidence -and $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'
         Set-FrostViewport $about $banner 1200 900
         Set-FrostSeed $banner 43 -Variable
         Set-FrostDelay $banner 3000
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 5600) }
         Save-Scene $banner 'frost-cycle-0000'
         Click-ScenePoint $banner -0.118 0.500 6
         Assert-Scene ((Read-Scene $banner 10) -eq 1) 'Click on the character did not light the staff.'
@@ -638,10 +790,16 @@ try {
         Write-Host "Staff glow ended at $glowEndedAt ms of scene animation."
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'The storm ended with the staff glow.'
         Test-FrostArrival $banner 43
-        $alphaAtPeak = Read-Scene $banner 29
-        $uploadsAtPeak = Read-Scene $banner 30
+        Wait-FrostPeakFrame $banner
+        $firstPeak = Read-FrostWorkSample $banner
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostFirstPeak = [ordered]@{ clockHeld=$holdHostedFrostPeak; before=$firstPeak; after=$null } }
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 5900) }
         Wait-FrostTime $banner 5800
-        Assert-Scene ((Read-Scene $banner 29) -eq $alphaAtPeak -and (Read-Scene $banner 30) -eq $uploadsAtPeak) 'Peak repeated alpha or texture work.'
+        $firstPeakAfter = Read-FrostWorkSample $banner
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostFirstPeak.after = $firstPeakAfter }
+        Assert-Scene ($firstPeak.timeBefore -ge 5500 -and $firstPeak.timeAfter -lt 5800 -and $firstPeakAfter.timeBefore -ge 5800 -and $firstPeakAfter.timeAfter -lt 7000) 'Frost samples did not cover the expected part of the initial plateau.'
+        Assert-Scene ($firstPeakAfter.alpha -eq $firstPeak.alpha -and $firstPeakAfter.uploads -eq $firstPeak.uploads) 'Peak repeated alpha or texture work.'
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 0) }
         Write-Host 'Frost peak: 0 extra alpha passes, 0 extra uploads.'
         $beforeResize = Read-FrostResizeState $banner
         Set-FrostDelay $banner 600
@@ -675,6 +833,7 @@ try {
         Set-FrostViewport $about $banner 1200 900
         Set-FrostSeed $banner 54 -Variable
         Set-FrostDelay $banner 1500
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 5600) }
         Send-Key $banner 0x24
         Click-ScenePoint $banner -0.175 0.400 7
         Assert-Scene ((Read-Scene $banner 10) -eq 1) 'Click on the staff did not light it.'
@@ -695,8 +854,9 @@ try {
         [void](Wait-Scene { (Read-Scene $banner 10) -eq 0 } 'The staff glow did not fade after a direct click.' 12000)
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'The storm ended with the direct staff glow.'
         Test-FrostArrival $banner 54
-        Test-FrostResizeReturn $about $banner 'peak'
-        Wait-FrostClear $banner
+        if ($holdHostedFrostPeak) { Wait-FrostPeakFrame $banner }
+        Test-FrostResizeReturn $about $banner 'peak' -SlowSoftwareRenderer:$holdHostedFrostPeak
+        Wait-FrostClear $banner -HoldThaw:$holdHostedFrostPeak
         if ($Evidence -and $CaptureOpenGL) {
             Save-Scene $banner 'snow-zoomed-out-normal'
             Send-Key $banner 0x24
@@ -707,15 +867,16 @@ try {
         Assert-Scene ((Read-Scene $banner 12) -eq 0) 'Click on the sack triggered a storm.'
         Set-FrostSeed $banner 98
         Set-FrostDelay $banner 0
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 5600) }
         Send-Key $banner 0x24
         Click-ScenePoint $banner -0.118 0.500 6
         Wait-FrostTime $banner 2000
         Click-ScenePoint $banner -0.175 0.400 7
         Assert-Scene ((Read-Scene $banner 16) -ge 2000) 'A repeated click reset the active storm.'
-        Wait-FrostTime $banner 5500
+        Wait-FrostPeakFrame $banner
         Save-Scene $banner 'frost-seed-98-5500'
-        $steadyAlpha = Read-Scene $banner 29
-        $steadyUploads = Read-Scene $banner 30
+        $steadyFrost = Read-FrostWorkSample $banner
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostPeak = [ordered]@{ clockHeld=$holdHostedFrostPeak; beforeCamera=$steadyFrost; afterCamera=$null } }
         $peakCoverage = (Read-Scene $banner 19)/100
         Assert-Scene ($peakCoverage -gt 40 -and $peakCoverage -lt 90) 'Frost coverage is outside the viewport tolerance.'
         Write-Host "Frost seed 98: $peakCoverage% at peak, extent $((Read-Scene $banner 21)/100), preparation $((Read-Scene $banner 20)) ms."
@@ -724,16 +885,33 @@ try {
         Move-SceneCamera $banner 18 10 -2
         Assert-Scene ((Read-Scene $banner 14) -eq 1 -and (Read-Scene $banner 17) -eq 98) 'Camera movement changed the frost.'
         Save-Scene $banner 'frost-camera-moved'
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 6900) }
         Wait-FrostTime $banner 6850
-        Assert-Scene ((Read-Scene $banner 29) -eq $steadyAlpha -and (Read-Scene $banner 30) -eq $steadyUploads) 'Stable peak repeated work during camera movement.'
+        $frostAfterCamera = Read-FrostWorkSample $banner
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.frostPeak.afterCamera = $frostAfterCamera }
+        Assert-Scene ($steadyFrost.timeBefore -ge 5500 -and $frostAfterCamera.timeBefore -ge 6850 -and $frostAfterCamera.timeAfter -lt 7000) 'Frost samples did not cover the expected part of the plateau.'
+        Assert-Scene ($frostAfterCamera.alpha -eq $steadyFrost.alpha -and $frostAfterCamera.uploads -eq $steadyFrost.uploads) 'Stable peak repeated work during camera movement.'
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 8750) }
         Write-Host 'Frost steady peak through 6.85 s and camera movement: 0 extra alpha passes and uploads.'
         Wait-FrostTime $banner 7600
-        Assert-Scene ((Read-Scene $banner 29) -gt $steadyAlpha -and (Read-Scene $banner 30) -gt $steadyUploads) 'Thaw did not resume alpha and texture work.'
-        Test-FrostResizeReturn $about $banner 'thaw'
+        Assert-Scene ((Read-Scene $banner 29) -gt $steadyFrost.alpha -and (Read-Scene $banner 30) -gt $steadyFrost.uploads) 'Thaw did not resume alpha and texture work.'
+        Test-FrostResizeReturn $about $banner 'thaw' -SlowSoftwareRenderer:$holdHostedFrostPeak
         Wait-FrostTime $banner 8500
+        if ($script:aboutDiagnostic) {
+            $script:aboutDiagnostic.frostRestart = [ordered]@{
+                before=[ordered]@{ time=(Read-Scene $banner 16); present=((Read-Scene $banner 14) -eq 1); seed=(Read-Scene $banner 17) }
+                after=$null
+            }
+        }
         Set-FrostSeed $banner 999
         Send-Key $banner 0x24
         Click-ScenePoint $banner -0.118 0.500 6
+        if ($holdHostedFrostPeak) { [void][AboutSceneWindow]::Send($banner, 0x8103, 39, 0) }
+        if ($script:aboutDiagnostic) {
+            $script:aboutDiagnostic.frostRestart.after = [ordered]@{
+                time=(Read-Scene $banner 16); present=((Read-Scene $banner 14) -eq 1); seed=(Read-Scene $banner 17)
+            }
+        }
         Assert-Scene ((Read-Scene $banner 12) -eq 1) 'Thawing could not restart the storm.'
         Assert-Scene ((Read-Scene $banner 14) -eq 1) 'Restart removed the remaining frost.'
         Assert-Scene ((Read-Scene $banner 17) -eq 98) 'Restart generated a different pattern.'
@@ -835,13 +1013,18 @@ try {
     Assert-Scene ((Read-Scene $banner) -eq 1) 'N did not return to classic.'
     Close-Scene $about
     Write-Host 'Classic and winter visual controls, star interaction and minimize/restore passed.'
+    Set-AboutDiagnosticStage 'visual-complete' $process
 
     $resources = [Collections.Generic.List[object]]::new()
     $gdiBeforeWarmup = [AboutSceneWindow]::GetGuiResources($process.Handle, 0)
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.gdiBeforeWarmup=$gdiBeforeWarmup }
     # Font, WGL and the main editor can allocate lazy caches on early opens.
     # Record that initial change separately, then measure the requested cycles.
     $warmupCycles = if ($Quick) { 0 } else { 10 }
+    if ($script:aboutDiagnostic) { $script:aboutDiagnostic.warmupCycles=$warmupCycles }
+    Set-AboutDiagnosticStage 'lifecycle' $process
     for ($i = -$warmupCycles; $i -lt $Cycles; ++$i) {
+        if ($script:aboutDiagnostic) { $script:aboutDiagnostic.cycle=$i; $script:aboutDiagnostic.warmup=$i -lt 0 }
         $about = Open-Scene $process $frame
         $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
         Assert-Scene ((Read-Scene $banner) -eq 1) "New About session did not reset the override ($i)."
@@ -858,6 +1041,12 @@ try {
             $process.Refresh()
             $resources.Add([ordered]@{ cycle = $i + 1; gdi = [AboutSceneWindow]::GetGuiResources($process.Handle, 0);
                 user = [AboutSceneWindow]::GetGuiResources($process.Handle, 1); handles = $process.HandleCount; private = $process.PrivateMemorySize64 })
+            if ($script:aboutDiagnostic) {
+                $sample=$resources[-1]
+                $script:aboutDiagnostic.samples+=@{cycle=$sample.cycle; gdi=$sample.gdi; user=$sample.user; handles=$sample.handles}
+                $script:aboutDiagnostic.gdi=$sample.gdi; $script:aboutDiagnostic.user=$sample.user; $script:aboutDiagnostic.handles=$sample.handles
+                Save-AboutDiagnostic
+            }
         }
     }
     $reports.Add([ordered]@{ mode = 'lifecycle'; warmupCycles = $warmupCycles; gdiBeforeWarmup = $gdiBeforeWarmup; samples = $resources })
@@ -872,6 +1061,7 @@ try {
         Assert-Scene ((Get-FileHash -LiteralPath $fixture).Hash -eq $documentHash) 'About modified the book on disk.'
     }
     Write-Host "About lifecycle stress passed: $Cycles cycles."
+    Set-AboutDiagnosticStage 'lifecycle-complete' $process
     Close-Scene $frame
     Assert-Scene ($process.WaitForExit(7000) -and $process.ExitCode -eq 0) 'FBE did not close cleanly.'
     $process.Dispose()
@@ -902,6 +1092,11 @@ try {
     $resourceDll = Join-Path $isolation.Runtime 'Resources/easter_egg.dll'
     $resourceBackup = Join-Path $isolation.Root 'easter-egg-test-backup.dll'
     foreach ($case in $cases) {
+        if ($script:aboutDiagnostic) {
+            $script:aboutDiagnostic.resourceCase=@{date=$case.date; failure=$case.fail; resource=$case['resource']; bundle=$case['bundle']; character=[bool]$case['character']; theme=$case['theme']; expected=$case.expected}
+            $script:aboutDiagnostic.cycle=$null; $script:aboutDiagnostic.warmup=$null
+        }
+        Set-AboutDiagnosticStage 'resource-case-start' $process
         $path = $isolation.Exe
         $changeResource = $case.ContainsKey('resource') -or $case.ContainsKey('bundle')
         if ($changeResource) { Move-Item -LiteralPath $resourceDll -Destination $resourceBackup }
@@ -920,6 +1115,7 @@ try {
         $frame = Wait-EditorFrame $process
         $about = Open-Scene $process $frame
         $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
+        Set-AboutDiagnosticStage 'resource-case-open' $process
         if ($case.ContainsKey('character') -and $case.resource -eq 'missing') {
             Send-Key $banner ([int][char]'N')
             Send-Key $banner 0x20
@@ -987,18 +1183,39 @@ try {
         $process = $null
         if ($changeResource) { Move-Item -LiteralPath $resourceBackup -Destination $resourceDll -Force }
         $reports.Add($case)
+        Set-AboutDiagnosticStage 'resource-case-complete' $null
     }
     $passed = $true
     Write-Host 'About seasonal scene, switching and fallbacks passed.'
 } catch {
+    if ($script:aboutDiagnostic) {
+        $script:aboutDiagnostic.status='FAIL'
+        $script:aboutDiagnostic.failureSourceLine=$_.InvocationInfo.ScriptLineNumber
+        $sourceName = if ($_.InvocationInfo.ScriptName) { Split-Path -Leaf $_.InvocationInfo.ScriptName } else { '' }
+        $script:aboutDiagnostic.failureSource=if($sourceName -in 'test-about-scenes-runtime.ps1','RuntimeTestIsolation.ps1'){$sourceName}else{'external'}
+        $script:aboutDiagnostic.failureStage=$script:aboutDiagnostic.stage
+        Set-AboutDiagnosticStage 'failure' $process
+    }
     Write-Host "Scenario error: $($_.Exception.Message)"
     throw
 } finally {
-    if ($Evidence) { $reports | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $Evidence 'runtime.json') }
-    if ($process) {
-        if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
-        $process.Dispose()
+    try {
+        if ($Evidence) { $reports | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $Evidence 'runtime.json') }
+        if ($process) {
+            if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+            $process.Dispose()
+        }
+        if ($isolation) { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed }
+    } catch {
+        if ($passed -and $script:aboutDiagnostic) { $script:aboutDiagnostic.failureStage='cleanup'; $script:aboutDiagnostic.failureSourceLine=$_.InvocationInfo.ScriptLineNumber }
+        $passed=$false
+        throw
+    } finally {
+        $env:FBE_RUNTIME_FAILURE_ARTIFACTS = $previousFailureArtifacts
+        if ($script:aboutDiagnostic) {
+            $script:aboutDiagnostic.status=if($passed){'PASS'}else{'FAIL'}
+            if ($passed) { $script:aboutDiagnostic.stage='complete' }
+            Save-AboutDiagnostic
+        }
     }
-    try { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed }
-    finally { $env:FBE_RUNTIME_FAILURE_ARTIFACTS = $previousFailureArtifacts }
 }

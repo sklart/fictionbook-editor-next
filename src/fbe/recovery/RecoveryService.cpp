@@ -94,15 +94,16 @@ struct RecoveryService::BackgroundSave
 	}
 };
 
-RecoveryService::RecoveryService() : m_written(false) {}
+RecoveryService::RecoveryService() = default;
 RecoveryService::~RecoveryService() = default;
 
 bool RecoveryService::BeginBackground(FB::Doc& document, const DocumentLocation& location)
 {
 	if (m_background) return false;
 	try {
+		if (!RetryPendingCleanup()) return false;
 		const CString path = m_store.SnapshotPath();
-		if (!m_written && ::GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) return false;
+		if (!m_ownership.valid && ::GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) return false;
 		m_background = std::make_unique<BackgroundSave>();
 		auto& job = *m_background;
         BackgroundSave::UiStep step(job.uiStepActive);
@@ -179,7 +180,7 @@ BackgroundResult RecoveryService::FinishBackground(bool applicable, const Docume
 	const auto& location = job->location;
 	if (job->cancelled || !applicable || !job->MatchesLocation(currentLocation)) return BackgroundResult::Discarded;
 	try {
-		if (!job->written || (!m_written && ::GetFileAttributesW(job->path) != INVALID_FILE_ATTRIBUTES) ||
+		if (!job->written || (!m_ownership.valid && ::GetFileAttributesW(job->path) != INVALID_FILE_ATTRIBUTES) ||
 			!CommitPreparedSnapshot(job->temporaryFile, job->path, location, &job->archiveDigest))
 			return BackgroundResult::Failed;
 		job->temporaryFile.Empty();
@@ -263,8 +264,9 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
         // replacement snapshot has even been prepared.
         if (!m_background->worker.joinable() || m_background->finished.load(std::memory_order_acquire)) m_background.reset();
     }
+	if (!RetryPendingCleanup()) return false;
 	const CString snapshotPath(m_store.SnapshotPath());
-	if (!m_written && ::GetFileAttributes(snapshotPath) != INVALID_FILE_ATTRIBUTES) return false;
+	if (!m_ownership.valid && ::GetFileAttributes(snapshotPath) != INVALID_FILE_ATTRIBUTES) return false;
     // Never replace a confirmed recovery copy with malformed source text.
     std::vector<unsigned char> encoded;
     const bool sourceSafe = !sourceActive || (!sourceXmlInvalid && PrepareSourceRecovery(document, sourceText, sourceTextLength, encoded));
@@ -287,17 +289,14 @@ bool RecoveryService::CommitPreparedSnapshot(const CString& temporaryFile, const
     const DocumentLocation& location, const CString* preparedDigest)
 {
     if (!location.IsArchive()) {
-        return m_store.ReplacePreparedSnapshot(temporaryFile, destination) && FinishWrittenSnapshot();
+        return m_store.ReplacePreparedSnapshot(temporaryFile, destination, &m_ownership) && FinishWrittenSnapshot();
     }
     bool published = false;
-    const bool committed = m_store.ReplacePreparedArchiveSnapshot(temporaryFile, destination, location, preparedDigest, published);
-    if (published) m_written = true;
-    return committed;
+    return m_store.ReplacePreparedArchiveSnapshot(temporaryFile, destination, location, preparedDigest, published, &m_ownership);
 }
 
 bool RecoveryService::FinishWrittenSnapshot()
 {
-	m_written = true;
 	wchar_t testMode[4] = {}, testFault[40] = {};
 	if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", testMode, _countof(testMode)) == 1 && testMode[0] == L'1' &&
 		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_FAILURE", testFault, _countof(testFault)) && wcscmp(testFault, L"after-snapshot") == 0) {
@@ -307,37 +306,73 @@ bool RecoveryService::FinishWrittenSnapshot()
 	return true;
 }
 
-void RecoveryService::DeleteIfWritten()
+bool RecoveryService::DeleteIfWritten()
 {
     m_immediateRetryIdentity = GUID_NULL;
 	if (m_background) m_background->Cancel();
-	if (!m_written) return;
-	m_store.DeleteFiles();
-	m_written = false;
+	if (m_ownership.valid) m_cleanupPending = true;
+    return RetryPendingCleanup();
+}
+
+bool RecoveryService::RetryPendingCleanup()
+{
+    if (!m_cleanupPending) return true;
+    try {
+        const auto result = m_store.DeleteFiles(&m_ownership);
+        if (result == RecoveryCleanupResult::Complete || result == RecoveryCleanupResult::AlreadyAbsent) {
+            m_cleanupPending = false;
+            try { StartupTrace::Event(L"recovery", L"R137", L"cleanup completed"); } catch (...) {}
+            return true;
+        }
+        if (result == RecoveryCleanupResult::Foreign) {
+            m_ownership = {};
+            m_cleanupPending = false;
+            StartupTrace::Warning(L"recovery", L"R137", L"cleanup skipped: snapshot identity changed");
+        } else {
+            StartupTrace::Warning(L"recovery", L"R137", result == RecoveryCleanupResult::Busy
+                ? L"cleanup postponed: transaction busy" : L"cleanup postponed: file operation failed");
+        }
+    } catch (...) {} // A cleanup error must not turn a committed user Save into a failure.
+    return false;
 }
 
 bool RecoveryService::GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const
 {
 	if (hasCommandLineArguments) return false;
-	if (!m_store.RecoverInterruptedArchiveCommit()) {
-		// A second instance may still be publishing, or rollback may need
-		// another attempt. Preserve both files and do not offer a racing pair.
-		StartupTrace::Warning(L"recovery", L"R132", L"interrupted archive recovery commit retained for retry");
-		return false;
-	}
-	if (!m_store.HasSnapshot()) return false;
+	const auto result = m_store.ReadRestoreCandidate(candidate.ownership, candidate.archiveLocation, candidate.archiveBacked);
+    if (result != RecoveryCandidateResult::Ready) {
+        if (result == RecoveryCandidateResult::Unavailable)
+            StartupTrace::Warning(L"recovery", L"R132", L"interrupted archive recovery commit retained for retry");
+        return false;
+    }
 	candidate.snapshotPath = m_store.SnapshotPath();
-	candidate.archiveBacked = m_store.ReadArchiveLocation(candidate.archiveLocation);
 	return true;
 }
 
-void RecoveryService::CompleteRestore()
+bool RecoveryService::AcquireRestoreLease(const RestoreCandidate& candidate, CHandle& lease) const
+{
+    try {
+        return candidate.snapshotPath == m_store.SnapshotPath() && m_store.AcquireRestoreLease(candidate.ownership, lease);
+    } catch (...) {
+        return false;
+    }
+}
+
+void RecoveryService::CompleteRestore(const RestoreCandidate& candidate)
 {
     m_immediateRetryIdentity = GUID_NULL;
 	if (m_background) m_background->Cancel();
-	// Adopt the restored snapshot. Further autosaves may replace it, and
-	// the normal successful-save path removes it after committing the book.
-	m_written = true;
+    // Adopt only the previously identified snapshot, not one another process
+    // may have published while the user was answering the recovery prompt.
+    m_ownership = {};
+    m_cleanupPending = false;
+    try {
+        if (m_store.ConfirmOwnership(candidate.ownership)) {
+            m_ownership = candidate.ownership;
+            return;
+        }
+        StartupTrace::Warning(L"recovery", L"R137", L"restore ownership unavailable: snapshot identity changed");
+    } catch (...) {} // An adoption failure must not discard the restored document.
 }
 
 CString RecoveryService::SnapshotPath() const { return m_store.SnapshotPath(); }

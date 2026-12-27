@@ -13,6 +13,7 @@
 #include <vector>
 #include <new>
 #include "scripts/ScriptExecutionContext.h"
+#include "testing/RuntimeTestScenarioMode.h"
 #include "scripts/ScriptHtmlResources.h"
 #include "scripts/ScriptJson.h"
 #include "scripts/ScriptModalState.h"
@@ -392,6 +393,7 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
 	if (dispid == 1005) {
 		if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
 		if (!parameters || parameters->cArgs != 1) return DISP_E_BADPARAMCOUNT;
+		if (!parameters->rgvarg) return E_POINTER;
 		CComVariant value(parameters->rgvarg[0]);
 		if (FAILED(value.ChangeType(VT_BSTR))) return DISP_E_TYPEMISMATCH;
 		FB::Doc* owner = FB::Doc::BinaryOwner(m_binaryDocumentIdentity);
@@ -561,7 +563,7 @@ bool SendXmlScriptRequest(HWND host, XmlScriptApiRequest& request)
 }
 }
 
-HRESULT ExternalHelper::GetSourceText(BSTR* text)
+HRESULT ExternalHelper::GetSourceText(BSTR* text) try
 {
 	if(!text) return E_POINTER;
 	*text = NULL;
@@ -569,15 +571,30 @@ HRESULT ExternalHelper::GetSourceText(BSTR* text)
 	if(!SendXmlScriptRequest(m_xmlScriptHost, request) || !request.succeeded)
 	{
 		m_lastSourceDiagnostic = request;
+		if (request.error == E_OUTOFMEMORY) {
+			if (m_lastSourceDiagnostic.message.IsEmpty()) m_lastSourceDiagnostic.message = L"Out of memory.";
+			return E_OUTOFMEMORY;
+		}
 		if(m_lastSourceDiagnostic.message.IsEmpty()) m_lastSourceDiagnostic.message = L"No document is open.";
 		return S_OK;
 	}
 	m_lastSourceDiagnostic = request;
-	*text = request.resultText.AllocSysString();
-	return *text ? S_OK : E_OUTOFMEMORY;
+	if (!RuntimeTests::ConsumeXmlMemoryFault(L"get-source-bstr"))
+		*text = ::SysAllocStringLen(request.resultText.GetString(), static_cast<UINT>(request.resultText.GetLength()));
+	if (*text) return S_OK;
+	m_lastSourceDiagnostic.succeeded = false;
+	m_lastSourceDiagnostic.valid = false;
+	m_lastSourceDiagnostic.error = E_OUTOFMEMORY;
+	m_lastSourceDiagnostic.resultText.Empty();
+	m_lastSourceDiagnostic.message = L"Out of memory.";
+	return E_OUTOFMEMORY;
 }
+catch (const _com_error& error) { return error.Error(); }
+catch (const CAtlException& error) { return error.m_hr; }
+catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+catch (...) { return E_UNEXPECTED; }
 
-HRESULT ExternalHelper::ValidateSourceText(BSTR text, BOOL* valid)
+HRESULT ExternalHelper::ValidateSourceText(BSTR text, BOOL* valid) try
 {
 	if(!valid) return E_POINTER;
 	*valid = FALSE;
@@ -601,15 +618,25 @@ HRESULT ExternalHelper::ValidateSourceText(BSTR text, BOOL* valid)
 	*valid = request.valid ? TRUE : FALSE;
 	return S_OK;
 }
+catch (const _com_error& error) { return error.Error(); }
+catch (const CAtlException& error) { return error.m_hr; }
+catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+catch (...) { return E_UNEXPECTED; }
 
-HRESULT ExternalHelper::GetLastSourceDiagnostic(BSTR* diagnosticJson)
+HRESULT ExternalHelper::GetLastSourceDiagnostic(BSTR* diagnosticJson) try
 {
 	if(!diagnosticJson) return E_POINTER;
-	*diagnosticJson = SourceDiagnosticJson(m_lastSourceDiagnostic).AllocSysString();
+	*diagnosticJson = nullptr;
+	const CString json = SourceDiagnosticJson(m_lastSourceDiagnostic);
+	*diagnosticJson = ::SysAllocStringLen(json.GetString(), static_cast<UINT>(json.GetLength()));
 	return *diagnosticJson ? S_OK : E_OUTOFMEMORY;
 }
+catch (const _com_error& error) { return error.Error(); }
+catch (const CAtlException& error) { return error.m_hr; }
+catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+catch (...) { return E_UNEXPECTED; }
 
-HRESULT ExternalHelper::ApplySourceText(BSTR text, BSTR action, BOOL* applied)
+HRESULT ExternalHelper::ApplySourceText(BSTR text, BSTR action, BOOL* applied) try
 {
 	if(!applied) return E_POINTER;
 	*applied = FALSE;
@@ -621,6 +648,10 @@ HRESULT ExternalHelper::ApplySourceText(BSTR text, BSTR action, BOOL* applied)
 	*applied = request.valid ? TRUE : FALSE;
 	return S_OK;
 }
+catch (const _com_error& error) { return error.Error(); }
+catch (const CAtlException& error) { return error.m_hr; }
+catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+catch (...) { return E_UNEXPECTED; }
 struct Lang
 {
 	CString id;

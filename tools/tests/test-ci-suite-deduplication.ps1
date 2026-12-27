@@ -67,8 +67,14 @@ $isolation = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'RuntimeTest
 foreach ($code in @('Resolve-Path -LiteralPath $FbeExe', "Join-Path ([IO.Path]::GetTempPath())", "'portable.ini'",
     'Join-Path $Isolation.DataPath', '$Process.WaitForExit($TimeoutSeconds * 1000)',
     'Stop-IsolatedRuntimeProcess $Process', '$null = $Process.Handle', '$Process.Kill()', '$Process.WaitForExit(10000)',
-    'return $Process.ExitCode', '$env:FBE_RUNTIME_FAILURE_ARTIFACTS')) {
+    '$env:FBE_RUNTIME_FAILURE_ARTIFACTS')) {
     if (-not $isolation.Contains($code)) { throw "Runtime isolation contract is missing $code." }
+}
+# A missing process exit code must fail before any caller can interpret it as 0.
+$waitForExit = [regex]::Match($isolation, '(?ms)^function Wait-IsolatedFbeProcess\s*\{.*?(?=^function |\z)').Value
+if ([regex]::Matches($waitForExit, '\$Process\.ExitCode\b').Count -ne 1 -or
+    $waitForExit -notmatch '(?m)^\s*\$Process\.Refresh\(\)\s*\r?\n\s*if \(-not \$Process\.HasExited\) \{ throw [^\r\n]+\}\s*\r?\n\s*\$exitCode = \$Process\.ExitCode\s*\r?\n\s*if \(\$null -eq \$exitCode\) \{ throw [^\r\n]+\}\s*\r?\n\s*return \$exitCode\s*$') {
+    throw 'Runtime isolation must refresh and confirm exit, read ExitCode once, reject null and return the checked value.'
 }
 foreach ($test in 'test-fbe-fb2-operations-runtime.ps1', 'test-fbe-fb2-file-icons-runtime.ps1') {
     $pattern = [regex]::Escape($test)

@@ -3,6 +3,9 @@ param([string]$FbeExe = (Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe'), [
 $ErrorActionPreference='Stop'
 
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+. (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
+$expectedMachine = if ($Platform -eq 'x64') { '0x8664' } else { '0x014c' }
+if ((Get-FbePeMetrics -Path $FbeExe).machine -ne $expectedMachine) { throw 'Image inserter runtime has the wrong editor platform.' }
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'ci-runtime'
 $FbeExe = $isolation.Exe
 $isolationPassed = $false

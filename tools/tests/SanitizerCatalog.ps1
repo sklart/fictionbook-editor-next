@@ -1,4 +1,4 @@
-﻿# The release catalog remains authoritative; sanitizer selection adds metadata.
+# The release catalog remains authoritative; sanitizer selection adds metadata.
 function Get-FbeSanitizerMetadata {
     param($Entry, [string]$RepositoryRoot)
     $tokens=$null; $errors=$null
@@ -11,8 +11,9 @@ function Get-FbeSanitizerMetadata {
         $reason='The release catalog invocation checks source or runtime files without starting an instrumented module.'
     }
     if($Entry.id -match 'performance|benchmark') { $reason='Release performance thresholds are not sanitizer pass/fail criteria.' }
-    if(@($Entry.requirements | Where-Object { $_ -in @('private-window-station','materialized-portable-package','external-ci-package') }).Count) { $reason='Separate user-logon/package boundary; not a child of the sanitizer worker.' }
+    if(@($Entry.requirements | Where-Object { $_ -in @('private-window-station','materialized-portable-package','external-ci-package','interactive-disposable-session') }).Count) { $reason='Separate user-logon/package boundary; not a child of the sanitizer worker.' }
     if($Entry.execution -eq 'community-runtime') { $reason='Separate FULL job exercises the verified Release build with its GUI environment.' }
+    if($Entry.execution -eq 'release-p0-aggregate') { $reason='P0 aggregate binds its ordinary Release build provenance; independent sanitizer invocations have their own reports.' }
     if($errors.Count) { $reason='Existing script does not parse; not silently executed as sanitizer coverage.' }
     $contours=@($Entry.contours)
     if($Entry.id -match '^release\.(fbd-production-roundtrip|fbe-binary-production-roundtrip|fbe-clipboard-fallback-runtime|fbe-file-close-runtime|fbe-new-document-safety-runtime|plugin-settings-runtime)$') { $contours+= 'FAST' }

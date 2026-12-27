@@ -5,6 +5,7 @@ param(
     [int]$TimeoutSeconds = 90,
     [ValidateRange(6, 20000)]
     [int]$ParagraphCount = 6,
+    [string]$ReportPath,
     [switch]$Clipboard,
     [switch]$ValidationOnly
 )
@@ -70,6 +71,11 @@ try {
 		$timer.Stop()
         if($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $report)) { $diagnostics = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { '<report missing>' }; throw "FBE BODY/SOURCE transition scenario failed: exit $($process.ExitCode).`n$diagnostics" }
     } finally { $env:FBE_NEXT_TEST_MODE=$oldMode; $env:FBE_NEXT_TEST_SCENARIO=$oldScenario; $env:FBE_NEXT_TEST_SOURCE_CLIPBOARD=$oldClipboard }
+    if ($ReportPath) {
+        $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath)
+        $null = New-Item -ItemType Directory -Force (Split-Path -Parent $destination)
+        [IO.File]::Copy($report, $destination)
+    }
     $rows = @{}; foreach($line in Get-Content -LiteralPath $report) { $parts = $line -split '='; if($parts.Count -eq 2) { $rows[$parts[0]] = $parts[1] } }
     if ($ValidationOnly) {
         foreach($key in @('body-error-before-selection','body-error-after-selection','body-error-after-cleared-selection',
@@ -85,6 +91,10 @@ try {
     foreach($key in @('source_active','source_current','body_without_change','valid_edit','edited_source','cycles','invalid_rejected','invalid_preserved','selection_saved','title_selection','title_caret_selection','annotation_selection','unicode_inline_selection','inline_selection','repeated_text_selection','tag_boundary_selection','paragraph_pair_selection','nested_section_selection','collapsed_caret_selection','body_to_source_selection','description_to_source_no_selection')) { if($rows[$key] -ne '1') { throw "BODY/SOURCE transition check failed: $key (value '$($rows[$key])')." } }
     foreach($key in @('allocation_failure_preserved_source','allocation_failure_preserved_history','allocation_failure_rebuilt_snapshot')) {
         if($rows[$key] -ne '1') { throw "Body/Source allocation failure regression: $key (value '$($rows[$key])')." }
+    }
+    foreach($key in @('selection_index_faults_consumed','selection_index_commit_preserved','selection_index_fallback','selection_index_history_preserved','selection_index_retry')) {
+        if($rows[$key] -ne '1') { throw "Body/Source selection index allocation regression: $key (value '$($rows[$key])')." }
+        Write-Host "$key=$($rows[$key])"
     }
     if ($rows['edited_range_restored'] -ne '1') { throw 'The source selection was lost while applying the edited document.' }
     foreach($key in @('repeated_snapshot_reused','moved_source_selection','source_selection_after_synchronization')) { if($rows[$key] -ne '1') { throw "Unchanged Source cache/selection regression: $key (value '$($rows[$key])')." } }

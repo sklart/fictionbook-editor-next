@@ -627,7 +627,7 @@
       "translations": {
         "en-US": "%s\r\nDo you still want to save the file?\r\n\r\nWARNING: Invalid files can be displayed incorrectly and can cause errors in other applications.",
         "ru-RU": "%s\r\nВсё равно сохранить файл?\r\n\r\nВНИМАНИЕ: файлы с ошибками могут отображаться неправильно и вызывать ошибки в других приложениях.",
-        "uk-UA": "%s\r\nУсе одно зберегти файл?\r\n\r\n\r\nУВАГА! Файли з помилками можуть відображатися неправильно й спричиняти помилки в інших програмах.",
+        "uk-UA": "%s\n\nВсе одно зберегти файл?\n\n\nУВАГА! Файли з помилками можуть відображатися неправильно й спричиняти помилки в інших програмах.",
         "de-DE": "%s\r\nDatei trotzdem speichern?\r\n\r\nWARNUNG: Ungültige Dateien können falsch angezeigt werden und Fehler in anderen Anwendungen verursachen.",
         "fr-FR": "%s\r\nVoulez-vous quand même enregistrer le fichier ?\r\n\r\nATTENTION : les fichiers invalides peuvent s’afficher incorrectement et provoquer des erreurs dans d’autres applications.",
         "es-ES": "%s\r\n¿Guardar el archivo de todos modos?\r\n\r\nADVERTENCIA: los archivos no válidos pueden mostrarse incorrectamente y causar errores en otras aplicaciones.",
@@ -663,7 +663,7 @@
       "translations": {
         "en-US": "Out of memory",
         "ru-RU": "Недостаточно памяти",
-        "uk-UA": "Недостатньо пам’яті",
+        "uk-UA": "Бракує пам’яті",
         "de-DE": "Nicht genügend Arbeitsspeicher",
         "fr-FR": "Mémoire insuffisante",
         "es-ES": "Memoria insuficiente",
@@ -735,7 +735,7 @@
       "translations": {
         "en-US": "Plugin does not support the required interface",
         "ru-RU": "Плагин не поддерживает требуемый интерфейс",
-        "uk-UA": "Плагін не підтримує потрібний інтерфейс",
+        "uk-UA": "Модуль не підтримує потрібний інтерфейс",
         "de-DE": "Das Plugin unterstützt die erforderliche Schnittstelle nicht",
         "fr-FR": "Le plugin ne prend pas en charge l’interface requise",
         "es-ES": "El complemento no admite la interfaz requerida",
@@ -6403,7 +6403,7 @@
       "translations": {
         "en-US": "More colors...",
         "ru-RU": "Другие цвета...",
-        "uk-UA": "Інші кольори...",
+        "uk-UA": "Інші кольори…",
         "de-DE": "Weitere Farben...",
         "fr-FR": "Autres couleurs...",
         "es-ES": "Más colores...",
@@ -6503,7 +6503,7 @@
       "translations": {
         "en-US": "Cannot replace the value of %s without moving an XML comment.",
         "ru-RU": "Замена значения %s потребовала бы переместить XML-комментарий.",
-        "uk-UA": "Заміна значення %s потребувала б переміщення XML-коментаря.",
+        "uk-UA": "Заміна значення %s потребує переміщення XML-коментаря.",
         "de-DE": "Der Wert von %s kann nicht ersetzt werden, ohne einen XML-Kommentar zu verschieben.",
         "fr-FR": "Impossible de remplacer la valeur de %s sans déplacer un commentaire XML.",
         "es-ES": "No se puede sustituir el valor de %s sin mover un comentario XML.",
@@ -7412,7 +7412,7 @@
     "fbe.document_tree.scripts.add_to_toolbar": {"sourcePath":"src/fbe/TreeView.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": { "en-US":"Add to toolbar >", "ru-RU":"Добавить на панель >", "uk-UA":"Додати на панель >", "de-DE":"Zur Symbolleiste hinzufügen >", "fr-FR":"Ajouter à la barre >", "es-ES":"Añadir a la barra >", "it-IT":"Aggiungi alla barra >", "pl-PL":"Dodaj do paska >", "pt-PT":"Adicionar à barra >", "nl-NL":"Toevoegen aan werkbalk >", "cs-CZ":"Přidat na panel >", "bg-BG":"Добавяне към лентата >" } },
     "fbe.document_tree.scripts.open_location": {"sourcePath":"src/fbe/TreeView.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": { "en-US":"Open file location", "ru-RU":"Открыть расположение файла", "uk-UA":"Відкрити розташування файлу", "de-DE":"Dateispeicherort öffnen", "fr-FR":"Ouvrir l’emplacement du fichier", "es-ES":"Abrir ubicación del archivo", "it-IT":"Apri percorso file", "pl-PL":"Otwórz lokalizację pliku", "pt-PT":"Abrir localização do ficheiro", "nl-NL":"Bestandslocatie openen", "cs-CZ":"Otevřít umístění souboru", "bg-BG":"Отваряне на местоположението на файла" } },
     "fbe.document_tree.scripts.no_toolbars": {"sourcePath":"src/fbe/TreeView.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": { "en-US":"No script toolbars", "ru-RU":"Нет панелей скриптов", "uk-UA":"Немає панелей скриптів", "de-DE":"Keine Skriptleisten", "fr-FR":"Aucune barre de scripts", "es-ES":"No hay barras de scripts", "it-IT":"Nessuna barra script", "pl-PL":"Brak pasków skryptów", "pt-PT":"Sem barras de scripts", "nl-NL":"Geen scriptwerkbalken", "cs-CZ":"Žádné panely skriptů", "bg-BG":"Няма ленти за скриптове" } },
-    "fbe.document_tree.scripts.search": {"sourcePath":"src/fbe/DocumentTree.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": { "en-US":"Find script...", "ru-RU":"Найти скрипт...", "uk-UA":"Знайти скрипт...", "de-DE":"Skript suchen...", "fr-FR":"Rechercher un script...", "es-ES":"Buscar script...", "it-IT":"Cerca script...", "pl-PL":"Znajdź skrypt...", "pt-PT":"Encontrar script...", "nl-NL":"Script zoeken...", "cs-CZ":"Najít skript...", "bg-BG":"Намери скрипт..." } },
+    "fbe.document_tree.scripts.search": {"sourcePath":"src/fbe/DocumentTree.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": { "en-US":"Find script...", "ru-RU":"Найти скрипт...", "uk-UA":"Знайти скрипт…", "de-DE":"Skript suchen...", "fr-FR":"Rechercher un script...", "es-ES":"Buscar script...", "it-IT":"Cerca script...", "pl-PL":"Znajdź skrypt...", "pt-PT":"Encontrar script...", "nl-NL":"Script zoeken...", "cs-CZ":"Najít skript...", "bg-BG":"Намери скрипт..." } },
     "fbe.document_tree.scripts.favorites": {"sourcePath":"src/fbe/TreeView.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": { "en-US":"Favorites", "ru-RU":"Избранное", "uk-UA":"Обране", "de-DE":"Favoriten", "fr-FR":"Favoris", "es-ES":"Favoritos", "it-IT":"Preferiti", "pl-PL":"Ulubione", "pt-PT":"Favoritos", "nl-NL":"Favorieten", "cs-CZ":"Oblíbené", "bg-BG":"Любими" } },
     "fbe.document_tree.scripts.add_favorite": {"sourcePath":"src/fbe/TreeView.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": { "en-US":"★ Add to favorites", "ru-RU":"★ Добавить в избранное", "uk-UA":"★ Додати до обраного", "de-DE":"★ Zu Favoriten hinzufügen", "fr-FR":"★ Ajouter aux favoris", "es-ES":"★ Añadir a favoritos", "it-IT":"★ Aggiungi ai preferiti", "pl-PL":"★ Dodaj do ulubionych", "pt-PT":"★ Adicionar aos favoritos", "nl-NL":"★ Toevoegen aan favorieten", "cs-CZ":"★ Přidat k oblíbeným", "bg-BG":"★ Добави към любими" } },
     "fbe.document_tree.scripts.remove_favorite": {"sourcePath":"src/fbe/TreeView.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": { "en-US":"★ Remove from favorites", "ru-RU":"★ Удалить из избранного", "uk-UA":"★ Вилучити з обраного", "de-DE":"★ Aus Favoriten entfernen", "fr-FR":"★ Retirer des favoris", "es-ES":"★ Quitar de favoritos", "it-IT":"★ Rimuovi dai preferiti", "pl-PL":"★ Usuń z ulubionych", "pt-PT":"★ Remover dos favoritos", "nl-NL":"★ Verwijderen uit favorieten", "cs-CZ":"★ Odebrat z oblíbených", "bg-BG":"★ Премахни от любими" } },

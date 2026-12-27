@@ -12,10 +12,26 @@ if(IsFbeTestScenario(L"html-paste-runtime")) {
     MSHTML::IHTMLElementPtr target(MSHTML::IHTMLDocument3Ptr(html)->getElementById(L"paste-target"));
     MSHTML::IHTMLTxtRangePtr range(MSHTML::IHTMLBodyElementPtr(html->body)->createTextRange());range->moveToElementText(target);range->collapse(VARIANT_FALSE);range->select();m_doc->m_body.SetFocus();
     for(int i=1;i<=3;++i) {
-     CheckError(::OpenClipboard(m_doc->m_body)?S_OK:E_FAIL);::EmptyClipboard();
-     CString text;text.Format(L"Queue%d",i);HGLOBAL data=::GlobalAlloc(GMEM_MOVEABLE,(text.GetLength()+1)*sizeof(wchar_t));
-     auto* bytes=static_cast<wchar_t*>(::GlobalLock(data));if(!bytes){::CloseClipboard();CheckError(E_OUTOFMEMORY);}memcpy(bytes,static_cast<LPCWSTR>(text),(text.GetLength()+1)*sizeof(wchar_t));::GlobalUnlock(data);
-     const bool written=::SetClipboardData(CF_UNICODETEXT,data)!=NULL;::CloseClipboard();CheckError(written?S_OK:E_FAIL);
+     CString text;
+     text.Format(L"Queue%d",i);
+     const size_t size = (text.GetLength() + 1) * sizeof(wchar_t);
+     HGLOBAL data = ::GlobalAlloc(GMEM_MOVEABLE, size);
+     if (!data) CheckError(E_OUTOFMEMORY);
+     auto* bytes = static_cast<wchar_t*>(::GlobalLock(data));
+     if (!bytes) {
+      ::GlobalFree(data);
+      CheckError(E_OUTOFMEMORY);
+     }
+     memcpy(bytes, static_cast<LPCWSTR>(text), size);
+     ::GlobalUnlock(data);
+     if (!::OpenClipboard(m_doc->m_body)) {
+      ::GlobalFree(data);
+      CheckError(E_FAIL);
+     }
+     const bool written = ::EmptyClipboard() && ::SetClipboardData(CF_UNICODETEXT, data) != NULL;
+     const bool clipboardClosed = ::CloseClipboard() != FALSE;
+     if (!written) ::GlobalFree(data);
+     CheckError(written && clipboardClosed ? S_OK : E_FAIL);
      if(wcscmp(name,L"queue-reload-idle")==0)::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE",L"paste-post");
      html->execCommand(L"Paste",VARIANT_FALSE,_variant_t());
     }

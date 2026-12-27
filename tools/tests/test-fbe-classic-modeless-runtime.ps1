@@ -21,11 +21,11 @@ try {
 <script>
 window.setTimeout(function () {
     var controller = window.dialogArguments.window;
-    try { controller.ProcessBooks(); }
-    catch (problem) { controller.RecordFailure(problem.message || problem.description); return; }
+    try { if (!controller.ProcessBooks()) return; }
+    catch (problem) { controller.RecordFailure("ProcessBooks dispatch", problem); return; }
     window.setTimeout(function () {
         try { controller.CreateReport(); }
-        catch (problem) { controller.RecordFailure(problem.message || problem.description); }
+        catch (problem) { controller.RecordFailure("CreateReport", problem); }
         window.close();
     }, 100);
 }, 300);
@@ -47,12 +47,19 @@ function Run() {
     }
 }
 function ProcessBooks() {
+    try { ProcessBooksCore(); return true; }
+    catch (problem) { RecordFailure(bookPhase, problem); return false; }
+}
+var bookPhase;
+function ProcessBooksCore() {
+    bookPhase = "callback context after Run";
     var api = window.external;
     check(step === 1 && api.IsBatchMode() && api.GetCurrentScriptDirectory() === base, "callback context after Run");
     var messages = [], original = MsgBox;
     MsgBox = function (message) { messages.push(message); };
     try {
         for (var i = 0; i < 2; ++i) {
+            bookPhase = "edit and close book " + i;
             var book = api.CombinePath(base, "book-" + i + ".fb2");
             api.OpenDocument(book);
             check(api.GetDocumentFilePath() === book, "synchronous open");
@@ -68,17 +75,22 @@ function ProcessBooks() {
             check(refused && api.GetDocumentFilePath() === book, "keep dirty book");
             api.SaveDocument();
             api.SaveDocumentAs(api.CombinePath(base, "processed-" + i + ".fb2"));
+            bookPhase = "close saved book " + i;
             api.CloseDocument();
+            bookPhase = "check clean Untitled after book " + i;
             check(api.GetDocumentFilePath() === "" && !api.IsDocumentModified(), "clean Untitled after close");
         }
     } finally { MsgBox = original; }
+    bookPhase = "child messages in order";
     check(messages.join(";") === "before failure;edited;before failure;edited", "child messages in order");
+    bookPhase = "preserve process cwd";
     check(new ActiveXObject("Scripting.FileSystemObject").GetAbsolutePathName(".") === cwd, "preserve process cwd");
     step = 2;
 }
-function RecordFailure(message) {
+function RecordFailure(phase, problem) {
     var api = window.external;
-    api.WriteTextFile(api.CombinePath(base, "callback-error.txt"), String(message));
+    var reason = problem && (problem.description || problem.message || problem.number);
+    api.WriteTextFile(api.CombinePath(base, "callback-error.txt"), phase + ": " + (reason || "no error details"));
 }
 function CreateReport() {
     var api = window.external;
@@ -99,7 +111,7 @@ function CreateReport() {
         api.CloseDocument();
         check(api.WriteTextFile(api.CombinePath(base, "callback-result.txt"), "PASS"), "write completion marker");
     } catch (problem) {
-        RecordFailure(phase + ": " + (problem.description || problem.message || problem));
+        RecordFailure(phase, problem);
     }
 }
 "@

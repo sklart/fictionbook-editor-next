@@ -19,7 +19,7 @@ $sourceLocations += $null
 foreach ($suite in (& (Join-Path $PSScriptRoot 'get-required-ci-runtime-suites.ps1') -IncludeCommunity)) {
     $suiteLines = @($suite.Command.Replace('tools/tests/', 'tools\tests\') -split '\r?\n')
     $lines += $suiteLines
-    $sourceLocations += @(for ($suiteLine=0; $suiteLine -lt $suiteLines.Count; ++$suiteLine) { @{path='.github/workflows/build.yml'; line=$suite.SourceLine+$suiteLine; communityRuntime=$suite.CommunityRuntime} })
+    $sourceLocations += @(for ($suiteLine=0; $suiteLine -lt $suiteLines.Count; ++$suiteLine) { @{path='.github/workflows/build.yml'; line=$suite.SourceLine+$suiteLine; communityRuntime=$suite.CommunityRuntime; packageRuntime=$suite.PackageRuntime} })
 }
 $lines += '}'
 $sourceLocations += $null
@@ -48,6 +48,17 @@ for ($index = 0; $index -lt $lines.Count; $index++) {
     $currentContour = if ($tableDepth -gt 0) { 'TABLE' } elseif ($fullDepth -gt 0) { 'FULL' } else { 'FAST' }
     $match = [regex]::Match($line, 'tools\\tests\\(?<name>test-[A-Za-z0-9-]+\.ps1)')
     $isCommandRouteMatrix = $line -match '\$commandRouteOperation'
+    if ($line -match 'tools\\tests\\invoke-prerelease-p0\.ps1') {
+        $entryId = 'release.prerelease-p0'
+        if ($entries.ContainsKey($entryId)) { throw 'Duplicate P0 aggregate invocation.' }
+        $entries[$entryId] = [pscustomobject][ordered]@{
+            id=$entryId; path='tools/tests/invoke-prerelease-p0.ps1'; component='editor';
+            contours=@('FAST','FULL'); invocations=@([pscustomobject]@{source=$commandLocation.path;line=$commandLocation.line;command=$line.Trim()});
+            fixtures=$null; requirements=@('gui','verified-release-provenance'); required=$true;
+            timeoutSeconds='declared-by-test'; isolation='declared-by-test'; execution='release-p0-aggregate';
+            expectedIdSets=@('prereleaseP0Fast','prereleaseP0Full','binaryDirty')
+        }
+    }
     if ($match.Success -and -not $isCommandRouteMatrix) {
         $name = $match.Groups['name'].Value
         $entryId = 'release.' + [IO.Path]::GetFileNameWithoutExtension($name).Substring(5)
@@ -75,6 +86,10 @@ for ($index = 0; $index -lt $lines.Count; $index++) {
         $entry = $entries[$entryId]
         if ($commandLocation.communityRuntime) {
             $entry | Add-Member -NotePropertyName execution -NotePropertyValue 'community-runtime' -Force
+        }
+        if ($commandLocation.packageRuntime) {
+            $entry | Add-Member -NotePropertyName execution -NotePropertyValue 'package-stage' -Force
+            $entry.requirements = @('external-ci-package','cross-architecture-verified-inputs')
         }
         if ($entry.contours -notcontains $currentContour) { $entry.contours += $currentContour }
         if ($line -match 'FbeExe|FbeExecutable') { $entry.requirements = @('gui') }
@@ -113,6 +128,11 @@ $catalog = [ordered]@{ schemaVersion = 2; generatedFrom = 'tools/build/verify-re
 . (Join-Path $PSScriptRoot 'SanitizerCatalog.ps1')
 foreach ($entry in $catalog.tests) {
     if ($entry.id -eq 'release.fbe-scripting-clipboard-ole-ci') { $entry.requirements = @('github-hosted', 'disposable-user-logon', 'private-window-station') }
+    if ($entry.id -eq 'release.shy-undo-matrix') {
+        $entry.requirements = @('github-hosted','interactive-disposable-session','real-clipboard')
+        $entry | Add-Member -NotePropertyName execution -NotePropertyValue 'hosted-interactive-runtime'
+        $entry | Add-Member -NotePropertyName expectedIdSets -NotePropertyValue @('shyUndoMatrix')
+    }
     $entry | Add-Member -NotePropertyName sanitizer -NotePropertyValue (Get-FbeSanitizerMetadata -Entry $entry -RepositoryRoot $repoRoot)
 }
 if ($Validate) {

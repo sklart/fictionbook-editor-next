@@ -21,6 +21,22 @@ try {
     & (Join-Path $root 'tools\build\build-provenance.ps1') -Action Validate -Kind CommonCore -CommonDirectory $common -ProvenanceDirectory $provenance
     $manifestPath=Join-Path $provenance 'CommonCore-Release.json'
     $identity=Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+    $identity.artifacts.PSObject.Properties.Remove('FBV.exe')
+    $identity | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+    try {
+        & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Validate -Kind CommonCore -CommonDirectory $common -ProvenanceDirectory $provenance
+        throw 'Incomplete artifact set was accepted.'
+    } catch { if ($_.Exception.Message -notmatch 'artifact set') { throw } }
+    & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Write -Kind CommonCore -CommonDirectory $common -ProvenanceDirectory $provenance
+    $identity=Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+    $identity.artifacts | Add-Member -NotePropertyName '..\unexpected.dll' -NotePropertyValue @{sha256=('a'*64)}
+    $identity | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+    try {
+        & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Validate -Kind CommonCore -CommonDirectory $common -ProvenanceDirectory $provenance
+        throw 'Unexpected artifact path was accepted.'
+    } catch { if ($_.Exception.Message -notmatch 'artifact set') { throw } }
+    & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Write -Kind CommonCore -CommonDirectory $common -ProvenanceDirectory $provenance
+    $identity=Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
     $modulePath = Join-Path $common 'Resources\easter_egg.dll'
     $moduleContents = [IO.File]::ReadAllBytes($modulePath)
     Add-Content -LiteralPath $modulePath -Value 'tampered' -Encoding ASCII
@@ -53,6 +69,20 @@ try {
     Set-Content -LiteralPath (Join-Path $batch 'FBEConvertCLI.exe') -Value 'fixture:FBEConvertCLI.exe' -Encoding ASCII
     & (Join-Path $root 'tools\build\build-provenance.ps1') -Action Write -Kind Runtime -ProfileDirectory $runtime -BatchDirectory $batch -ProvenanceDirectory $provenance
     & (Join-Path $root 'tools\build\build-provenance.ps1') -Action Validate -Kind Runtime -ProfileDirectory $runtime -BatchDirectory $batch -ProvenanceDirectory $provenance
+    $runtimePath = Join-Path $provenance 'Runtime-Release.json'
+    $runtimeIdentity=Get-Content -Raw -LiteralPath $runtimePath | ConvertFrom-Json
+    $runtimeIdentity.artifacts.PSObject.Properties.Remove('Lexilla.dll')
+    $runtimeIdentity | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $runtimePath -Encoding utf8
+    try {
+        & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Validate -Kind Runtime -ProfileDirectory $runtime -BatchDirectory $batch -ProvenanceDirectory $provenance
+        throw 'Incomplete Runtime artifact set was accepted.'
+    } catch { if ($_.Exception.Message -notmatch 'artifact set') { throw } }
+    & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Write -Kind Runtime -ProfileDirectory $runtime -BatchDirectory $batch -ProvenanceDirectory $provenance -ReleaseVersion 3.1.0-rc
+    & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Validate -Kind Runtime -ProfileDirectory $runtime -BatchDirectory $batch -ProvenanceDirectory $provenance -ReleaseVersion 3.1.0-rc
+    try {
+        & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Validate -Kind Runtime -ProfileDirectory $runtime -BatchDirectory $batch -ProvenanceDirectory $provenance -ReleaseVersion 3.0.12
+        throw 'Mismatched Runtime release version was accepted.'
+    } catch { if ($_.Exception.Message -notmatch 'release version mismatch') { throw } }
     Add-Content -LiteralPath (Join-Path $runtime 'Scintilla.dll') -Value 'tampered' -Encoding ASCII
     try {
         & (Join-Path $root 'tools\build\build-provenance.ps1') -Action Validate -Kind Runtime -ProfileDirectory $runtime -BatchDirectory $batch -ProvenanceDirectory $provenance

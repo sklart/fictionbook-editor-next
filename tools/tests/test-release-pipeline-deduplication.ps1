@@ -41,12 +41,17 @@ $propertyHandler = Text 'tools\build\build-shell-integration.ps1'
 $fbvMui = Text 'tools\build\build-fbv-verb-mui.ps1'
 $pluginUpgradeSmoke = Text 'tools\tests\test-bundled-plugin-upgrade-uninstall.ps1'
 
-foreach ($needle in @('validate:', 'build:', 'package:', 'publish:', 'Restore universal editor runtime cache', 'Build Release Win32', 'Write Runtime build provenance', 'Verify universal release binaries', 'Create release artifacts without compiling', 'Verify release archives')) { Require $workflow $needle 'workflow' }
+foreach ($needle in @('validate:', 'build:', 'package:', 'publish:', 'Restore universal editor runtime cache', 'Build Release Win32', 'Verify universal release binaries', 'Create release artifacts without compiling', 'Verify release archives')) { Require $workflow $needle 'workflow' }
+Forbid $workflow 'build-provenance.ps1 -Action Write -Kind Runtime' 'workflow runtime provenance overwrite'
+$runtimeWrite = [regex]::Matches($build, '(?m)^& [^\r\n]*build-provenance\.ps1[^\r\n]* -Action Write -Kind Runtime[^\r\n]*(?:\r?\n[ \t]+-[^\r\n]*)*')
+if ($runtimeWrite.Count -ne 1 -or $runtimeWrite[0].Value -notmatch '-ReleaseVersion \$ReleaseVersion\b') {
+    throw 'The authoritative build must write one runtime provenance receipt with its effective release version.'
+}
 Require $workflow 'git -C third_party/pcre2 submodule update --init --depth=1 deps/sljit' 'package license checkout'
 Require $workflow 'Smoke bundled plugin upgrade and uninstall' 'workflow installer smoke'
 Require $workflow 'test-bundled-plugin-upgrade-uninstall.ps1' 'workflow installer smoke invocation'
 $releaseVerification = [regex]::Match($workflow, '(?ms)^      - name: Verify universal release binaries[^\r\n]*\r?\n(?<step>.*?)(?=^      - name:)').Groups['step'].Value
-Require $releaseVerification './tools/build/verify-release.ps1 @arguments' 'mandatory build verification step'
+Require $releaseVerification 'Invoke-FbeVerifiedChild -Script ./tools/build/verify-release.ps1 -Arguments $arguments' 'mandatory isolated build verification step'
 if ($releaseVerification -match '(?m)^        (if|continue-on-error):') {
     throw 'The release verification step must run and block Build on failure.'
 }
@@ -104,7 +109,7 @@ Require $verify 'test-fbe-save-as-mru-runtime.ps1' 'verify-release Save As MRU r
 $tableContourStart = $verify.IndexOf('if ($runTables) {')
 if ($workflow -notmatch '(?s)workflow_dispatch:.*?full_validation:.*?type: boolean.*?default: false') { throw 'Manual full validation must be an explicit opt-in.' }
 $fullOptions = [regex]::Matches($workflow, "(?m)^\s*(if|elseif) \([^\r\n]*needs\.scope\.outputs\.mode[^\r\n]*'FULL'\) \{ [$]arguments\.FullValidation")
-if ($fullOptions.Count -ne 2) { throw 'The FULL contour must reach both verification and packaging.' }
+if ($fullOptions.Count -ne 2 -or $workflow -notmatch '(?s)- name: Verify x64 FULL.*?FullValidation=\$true.*?- name: Package verified x64 FULL.*?FullValidation=\$true') { throw 'The FULL contour must reach verification and packaging on both architectures.' }
 if ($workflow -notmatch "(?s)publish:.*?if: github.event_name == 'push' && github.ref_type == 'tag'") { throw 'Manual validation must not publish a release.' }
 $fullContourStart = $verify.IndexOf('if ($FullValidation) {')
 if ($tableContourStart -lt 0 -or $fullContourStart -lt 0) { throw 'verify-release.ps1 must retain explicit table and FULL contours.' }

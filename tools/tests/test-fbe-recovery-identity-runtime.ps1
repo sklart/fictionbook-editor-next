@@ -31,7 +31,8 @@ try {
   $reportA=Join-Path $iso.Root 'create.txt'
   $p=Start-Process $iso.Exe -ArgumentList ('--portable -b "{0}" "{1}"' -f $reportA,$bookA) -WorkingDirectory $iso.Root -WindowStyle Hidden -PassThru
   $code=Wait-IsolatedFbeProcess -Process $p -Isolation $iso -Scenario 'recovery-mismatch-create' -Report $reportA -TimeoutSeconds 180
-  $create=Get-Content $reportA -Raw; if ($code -ne 0) {throw "create failed $code $create"}
+  $create=(Get-Content $reportA -Raw).Trim()
+  if ($code -ne 0 -or $create -cne 'first=1 loaded=1 second=0 candidate=1 stale=1 consumed=1') {throw "create failed $code $create"}
   $snapshot=Join-Path $iso.DataPath 'Recovery\Recovery.fb2'; $sidecar=Join-Path $iso.DataPath 'Recovery\Recovery.archive.txt'
   $snapshotHash=(Get-FileHash $snapshot).Hash; $sidecarHash=if(Test-Path $sidecar){(Get-FileHash $sidecar).Hash}else{'missing'}
   $oldSnapshotHash=(Get-FileHash ($second+'.previous-snapshot')).Hash
@@ -44,7 +45,8 @@ try {
   $verify=Get-Content $reportB -Raw
   $afterA=(Get-FileHash $bookA).Hash; $afterB=(Get-FileHash $bookB).Hash
   "create=$create verify=$verify exit=$code snapshot_before=$oldSnapshotHash snapshot_after=$snapshotHash sidecar_before=$oldSidecarHash sidecar_after=$sidecarHash A_before=$beforeA A_after=$afterA B_before=$beforeB B_after=$afterB"
-  if ($code -ne 0 -or $beforeA -ne $afterA -or $beforeB -ne $afterB -or ($LockedOldSidecar -and (Get-FileHash $normal).Hash -ne $normalBefore)) {throw 'verify failed or an original changed'}
+  if ($code -ne 0 -or $verify.Trim() -cnotmatch '^contentB=0 archive=1 save_as_required=[01]$' -or
+      $beforeA -ne $afterA -or $beforeB -ne $afterB -or ($LockedOldSidecar -and (Get-FileHash $normal).Hash -ne $normalBefore)) {throw 'verify failed or an original changed'}
   $ok=$true
 } finally {
   Remove-Item Env:FBE_NEXT_TEST_MODE,Env:FBE_NEXT_TEST_SCENARIO,Env:FBE_NEXT_TEST_RECOVERY_SECOND,Env:FBE_NEXT_TEST_RECOVERY_LOCK_OLD,Env:FBE_NEXT_TEST_RECOVERY_LOCK_SNAPSHOT,Env:FBE_NEXT_TEST_RECOVERY_INJECT -ErrorAction SilentlyContinue

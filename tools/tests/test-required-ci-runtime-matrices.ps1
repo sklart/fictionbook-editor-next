@@ -23,6 +23,10 @@ foreach ($required in @("'portable','installed'","'dialogs','clipboard','status'
 }
 if (@($suites | Where-Object RequiresGitHubHosted).Count -ne 1 -or
     ($suites | Where-Object Id -eq 'clipboard-ole').Command -notmatch 'test-fbe-scripting-clipboard-ole-ci.ps1') { throw 'Isolated real OLE must remain mandatory.' }
+$ole=($suites | Where-Object Id -eq 'clipboard-ole').Command
+foreach($required in @('if ($fullMatrix)', 'test-shy-undo-matrix.ps1', '-STA', '-RequireGitHubHosted', '-DisposableInteractiveSession', '-ShyUndoSummary', 'if ($LASTEXITCODE -ne 0)')) {
+    if (!$ole.Contains($required)) { throw "Hosted SHY matrix omitted required boundary $required" }
+}
 # A missing producer cannot silently disappear from the catalog/local contour.
 $fixture=Join-Path ([IO.Path]::GetTempPath()) ('fbe-ci-matrix-'+[guid]::NewGuid().ToString('N')+'.yml')
 try {

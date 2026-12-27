@@ -784,7 +784,14 @@ if (IsFbeTestScenario(L"ui-defects-runtime")) {
         stage("theme",iteration);
         ThemeManager::SetSelectedTheme(sequence[iteration%_countof(sequence)]);ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
         stage("locale",iteration);
-        _Settings.SetInterfaceLanguage(iteration%3==1?1033:1049);FbePublishRuntimeLocaleName(_Settings.GetInterfaceLocaleName());FbeResetRuntimeLocalization();RefreshLocalizedMainFrameUi();RebuildRuntimeHotkeys();
+        _Settings.SetInterfaceLanguage(iteration%3==1?1033:1049);
+        FbePublishRuntimeLocaleName(_Settings.GetInterfaceLocaleName());
+        stage("locale-reset",iteration);
+        FbeResetRuntimeLocalization();
+        stage("locale-refresh-ui",iteration);
+        RefreshLocalizedMainFrameUi();
+        stage("locale-rebuild-hotkeys",iteration);
+        RebuildRuntimeHotkeys();
         stage("refresh-after",iteration);
         if(iteration%2)SendMessage(WM_COMMAND,ID_TOOLS_REFRESH_SCRIPTS);
         stage("menu",iteration);

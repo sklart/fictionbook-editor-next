@@ -1,9 +1,37 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$FbeExe)
+param([Parameter(Mandatory)][string]$FbeExe, [string]$ReportPath)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+. (Join-Path $PSScriptRoot 'RuntimeReportChecks.ps1')
+. (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
 $exe = (Resolve-Path -LiteralPath $FbeExe).Path
+$records = [Collections.Generic.List[object]]::new()
+$runId = [guid]::NewGuid().ToString('N')
+$identity = [ordered]@{
+    runId=$runId; executableSha256=(Get-FileHash -LiteralPath $exe).Hash;
+    machine=(Get-FbePeMetrics -Path $exe).machine; startedUtc=[DateTime]::UtcNow.ToString('o');
+    sourceSha=$env:GITHUB_SHA; status='RUNNING'; results=@()
+}
+$evidenceDirectory = $null
+if ($ReportPath) {
+    $ReportPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath)
+    $evidenceDirectory = Join-Path (Split-Path -Parent $ReportPath) $runId
+    New-Item -ItemType Directory -Force -Path $evidenceDirectory | Out-Null
+}
+function Record-RecoveryLifecycle([string]$Id,[string]$NativeReport,[int]$ExitCode,[object]$TraceChecks) {
+    $record = [ordered]@{
+        id=$Id; status='PASS'; exitCode=$ExitCode;
+        logSha256=(Get-FileHash -LiteralPath $NativeReport).Hash;
+        logBytes=(Get-Item -LiteralPath $NativeReport).Length;
+        traceChecks=$TraceChecks; report=$null
+    }
+    if ($evidenceDirectory) {
+        $record.report = ($Id.Replace('/','-') + '.txt')
+        Copy-Item -LiteralPath $NativeReport -Destination (Join-Path $evidenceDirectory $record.report)
+    }
+    $records.Add($record)
+}
 $variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_RECOVERY_REPLACEMENT', 'FBE_NEXT_TEST_RECOVERY_NORMALIZATION', 'FBE_NEXT_TEST_RECOVERY_CANCEL_PHASE', 'FBE_NEXT_TRACE')
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
@@ -49,6 +77,7 @@ try {
                 if ($exit -ne 0 -or ($result -join ',') -ne ($expected -join ',') -or $workerStarts -ne [int]($phase -eq 'worker')) {
                     throw "$scenario/$phase failed with exit code $exit. $($result -join ', ')"
                 }
+                Record-RecoveryLifecycle "$scenario/$phase" $report $exit @{workerStarts=$workerStarts}
                 $passed = $true
                 Write-Host "$scenario/$phase PASS"
             } finally {
@@ -76,6 +105,7 @@ try {
             $expectedWorkers = [int]($case -eq 'generation')
             $expected = if ($case -eq 'generation') { 'generation_saved=1' } else { 'source_saved=1' }
             if ($exit -ne 0 -or $result -ne $expected -or $workerStarts -ne $expectedWorkers) { throw "$scenario failed: $exit $result; workers=$workerStarts" }
+            Record-RecoveryLifecycle $scenario $report $exit @{workerStarts=$workerStarts}
             $passed = $true
             Write-Host "$scenario PASS"
         } finally {
@@ -127,11 +157,22 @@ try {
             $fallback.SelectSingleNode('//fb:p[@id="probe-paragraph"]/fb:strong',$fallbackNs).InnerText -ne 'Fallback formatting') {
             throw 'Recovery parity fixture lost its attachment or required normalization.'
         }
+        Record-RecoveryLifecycle $scenario $report $exit @{pathCodes=$paths}
         $passed = $true
         Write-Host "$scenario PASS"
     } finally {
         Complete-IsolatedFbeRuntime -Isolation $run -Passed $passed
     }
+    Assert-FbeCompletedRunRecords -Rows @($records.ToArray()) -Expected @(Get-FbeExpectedRuntimeIds 'recoveryLifecycle') -Suite 'recoveryLifecycle'
+    $identity.status = 'PASS'
 } finally {
+    if ($identity.status -ne 'PASS') { $identity.status='FAIL' }
+    $identity.results=@($records.ToArray())
+    $identity.finishedUtc=[DateTime]::UtcNow.ToString('o')
+    if ($ReportPath) {
+        $temporary="$ReportPath.$runId.tmp"
+        $identity | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $temporary -Encoding utf8
+        [IO.File]::Move($temporary,$ReportPath,$true)
+    }
     foreach ($name in $variables) { [Environment]::SetEnvironmentVariable($name, $previous[$name]) }
 }

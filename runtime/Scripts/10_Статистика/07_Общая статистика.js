@@ -58,7 +58,7 @@ function Run() {
                  /// ФУНКЦИЯ "Генератор случайных чисел, с округлением"
 
  function Rn_(rndN) {
-         return Math.floor(("0000000"+Math.tan(Ts+Math.random()*2000)).replace(/[\.\-]/g, "").replace(/.+(\d\d\d\d\d\d)\d$/g, "0.$1")*rndN);  //  Генерация случайных чисел от 0 до "rndN".
+         return Math.floor(Math.random()*rndN);  //  Генерация случайных чисел от 0 до "rndN".
          }
 
 // ---------------------------------------------------------------

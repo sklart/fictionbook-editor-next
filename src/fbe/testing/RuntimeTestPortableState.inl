@@ -2,6 +2,7 @@
 #include "../settings/hotkeys/HotkeyExport.h"
 #include "../settings/ComplexTheme.h"
 #include "Script64ResultChecks.h"
+#include "RuntimeTestSmallDefects.inl"
 #include <ColorDlg.h>
 
 struct ToolbarRedrawProbe { int locks = 0; int unlocks = 0; int depth = 0; int partialPaint = 0; };
@@ -243,6 +244,41 @@ static VOID CALLBACK CheckPaletteWarningForTest(HWND owner, UINT, UINT_PTR timer
 
 void CMainFrame::RunPortableStateTestScenario()
 {
+    if (IsFbeTestScenario(L"small-defects-runtime")) {
+        const CString diagnosticDirectory(DeploymentContext::DiagnosticsDirectory().c_str());
+        const CString checkpointPath = diagnosticDirectory + L"small-defects-checkpoints.txt";
+        CStringA checkpoints;
+        const auto checkpoint = [&](const char* stage) {
+            checkpoints.AppendFormat("%s\n", stage);
+            if (!WritePortableStateTestText(checkpointPath, checkpoints)) CheckError(E_FAIL);
+        };
+        bool firstCancel = false, accept = false, secondCancel = false;
+        bool colorButton = false, words = false, dispatch = false;
+        try {
+            checkpoint("scenario-entry");
+            ShowWindow(SW_SHOW);
+            checkpoint("window-shown");
+            checkpoint("dispatch-begin");
+            dispatch = CheckMalformedGeneratedIdDispatch();
+            checkpoint(dispatch ? "dispatch-pass" : "dispatch-fail");
+            checkpoint("colorbutton-begin");
+            colorButton = CheckColorButtonCaptureLoss(m_hWnd, firstCancel, accept, secondCancel, checkpoint);
+            checkpoint(colorButton ? "colorbutton-pass" : "colorbutton-fail");
+            checkpoint("words-begin");
+            words = m_doc && CheckWordsCountOverflow(*m_doc, m_hWnd);
+            checkpoint(words ? "words-pass" : "words-fail");
+        } catch (const _com_error&) {}
+        catch (const CAtlException&) {}
+        catch (const std::bad_alloc&) {}
+        const bool passed = colorButton && words && dispatch;
+        CStringA report;
+        report.Format("colorbutton-first-capture-loss=%d\ncolorbutton-accept=%d\ncolorbutton-repeated-capture-loss=%d\nwords-count-saturation=%d\ndispatch1005-malformed=%d\nresult=%s\n",
+            firstCancel, accept, secondCancel, words, dispatch, passed ? "pass" : "fail");
+        const CString path = diagnosticDirectory + L"small-defects-report.txt";
+        const bool written = WritePortableStateTestText(path, report);
+        ::PostQuitMessage(passed && written ? 0 : 1);
+        return;
+    }
     const bool paletteCatalogOnly = IsFbeTestScenario(L"popular-palette-catalog-write");
     if(paletteCatalogOnly || IsFbeTestScenario(L"popular-palette-write")) {
         const InterfaceTheme mode = _Settings.GetInterfaceTheme();
@@ -5175,8 +5211,9 @@ void CMainFrame::RunPortableStateTestScenario()
 		tree.SetScriptToolbarTargets(actualTargets);
 		ScriptToolbarRuntime* mainToolbar = m_scriptToolbars.Find(L"scripts-main");
 		const size_t beforeCount = mainToolbar == NULL ? 0 : mainToolbar->definition.items.size();
-		const bool invalidRejected = mainToolbar != NULL && !AddScriptsToToolbar(std::vector<CString>{ uidA, L"missing-script-uid" }, L"scripts-main") &&
-			mainToolbar->definition.items.size() == beforeCount;
+		const bool invalidCommandRejected = mainToolbar != NULL && !AddScriptsToToolbar(std::vector<CString>{ uidA, L"missing-script-uid" }, L"scripts-main");
+		mainToolbar = m_scriptToolbars.Find(L"scripts-main");
+		const bool invalidRejected = invalidCommandRejected && mainToolbar != NULL && mainToolbar->definition.items.size() == beforeCount;
 		const bool addedToToolbar = mainToolbar != NULL && tree.ExecuteScriptPopupCommand(NavigationPopupAddToolbarBase);
 		mainToolbar = m_scriptToolbars.Find(L"scripts-main");
 		bool toolbarOrder = addedToToolbar && mainToolbar != NULL && mainToolbar->definition.items.size() == beforeCount + 3;
@@ -5185,8 +5222,11 @@ void CMainFrame::RunPortableStateTestScenario()
 			const std::vector<PortableToolbarItem>& items = mainToolbar->definition.items;
 			toolbarOrder = items[beforeCount].scriptUid == uidA && items[beforeCount + 1].scriptUid == uidB && items[beforeCount + 2].scriptUid == uidC;
 		}
-		const bool noDuplicates = toolbarOrder && tree.ExecuteScriptPopupCommand(NavigationPopupAddToolbarBase) &&
-			mainToolbar->definition.items.size() == beforeCount + 3;
+		const bool duplicateCommandAccepted = toolbarOrder && tree.ExecuteScriptPopupCommand(NavigationPopupAddToolbarBase);
+		mainToolbar = m_scriptToolbars.Find(L"scripts-main");
+		const bool noDuplicates = duplicateCommandAccepted && mainToolbar != NULL && mainToolbar->definition.items.size() == beforeCount + 3 &&
+			mainToolbar->definition.items[beforeCount].scriptUid == uidA && mainToolbar->definition.items[beforeCount + 1].scriptUid == uidB &&
+			mainToolbar->definition.items[beforeCount + 2].scriptUid == uidC;
 		PortableToolbarLayout persisted;
 		bool toolbarPersisted = noDuplicates && PortableToolbarStore::Load(persisted);
 		bool foundPersistedToolbar = false;

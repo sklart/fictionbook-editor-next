@@ -71,3 +71,55 @@ expect(orphan, -1, true, []);
 expect(orphan, 1, true, []);
 expect(orphan, 1, false, []);
 console.log("PASS L3-031: две и три иллюстрации, границы секции, оба направления и оба режима.");
+
+
+// The standalone JavaScript wrapper opens this real HTML dialog, so compile its
+// inline code and exercise the empty-list and Undo lifecycle without MSHTML.
+const tocDialog = fs.readFileSync(path.join(root, "runtime/HTML/Разметить заголовки разделов согласно оглавлению документа - основной диалог.htm"), "utf8");
+const tocSource = /<script\b[^>]*>([\s\S]*?)<\/script\s*>/i.exec(tocDialog);
+assert.ok(tocSource);
+const tocCalls = [];
+const tocInput = { value: "" };
+const tocControls = {
+    contentsTextArea: tocInput,
+    radio1: { checked: true },
+    radio2: { checked: false },
+    checkbox1: { checked: false }
+};
+const tocMarkers = new Map();
+const range = { moveToElementText() {}, setEndPoint() {}, select() {} };
+const tocMainDocument = {
+    getElementById(id) { return id === "fbw_body" ? { firstChild: null } : tocMarkers.get(id); },
+    body: { createTextRange() { return range; } }
+};
+const tocWindow = {
+    external: { GetNBSP() { return "\u00a0"; } },
+    myBeginUndoUnit() { tocCalls.push("begin"); },
+    myEndUndoUnit() { tocCalls.push("end"); }
+};
+const tocContext = {
+    window: { dialogArguments: { window: tocWindow, mainDocument: tocMainDocument, unusualSpaces: "\u00a0", versionNum: "4.4" } },
+    document: { getElementById(id) { return tocControls[id]; } },
+    alert(message) { tocCalls.push(message); }
+};
+vm.runInNewContext(tocSource[1], tocContext, { timeout: 5000 });
+for (const emptyContents of ["", "\r\n\r\n"]) {
+    tocInput.value = emptyContents;
+    tocContext.markupTitles();
+}
+assert.equal(tocCalls.length, 2);
+assert.ok(tocCalls.every(message => message.includes("Список не содержит")));
+assert.equal(tocContext.undoBeginMade, false);
+tocInput.value = "Глава первая";
+tocContext.markupTitles();
+assert.equal(tocCalls.filter(message => message === "begin").length, 1);
+assert.equal(tocContext.undoBeginMade, true);
+for (const id of ["mtbc_BlockStart", "mtbc_BlockEnd"]) {
+    tocMarkers.set(id, { removeNode() { tocMarkers.delete(id); } });
+}
+tocContext.removeBlockMarkers();
+tocContext.removeBlockMarkers();
+assert.equal(tocMarkers.size, 0);
+assert.equal(tocCalls.filter(message => message === "end").length, 1);
+assert.equal(tocContext.undoBeginMade, false);
+console.log("PASS TOC dialog: syntax, empty list, balanced Undo and idempotent marker cleanup.");

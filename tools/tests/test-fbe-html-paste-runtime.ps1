@@ -4,7 +4,8 @@ param(
     [ValidateRange(20, 120)][int]$TimeoutSeconds = 60,
     [string[]]$Cases = @('word', 'title', 'plain', 'plain-single', 'plain-middle', 'internal', 'internal-dirty', 'internal-history', 'internal-history-middle', 'internal-end', 'internal-missing-link', 'internal-missing-image', 'legacy-unmarked', 'queue-reload', 'queue-reload-idle', 'queue-moved-selection', 'queue-capture-after-post', 'queue-capture-notice', 'queue-close-retry', 'queue-post-idle', 'queue-post-failure', 'queue-post-clean-failure', 'queue-failure-retry', 'queue-two', 'queue-three', 'queue-reentrant', 'queue-reentrant-post-failure', 'queue-plain-two', 'queue-description-focus', 'queue-description-reentrant'),
     [switch]$KeepArtifacts,
-    [switch]$RealPaste
+    [switch]$RealPaste,
+    [string]$EvidenceDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,6 +28,9 @@ try {
     $env:FBE_NEXT_TEST_MODE = '1'
     $env:FBE_NEXT_TEST_SCENARIO = 'html-paste-runtime'
     $env:FBE_NEXT_TEST_HTML_REAL_PASTE = if ($RealPaste) { '1' } else { $null }
+    if ($EvidenceDirectory) {
+        New-Item -ItemType Directory -Force -Path $EvidenceDirectory | Out-Null
+    }
     foreach($case in $Cases) {
         [IO.File]::WriteAllText($fixture, $xml, [Text.UTF8Encoding]::new($false))
         $report = Join-Path $directory "$case.tsv"
@@ -58,6 +62,7 @@ try {
             if($savedXml -notmatch 'Plain one' -or $savedXml -notmatch 'Plain three') { throw "Plain text missing after save: $case" }
         }
         elseif($savedXml -notmatch 'Bold italic' -or $savedXml -notmatch 'Second') { throw "Formatted text missing after save: $case" }
+        if ($EvidenceDirectory) { Copy-Item -LiteralPath $report -Destination (Join-Path $EvidenceDirectory "$case.tsv") -Force }
     }
     Write-Host "HTML paste runtime passed: $($Cases -join ', '); FB2 parse."
     $completed = $true

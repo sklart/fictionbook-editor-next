@@ -168,15 +168,7 @@ function lookBackwardFromPosition() {
         else return true;
         break;
        case 2:
-        if (s2.charAt(currentPos)==".") {
-         return false;
-         dotNode=ptr2;
-         dotOffset=currentPos;
-         whatSymbol="многоточие";
-         return true;
-        } 
-        else return false;
-        break;
+        return false;
        /*case 3:
         if (s2.charAt(currentPos)==".") return false;
         else return true;

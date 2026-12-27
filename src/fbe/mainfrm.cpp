@@ -107,6 +107,7 @@ extern CSettings _Settings;
 #include "toolbars\\TableToolbarCommands.h"
 #include "testing\RuntimeTestScenarioMode.h"
 #include "undo/UndoFailureRecovery.h"
+#include "dom/MarkupUndoUnitScope.h"
 #include "extras/SHA256.h"
 #include <string>
 #include <vector>
@@ -2072,7 +2073,10 @@ void CMainFrame::CommitSuccessfulSave(bool nativeCheckpointEstablished)
 		m_source.SendMessage(SCI_SETSAVEPOINT);
 		m_source_view_session.FinishSaveSynchronization();
 	}
-	m_recovery.DeleteIfWritten();
+	if (!m_recovery.DeleteIfWritten()) {
+		try { ReportRecoveryFailure(); }
+		catch (...) {} // Cleanup diagnostics cannot invalidate a committed user Save.
+	}
 }
 
 CMainFrame::FILE_OP_STATUS  CMainFrame::LoadFile(const wchar_t *initfilename, const DocumentLocation* preferredArchiveLocation)
@@ -2303,10 +2307,21 @@ LRESULT CMainFrame::OnXmlScriptApi(UINT, WPARAM, LPARAM data, BOOL&)
 	}
 	if(request->operation == XmlScriptApiOperation::GetSourceText)
 	{
-		request->succeeded = GetInternalXmlScriptSourceText(request->resultText);
-		request->valid = request->succeeded;
-		if(!request->succeeded) request->message = L"No document is open.";
-		return request->succeeded ? 1 : 0;
+		try {
+			if (RuntimeTests::ConsumeXmlMemoryFault(L"get-source-atl")) AtlThrow(E_OUTOFMEMORY);
+			request->succeeded = GetInternalXmlScriptSourceText(request->resultText);
+			request->valid = request->succeeded;
+			if(!request->succeeded) request->message = L"No document is open.";
+			return request->succeeded ? 1 : 0;
+		} catch (const _com_error& error) { request->error = error.Error(); }
+		catch (const CAtlException& error) { request->error = error.m_hr; }
+		catch (const std::bad_alloc&) { request->error = E_OUTOFMEMORY; }
+		catch (...) { request->error = E_UNEXPECTED; }
+		request->succeeded = false;
+		request->valid = false;
+		request->resultText.Empty();
+		request->message.Empty();
+		return 1;
 	}
 	if(request->operation == XmlScriptApiOperation::ApplySourceText && FbeScripts::HasDocumentUpdates())
 	{
@@ -2315,14 +2330,23 @@ LRESULT CMainFrame::OnXmlScriptApi(UINT, WPARAM, LPARAM data, BOOL&)
 		return 1;
 	}
 	if(request->text == NULL) { request->message = L"XML text is missing."; return 0; }
-	const XmlScriptDiagnostic diagnostic = request->operation == XmlScriptApiOperation::ValidateSourceText
-		? ValidateInternalXmlScriptText(*request->text)
-		: ApplyInternalXmlScriptText(*request->text, request->action ? *request->action : CString());
+	try {
+		const XmlScriptDiagnostic diagnostic = request->operation == XmlScriptApiOperation::ValidateSourceText
+			? ValidateInternalXmlScriptText(*request->text)
+			: ApplyInternalXmlScriptText(*request->text, request->action ? *request->action : CString());
+		request->valid = diagnostic.valid;
+		request->line = diagnostic.line;
+		request->column = diagnostic.column;
+		request->error = diagnostic.error;
+		request->message = diagnostic.message;
+		if (request->message.IsEmpty() && FAILED(diagnostic.error))
+			request->message = diagnostic.error == E_OUTOFMEMORY ? L"Out of memory." :
+				(diagnostic.error == E_ABORT ? L"Could not restore the XML operation." : L"XML operation failed.");
+	} catch (const _com_error& error) { request->error = error.Error(); request->valid = false; }
+	catch (const CAtlException& error) { request->error = error.m_hr; request->valid = false; }
+	catch (const std::bad_alloc&) { request->error = E_OUTOFMEMORY; request->valid = false; }
+	catch (...) { request->error = E_UNEXPECTED; request->valid = false; }
 	request->succeeded = true;
-	request->valid = diagnostic.valid;
-	request->line = diagnostic.line;
-	request->column = diagnostic.column;
-	request->message = diagnostic.message;
 	return 1;
 }
 
@@ -2346,6 +2370,16 @@ void CMainFrame::SynchronizeAfterXmlScriptApply(const CString& sourceText)
 	if(_Settings.ViewDocumentTree()) m_document_tree.GetDocumentStructure(m_doc->m_body.Document());
 	m_need_title_update = true;
 	m_sel_changed = true;
+	MarkRecoveryDirty();
+	InvalidateUi(UiDirtyDocument | UiDirtySource | UiDirtySelection | UiDirtyToolbar | UiDirtyStatus);
+}
+
+void CMainFrame::InvalidateAfterXmlHistoryClear()
+{
+	m_source_view_session.ResetDocument();
+	m_doc_changed = true;
+	m_sel_changed = true;
+	m_need_title_update = true;
 	MarkRecoveryDirty();
 	InvalidateUi(UiDirtyDocument | UiDirtySource | UiDirtySelection | UiDirtyToolbar | UiDirtyStatus);
 }
@@ -5283,6 +5317,15 @@ bool CMainFrame::TryAutoRecovery()
     const bool preparationApplicable = applicable && m_recovery_generation == m_backgroundRecoveryGeneration &&
         !IsSourceActive() && !m_bad_xml;
     const auto background = m_recovery.FinishBackground(applicable, m_document_session.Location(), preparationApplicable);
+    if (background != BackgroundResult::Pending && StartupTrace::Enabled()) {
+        switch (background) {
+        case BackgroundResult::Idle: StartupTrace::Event(L"recovery", L"R140", L"timer finish idle"); break;
+        case BackgroundResult::Saved: StartupTrace::Event(L"recovery", L"R141", L"timer published"); break;
+        case BackgroundResult::Failed: StartupTrace::Event(L"recovery", L"R142", L"timer background failed"); break;
+        case BackgroundResult::Discarded: StartupTrace::Event(L"recovery", L"R143", L"timer background discarded"); break;
+        default: break;
+        }
+    }
     if (background == BackgroundResult::Pending) {
         SetTimer(RECOVERY_TIMER_ID, RECOVERY_BACKGROUND_POLL_MS);
         return true;
@@ -5304,17 +5347,28 @@ bool CMainFrame::TryAutoRecovery()
         SetTimer(RECOVERY_TIMER_ID, newerRevision ? RECOVERY_TYPING_DEBOUNCE_MS : RECOVERY_INTERVAL_MS);
         return background == BackgroundResult::Saved;
     }
+    // A successful Save may have left an owned snapshot temporarily locked,
+    // even if the current document is clean or has already been closed.
+    if (!m_recovery.RetryPendingCleanup()) {
+        StartupTrace::Event(L"recovery", L"R144", L"timer cleanup blocked");
+        ReportRecoveryFailure();
+        SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
+        return false;
+    }
     if (!m_doc || !m_document_session.HasDocument()) {
         SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
         return true;
     }
     FB::Doc::RecoveryBinarySnapshot current;
+    StartupTrace::Event(L"recovery", L"R145", L"timer binary capture started");
     const bool captured = m_doc->CaptureRecoveryBinaries(current);
+    StartupTrace::Event(L"recovery", captured ? L"R146" : L"R147", L"timer binary capture result");
     const bool binaryChanged = !captured || !m_recoveryBinaryValid ||
         m_recoveryBinaryIdentity != m_doc->ClipboardIdentity() ||
         !FB::Doc::SameRecoveryBinaries(m_recoveryBinarySnapshot, current);
 	if (!DocChanged() && !binaryChanged)
 	{
+        StartupTrace::Event(L"recovery", L"R148", L"timer clean document");
 		m_recovery_typing_deadline = 0;
 		++g_recoveryDiagnostics.skippedClean;
 		g_recoveryDiagnostics.Report();
@@ -5323,6 +5377,7 @@ bool CMainFrame::TryAutoRecovery()
 	}
 	if (m_recovery_generation == m_recovery_saved_generation && !binaryChanged)
 	{
+        StartupTrace::Event(L"recovery", L"R149", L"timer generation unchanged");
 		m_recovery_typing_deadline = 0;
 		SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
 		return true;
@@ -5352,7 +5407,9 @@ bool CMainFrame::TryAutoRecovery()
 	++g_recoveryDiagnostics.attempts;
 	const GUID identity = m_doc->ClipboardIdentity();
 	const ULONGLONG generation = m_recovery_generation;
+	StartupTrace::Event(L"recovery", L"R150", L"timer begin background");
 	const bool started = captured && m_recovery.BeginBackground(*m_doc, m_document_session.Location());
+	StartupTrace::Event(L"recovery", started ? L"R151" : L"R152", L"timer background start result");
 	if (started) {
 		m_backgroundRecoveryBinaries.swap(current);
 		m_backgroundRecoveryIdentity = identity;
@@ -5373,13 +5430,23 @@ void CMainFrame::TryRestoreRecovery()
 	// blocked forever, and the document passed on its command line is already
 	// the caller's explicit recovery choice.
 	const bool unattendedBatch = !AU::_ARGS.source_memory_benchmark_path.IsEmpty();
-	if ((unattendedTest || unattendedBatch) && !RuntimeTests::IsScenario(L"archive-recovery-verify") && !RuntimeTests::IsScenario(L"archive-recovery-external-verify") && !RuntimeTests::IsScenario(L"normal-recovery-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old-standalone"))
+	if ((unattendedTest || unattendedBatch) && !RuntimeTests::IsScenario(L"archive-recovery-verify") && !RuntimeTests::IsScenario(L"archive-recovery-external-verify") && !RuntimeTests::IsScenario(L"normal-recovery-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old-standalone") && !RuntimeTests::IsScenario(L"recovery-cleanup-verify"))
 		return;
 	FbeRecovery::RestoreCandidate candidate;
 	if (!m_recovery.GetRestoreCandidate(_ARGV.GetSize() > 0, candidate)) return;
 
-	if (!RuntimeTests::IsScenario(L"archive-recovery-verify") && !RuntimeTests::IsScenario(L"archive-recovery-external-verify") && !RuntimeTests::IsScenario(L"normal-recovery-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old-standalone") && U::MessageBox(MB_YESNO | MB_ICONQUESTION, IDS_RECOVERY_CAPTION, IDS_RECOVERY_MSG) != IDYES)
+	if (!RuntimeTests::IsScenario(L"archive-recovery-verify") && !RuntimeTests::IsScenario(L"archive-recovery-external-verify") && !RuntimeTests::IsScenario(L"normal-recovery-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old") && !RuntimeTests::IsScenario(L"recovery-mismatch-verify-old-standalone") && !RuntimeTests::IsScenario(L"recovery-cleanup-verify") && U::MessageBox(MB_YESNO | MB_ICONQUESTION, IDS_RECOVERY_CAPTION, IDS_RECOVERY_MSG) != IDYES)
 		return;
+
+	// The recovery prompt can outlive the snapshot it described. Revalidate
+	// the captured pair after consent and keep publications excluded while its
+	// bytes are loaded and the matching archive identity is installed.
+	CHandle restoreLease;
+	if (!m_recovery.AcquireRestoreLease(candidate, restoreLease)) {
+		try { StartupTrace::Warning(L"recovery", L"R137", L"restore deferred: snapshot identity changed or transaction busy"); }
+		catch (...) {} // A deferred restore must leave startup usable even under memory pressure.
+		return;
+	}
 
 	// Recovery replaces the startup document before it is ever shown to the
 	// user.  MSHTML can report that disposable document dirty while it finishes
@@ -5389,10 +5456,13 @@ void CMainFrame::TryRestoreRecovery()
 	if (LoadFile(candidate.snapshotPath) == OK)
 	{
 		m_recovery.CommitRestoredIdentity(*m_doc, m_document_session, candidate);
+		// CompleteRestore revalidates ownership under a fresh lock. Release the
+		// loading lease first; a later replacement must not be adopted for cleanup.
+		restoreLease.Close();
 		m_doc->ResetSavePoint();
 		if (m_bad_xml)
 			m_bad_filename = L"Untitled.fb2";
-		m_recovery.CompleteRestore();
+		m_recovery.CompleteRestore(candidate);
 	}
 }
 
@@ -6024,7 +6094,8 @@ LRESULT CMainFrame::OnPostCreate(UINT, WPARAM, LPARAM, BOOL&)
 	StartupTrace::AppendTestStartupBreadcrumb("postcreate-recovery-start");
 	TryRestoreRecovery();
 	StartupTrace::AppendTestStartupBreadcrumb("postcreate-recovery-complete");
-	SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
+	const UINT_PTR recoveryTimer = SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
+	StartupTrace::Event(L"recovery", recoveryTimer ? L"R153" : L"R154", L"startup timer arm result");
 
 	_Settings.LoadHotkeyGroups();
 	RebuildRuntimeHotkeys();
@@ -8265,24 +8336,23 @@ LRESULT CMainFrame::OnTreeDeleteElement(WORD, WORD, HWND, BOOL&)
 
 	if (MessageBox(message, cpt, MB_YESNO | MB_ICONINFORMATION) == IDYES)
 	{
+		if (!m_doc || !m_document_session.HasDocument()) return 0;
 		CTreeItem item = m_document_tree.m_tree.m_tree.GetLastSelectedItem();
-		m_doc->m_body.BeginUndoUnit(L"structure editing");
-		do
-		{
-			if(!item.IsNull() && item.GetData())
-			{
-				MSHTML::IHTMLElement* elem = (MSHTML::IHTMLElement*)item.GetData();
-				if(!elem)
-					return 0;
-
-				MSHTML::IHTMLDOMNodePtr node = (MSHTML::IHTMLDOMNodePtr)elem;
+		if (item.IsNull()) return 0;
+		try {
+			FbeDom::MarkupUndoUnitScope undo(m_doc->m_body.MarkupServices(), L"structure editing");
+			CheckError(FbeUndo::Inject(L"tree-delete-after-begin"));
+			while (!item.IsNull()) {
+				const MSHTML::IHTMLElementPtr elem(reinterpret_cast<MSHTML::IHTMLElement*>(item.GetData()));
+				if (!elem) break;
+				const MSHTML::IHTMLDOMNodePtr node(elem);
+				if (!node) CheckError(E_NOINTERFACE);
 				node->removeNode(VARIANT_TRUE);
+				CheckError(FbeUndo::Inject(L"tree-delete-after-remove"));
+				item = m_document_tree.m_tree.m_tree.GetPrevSelectedItem(item);
 			}
-			else break;
-
-			item = m_document_tree.m_tree.m_tree.GetPrevSelectedItem(item);
-		} while(!item.IsNull());
-		m_doc->m_body.EndUndoUnit();
+			undo.Close();
+		} catch (_com_error& error) { U::ReportError(error); }
 	}
 	return 0;
 }
@@ -8490,7 +8560,7 @@ EditorSourceOperationResult CMainFrame::CommitSourceDocument()
 	m_source_view_session.SetInterfaceLanguage(_Settings.GetInterfaceLanguageName());
 	m_source_view_session.SetSourceEncoding(sourceEncoding);
 	m_source_view_session.SetMemoryProfilingEnabled(!AU::_ARGS.source_memory_benchmark_path.IsEmpty());
-	const EditorSourceOperationResult sessionResult = m_source_view_session.CommitSourceDocument();
+	const EditorSourceOperationResult sessionResult = m_xml_script_backend.CommitSourceProjection(m_source_view_session);
 	if (sessionResult != EditorSourceOperationResult::Success)
 	{
 		const SourceDocumentApplyResult& applyResult = m_source_view_session.LastApplyResult();

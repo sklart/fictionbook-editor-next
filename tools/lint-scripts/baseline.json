@@ -1400,13 +1400,6 @@
     "occurrence": 1
   },
   {
-    "file": "runtime/HTML/Разметить заголовки разделов согласно оглавлению документа - основной диалог.htm",
-    "ruleId": null,
-    "message": "Parsing error: Unexpected token else",
-    "sourceContext": "else {",
-    "occurrence": 1
-  },
-  {
     "file": "runtime/HTML/Разметка подписей к иллюстрациям.html",
     "ruleId": "no-redeclare",
     "message": "'aa' is already defined.",
@@ -5180,13 +5173,6 @@
     "occurrence": 1
   },
   {
-    "file": "runtime/HTML/Текст-корректор - Замена 6.html",
-    "ruleId": "no-unreachable",
-    "message": "Unreachable code.",
-    "sourceContext": "break;",
-    "occurrence": 1
-  },
-  {
     "file": "runtime/HTML/Точка, тире, буква в нижнем регистре - фрейм 1.html",
     "ruleId": "no-redeclare",
     "message": "'s1' is already defined.",
@@ -5474,13 +5460,6 @@
     "occurrence": 1
   },
   {
-    "file": "runtime/HTML/Точка, тире, буква в нижнем регистре - фрейм 1.html",
-    "ruleId": "no-unreachable",
-    "message": "Unreachable code.",
-    "sourceContext": "break;",
-    "occurrence": 1
-  },
-  {
     "file": "runtime/HTML/Точка, тире, буква в нижнем регистре (без поиска многоточий) - фрейм 1.html",
     "ruleId": "no-redeclare",
     "message": "'s1' is already defined.",
@@ -5534,13 +5513,6 @@
     "ruleId": "no-undef",
     "message": "'dotOffset' is not defined.",
     "sourceContext": "dotNode.nodeValue=dotNodeSavedValue.substr(0,dotOffset) +",
-    "occurrence": 1
-  },
-  {
-    "file": "runtime/HTML/Точка, тире, буква в нижнем регистре (без поиска многоточий) - фрейм 1.html",
-    "ruleId": "no-undef",
-    "message": "'dotOffset' is not defined.",
-    "sourceContext": "dotOffset=currentPos;",
     "occurrence": 1
   },
   {
@@ -5765,20 +5737,6 @@
     "ruleId": "no-undef",
     "message": "'windowHeight' is not defined.",
     "sourceContext": "windowHeight=document.body.clientHeight;",
-    "occurrence": 1
-  },
-  {
-    "file": "runtime/HTML/Точка, тире, буква в нижнем регистре (без поиска многоточий) - фрейм 1.html",
-    "ruleId": "no-unreachable",
-    "message": "Unreachable code.",
-    "sourceContext": "break;",
-    "occurrence": 1
-  },
-  {
-    "file": "runtime/HTML/Точка, тире, буква в нижнем регистре (без поиска многоточий) - фрейм 1.html",
-    "ruleId": "no-unreachable",
-    "message": "Unreachable code.",
-    "sourceContext": "dotNode=ptr2;",
     "occurrence": 1
   },
   {
@@ -7599,13 +7557,6 @@
     "ruleId": "no-redeclare",
     "message": "'tmpPtr' is already defined.",
     "sourceContext": "var tmpPtr=ptr;",
-    "occurrence": 1
-  },
-  {
-    "file": "runtime/HTML/Управляемое исправление разрывов абзацев - сомнительные места.html",
-    "ruleId": "no-self-assign",
-    "message": "'ptr' is assigned to itself.",
-    "sourceContext": "ptr=ptr;",
     "occurrence": 1
   },
   {

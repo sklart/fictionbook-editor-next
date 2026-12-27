@@ -32,12 +32,19 @@ param(
 
     # FAST is the default validation contour. FULL adds GUI, production,
     # stress, benchmark and table regressions for a manual/release gate.
-    [switch]$FullValidation
+    [switch]$FullValidation,
+    [string]$ReleaseVersion,
+    [string]$VerificationReport,
+    [string]$VerificationId
 )
 
 $ErrorActionPreference = "Stop"
 if ($SkipClipboardRuntime -and $FullValidation) {
     throw 'SkipClipboardRuntime is supported only by the default contour; FullValidation has not been audited for clipboard use.'
+}
+if ($FullValidation -and $SkipEarlyRuntimeSuites -and
+    ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_JOB -ne 'build')) {
+    throw 'Only the Win32 hosted Build job may delegate mandatory early FULL suites.'
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -82,6 +89,15 @@ if (-not $versionMatch.Success) {
 
 $expectedVersion = $versionMatch.Groups["version"].Value
 $runTables = $RunTableTests -or $FullValidation
+$p0Directory = Join-Path $repoRoot "$outputPrefix/tests/prerelease-p0"
+if ($VerificationReport) {
+    if (!$VerificationId -or $VerificationId -notmatch '^[a-zA-Z0-9-]+$') { throw 'A valid verification ID is required for a receipt.' }
+    if (!$ReleaseVersion) { $ReleaseVersion = $expectedVersion }
+    . (Join-Path $PSScriptRoot 'ReleaseVerificationReceipt.ps1')
+    $receiptIdentity = Get-FbeReleaseVerificationIdentity -RepositoryRoot $repoRoot -Platform $Platform -Configuration $Configuration -ReleaseVersion $ReleaseVersion -BatchOutputDirectory $batchOutputDir
+    $p0Directory = Join-Path $p0Directory $VerificationId
+    if (Test-Path -LiteralPath $p0Directory) { throw 'Verification ID already has P0 evidence. Start a new verification.' }
+}
 
 # Fail before the long GUI suite if this invocation is looking at stale output.
 & (Join-Path $PSScriptRoot 'build-provenance.ps1') -Action Validate -Kind CommonCore -Platform $Platform `
@@ -133,6 +149,7 @@ $requiredSymbols = @(
 
 & (Join-Path $repoRoot "tools\tests\test-update-manifest-candidate.ps1")
 & (Join-Path $repoRoot "tools\tests\test-release-test-catalog.ps1")
+& (Join-Path $repoRoot "tools\tests\test-runtime-report-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-required-ci-runtime-matrices.ps1")
 & (Join-Path $repoRoot "tools\tests\test-ci-utf8-long-path.ps1")
 & (Join-Path $repoRoot "tools\tests\test-ci-ole-runtime-evidence.ps1")
@@ -153,14 +170,20 @@ $requiredSymbols = @(
 & (Join-Path $repoRoot "tools\tests\test-fbe-spellcheck-scroll-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-description-idle-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-description-layout.ps1")
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-xml-tag-matcher.ps1") -Platform $Platform
+if ($LASTEXITCODE -ne 0) { throw "test-xml-tag-matcher.ps1 failed (exit $LASTEXITCODE)." }
 & (Join-Path $repoRoot "tools\tests\test-xml-source-cache-performance.ps1")
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-xml-source-cache-runtime.ps1") -Platform $Platform
+if ($LASTEXITCODE -ne 0) { throw "test-xml-source-cache-runtime.ps1 failed (exit $LASTEXITCODE)." }
 & (Join-Path $repoRoot "tools\tests\test-editor-runtime-output-isolation.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbd-support-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-archive-document-support.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-document-file-dialog-boundary.ps1")
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-archive-zip-functional.ps1") -Platform $Platform
+if ($LASTEXITCODE -ne 0) { throw "test-archive-zip-functional.ps1 failed (exit $LASTEXITCODE)." }
 & (Join-Path $repoRoot "tools\tests\test-fb2-schema-metadata.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fb2-schema-metadata-culture.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fb2-common-boundary.ps1")
@@ -169,10 +192,7 @@ if (-not $SkipEarlyRuntimeSuites) {
 }
 & (Join-Path $repoRoot "tools\tests\test-release-optimization-profile.ps1") -RequireEffectiveFlags -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fbe-contract-generation.ps1") -Configuration $Configuration -Platform $Platform
-if ((Test-Path -LiteralPath (Join-Path $repoRoot "out\$Configuration\FBEConvertCLI.exe")) -and
-    (Test-Path -LiteralPath (Join-Path $repoRoot "out\x64\$Configuration\FBEConvertCLI.exe"))) {
-    & (Join-Path $repoRoot 'tools\tests\test-docx-architecture-matrix.ps1') -Configuration $Configuration
-}
+# The cross-architecture DOCX matrix is an explicit FULL package-stage check.
 & (Join-Path $repoRoot "tools\tests\test-fbe-plugin-host-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-source-helpers-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-search-boundary.ps1")
@@ -212,7 +232,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Локальный справочник API с
 & (Join-Path $repoRoot "tools\tests\test-fbe-table-keyboard-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-inputbox-layout-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 # This P0 contour also runs in CI when early suites are delegated.
-& (Join-Path $repoRoot "tools\tests\invoke-prerelease-p0.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Full:$FullValidation
+& (Join-Path $repoRoot "tools\tests\invoke-prerelease-p0.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Full:$FullValidation -OutputDirectory $p0Directory
 # Mandatory post-build Dark Theme stabilization contour. Each script throws
 # on failure and retains its isolated runtime diagnostics for inspection.
 & (Join-Path $repoRoot "tools\tests\test-fbe-status-bar-long-paint-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
@@ -252,7 +272,9 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-fbe-navigation-startup-mode-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-navigation-scripts-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fb2-quality-checker-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-fbe-fb2-operations-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
+if ($LASTEXITCODE -ne 0) { throw "test-fbe-fb2-operations-runtime.ps1 failed (exit $LASTEXITCODE)." }
 & (Join-Path $repoRoot "tools\tests\test-fbe-fb2-file-icons-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-script-startup-validation-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 }
@@ -351,14 +373,16 @@ foreach ($commandRouteOperation in @('insert-row-above','insert-row-below','dele
 & (Join-Path $repoRoot "tools\tests\test-fbe-test-report-diagnostics.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-binary-serialization.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-binary-save.ps1")
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-fbe-binary-save-runtime.ps1") -Platform $Platform
+if ($LASTEXITCODE -ne 0) { throw "test-fbe-binary-save-runtime.ps1 failed (exit $LASTEXITCODE)." }
 & (Join-Path $repoRoot "tools\tests\test-fbe-binary-id-differential.ps1") -Platform $Platform -PlatformToolset $PlatformToolset
 & (Join-Path $repoRoot "tools\tests\test-fbe-binary-rename-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-image-import-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-block-image-structure-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-image-document-inserter-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-image-document-inserter-contract.ps1") -Platform $Platform
-& (Join-Path $repoRoot "tools\tests\test-fbe-image-document-inserter-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
+& (Join-Path $repoRoot "tools\tests\test-fbe-image-document-inserter-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fbe-empty-image-placeholder.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-empty-image-placeholder-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-js-globals.ps1")
@@ -367,7 +391,9 @@ foreach ($commandRouteOperation in @('insert-row-above','insert-row-below','dele
 & (Join-Path $repoRoot "tools\tests\test-fbe-main-js-binary-behavior.ps1")
 & (Join-Path $repoRoot "tools\tests\test-css-regression.ps1")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-note-preview-regression.ps1")
+if ($LASTEXITCODE -ne 0) { throw "test-note-preview-regression.ps1 failed (exit $LASTEXITCODE)." }
 & (Join-Path $repoRoot "tools\tests\test-link-navigation.ps1") -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-fbe-link-navigation-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-link-navigation-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
@@ -402,16 +428,26 @@ if (-not $SkipEarlyRuntimeSuites) {
     & (Join-Path $repoRoot 'tools\tests\test-search-core-suite.ps1') -Platform $Platform -Configuration $Configuration -PlatformToolset $PlatformToolset -FbeExe (Join-Path $outputDir 'FBE.exe')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-pcre2-wrapper.ps1") -Platform $Platform @pcre2TestArguments
+if ($LASTEXITCODE -ne 0) { throw "test-pcre2-wrapper.ps1 failed (exit $LASTEXITCODE)." }
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-pcre2-replace.ps1") -Platform $Platform @pcre2TestArguments
+if ($LASTEXITCODE -ne 0) { throw "test-pcre2-replace.ps1 failed (exit $LASTEXITCODE)." }
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-pcre2-cache.ps1") -Platform $Platform @pcre2TestArguments
+if ($LASTEXITCODE -ne 0) { throw "test-pcre2-cache.ps1 failed (exit $LASTEXITCODE)." }
 $epubSmokePath = Join-Path $repoRoot "$outputPrefix\tests\export-epub-cyrillic\fb2-metadata-cyrillic-smoke.epub"
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-export-epub-cyrillic.ps1") -Platform $Platform -Configuration $Configuration -OutputPath $epubSmokePath
+if ($LASTEXITCODE -ne 0) { throw "test-export-epub-cyrillic.ps1 failed (exit $LASTEXITCODE)." }
 & (Join-Path $repoRoot 'tools\tests\test-import-epub-batch-dll-abi.ps1') `
     -DllPath (Join-Path $outputDir 'Plugins\ImportEPUB.dll') `
     -ConvertExecutable (Join-Path $outputDir 'FBEConvertCLI.exe') `
     -SmokeEpubPath $epubSmokePath
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-export-epub-xhtml11.ps1") -Platform $Platform -Configuration $Configuration
+if ($LASTEXITCODE -ne 0) { throw "test-export-epub-xhtml11.ps1 failed (exit $LASTEXITCODE)." }
 & (Join-Path $repoRoot "tools\tests\test-plugin-mojibake.ps1")
 & (Join-Path $repoRoot "tools\tests\test-plugin-static-runtime.ps1")
 & (Join-Path $repoRoot "tools\tests\test-plugin-per-user-registration.ps1")
@@ -430,7 +466,7 @@ if ($Configuration -eq 'Release') {
 & (Join-Path $repoRoot 'tools\tests\test-fbe-batch-conversion-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
 if (-not $SkipEarlyRuntimeSuites) {
     & (Join-Path $repoRoot 'tools\tests\test-fbe-shell-drop-release-gate.ps1') `
-        -FbeExe (Join-Path $outputDir 'FBE.exe') -EvidenceDirectory (Join-Path $repoRoot 'out\tests\shell-import-drop')
+        -FbeExe (Join-Path $outputDir 'FBE.exe') -Platform $Platform -EvidenceDirectory (Join-Path $repoRoot "$outputPrefix/tests/shell-import-drop")
 }
 & (Join-Path $repoRoot "tools\tests\test-export-html-v2-runtime.ps1") -Configuration $Configuration -Platform $Platform
 & (Join-Path $repoRoot "tools\tests\test-export-epub-v2-runtime.ps1") -Configuration $Configuration -RuntimeDirectory $outputDir -Platform $Platform
@@ -467,7 +503,9 @@ if (-not $SkipEarlyRuntimeSuites) {
 }
 
 & (Join-Path $repoRoot "tools\tests\test-fbe-main-menu-catalog.ps1")
+$global:LASTEXITCODE = 0
 & (Join-Path $repoRoot "tools\tests\test-fbe-main-menu-mnemonics.ps1")
+if ($LASTEXITCODE -ne 0) { throw "test-fbe-main-menu-mnemonics.ps1 failed (exit $LASTEXITCODE)." }
 & (Join-Path $repoRoot "tools\tests\test-fbe-find-replace-ui-contract.ps1")
 if (-not $SkipLocalizationPreflight) {
     # CI already checked the source-only dialog bindings in validate.
@@ -511,7 +549,9 @@ if (-not $SkipEarlyRuntimeSuites) {
 if (-not $SkipEarlyRuntimeSuites) {
     # CI runs this executable NSIS smoke in the PR build or package job, where
     # the required compiler is provisioned exactly once for that job.
+    $global:LASTEXITCODE = 0
     & (Join-Path $repoRoot "tools\tests\test-nsis-install-scopes.ps1") -Platform $Platform
+    if ($LASTEXITCODE -ne 0) { throw "test-nsis-install-scopes.ps1 failed (exit $LASTEXITCODE)." }
 }
 & (Join-Path $repoRoot "tools\tests\test-nsis-ownership-safe-uninstall.ps1")
 if (-not $SkipEarlyRuntimeSuites) {
@@ -532,12 +572,52 @@ if ($AllowUserComRegistration) {
 
 if ($FullValidation) {
     Write-Host 'Running FULL GUI, production, stress and benchmark validation.'
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-small-defects-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
+    & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case before
+    & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case after
+    & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case normal
+    # P0 already covers links, binary, write-error and source-invalid.
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-document-save-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-background-recovery-lifecycle.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -ReportPath (Join-Path $repoRoot "$outputPrefix/tests/background-recovery-lifecycle/summary.json")
+    $global:LASTEXITCODE = 0
+    & (Join-Path $repoRoot 'tools\tests\test-archive-metadata-numbers.ps1') -Platform $Platform
+    if ($LASTEXITCODE -ne 0) { throw "test-archive-metadata-numbers.ps1 failed (exit $LASTEXITCODE)." }
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-identity-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-identity-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -LockedOldSidecar
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-identity-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -LockedSnapshot
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-identity-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -FaultPoint sidecar-create
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-identity-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -FaultPoint sidecar-write
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-identity-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -FaultPoint sidecar-flush
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-identity-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -FaultPoint sidecar-rename
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-identity-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -FaultPoint after-snapshot
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-cleanup-lifecycle.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -LockKind Snapshot -WriteMode Timer
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-cleanup-lifecycle.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -LockKind Snapshot -WriteMode Forced
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-cleanup-lifecycle.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -LockKind Transaction -WriteMode Timer
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-cleanup-lifecycle.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -LockKind Transaction -WriteMode Forced
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Automatic
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -NewDocument
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -NativeSaveAs
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -VerifyMissingSnapshot
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case plain
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case emphasis
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case table
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case binary-second
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case binary-clean
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case binary-forced
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case binary-noop
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case description
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case reentrant-new
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case invalid-second
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case links -Restart
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case binary-clean -Restart
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-recovery-history-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case binary-second -Restart
     & (Join-Path $repoRoot 'tools\tests\test-fbe-binary-store-contract.ps1') -Platform $Platform
     & (Join-Path $repoRoot 'tools\tests\test-fbe-binary-store-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
     & (Join-Path $repoRoot 'tools\tests\test-binary-store-scripting-compatibility.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
     if (-not $SkipEarlyRuntimeSuites) {
         $requiredCiRuntimeReport = Join-Path $outputDir '../tests/required-ci-runtime.json'
-        & (Join-Path $repoRoot 'tools/tests/invoke-required-ci-runtime-suites.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -ReportPath $requiredCiRuntimeReport
+        & (Join-Path $repoRoot 'tools/tests/invoke-required-ci-runtime-suites.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -ReportPath $requiredCiRuntimeReport -Platform $Platform
         & (Join-Path $repoRoot "tools\tests\test-regex-help-visual-runtime.ps1") -ArtifactDirectory (Join-Path $repoRoot 'out/tests/full-regex-help-html')
         & (Join-Path $repoRoot "tools\tests\test-script-hotkey-management-runtime.ps1") -FbeExe (Join-Path $outputDir 'FBE.exe')
     }
@@ -800,13 +880,17 @@ finally {
     Remove-Item -LiteralPath $manifestPath -Force -ErrorAction SilentlyContinue
 }
 
-& (Join-Path $repoRoot 'tools\build\report-release-binary-sizes.ps1') -BatchOutputDirectory $batchOutputDir
+& (Join-Path $repoRoot 'tools\build\report-release-binary-sizes.ps1') -ReleaseDirectory $outputDir -BatchOutputDirectory $batchOutputDir -SharedMuiDirectory (Join-Path $repoRoot "out/$Configuration/Lang/Shell") -RequireAll:$FullValidation
 Assert-TrackedEditorRuntimeDllSnapshot -RepositoryRoot $repoRoot -Snapshot $trackedEditorRuntimeSnapshot
 if ($FullValidation -and -not $SkipEarlyRuntimeSuites -and -not (Get-Content -LiteralPath $requiredCiRuntimeReport -Raw | ConvertFrom-Json).complete) {
     throw "FullValidation incomplete: required external runtime checks are NOT RUN. See $requiredCiRuntimeReport"
 }
+if ($FullValidation -and ($SkipEarlyRuntimeSuites -or $env:GITHUB_ACTIONS -eq 'true')) {
+    . (Join-Path $repoRoot 'tools/tests/CiOleRuntimeMatrix.ps1')
+    $hostedOleReceiptHash=Assert-FbeCurrentHostedOleReceipt -RepositoryRoot $repoRoot -Platform $Platform -FbeExe (Join-Path $outputDir 'FBE.exe')
+}
+$skipped = @()
 if ($SkipSplitUndo -or $SkipClipboardRuntime -or -not $AllowUserComRegistration) {
-    $skipped = @()
     if ($SkipSplitUndo) { $skipped += 'Split/Undo' }
     if ($SkipClipboardRuntime) { $skipped += 'clipboard runtime' }
     if (-not $AllowUserComRegistration) { $skipped += 'user COM registration smoke' }
@@ -814,4 +898,22 @@ if ($SkipSplitUndo -or $SkipClipboardRuntime -or -not $AllowUserComRegistration)
     Write-Warning "Release verification for version $expectedVersion is INCOMPLETE: skipped $($skipped -join ', '). All other selected checks completed."
 } else {
     Write-Host "Проверка релиза для версии $expectedVersion прошла успешно."
+}
+
+if ($VerificationReport) {
+    $afterIdentity = Get-FbeReleaseVerificationIdentity -RepositoryRoot $repoRoot -Platform $Platform -Configuration $Configuration -ReleaseVersion $ReleaseVersion -BatchOutputDirectory $batchOutputDir
+    foreach ($field in $receiptIdentity.Keys) {
+        if ($receiptIdentity[$field] -ne $afterIdentity[$field]) { throw "Verified input changed during release verification: $field" }
+    }
+    $receipt = [ordered]@{
+        schemaVersion=1; status=if ($skipped.Count) { 'COMPLETE_WITH_SKIPS' } else { 'PASS' }
+        reachedEnd=$true; verificationId=$VerificationId
+        contour=if ($FullValidation) { 'FULL' } else { 'FAST' }
+        completedUtc=[DateTime]::UtcNow.ToString('o'); skips=@($skipped)
+        p0=(Get-FbeVerificationP0 -Directory $p0Directory -Identity $receiptIdentity -Full:$FullValidation)
+        earlyRuntimeDelegated=[bool]$SkipEarlyRuntimeSuites
+        hostedOleReceiptSha256=$hostedOleReceiptHash
+    }
+    foreach ($field in $receiptIdentity.Keys) { $receipt[$field]=$receiptIdentity[$field] }
+    Write-FbeVerificationReceipt -Path $VerificationReport -Receipt $receipt
 }

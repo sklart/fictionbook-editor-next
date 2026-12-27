@@ -3,6 +3,8 @@ param(
     [string]$Reference,
     [string]$BatchOutputDirectory = 'out\Release',
     [string]$ReleaseDirectory = 'out\Release',
+    [string]$SharedMuiDirectory,
+    [switch]$RequireAll,
     [string]$ShellBuildDirectory = 'out\package\shell-build',
     [string]$JsonPath,
     [string]$SummaryPath,
@@ -22,6 +24,7 @@ function Resolve-ReportPath([string]$Path) {
 $releaseRoot = Resolve-ReportPath $ReleaseDirectory
 $batchRoot = Resolve-ReportPath $BatchOutputDirectory
 $shellRoot = Resolve-ReportPath $ShellBuildDirectory
+$languageRoot = if ($SharedMuiDirectory) { Resolve-ReportPath $SharedMuiDirectory } else { Join-Path $releaseRoot 'Lang/Shell' }
 $paths = [ordered]@{}
 foreach ($relative in @(
     'FBE.exe', 'FBV.exe', 'FBShell.dll',
@@ -33,12 +36,12 @@ foreach ($relative in @(
     $paths[$relative] = Join-Path $releaseRoot $relative
 }
 $paths['FBEConvertCLI.exe'] = Join-Path $batchRoot 'FBEConvertCLI.exe'
+$paths['Lang\Shell\FBVVerbResources.dll'] = Join-Path $languageRoot 'FBVVerbResources.dll'
 $paths['Shell\FBShell.dll'] = Join-Path $shellRoot 'Win32\Release\FBShell.dll'
 $paths['Shell\FBShell64.dll'] = Join-Path $shellRoot 'x64\Release\FBShell.dll'
-$languageRoot = Join-Path $releaseRoot 'Lang\Shell'
 if (Test-Path -LiteralPath $languageRoot -PathType Container) {
     foreach ($file in (Get-ChildItem -LiteralPath $languageRoot -Recurse -File -Filter 'FBVVerbResources.dll.mui' | Sort-Object FullName)) {
-        $paths['Lang\Shell\' + $file.FullName.Substring($languageRoot.Length + 1)] = $file.FullName
+        $paths['Lang\Shell\' + [IO.Path]::GetRelativePath($languageRoot,$file.FullName)] = $file.FullName
     }
 }
 
@@ -59,6 +62,7 @@ $results = @(
     foreach ($name in $paths.Keys) {
         $path = $paths[$name]
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
+            if ($RequireAll) { throw "Missing required binary size input: $name" }
             Write-Verbose "Missing: $name"
             [pscustomobject]@{ name = $name; current = $null; reference = $null; deltaBytes = $null; deltaPercent = $null }
             continue

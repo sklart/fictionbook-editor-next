@@ -20,6 +20,9 @@ param(
     [switch]$SkipReleaseVerification,
     [switch]$SkipVersionSync,
     [switch]$FullValidation,
+    [switch]$AllowUserComRegistration,
+    [string]$VerificationReport,
+    [string]$VerificationId,
     [switch]$ValidateUpdateManifest,
     [switch]$Prerelease,
     [string]$ReleaseTag,
@@ -196,21 +199,24 @@ else {
     Write-Host "Повторная сборка FBV Verb MUI пропущена: используется подготовленный ресурс."
 }
 
-$verifyReleaseArguments = @{
-    Platform = $Platform
-    Configuration = $Configuration
-    SkipUpdateManifest = $true
-    BatchOutputDirectory = $batchOutputDirectory
+# A checked receipt is necessary even when verification ran in a separate CI job.
+. (Join-Path $PSScriptRoot 'ReleaseVerificationReceipt.ps1')
+if (!$VerificationReport) { $VerificationReport = Join-Path $repoRoot "$outputPrefix/build-provenance/ReleaseVerification-$Configuration.json" }
+if (!$VerificationId) {
+    if ($SkipReleaseVerification -and $env:GITHUB_ACTIONS -ne 'true') { throw 'Specify the verification ID for an existing local receipt.' }
+    $VerificationId = Get-FbeVerificationId -Platform $Platform
 }
-if ($PlatformToolset) {
-    $verifyReleaseArguments.PlatformToolset = $PlatformToolset
-}
-if ($FullValidation) {
-    $verifyReleaseArguments.FullValidation = $true
-}
+$receiptIdentity = Get-FbeReleaseVerificationIdentity -RepositoryRoot $repoRoot -Platform $Platform -Configuration $Configuration -ReleaseVersion $releaseVersion -BatchOutputDirectory $batchOutputDirectory
 if (-not $SkipReleaseVerification) {
-    & (Join-Path $PSScriptRoot "verify-release.ps1") @verifyReleaseArguments
+    if ($FullValidation -and -not $AllowUserComRegistration) { throw 'FULL requires explicit opt-in to user COM registration.' }
+    $verifyReleaseArguments = @{
+        Platform=$Platform; Configuration=$Configuration; PlatformToolset=$PlatformToolset
+        SkipUpdateManifest=$true; BatchOutputDirectory=$batchOutputDirectory; ReleaseVersion=$releaseVersion
+        FullValidation=[bool]$FullValidation; AllowUserComRegistration=[bool]$AllowUserComRegistration
+    }
+    Invoke-FbeVerifiedChild -Script (Join-Path $PSScriptRoot 'verify-release.ps1') -Arguments $verifyReleaseArguments -ReceiptPath $VerificationReport -Identity $receiptIdentity -VerificationId $VerificationId -FullValidation:$FullValidation
 }
+Assert-FbeVerificationReceipt -Path $VerificationReport -Identity $receiptIdentity -VerificationId $VerificationId -FullValidation:$FullValidation
 $stageCoreArguments = @{
     Platform = $Platform
     BuildOutputDirectory = $buildOutputDirectory
@@ -284,7 +290,16 @@ Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath $portableZi
     -Configuration $Configuration `
     -RuntimeDirectory $portableDir
 if ($FullValidation) {
-    & (Join-Path $repoRoot 'tools\tests\test-portable-gui-state.ps1') -PackageDirectory $portableDir
+    $portableRunId=[guid]::NewGuid().ToString('N')
+    $portableReport=Join-Path $repoRoot "$outputPrefix/tests/portable-gui-state/$portableRunId/summary.json"
+    & (Join-Path $repoRoot 'tools\tests\test-portable-gui-state.ps1') -PackageDirectory $portableDir -Platform $Platform -ReportPath $portableReport -RunId $portableRunId
+    $portableResult=Get-Content -LiteralPath $portableReport -Raw | ConvertFrom-Json
+    if ($portableResult.status -cne 'PASS' -or $portableResult.runId -ne $portableRunId -or $portableResult.platform -ne $Platform -or
+        $portableResult.executableSha256 -ne (Get-FileHash -LiteralPath (Join-Path $portableDir 'FBE.exe')).Hash -or
+        @($portableResult.scenarios | Where-Object { $_ -ceq 'portable-scripts-reload' }).Count -ne 1 -or
+        $portableResult.scriptsReloadSha256 -notmatch '^[a-f0-9]{64}$') {
+        throw 'Portable GUI package state verification is incomplete or stale.'
+    }
 }
 
 if (Test-Path -LiteralPath $symbolsDir) {

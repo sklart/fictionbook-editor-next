@@ -1014,7 +1014,11 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
     } else if (method == ValidateXML || method == ValidateXMLDocument || method == SetXML || method == SetXMLDocument) {
         const bool apply = method == SetXML || method == SetXMLDocument;
         if (apply && !open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
-        if (apply) CheckError(CheckAutomationTransition());
+        if (apply) {
+            CheckError(CheckAutomationTransition());
+            if (request.explicitXmlHistory && HasMarkupUndoUnit(m_doc->m_body.Document().GetInterfacePtr()))
+                CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
+        }
         _bstr_t text;
         if (method == ValidateXMLDocument || method == SetXMLDocument) {
             MSXML2::IXMLDOMDocument2Ptr doc(args[0].pdispVal);
@@ -1068,12 +1072,15 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 SilentDocumentOperation silent;
                 const CString action = args.size() > 1 ? CString(args[1].bstrVal) : CString(L"XML");
                 const auto applied = m_xml_script_backend.ApplySourceText(replacement, action,
-                    encodingChanged ? declaredEncoding : CString(), contentChanged);
+                    encodingChanged ? declaredEncoding : CString(), contentChanged, request.clearXmlHistory);
                 request.valid = applied.valid;
                 request.message = applied.message;
                 request.line = applied.line;
                 request.column = applied.column;
                 if (!applied.valid) CheckError(FAILED(applied.error) ? applied.error : E_FAIL);
+            } else if (request.clearXmlHistory) {
+                CheckError(m_xml_script_backend.ClearHistory());
+                InvalidateUi(UiDirtyToolbar | UiDirtyStatus);
             }
         }
         request.returnValue = true;

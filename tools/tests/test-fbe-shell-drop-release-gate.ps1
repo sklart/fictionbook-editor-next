@@ -12,8 +12,8 @@ $shellDropTest = Join-Path $PSScriptRoot 'test-fbe-shell-import-drop-runtime.ps1
 $compatibility = @{
     FbeExe = $FbeExe
     Platform = $Platform
+    DriverPlatform = if ($Platform -eq 'x64' -or ![Environment]::Is64BitOperatingSystem) { 'Win32' } else { 'x64' }
     EvidenceDirectory = Join-Path $EvidenceDirectory 'compatibility'
-    DriverExe = Join-Path $EvidenceDirectory 'ImportDropOleDriver.exe'
     Mode = 'portable'
     Case = @('fb2-body', 'archive-body')
 }

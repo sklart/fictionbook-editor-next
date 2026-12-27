@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [string]$ArtifactsDirectory,
@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-. (Join-Path $PSScriptRoot 'UpdateVersion.ps1')
+. (Join-Path $PSScriptRoot 'ReleaseArtifactSet.ps1')
 . (Join-Path $PSScriptRoot 'PeBinaryMetrics.ps1')
 if (-not $ArtifactsDirectory) { $ArtifactsDirectory = Join-Path $repoRoot $(if ($Platform -eq 'x64') { 'out\x64\artifacts' } else { 'out\artifacts' }) }
 $ArtifactsDirectory = (Resolve-Path -LiteralPath $ArtifactsDirectory).Path
@@ -46,20 +46,7 @@ if ($AllowLegacyWin7Aliases) {
     )
 }
 $expected = @($expected | Select-Object -Unique)
-$actual = @(Get-ChildItem -LiteralPath $ArtifactsDirectory -File | Select-Object -ExpandProperty Name | Sort-Object)
-if (($actual -join '|') -ne (($expected | Sort-Object) -join '|')) {
-    throw "Ожидается ровно один unified release: $($expected -join ', '). Получено: $($actual -join ', ')."
-}
-if (-not $AllowLegacyWin7Aliases -and ($actual | Where-Object { $_ -match '-win7-' })) { throw 'Unified release не должен содержать -win7- artifacts.' }
-$checksums = @{}
-foreach ($line in Get-Content -LiteralPath (Join-Path $ArtifactsDirectory 'SHA256SUMS.txt')) {
-    if ($line -match '^(?<hash>[0-9A-Fa-f]{64})\s\s(?<name>.+)$') { $checksums[$Matches.name] = $Matches.hash }
-}
-foreach ($name in $expected | Where-Object { $_ -ne 'SHA256SUMS.txt' }) {
-    if ($checksums[$name] -ne (Get-FileHash -LiteralPath (Join-Path $ArtifactsDirectory $name) -Algorithm SHA256).Hash) {
-        throw "SHA256SUMS.txt не соответствует $name."
-    }
-}
+Assert-FbeClosedReleaseArtifacts -ArtifactsDirectory $ArtifactsDirectory -AssetNames @($expected | Where-Object { $_ -ne 'SHA256SUMS.txt' })
 if ($AllowLegacyWin7Aliases) {
     foreach ($pair in @(
         @("FictionBookEditorNext-$assetVersion-$architecture-setup.exe", "FictionBookEditorNext-$legacyAssetVersion-$architecture-setup.exe"),
@@ -82,6 +69,10 @@ $setupExe = Join-Path $ArtifactsDirectory $expected[0]
 $archive = [IO.Compression.ZipFile]::OpenRead($portableZip)
 try {
     $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace('/', '\').TrimEnd('\') })
+    $retiredUtility = 'Utilities\Save Sections As Separate Documents'
+    if ($entries | Where-Object { $_ -ieq $retiredUtility -or $_.StartsWith($retiredUtility + '\', [StringComparison]::OrdinalIgnoreCase) }) {
+        throw 'Portable archive contains the retired Save Sections utility.'
+    }
     $manifest = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'packaging\package-manifest.json') | ConvertFrom-Json
     foreach ($required in @($manifest.core.required) + @($manifest.portable.required)) {
         if ($entries -notcontains $required -and -not ($entries | Where-Object { $_ -like "$required\*" })) {
@@ -99,10 +90,26 @@ try {
         if ($entries -notcontains $name) { throw "Portable archive is missing release component: $name" }
     }
 
+    $libarchiveLicense = 'THIRD-PARTY-LICENSES\libarchive.txt'
     $sharedPayload = @($manifest.core.required | Where-Object { $_ -like 'Help\*' -or $_ -match '\.(exe|dll)$' })
+    $sharedPayload += $libarchiveLicense
     $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
     if (-not $sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
     if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to verify shared installer resources.' }
+    # Inspect the complete NSIS archive listing, independently of the files
+    # selectively extracted below for resource and PE identity verification.
+    $setupListing = & $sevenZip l -slt $setupExe
+    if ($LASTEXITCODE -ne 0) { throw "Could not list installer resources: $setupExe" }
+    $setupPaths = @($setupListing | ForEach-Object {
+        if ($_ -match '^Path = (.+)$') { $Matches[1].Replace('/', '\').TrimEnd('\') }
+    })
+    if (-not ($setupPaths | Where-Object { $_ -match '(?:^|\\)FBE\.exe$' })) {
+        throw "Installer archive listing contains no editor payload: $setupExe"
+    }
+    $retiredPattern = '(?:^|\\)' + [regex]::Escape($retiredUtility) + '(?:\\|$)'
+    if ($setupPaths | Where-Object { $_ -match $retiredPattern }) {
+        throw 'Installer archive contains the retired Save Sections utility.'
+    }
     $extractPath = Join-Path ([IO.Path]::GetTempPath()) ('fbe-setup-help-' + [guid]::NewGuid().ToString('N'))
     $extracted = New-Item -ItemType Directory -Path $extractPath
     try {
@@ -121,6 +128,10 @@ try {
             try { $zipHash = (Get-FileHash -InputStream $stream).Hash }
             finally { $stream.Dispose() }
             if ($zipHash -ne (Get-FileHash -LiteralPath $installedFile).Hash) { throw "Resource differs between the installer and portable archive: $name" }
+            if ($name -eq $libarchiveLicense -and
+                $zipHash -ne (Get-FileHash -LiteralPath (Join-Path $repoRoot 'third_party/libarchive/COPYING')).Hash) {
+                throw 'Packaged libarchive license differs from the pinned source.'
+            }
         }
         & (Join-Path $repoRoot 'tools/tests/test-windows-icon-resources.ps1') -Platform $Platform -BinaryDirectory $extractPath -Installer $setupExe
     }

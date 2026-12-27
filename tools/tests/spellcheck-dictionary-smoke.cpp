@@ -71,6 +71,26 @@ static bool ProductionTokenizerSmoke() {
         std::cerr << "production tokenizer split a soft-hyphen word\n";
         return false;
     }
+    CString maximal(L"A\xffff" L"B");
+    CSplitter normal;
+    normal.Split(&maximal, &words);
+    if (words.GetSize() != 2 || words.GetKeyAt(0) != 0 || words.GetValueAt(0) != L"A" ||
+        words.GetKeyAt(1) != 2 || words.GetValueAt(1) != L"B") {
+        std::cerr << "production tokenizer failed at maximal UTF-16 delimiter\n";
+        return false;
+    }
+    CString exception(L"\xffff");
+    CSplitter withException(exception);
+    withException.Split(&maximal, &words);
+    if (words.GetSize() != 1 || words.GetKeyAt(0) != 0 || words.GetValueAt(0) != maximal) {
+        std::cerr << "production tokenizer failed at maximal UTF-16 exception\n";
+        return false;
+    }
+    normal.Split(&exception, &words);
+    if (words.GetSize() != 0) {
+        std::cerr << "production tokenizer emitted maximal UTF-16 delimiter\n";
+        return false;
+    }
     return true;
 }
 

@@ -3373,6 +3373,7 @@ function IsEmpty(ii)
 var fbeAnalysisSnapshot = false;
 var fbeAnalysisMarkup = null;
 var fbeAnalysisDescription = null;
+var fbeAnalysisDocument = null;
 
 function DescriptionControls()
 {
@@ -3394,7 +3395,7 @@ function ReadLanguageValue(id)
  var pattern=new RegExp("<SELECT\\b[^>]*\\bid=(?:\\\""+id+"\\\"|'"+id+"'|"+id+")(?:\\s|>)[\\s\\S]*?</SELECT>","i");
  var match=pattern.exec(fbeAnalysisMarkup);
  if(!match) return "";
- var detached=document.createElement("DIV");
+ var detached=fbeAnalysisDocument.createElement("DIV");
  detached.innerHTML=match[0];
  var select=detached.getElementsByTagName("SELECT")[0];
  return select ? select.value : "";
@@ -3763,26 +3764,54 @@ function GetDescForAnalysis(doc,ann,hist,annotationPresent)
  fbeAnalysisSnapshot=true;
  try {
   fbeAnalysisMarkup=document.getElementById("fbw_desc").outerHTML;
-  fbeAnalysisDescription=document.createElement("DIV");
+  // IE8 clears the editor's undo history when innerHTML is assigned even on
+  // a detached node belonging to the editor document.
+  fbeAnalysisDocument=new ActiveXObject("htmlfile");
+  fbeAnalysisDocument.open();
+  fbeAnalysisDocument.write("<html><head><title></title></head><body></body></html>");
+  fbeAnalysisDocument.close();
+  fbeAnalysisDescription=fbeAnalysisDocument.createElement("DIV");
   fbeAnalysisDescription.innerHTML=fbeAnalysisMarkup;
   GetDesc(doc,ann,hist,annotationPresent);
  }
- finally { fbeAnalysisDescription=null; fbeAnalysisMarkup=null; fbeAnalysisSnapshot=false; }
+ finally { fbeAnalysisDescription=null; fbeAnalysisDocument=null; fbeAnalysisMarkup=null; fbeAnalysisSnapshot=false; }
+}
+
+function BinarySerializationElements(root, tag)
+{
+ var elements=[];
+ for(var node=root.firstChild; node;)
+ {
+  if(node.nodeType==1 && node.nodeName==tag) elements.push(node);
+  if(node.firstChild) { node=node.firstChild; continue; }
+  while(node!=root && !node.nextSibling) node=node.parentNode;
+  if(node==root) break;
+  node=node.nextSibling;
+ }
+ return elements;
 }
 
 function GetBinaries(doc)
 {
- var bo=document.all.binobj.getElementsByTagName("DIV");
+ // MSHTML live collections can fail after running statistics on a large book.
+ var bo=BinarySerializationElements(document.getElementById("binobj"),"DIV");
  var progressStep=25;
  var progressText=LocalizedBinaryMessage("fbe.binary.processing_images");
  for(var i=0; i<bo.length; i++)
  {
+  var fields=BinarySerializationElements(bo[i],"INPUT"), id=null, type=null;
+  for(var field=0; field<fields.length; field++)
+  {
+   if(fields[field].id=="id" && !id) id=fields[field];
+   if(fields[field].id=="type" && !type) type=fields[field];
+  }
+  if(!id || !type) throw new Error("Missing binary metadata");
   var newb=doc.createNode(1,"binary",fbNS);
   newb.dataType="bin.base64";
   newb.nodeTypedValue=bo[i].base64data;
 
-  SetAttr(newb,"id",bo[i].all.id.value);
-  SetAttr(newb,"content-type",bo[i].all.type.value);
+  SetAttr(newb,"id",id.value);
+  SetAttr(newb,"content-type",type.value);
 
   newb.dataType=undefined;
   Indent(doc.documentElement,1);

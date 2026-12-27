@@ -604,6 +604,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClInclude Include="view\VisualDomNormalizer.h" />
 	<ClInclude Include="view\ShellFileDropTarget.h" />
 	<ClInclude Include="dom\MarkupUndoUnitScope.h" />
+	<ClInclude Include="dom\MshtmlTagSnapshot.h" />
 	<ClInclude Include="structure\BodyStructuralEditor.h" />
 	<ClInclude Include="structure\StructuralTrace.h" />
     <ClInclude Include="source\Fb2SourceStructuralContext.h" />
@@ -777,6 +778,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="testing\RuntimeTestFb2Operations.inl" />
     <ClInclude Include="testing\RuntimeTestScenarioMode.h" />
     <ClInclude Include="testing\RuntimeTestPortableState.inl" />
+    <ClInclude Include="testing\RuntimeTestSmallDefects.inl" />
     <ClInclude Include="testing\PluginOptionsDialogProbe.h" />
     <ClInclude Include="testing\RuntimeTestPluginOptions.inl" />
     <ClInclude Include="testing\RuntimeTestArchiveAndLifecycle.inl" />

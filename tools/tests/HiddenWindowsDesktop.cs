@@ -48,6 +48,12 @@ public sealed class FbeHiddenWindowsDesktop : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr handle);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint ResumeThread(IntPtr thread);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
     private IntPtr desktop;
     private readonly string name;
 
@@ -116,10 +122,29 @@ public sealed class FbeHiddenWindowsDesktop : IDisposable
         {
             ProcessInfo launched;
             const uint createUnicodeEnvironment = 0x00000400;
+            const uint createSuspended = 0x00000004;
             if (!CreateProcess(executable, commandLine, IntPtr.Zero, IntPtr.Zero, false,
-                createUnicodeEnvironment, buffer, directory, ref startup, out launched))
+                createUnicodeEnvironment | createSuspended, buffer, directory, ref startup, out launched))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
-            try { return Process.GetProcessById(launched.ProcessId); }
+            Process process = null;
+            try
+            {
+                // GetProcessById alone does not retain a process handle. Open the managed
+                // handle before execution so it can observe even an immediate child exit.
+                process = Process.GetProcessById(launched.ProcessId);
+                if (process.Handle == IntPtr.Zero) throw new InvalidOperationException("Child process handle is missing.");
+                if (ResumeThread(launched.Thread) == uint.MaxValue)
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                return process;
+            }
+            catch (Exception error)
+            {
+                // Never leave a suspended child behind if attaching or resuming fails.
+                if (process != null) process.Dispose();
+                if (!TerminateProcess(launched.Process, 1))
+                    throw new AggregateException(error, new Win32Exception(Marshal.GetLastWin32Error()));
+                throw;
+            }
             finally { CloseHandle(launched.Thread); CloseHandle(launched.Process); }
         }
         finally { Marshal.FreeHGlobal(buffer); }

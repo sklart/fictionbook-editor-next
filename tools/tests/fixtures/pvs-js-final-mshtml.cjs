@@ -176,6 +176,26 @@ function runFinalFixtures(api, dir, scripts, check) {
             check(before === api.GetXML(), "Undo после применения карты");
             api.CloseDocument();
         }
+        phase = "общая статистика / выбор цитаты";
+        setFixture("fixture.fb2");
+        var statisticsBefore = api.GetXML();
+        var statisticsSource = api.ReadTextFile(scripts.statistics);
+        var statistics = new Function("window", "document", "MsgBox", "AskYesNo", statisticsSource + "\nRun();");
+        var originalTan = Math.tan;
+        var originalRandom = Math.random;
+        var report = "";
+        function captureStatistics(text) { report += String(text); return false; }
+        try {
+            Math.tan = function () { return 1e-10; };
+            Math.random = function () { return 0.5; };
+            statistics(window, document, captureStatistics, captureStatistics);
+        } finally {
+            Math.tan = originalTan;
+            Math.random = originalRandom;
+        }
+        check(report.indexOf("Слов") >= 0, "общая статистика выдала отчёт");
+        check(api.GetXML() === statisticsBefore && !api.IsDocumentModified(), "общая статистика оставила книгу без изменений");
+        api.CloseDocument();
     } catch (error) {
         throw new Error(phase + ": " + (error.description || error.message || String(error)) + " | " + diagnostics.join(" | "));
     }

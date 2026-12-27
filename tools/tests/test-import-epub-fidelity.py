@@ -22,6 +22,9 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[2]
 NS = {'f': 'http://www.gribuser.ru/xml/fictionbook/2.0'}
 HREF = '{http://www.w3.org/1999/xlink}href'
+# All child processes here use redirected output; detach them from Windows consoles.
+# CREATE_NO_WINDOW can still create a headless console host for each launch.
+REDIRECTED_PROCESS_FLAGS = getattr(subprocess, 'DETACHED_PROCESS', 0)
 EPUB_OPTIONS = {
     '--blank-after-images': ('BlankAfterImages', 1),
     '--blank-before-images': ('BlankBeforeImages', 1),
@@ -105,7 +108,8 @@ Write-Output 'Independent FB2 XSD validation: PASS'
             result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script],
                                     env={**os.environ, 'FBE_SCHEMA_TEST_ROOT': str(ROOT),
                                          'FBE_SCHEMA_TEST_FILES': json.dumps([str(p) for p in cls.outputs])},
-                                    capture_output=True, encoding='utf-8', errors='replace', timeout=30)
+                                    capture_output=True, encoding='utf-8', errors='replace', timeout=30,
+                                    creationflags=REDIRECTED_PROCESS_FLAGS)
             if result.returncode:
                 raise AssertionError(result.stdout + result.stderr)
             print('Independent FB2 XSD validation: PASS')
@@ -173,6 +177,7 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         output = folder / 'case.fb2'
         result = subprocess.run(import_command(epub, output, log=True, svg=svg, options=options),
                                 capture_output=True, encoding='utf-8', errors='replace', timeout=45,
+                                creationflags=REDIRECTED_PROCESS_FLAGS,
                                 env={**os.environ, 'TEMP': str(extraction_temp), 'TMP': str(extraction_temp), **(test_env or {})})
         self.detailed_log = '\n'.join(p.read_text(encoding='utf-8-sig') for p in folder.glob('*.log'))
         self.public_diagnostics = result.stdout + result.stderr
@@ -924,7 +929,7 @@ Write-Output 'Independent FB2 XSD validation: PASS'
             source.write_bytes(archive)
             try:
                 result = subprocess.run(import_command(source, output), capture_output=True,
-                                        timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                                        timeout=10, creationflags=REDIRECTED_PROCESS_FLAGS)
             except subprocess.TimeoutExpired:
                 self.fail('7z file disguised as EPUB hung instead of returning an error')
             self.assertEqual(result.returncode, 5)
@@ -2434,6 +2439,7 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         report = folder / 'batch.csv'
         result = subprocess.run(import_command(folder, output, directory=True, log=True, report=report),
                                 capture_output=True, encoding='utf-8', errors='replace', timeout=90,
+                                creationflags=REDIRECTED_PROCESS_FLAGS,
                                 env={**os.environ, 'TEMP': str(folder / 'temp'), 'TMP': str(folder / 'temp')})
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         for source in ('case', 'second'):
@@ -2457,7 +2463,7 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         for report_file in (report, html_report):
             command = import_command(folder, output, directory=True, report=report_file)
             result = subprocess.run([*command, '--overwrite'], capture_output=True, encoding='utf-8',
-                                    errors='replace', timeout=90,
+                                    errors='replace', timeout=90, creationflags=REDIRECTED_PROCESS_FLAGS,
                                     env={**os.environ, 'TEMP': str(folder / 'temp'), 'TMP': str(folder / 'temp')})
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         with report.open(encoding='utf-8-sig', newline='') as stream:
@@ -2830,7 +2836,8 @@ Write-Output 'Independent FB2 XSD validation: PASS'
             self.convert(f'<p>{text}</p>', navigation=False)
             shutil.copyfile(self.last_folder / 'case.epub', inputs / f'book-{index}.epub')
         result = subprocess.run(import_command(inputs, outputs, directory=True),
-                                capture_output=True, encoding='utf-8', errors='replace', timeout=45)
+                                capture_output=True, encoding='utf-8', errors='replace', timeout=45,
+                                creationflags=REDIRECTED_PROCESS_FLAGS)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         for index, expected in enumerate(('First unique body.', 'Second unique body.')):
             path = outputs / f'book-{index}.fb2'

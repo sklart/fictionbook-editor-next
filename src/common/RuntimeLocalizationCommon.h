@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <functional>
 #include <utility>
 
 #include <windows.h>
@@ -237,42 +238,46 @@ inline bool JsonSkipValue(const std::wstring& text, size_t& pos)
     return true;
 }
 
-inline bool JsonFindObjectMember(const std::wstring& text, size_t objectStart, const wchar_t* memberName, size_t& memberValueStart)
+template <typename Visitor>
+inline void JsonVisitObjectMembers(const std::wstring& text, size_t objectStart, Visitor&& visit)
 {
     size_t pos = objectStart;
     JsonSkipWhitespace(text, pos);
     if (pos >= text.size() || text[pos++] != L'{')
-        return false;
+        return;
 
     JsonSkipWhitespace(text, pos);
     if (pos < text.size() && text[pos] == L'}')
-        return false;
+        return;
 
     while (pos < text.size()) {
         std::wstring key;
         if (!JsonParseString(text, pos, key))
-            return false;
+            return;
         JsonSkipWhitespace(text, pos);
         if (pos >= text.size() || text[pos++] != L':')
-            return false;
+            return;
         JsonSkipWhitespace(text, pos);
 
-        if (key == memberName) {
-            memberValueStart = pos;
-            return true;
-        }
-
-        if (!JsonSkipValue(text, pos))
-            return false;
+        if (!visit(key, pos) || !JsonSkipValue(text, pos))
+            return;
         JsonSkipWhitespace(text, pos);
-        if (pos < text.size() && text[pos] == L',') {
-            ++pos;
-            continue;
-        }
-        return false;
+        if (pos >= text.size() || text[pos++] != L',')
+            return;
     }
+}
 
-    return false;
+inline bool JsonFindObjectMember(const std::wstring& text, size_t objectStart, const wchar_t* memberName, size_t& memberValueStart)
+{
+    bool found = false;
+    JsonVisitObjectMembers(text, objectStart, [&](const std::wstring& key, size_t pos) {
+        if (key != memberName)
+            return true;
+        memberValueStart = pos;
+        found = true;
+        return false;
+    });
+    return found;
 }
 
 inline bool ReadUtf8TextFile(const wchar_t* path, std::wstring& text)
@@ -397,12 +402,20 @@ inline bool LoadRuntimeStringFileByRelativePath(HINSTANCE moduleInstance, const 
     if (!JsonFindObjectMember(json, 0, L"strings", stringsObject))
         return false;
 
+    // Index the pack once. Keep the first occurrence of each key and apply
+    // numeric resource bindings in their original order.
+    std::map<std::wstring, size_t, std::less<>> memberOffsets;
+    JsonVisitObjectMembers(json, stringsObject, [&](std::wstring& key, size_t valueStart) {
+        memberOffsets.try_emplace(std::move(key), valueStart);
+        return true;
+    });
     bool loadedAny = false;
     for (size_t i = 0; i < bindingCount; ++i) {
-        size_t valueStart = 0;
-        if (!JsonFindObjectMember(json, stringsObject, bindings[i].key, valueStart))
+        const auto member = memberOffsets.find(bindings[i].key);
+        if (member == memberOffsets.end())
             continue;
 
+        size_t valueStart = member->second;
         std::wstring value;
         if (!JsonParseString(json, valueStart, value) || value.empty())
             continue;

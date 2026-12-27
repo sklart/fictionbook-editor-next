@@ -1,5 +1,6 @@
 #pragma once
 #include "../BinaryId.h"
+#include "../dom/MshtmlTagSnapshot.h"
 #include "ScriptJson.h"
 #include <set>
 
@@ -27,17 +28,17 @@ struct LoadedObject : Object {
 inline std::vector<Object> Objects(MSHTML::IHTMLDocument2Ptr document)
 {
     FBE_BINARY_DIAG_SCOPE(Discovery); FBE_BINARY_DIAG_ADD(enumerationCalls, 1);
-    MSHTML::IHTMLDocument3Ptr dom(document);
-    MSHTML::IHTMLElementPtr container(dom->getElementById(L"binobj"));
+    const MSHTML::IHTMLDocument3Ptr dom(document);
+    const MSHTML::IHTMLElementPtr container(dom->getElementById(L"binobj"));
     if (!container) CheckError(E_UNEXPECTED);
-    MSHTML::IHTMLElementCollectionPtr elements(MSHTML::IHTMLElement2Ptr(container)->getElementsByTagName(L"DIV"));
     std::vector<Object> objects;
-    for (long index = 0; index < elements->length; ++index) {
-        Object item; item.element = elements->item(index); item.container = container;
-        MSHTML::IHTMLElementCollectionPtr inputs(MSHTML::IHTMLElement2Ptr(item.element)->getElementsByTagName(L"INPUT"));
-        for (long input = 0; input < inputs->length; ++input) {
-            MSHTML::IHTMLInputElementPtr field(inputs->item(input));
-            CString name(static_cast<LPCWSTR>(MSHTML::IHTMLElementPtr(field)->id));
+    bool useNodes = false;
+    for (const auto& element : FbeDom::SnapshotTaggedDescendants(container, L"DIV", useNodes)) {
+        Object item; item.element = element; item.container = container;
+        for (const auto& input : FbeDom::SnapshotTaggedDescendants(item.element, L"INPUT", useNodes)) {
+            const MSHTML::IHTMLInputElementPtr field(input);
+            if (!field) CheckError(E_UNEXPECTED);
+            CString name(static_cast<LPCWSTR>(input->id));
             if (name == L"id") item.id = static_cast<LPCWSTR>(field->value);
             if (name == L"type") item.mime = static_cast<LPCWSTR>(field->value);
         }

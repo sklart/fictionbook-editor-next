@@ -1,8 +1,10 @@
 [CmdletBinding()]
-param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'))
+param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'), [string]$ReportPath)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . (Join-Path $repo 'tools/tests/RuntimeTestIsolation.ps1')
+. (Join-Path $PSScriptRoot 'RuntimeReportChecks.ps1')
+. (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
 Add-Type -Path (Join-Path $repo 'tools/tests/HiddenWindowsDesktop.cs')
 Add-Type -Path (Join-Path $repo 'tools/perf/XmlSearchBenchmarkWindows.cs')
 $exe = (Resolve-Path -LiteralPath $FbeExe).Path
@@ -11,6 +13,13 @@ $desktop = [FbeHiddenWindowsDesktop]::new()
 $active = [FbeHiddenWindowsDesktop]::InputDesktopName()
 $passed = $false
 $p = $null
+$identity=[ordered]@{runId=[guid]::NewGuid().ToString('N'); sourceSha=$env:GITHUB_SHA; machine=$null; executableSha256=$null; fixtureSha256=$null; startedUtc=[DateTime]::UtcNow.ToString('o'); exitCodes=@(); status='RUNNING'; ids=@()}
+$checks = [Collections.Generic.List[string]]::new()
+function Write-CountCheck([string]$Id) {
+    $result = "$Id=PASS"
+    $checks.Add($result)
+    Write-Output $result
+}
 function Send($window, $message, $word = 0, $long = 0) {
     [FbeXmlSearchWindows]::Send($window, $message, $word, $long)
 }
@@ -42,6 +51,9 @@ function WaitStatus($dialog, [string]$expected) {
     } finally { [Runtime.InteropServices.Marshal]::FreeHGlobal($text) }
 }
 try {
+    $identity.machine=(Get-FbePeMetrics -Path $iso.Exe).machine
+    $identity.executableSha256=(Get-FileHash -LiteralPath $iso.Exe).Hash
+    if ($identity.executableSha256 -ine (Get-FileHash -LiteralPath $exe).Hash) { throw 'Isolated XML Count binary mismatch.' }
     $seed = New-IsolatedFbeSettingsSeed $iso -StartupScriptsDirectory (Join-Path $iso.Root 'empty-scripts')
     $settings = [IO.File]::ReadAllText($seed).Replace('</Settings>','<SearchOptions>12</SearchOptions></Settings>')
     [IO.File]::WriteAllText($seed, $settings, [Text.UTF8Encoding]::new($false))
@@ -49,6 +61,7 @@ try {
     $base = [IO.File]::ReadAllText((Join-Path $repo 'tools/tests/fixtures/search-typographic-spaces.fb2'))
     $fixtureXml = $base.Replace('<p>Pair x</p>', '<p>countproof</p><p>countproof</p><p>countproof</p>')
     [IO.File]::WriteAllText($fixture, $fixtureXml, [Text.UTF8Encoding]::new($false))
+    $identity.fixtureSha256=(Get-FileHash -LiteralPath $fixture).Hash
     $p = StartEditor
     $frame = WaitWindow FictionBookEditorFrame
     $null = Send $frame 273 127
@@ -75,14 +88,14 @@ try {
         WaitStatus $dialog '3/3'
         $null = Send $dialog 273 1104
         WaitStatus $dialog '1/3'
-        "mode-$mode-saved-and-automatic-rank-and-wrap=PASS"
+        Write-CountCheck "mode-$mode-saved-and-automatic-rank-and-wrap"
     }
     [FbeXmlSearchWindows]::SetText([FbeXmlSearchWindows]::GetDlgItem($dialog,1017), 'absentproof')
     $null = Send $dialog 273 ((5 -shl 16) -bor 1017)
     WaitStatus $dialog '0/0'
     $null = Send $dialog 273 1104
     WaitStatus $dialog '0/0'
-    'no-matches=PASS'
+    Write-CountCheck 'no-matches'
     $null = Send $dialog 16
     $null = Send $frame 273 0xE129
     $replace = WaitWindow '#32770' 1018
@@ -101,10 +114,16 @@ try {
     $null = Send $source 2011
     WaitStatus $replace '0/0'
     $null = Send $source 2176
-    'replace-undo-redo-recount=PASS'
+    Write-CountCheck 'replace-undo-redo-recount'
     $null = Send $replace 16
     $null = Send $frame 16
     if (!$p.WaitForExit(10000)) { throw 'Editor did not exit after saving the mode.' }
+    $firstExitCode = $p.ExitCode
+    $identity.exitCodes += $firstExitCode
+    if ($null -eq $firstExitCode) { throw 'First XML Count editor exit code was unavailable.' }
+    if ($firstExitCode -ne 0) { throw "First XML Count editor exited $firstExitCode." }
+    $p.Dispose()
+    $p = $null
     $p = StartEditor
     $frame = WaitWindow FictionBookEditorFrame
     $null = Send $frame 273 127
@@ -114,7 +133,7 @@ try {
     if ((Send ([FbeXmlSearchWindows]::GetDlgItem($dialog,6623)) 0x147) -ne 2) {
         throw 'Editor did not restore PCRE2 after restarting.'
     }
-    'mode-after-restart=PASS'
+    Write-CountCheck 'mode-after-restart'
     $null = Send $dialog 16
     foreach ($view in 32810, 32809, 127) { $null = Send $frame 273 $view }
     $null = Send $frame 273 0xE124
@@ -122,7 +141,7 @@ try {
     if ((Send ([FbeXmlSearchWindows]::GetDlgItem($dialog,6623)) 0x147) -ne 2) {
         throw 'Editor lost the XML mode after switching views.'
     }
-    'mode-after-view-switch=PASS'
+    Write-CountCheck 'mode-after-view-switch'
     $null = Send $dialog 16
     $null = Send $frame 273 0xE129
     $replace = WaitWindow '#32770' 1018
@@ -144,7 +163,7 @@ try {
     if ((Send ([FbeXmlSearchWindows]::GetDlgItem($replace,6623)) 0x147) -ne 2) {
         throw 'Replace lost the XML mode for the new document.'
     }
-    'mode-in-new-document=PASS'
+    Write-CountCheck 'mode-in-new-document'
     $null = Send $replace 16
     $null = Send $frame 273 0xE110
     $null = Send $frame 273 127
@@ -159,13 +178,28 @@ try {
     $null = Send $source 2160
     $null = Send $dialog 273 1104
     WaitStatus $dialog '1/3'
-    'mode-after-opening-book=PASS'
+    Write-CountCheck 'mode-after-opening-book'
     if ([FbeHiddenWindowsDesktop]::InputDesktopName() -ne $active) { throw 'Input desktop changed.' }
+    $null = Send $dialog 16
+    $null = Send $frame 16
+    if (!$p.WaitForExit(10000)) { throw 'Final XML Count editor did not exit.' }
+    $finalExitCode = $p.ExitCode
+    $identity.exitCodes += $finalExitCode
+    if ($null -eq $finalExitCode) { throw 'Final XML Count editor exit code was unavailable.' }
+    if ($finalExitCode -ne 0) { throw "Final XML Count editor exited $finalExitCode." }
+    if ((Get-FileHash -LiteralPath $fixture).Hash -ine $identity.fixtureSha256) { throw 'XML Count fixture changed.' }
+    Assert-FbeRuntimeCheckLines -Suite xmlCount -Lines $checks.ToArray() -PassingValue 'PASS' -ExitCode $finalExitCode
     $passed = $true
 } finally {
-    if ($p -and !$p.HasExited) {
-        if ($passed) { $null = Send $frame 16 }
-        if (!$p.WaitForExit(3000)) { $p.Kill(); $p.WaitForExit() }
+    $identity.status=if($passed){'PASS'}else{'FAIL'}; $identity.finishedUtc=[DateTime]::UtcNow.ToString('o'); $identity.ids=@($checks | ForEach-Object { ($_ -split '=',2)[0] })
+    if ($ReportPath) { $null=New-Item -ItemType Directory -Force (Split-Path -Parent $ReportPath); $identity | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $ReportPath -Encoding utf8 }
+    if ($p) {
+        try {
+            if (!$p.HasExited) {
+                if ($passed) { $null = Send $frame 16 }
+                if (!$p.WaitForExit(3000)) { $p.Kill(); $p.WaitForExit() }
+            }
+        } finally { $p.Dispose() }
     }
     $desktop.Dispose()
     Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed

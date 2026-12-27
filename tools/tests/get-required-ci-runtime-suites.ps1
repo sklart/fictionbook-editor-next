@@ -15,6 +15,8 @@ $required = [ordered]@{
 }
 if ($IncludeCommunity) {
     $required['community-xml-search'] = 'Multiline XML search and replace'
+    $required['community-xml-search-x64'] = 'Multiline XML search and replace x64'
+    $required['package-docx-architecture'] = 'Verify DOCX cross-architecture matrix'
     $required['community-pvs-mshtml'] = 'Run PVS JavaScript regressions in MSHTML'
 }
 foreach ($id in $required.Keys) {
@@ -25,5 +27,5 @@ foreach ($id in $required.Keys) {
     $body = [regex]::Replace($run.Groups['body'].Value, '(?m)^          ', '').Replace("`r`n", "`n").TrimEnd() + "`n"
     $bodyOffset = $match.Groups['step'].Index + $run.Groups['body'].Index
     $sourceLine = [regex]::Matches($workflow.Substring(0, $bodyOffset), '\n').Count + 1
-    [pscustomobject]@{ Id=$id; Name=$required[$id]; Command=$body; SourceLine=$sourceLine; RequiresGitHubHosted=($id -eq 'clipboard-ole'); CommunityRuntime=($id.StartsWith('community-')) }
+    [pscustomobject]@{ Id=$id; Name=$required[$id]; Command=$body; SourceLine=$sourceLine; RequiresGitHubHosted=($id -eq 'clipboard-ole'); CommunityRuntime=($id.StartsWith('community-')); PackageRuntime=($id.StartsWith('package-')) }
 }

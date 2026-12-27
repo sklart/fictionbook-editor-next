@@ -33,6 +33,24 @@ $reviewedRemote.Commit = '6c4a29b00211eb0430fa0e5e890f1ce5c80f409f'
 $reviewedRemote.Tag = 'v2.5.5'
 if (Get-ReviewedDependencyPin -Name openjpeg -LocalCommit $reviewedCommit -Remote $reviewedRemote) { throw 'New upstream tag must reopen review.' }
 
+$zlib = Get-DependencyEntry -Name zlib
+$zlibCommit = '2' * 40
+$script:GitRemoteTagCache[$zlib.RepositoryUrl] = @(
+    [pscustomobject]@{ Tag = 'v1.3.2'; Commit = ('1' * 40) }
+    [pscustomobject]@{ Tag = 'v1.4'; Commit = $zlibCommit }
+    [pscustomobject]@{ Tag = 'v1.5-rc.1'; Commit = ('3' * 40) }
+)
+try {
+    $currentZlib = Get-StableTagForCommit -RepositoryUrl $zlib.RepositoryUrl -TagPattern $zlib.TagPattern -Commit $zlibCommit
+    $latestZlib = Get-RemoteDependencyRelease -Dependency $zlib
+    if ($currentZlib.Version -ne '1.4' -or $latestZlib.Version -ne '1.4' -or $latestZlib.Commit -ne $zlibCommit) {
+        throw 'The dependency monitor must recognize the stable two-component zlib 1.4 tag.'
+    }
+}
+finally {
+    $script:GitRemoteTagCache.Remove($zlib.RepositoryUrl)
+}
+
 $pin = Get-DependencyEntry -Name 'fluent-pin'
 $pinFiles = @(foreach ($name in $pin.AssetFiles) {
     [pscustomobject]@{ name=$name; sha=(Get-GitBlobSha1 -Bytes ([IO.File]::ReadAllBytes((Join-Path $pin.LocalPath $name)))) }

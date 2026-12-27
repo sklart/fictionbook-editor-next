@@ -21,7 +21,7 @@ is needed to build the project but is not shipped as a separate component.
 | libde265 | 1.1.3 | LGPL-2.1-or-later | Static HEVC decoder used by bundled libheif | <https://github.com/strukturag/libde265> |
 | libaom | 3.15.3 | BSD-2-Clause and Alliance for Open Media Patent License 1.0 | Static AV1 decoder used by bundled libheif | <https://aomedia.googlesource.com/aom> |
 | zlib | 1.4 | zlib License | Static DEFLATE backend used by libarchive | <https://github.com/madler/zlib> |
-| libarchive | 3.8.11 | BSD-2-Clause | Static ZIP/RAR/RAR5 reader and ZIP writer linked into FBE | <https://github.com/libarchive/libarchive> |
+| libarchive | 3.8.12 | BSD-2-Clause | Static ZIP/RAR/RAR5 reader and ZIP writer linked into FBE | <https://github.com/libarchive/libarchive> |
 | FictionBook 3 normative schemas | `92bdc0d1fe89d9ac122ad342fd3c4cdc81a11c24` | Litres unmodified redistribution terms | Original schema files and copyright notice in `runtime/FB3Schemas` | <https://github.com/gribuser/FB3/tree/92bdc0d1fe89d9ac122ad342fd3c4cdc81a11c24> |
 | Windows Template Library (WTL) | 10.01 | MS-PL | UI and Windows shell components, compiled into FBE, FBV, and FBShell | <https://sourceforge.net/projects/wtl/> |
 | LunaSVG | 3.5.0 | MIT | SVG renderer linked into `ImportEPUBLunaSVG.dll` and `ImportFB3.dll` | <https://github.com/sammycage/lunasvg> |
