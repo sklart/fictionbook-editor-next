@@ -45,6 +45,12 @@ Invoke-Checked $compiler ($compile + @("/Fe$paginationTest", $geometry,
     (Join-Path $root 'src/export-pdf/PrintPagination.cpp'),
     (Join-Path $root 'tools/tests/print-pdf-pagination-test.cpp')))
 Invoke-Checked $paginationTest
+$documentTest = Join-Path $run 'document-test.exe'
+Invoke-Checked $compiler ($compile + @("/Fe$documentTest",
+    (Join-Path $root 'src/export-pdf/PrintDocument.cpp'),
+    (Join-Path $root 'tools/tests/print-pdf-document-test.cpp'),
+    '/link', 'ole32.lib', 'oleaut32.lib', 'uuid.lib'))
+Invoke-Checked $documentTest
 
 $probe = Join-Path $run 'cairo-probe.exe'
 Invoke-Checked $compiler ($compile + @('/DCAIRO_WIN32_STATIC_BUILD',
