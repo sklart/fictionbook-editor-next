@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "ui/ribbon/RibbonPopup.h"
 #include "testing/RuntimeTestScenarioMode.h"
 #include "ThemeManager.h"
 #include "ui/PaletteMenuSnapshot.h"
@@ -2264,12 +2265,13 @@ public:
 // Render a scoped snapshot without mutating the caller's menu or its bitmaps.
 class ScopedPaletteMenuRenderer
 {
-	struct Item { std::wstring text; HBITMAP bitmap; bool separator; bool submenu; };
+	struct Item { std::wstring text; HBITMAP bitmap; UINT command; bool separator; bool submenu; };
 	std::vector<std::unique_ptr<Item>> m_items;
 	std::set<const Item*> m_itemSet;
 	HWND m_owner;
 	UINT m_dpi;
 	int m_iconSize;
+	PopupGlyph m_ribbonGlyph;
 	PaletteMenuSnapshot* m_snapshot = NULL;
 	HHOOK m_measureHook = NULL;
 	bool m_installed = false;
@@ -2312,7 +2314,7 @@ class ScopedPaletteMenuRenderer
 	int Scale(int pixels) const { return UiMetrics::ScaleForDpi(pixels, m_dpi); }
 	static bool Transform(MENUITEMINFOW& info, const wchar_t* text, void* context) {
 		auto* self=static_cast<ScopedPaletteMenuRenderer*>(context);
-		auto item=std::make_unique<Item>(); item->text=text; item->bitmap=info.hbmpItem; item->separator=(info.fType&MFT_SEPARATOR)!=0; item->submenu=info.hSubMenu!=NULL;
+		auto item=std::make_unique<Item>(); item->text=text; item->bitmap=info.hbmpItem; item->command=info.wID; item->separator=(info.fType&MFT_SEPARATOR)!=0; item->submenu=info.hSubMenu!=NULL;
 		Item* pointer=item.get(); self->m_items.push_back(std::move(item)); self->m_itemSet.insert(pointer);
 		info.fType=MFT_OWNERDRAW; info.dwItemData=reinterpret_cast<ULONG_PTR>(pointer);
 		// The renderer owns the icon drawing; do not leave a second native
@@ -2395,9 +2397,11 @@ class ScopedPaletteMenuRenderer
 					if(tab!=std::wstring::npos) ::GetTextExtentPoint32W(dc,item->text.c_str()+tab+1,static_cast<int>(item->text.size()-tab-1),&shortcutSize);
 					::ReleaseDC(window,dc);
 				}
-				measure->itemWidth=static_cast<UINT>(labelSize.cx+shortcutSize.cx+self->m_iconSize+self->Scale(64));
-				measure->itemHeight=static_cast<UINT>(item->separator ? self->Scale(8) :
-					(std::max)(self->Scale(24), self->m_iconSize+self->Scale(8)));
+				const bool ribbon = self->m_ribbonGlyph != nullptr;
+				const int contentWidth = labelSize.cx + shortcutSize.cx + self->m_iconSize + self->Scale(ribbon ? 76 : 64);
+				measure->itemWidth=static_cast<UINT>(ribbon ? (std::max)(contentWidth,self->Scale(236)) : contentWidth);
+				measure->itemHeight=static_cast<UINT>(item->separator ? self->Scale(ribbon ? 10 : 8) :
+					(std::max)(self->Scale(ribbon ? 29 : 24), self->m_iconSize+self->Scale(8)));
 				return TRUE;
 			}
 		}
@@ -2406,26 +2410,43 @@ class ScopedPaletteMenuRenderer
 			if(draw->CtlType==ODT_MENU && self->Owns(item)) {
 				const bool selected=(draw->itemState&ODS_SELECTED)!=0, disabled=(draw->itemState&(ODS_DISABLED|ODS_GRAYED))!=0;
 				::FillRect(draw->hDC,&draw->rcItem,ThemeManager::Brush(selected?THEME_COLOR_SELECTION_BACKGROUND:THEME_COLOR_CONTROL));
-				RECT text=draw->rcItem; text.left+=self->m_iconSize+self->Scale(14); text.right-=self->Scale(18);
+				const bool ribbon = self->m_ribbonGlyph != nullptr;
+				RECT text=draw->rcItem; text.left+=self->m_iconSize+self->Scale(ribbon ? 24 : 14); text.right-=self->Scale(ribbon ? 24 : 18);
 				if(item->separator) { RECT line=text; line.top=(line.top+line.bottom)/2; line.bottom=line.top+1; ::FillRect(draw->hDC,&line,ThemeManager::Brush(THEME_COLOR_SEPARATOR)); return TRUE; }
 				::SetBkMode(draw->hDC,TRANSPARENT); ::SetTextColor(draw->hDC,disabled?ThemeManager::DisabledTextColor():selected?ThemeManager::SelectionTextColor():ThemeManager::TextColor());
 				const size_t tab=item->text.find(L'\t'); const std::wstring label=item->text.substr(0,tab);
 				::DrawTextW(draw->hDC,label.c_str(),static_cast<int>(label.size()),&text,DT_SINGLELINE|DT_VCENTER|DT_LEFT);
-				if(tab!=std::wstring::npos) { const std::wstring shortcut=item->text.substr(tab+1); ::DrawTextW(draw->hDC,shortcut.c_str(),static_cast<int>(shortcut.size()),&text,DT_SINGLELINE|DT_VCENTER|DT_RIGHT|DT_NOPREFIX); }
+				if(tab!=std::wstring::npos) {
+					if(ribbon && !disabled && !selected) ::SetTextColor(draw->hDC,ThemeManager::SecondaryTextColor());
+					const std::wstring shortcut=item->text.substr(tab+1);
+					::DrawTextW(draw->hDC,shortcut.c_str(),static_cast<int>(shortcut.size()),&text,DT_SINGLELINE|DT_VCENTER|DT_RIGHT|DT_NOPREFIX);
+				}
 				const COLORREF foreground=disabled?ThemeManager::DisabledTextColor():selected?ThemeManager::SelectionTextColor():ThemeManager::TextColor();
 				if(item->submenu) {
 					const int x=draw->rcItem.right-self->Scale(9), y=(draw->rcItem.top+draw->rcItem.bottom)/2, half=(std::max)(2,self->Scale(3));
 					POINT arrow[]={{x-half,y-half},{x-half,y+half},{x+half,y}}; HBRUSH brush=::CreateSolidBrush(foreground);
 					if(brush) { HGDIOBJ oldBrush=::SelectObject(draw->hDC,brush), oldPen=::SelectObject(draw->hDC,::GetStockObject(NULL_PEN)); ::Polygon(draw->hDC,arrow,_countof(arrow)); ::SelectObject(draw->hDC,oldPen); ::SelectObject(draw->hDC,oldBrush); ::DeleteObject(brush); }
 				}
-				if((draw->itemState&ODS_CHECKED) && !item->bitmap) {
+				const int glyphX = draw->rcItem.left + self->Scale(ribbon ? 10 : 5);
+				const int glyphY = draw->rcItem.top + (draw->rcItem.bottom-draw->rcItem.top-self->m_iconSize)/2;
+				const RECT glyph = {glyphX, glyphY, glyphX+self->m_iconSize, glyphY+self->m_iconSize};
+				const bool checked = (draw->itemState & ODS_CHECKED) != 0;
+				if(ribbon && checked) {
+					RECT frame = glyph;
+					::InflateRect(&frame, self->Scale(3), self->Scale(3));
+					CBrush outline(::CreateSolidBrush(foreground));
+					if(!outline.IsNull()) ::FrameRect(draw->hDC, &frame, outline);
+				}
+				if(ribbon && !item->submenu && self->m_ribbonGlyph(draw->hDC,item->command,glyph,foreground))
+					return TRUE;
+				if(checked && !item->bitmap) {
 					HPEN pen=::CreatePen(PS_SOLID,(std::max)(1,self->Scale(1)),foreground);
 					if(pen) { HGDIOBJ old=::SelectObject(draw->hDC,pen); const int x=draw->rcItem.left+self->Scale(7), y=(draw->rcItem.top+draw->rcItem.bottom)/2;
 						::MoveToEx(draw->hDC,x,y,NULL); ::LineTo(draw->hDC,x+self->Scale(3),y+self->Scale(3)); ::LineTo(draw->hDC,x+self->Scale(9),y-self->Scale(4)); ::SelectObject(draw->hDC,old); ::DeleteObject(pen); }
 				}
 				BITMAP bitmap={}; if(item->bitmap && ::GetObjectW(item->bitmap,sizeof(bitmap),&bitmap)==sizeof(bitmap) && bitmap.bmWidth>0 && bitmap.bmHeight>0) {
 					HDC source=::CreateCompatibleDC(draw->hDC); if(source) { HGDIOBJ old=::SelectObject(source,item->bitmap); BLENDFUNCTION blend={AC_SRC_OVER,0,255,AC_SRC_ALPHA};
-						::AlphaBlend(draw->hDC,draw->rcItem.left+self->Scale(5),draw->rcItem.top+(draw->rcItem.bottom-draw->rcItem.top-self->m_iconSize)/2,self->m_iconSize,self->m_iconSize,source,0,0,bitmap.bmWidth,bitmap.bmHeight,blend);
+						::AlphaBlend(draw->hDC,glyphX,glyphY,self->m_iconSize,self->m_iconSize,source,0,0,bitmap.bmWidth,bitmap.bmHeight,blend);
 						::SelectObject(source,old); ::DeleteDC(source); }
 				}
 				return TRUE;
@@ -2434,7 +2455,7 @@ class ScopedPaletteMenuRenderer
 		return ::DefSubclassProc(window,message,wParam,lParam);
 	}
 public:
-	ScopedPaletteMenuRenderer(HWND owner,UINT dpi,int iconSize):m_owner(owner),m_dpi(dpi),m_iconSize(iconSize),m_diagnostics(RuntimeTests::IsScenario(L"ui-defects-runtime") || RuntimeTests::IsScenario(L"interface-high-contrast-runtime")) {
+	ScopedPaletteMenuRenderer(HWND owner,UINT dpi,int iconSize,PopupGlyph ribbonGlyph):m_owner(owner),m_dpi(dpi),m_iconSize(iconSize),m_ribbonGlyph(ribbonGlyph),m_diagnostics(RuntimeTests::IsScenario(L"ui-defects-runtime") || RuntimeTests::IsScenario(L"interface-high-contrast-runtime")) {
 		if(m_diagnostics) { ::RemovePropW(owner,L"FBE.Test.MenuMeasureMessages"); ::RemovePropW(owner,L"FBE.Test.MenuMeasureMatched"); }
 	}
 	bool Install() {
@@ -2450,7 +2471,7 @@ public:
 };
 thread_local ScopedPaletteMenuRenderer* ScopedPaletteMenuRenderer::s_active=NULL;
 
-UINT TrackPopupMenu(HMENU menu, UINT flags, int x, int y, HWND owner)
+UINT TrackRibbonPopupMenu(HMENU menu, UINT flags, int x, int y, HWND owner, PopupGlyph ribbonGlyph)
 {
 	if(menu == NULL || !::IsWindow(owner)) return 0;
 	const UINT dpi = UiMetrics::DpiForWindow(owner);
@@ -2459,8 +2480,8 @@ UINT TrackPopupMenu(HMENU menu, UINT flags, int x, int y, HWND owner)
 	bitmaps.Apply(menu, iconSize, _Settings.GetInterfaceIconScale() != 0);
 	ScopedPaletteMenuBackground background;
 	if(UsesPaletteSurface()) background.Apply(menu);
-	if(UsesPaletteSurface()) {
-		ScopedPaletteMenuRenderer renderer(owner,dpi,iconSize);
+	if(UsesPaletteSurface() || (ribbonGlyph && !IsHighContrast())) {
+		ScopedPaletteMenuRenderer renderer(owner,dpi,iconSize,ribbonGlyph);
 		PaletteMenuSnapshot snapshot;
 		if(renderer.Install() && renderer.CreateSnapshot(snapshot,menu)) {
 			const bool diagnostics=RuntimeTests::IsScenario(L"ui-defects-runtime");
@@ -2478,6 +2499,11 @@ UINT TrackPopupMenu(HMENU menu, UINT flags, int x, int y, HWND owner)
 		}
 	}
 	return ::TrackPopupMenuEx(menu, flags | TPM_RETURNCMD, x, y, owner, NULL);
+}
+
+UINT TrackPopupMenu(HMENU menu, UINT flags, int x, int y, HWND owner)
+{
+	return TrackRibbonPopupMenu(menu, flags, x, y, owner, nullptr);
 }
 
 void AdaptSubtitleGlyph(HBITMAP bitmap)

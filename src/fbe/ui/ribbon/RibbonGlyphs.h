@@ -4,11 +4,53 @@
 
 namespace FbeRibbon
 {
-// Original Ribbon outlines on a 24-unit grid. Toolbar assets keep precedence.
+// Original Ribbon outlines on a 24-unit grid.
 struct GlyphStroke { int x1, y1, x2, y2; };
 struct GlyphOutline { UINT command; std::initializer_list<GlyphStroke> strokes; };
 
+inline bool UsesRibbonViewGlyph(UINT command)
+{
+    return command == ID_VIEW_BODY || command == ID_VIEW_DESC || command == ID_VIEW_SOURCE;
+}
+
 inline const GlyphOutline RibbonOutlines[] = {
+    {ID_VIEW_BODY, {
+        {4, 5, 20, 5}, {4, 10, 17, 10}, {4, 15, 20, 15}, {4, 20, 13, 20}
+    }},
+    {ID_VIEW_DESC, {
+        {3, 5, 21, 5}, {21, 5, 21, 19}, {21, 19, 3, 19}, {3, 19, 3, 5},
+        {6, 9, 9, 9}, {9, 9, 9, 13}, {9, 13, 6, 13}, {6, 13, 6, 9},
+        {12, 9, 18, 9}, {12, 13, 18, 13}, {6, 16, 16, 16}
+    }},
+    {ID_VIEW_SOURCE, {
+        {8, 7, 3, 12}, {3, 12, 8, 17}, {16, 7, 21, 12}, {21, 12, 16, 17},
+        {14, 5, 10, 19}
+    }},
+    {ID_FILE_NEW, {
+        {4, 3, 14, 3}, {14, 3, 19, 8}, {19, 8, 19, 12}, {14, 3, 14, 8},
+        {14, 8, 19, 8}, {4, 3, 4, 21}, {4, 21, 12, 21}, {15, 17, 22, 17}, {18, 13, 18, 21}
+    }},
+    {ID_FILE_OPEN, {
+        {3, 19, 3, 6}, {3, 6, 9, 6}, {9, 6, 11, 9}, {11, 9, 20, 9},
+        {20, 9, 20, 12}, {7, 12, 22, 12}, {22, 12, 19, 19}, {19, 19, 3, 19}, {3, 19, 7, 12}
+    }},
+    {ID_FILE_SAVE, {
+        {4, 3, 17, 3}, {17, 3, 21, 7}, {21, 7, 21, 21}, {21, 21, 4, 21}, {4, 21, 4, 3},
+        {8, 3, 8, 9}, {8, 9, 17, 9}, {17, 9, 17, 3}, {8, 21, 8, 14}, {8, 14, 17, 14}, {17, 14, 17, 21}
+    }},
+    {ID_FILE_VALIDATE, {
+        {5, 3, 16, 3}, {16, 3, 20, 7}, {20, 7, 20, 10}, {5, 3, 5, 21},
+        {5, 21, 16, 21}, {8, 14, 12, 18}, {12, 18, 21, 10}
+    }},
+    {ID_FILE_RESTART, {
+        {4, 10, 7, 5}, {7, 5, 13, 3}, {13, 3, 19, 6}, {19, 6, 21, 12},
+        {21, 12, 19, 18}, {19, 18, 13, 21}, {13, 21, 7, 19}, {7, 19, 4, 15},
+        {3, 5, 4, 10}, {4, 10, 9, 10}
+    }},
+    {ID_APP_EXIT, {
+        {13, 3, 4, 3}, {4, 3, 4, 21}, {4, 21, 13, 21}, {10, 12, 21, 12},
+        {16, 7, 21, 12}, {21, 12, 16, 17}
+    }},
     {ID_FILE_SAVE_AS, {
         {3, 3, 16, 3}, {16, 3, 20, 7}, {20, 7, 20, 11}, {3, 3, 3, 21},
         {3, 21, 12, 21}, {7, 3, 7, 9}, {7, 9, 15, 9}, {15, 9, 15, 3},
@@ -214,5 +256,30 @@ inline const GlyphOutline* FindRibbonOutline(UINT command)
     for (const auto& outline : RibbonOutlines)
         if (outline.command == command) return &outline;
     return nullptr;
+}
+
+inline bool DrawRibbonOutline(HDC dc, UINT command, const RECT& rect, COLORREF color)
+{
+    const auto* outline = FindRibbonOutline(command);
+    if (!outline) return false;
+    const int size = rect.right - rect.left;
+    CPen pen;
+    if (!pen.CreatePen(PS_SOLID, size >= 24 ? (size + 8) / 16 : 1, color)) return false;
+    const HGDIOBJ oldPen = ::SelectObject(dc, pen);
+    for (const auto& stroke : outline->strokes)
+    {
+        const POINT points[] = {
+            {rect.left + ::MulDiv(stroke.x1, size, 24), rect.top + ::MulDiv(stroke.y1, size, 24)},
+            {rect.left + ::MulDiv(stroke.x2, size, 24), rect.top + ::MulDiv(stroke.y2, size, 24)}
+        };
+        ::Polyline(dc, points, _countof(points));
+    }
+    ::SelectObject(dc, oldPen);
+    return true;
+}
+
+inline bool DrawRibbonViewMenuGlyph(HDC dc, UINT command, const RECT& rect, COLORREF color)
+{
+    return UsesRibbonViewGlyph(command) && DrawRibbonOutline(dc, command, rect, color);
 }
 }

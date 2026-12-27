@@ -102,13 +102,14 @@ private:
     bool DrawCommandGlyph(HDC dc, UINT command, const RECT& rect, bool large, bool disabled) const;
     void UpdateButton(const CommandButton& button);
     void SelectTab(Tab tab);
-    void ShowTabs(HWND anchor);
+    bool ShowTabs(HWND anchor);
     void ShowViews(HWND anchor);
     void ShowGroups(HWND anchor);
     void ShowQuickAccess(HWND anchor);
     void ShowPasteOptions(HWND anchor);
     void ToggleCollapse();
     const Command* CommandForWindow(HWND window) const;
+    const CommandButton* SplitButtonForWindow(HWND window) const;
     bool IsPasteOptions(HWND window) const;
     void RegisterScreenTip(HWND window);
     void ShowKeyTips(KeyTipLevel level);

@@ -5,6 +5,7 @@
 #include "../../toolbars/ToolbarFactory.h"
 #include "RibbonHost.h"
 #include "RibbonGlyphs.h"
+#include "RibbonPopup.h"
 #include <algorithm>
 
 namespace FbeRibbon
@@ -33,10 +34,37 @@ RECT Anchor(HWND button)
     ::GetWindowRect(button, &rect);
     return rect;
 }
+
+void DrawChromeGlyph(HDC dc, const RECT& rect, COLORREF color, bool pin, bool pointsUp, int size)
+{
+    const int x = (rect.left + rect.right) / 2;
+    const int y = (rect.top + rect.bottom) / 2;
+    CPen pen;
+    if (!pen.CreatePen(PS_SOLID, max(1, size / 5), color)) return;
+    const HGDIOBJ oldPen = ::SelectObject(dc, pen);
+    if (pin)
+    {
+        const POINT head[] = {{x - size, y - size}, {x + size, y - size},
+            {x + size / 2, y}, {x + size, y + size / 2},
+            {x - size, y + size / 2}, {x - size / 2, y}, {x - size, y - size}};
+        const POINT stem[] = {{x, y + size / 2}, {x, y + size + 1}};
+        ::Polyline(dc, head, _countof(head));
+        ::Polyline(dc, stem, _countof(stem));
+    }
+    else
+    {
+        const int offset = pointsUp ? 1 : -1;
+        const POINT chevron[] = {{x - size, y + offset * size / 2},
+            {x, y - offset * size / 2}, {x + size, y + offset * size / 2}};
+        ::Polyline(dc, chevron, _countof(chevron));
+    }
+    ::SelectObject(dc, oldPen);
+}
 }
 
 Host::~Host()
 {
+    if (m_tooltip.IsWindow()) m_tooltip.DestroyWindow();
     if (IsWindow()) DestroyWindow();
 }
 
@@ -171,6 +199,8 @@ void Host::RefreshPresentation()
     m_dpi = UiMetrics::DpiForWindow(m_hWnd);
     m_row = Scale(27);
     ThemeManager::ApplyToWindow(m_hWnd);
+    ThemeManager::ApplyToWindow(m_tooltip);
+    m_tooltip.SetMaxTipWidth(Scale(300));
     RefreshImages();
     SetCaption(m_file, TabLabel(Tab::File));
     m_file.width = max(m_file.width, Scale(68));
@@ -180,7 +210,8 @@ void Host::RefreshPresentation()
     {
         SetCaption(view.control, m_bindings.label(view.command.id));
         int imageIndex = -1;
-        view.control.iconOnly = !ThemeManager::IsHighContrast() && CommandImages(view.command.id, false, imageIndex);
+        view.control.iconOnly = !ThemeManager::IsHighContrast() &&
+            (UsesRibbonViewGlyph(view.command.id) || CommandImages(view.command.id, false, imageIndex));
         if (view.control.iconOnly) view.control.width = Scale(29);
     }
     SetCaption(m_chooseTab, Localize({L"fbe.ribbon.tabs", L"Tabs"}));
@@ -248,11 +279,12 @@ HIMAGELIST Host::CommandImages(UINT command, bool large, int& index) const
 bool Host::DrawCommandGlyph(HDC dc, UINT command, const RECT& rect, bool large, bool disabled) const
 {
     int index = -1;
-    if (const auto images = CommandImages(command, large, index))
-        return ToolbarFactory::DrawToolbarImage(images, index, dc, rect, disabled);
+    if (!UsesRibbonViewGlyph(command))
+        if (const auto images = CommandImages(command, large, index))
+            return ToolbarFactory::DrawToolbarImage(images, index, dc, rect, disabled);
 
     // Menu-only images are used at their original compact role.
-    const HBITMAP image = large ? nullptr : ThemeManager::NativeMenuBitmap(command);
+    const HBITMAP image = large || UsesRibbonViewGlyph(command) ? nullptr : ThemeManager::NativeMenuBitmap(command);
     BITMAP bitmap = {};
     CDC memory;
     if (image && ::GetObjectW(image, sizeof(bitmap), &bitmap) && bitmap.bmBitsPixel == 32 &&
@@ -266,23 +298,8 @@ bool Host::DrawCommandGlyph(HDC dc, UINT command, const RECT& rect, bool large, 
         if (drawn) return true;
     }
 
-    const auto* outline = FindRibbonOutline(command);
-    if (!outline) return false;
-    const int size = rect.right - rect.left;
     const COLORREF color = disabled ? ThemeManager::DisabledTextColor() : ThemeManager::TextColor();
-    CPen pen;
-    if (!pen.CreatePen(PS_SOLID, max(1, Scale(large ? 2 : 1)), color)) return false;
-    const HGDIOBJ oldPen = ::SelectObject(dc, pen);
-    for (const auto& stroke : outline->strokes)
-    {
-        const POINT points[] = {
-            {rect.left + ::MulDiv(stroke.x1, size, 24), rect.top + ::MulDiv(stroke.y1, size, 24)},
-            {rect.left + ::MulDiv(stroke.x2, size, 24), rect.top + ::MulDiv(stroke.y2, size, 24)}
-        };
-        ::Polyline(dc, points, _countof(points));
-    }
-    ::SelectObject(dc, oldPen);
-    return true;
+    return DrawRibbonOutline(dc, command, rect, color);
 }
 
 void Host::UpdateQuickButtons()
@@ -297,7 +314,8 @@ void Host::UpdateQuickButtons()
         ::SetWindowLongPtrW(button.control.hwnd, GWLP_ID, static_cast<LONG_PTR>(button.command.id));
         SetCaption(button.control, m_bindings.label(button.command.id));
         int imageIndex = -1;
-        button.control.iconOnly = !ThemeManager::IsHighContrast() && CommandImages(button.command.id, false, imageIndex);
+        button.control.iconOnly = !ThemeManager::IsHighContrast() &&
+            (UsesRibbonViewGlyph(button.command.id) || CommandImages(button.command.id, false, imageIndex));
         if (button.control.iconOnly) button.control.width = Scale(29);
         UpdateButton(button);
     }
@@ -461,7 +479,11 @@ void Host::Arrange()
 
     x = left + fileWidth + Scale(5);
     const int tabsY = top + m_row;
-    const int collapseWidth = min(m_collapse.width, max(0, (right - left) / 2));
+    const CString collapseLabel = Localize(m_transient ? Text{L"fbe.ribbon.pin", L"Pin ribbon"} :
+        m_collapsed ? Text{L"fbe.ribbon.expand", L"Expand"} : Text{L"fbe.ribbon.collapse", L"Collapse"});
+    if (m_collapse.text != collapseLabel) SetCaption(m_collapse, collapseLabel);
+    const int collapseWidth = min(ThemeManager::IsHighContrast() ? m_collapse.width : Scale(32),
+        max(0, (right - left) / 2));
     const int tabsRight = right - collapseWidth - gap;
     int totalTabs = 0;
     for (size_t index = 0; index < _countof(m_tabs); ++index)
@@ -632,15 +654,17 @@ void Host::ShowViews(HWND anchor)
     CMenu popup;
     if (!popup.CreatePopupMenu()) return;
     for (const auto& view : m_viewButtons) AddMenuCommand(popup.m_hMenu, view.command, view.command.id);
-    const UINT selected = Track(popup, anchor);
+    const RECT rect = Anchor(anchor);
+    const UINT selected = ThemeManager::TrackRibbonPopupMenu(popup, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_VERTICAL,
+        rect.left, rect.bottom, m_hWnd, DrawRibbonViewMenuGlyph);
     for (const auto& view : m_viewButtons)
         if (view.command.id == selected) { Invoke(view.command); return; }
 }
 
-void Host::ShowTabs(HWND anchor)
+bool Host::ShowTabs(HWND anchor)
 {
     CMenu popup;
-    if (!popup.CreatePopupMenu()) return;
+    if (!popup.CreatePopupMenu()) return false;
     for (size_t index = 0; index < _countof(m_tabs); ++index)
     {
         const auto tab = static_cast<Tab>(index);
@@ -648,7 +672,11 @@ void Host::ShowTabs(HWND anchor)
         popup.AppendMenuW(MF_STRING | (tab == m_tab ? MF_CHECKED : MF_UNCHECKED), index + 1, MenuText(TabLabel(tab)));
     }
     const UINT selected = Track(popup, anchor);
-    if (selected) SelectTab(static_cast<Tab>(selected - 1));
+    if (selected == 0) return false;
+    const auto tab = static_cast<Tab>(selected - 1);
+    if (!m_bindings.tabAvailable(tab)) return false;
+    SelectTab(tab);
+    return true;
 }
 
 void Host::AddMenuCommand(CMenuHandle menu, const Command& command, UINT item) const
@@ -839,13 +867,17 @@ bool Host::HandleKeyTip(const MSG& message)
     if (item == m_keyTips.cend()) return false;
     if (message.lParam & (1L << 30)) return true;
     const HWND target = item->target;
-    const bool tabPicker = target == m_chooseTab.hwnd;
     const auto targetTab = TabForWindow(target);
-    const auto initialTab = m_tab;
     HideKeyTips();
-    if (::IsWindowVisible(target) && ::IsWindowEnabled(target))
-        ::SendMessageW(target, BM_CLICK, 0, 0);
-    if ((targetTab != Tab::Count || (tabPicker && m_tab != initialTab)) && (!m_collapsed || m_transient))
+    if (!::IsWindowVisible(target) || !::IsWindowEnabled(target)) return true;
+    if (target == m_chooseTab.hwnd)
+    {
+        const bool selected = ShowTabs(target);
+        ShowKeyTips(selected && (!m_collapsed || m_transient) ? KeyTipLevel::Commands : KeyTipLevel::Tabs);
+        return true;
+    }
+    ::SendMessageW(target, BM_CLICK, 0, 0);
+    if (targetTab != Tab::Count && (!m_collapsed || m_transient))
         ShowKeyTips(KeyTipLevel::Commands);
     return true;
 }
@@ -978,12 +1010,19 @@ const Command* Host::CommandForWindow(HWND window) const
     return nullptr;
 }
 
-bool Host::IsPasteOptions(HWND window) const
+const Host::CommandButton* Host::SplitButtonForWindow(HWND window) const
 {
     for (const auto& group : m_groups)
         for (const auto& entry : group.buttons)
-            if (entry.alternatives.hwnd && window == entry.alternatives.hwnd) return true;
-    return false;
+            if (entry.alternatives.hwnd && (window == entry.control.hwnd || window == entry.alternatives.hwnd))
+                return &entry;
+    return nullptr;
+}
+
+bool Host::IsPasteOptions(HWND window) const
+{
+    const auto* entry = SplitButtonForWindow(window);
+    return entry && window == entry->alternatives.hwnd;
 }
 
 void Host::ShowPasteOptions(HWND anchor)
@@ -1120,7 +1159,9 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
             return std::any_of(group.buttons.cbegin(), group.buttons.cend(), iconControl);
         });
     const bool quickMenu = button == m_customize.hwnd && m_customize.iconOnly;
-    const bool pasteOptions = IsPasteOptions(button);
+    const auto* split = SplitButtonForWindow(button);
+    const bool pasteOptions = split && button == split->alternatives.hwnd;
+    const bool collapse = button == m_collapse.hwnd;
     const bool file = button == m_file.hwnd;
     const HDC dc = draw->hdc;
     RECT rect = draw->rc;
@@ -1130,6 +1171,7 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     if (pressed || (checked && !tab)) background = THEME_COLOR_PRESSED;
     else if (hovered) background = THEME_COLOR_HOVER;
     else if (checked && tab) background = THEME_COLOR_WINDOW;
+    else if (split) background = THEME_COLOR_CONTROL;
     if (file) background = pressed ? THEME_COLOR_PRESSED : hovered ? THEME_COLOR_HOVER : THEME_COLOR_SELECTION_BACKGROUND;
     ::FillRect(dc, &rect, ThemeManager::Brush(background));
     const HBRUSH accent = ThemeManager::Brush(THEME_COLOR_ACCENT);
@@ -1143,7 +1185,13 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
         const RECT marker = {rect.left + Scale(3), rect.bottom - Scale(2), rect.right - Scale(3), rect.bottom};
         ::FillRect(dc, &marker, accent);
     }
-    else if (button == m_overflow.hwnd || button == m_tabMenu.hwnd || button == m_viewMenu.hwnd || pasteOptions)
+    else if (split)
+    {
+        RECT border = rect;
+        if (pasteOptions) border.left -= 1;
+        ::FrameRect(dc, &border, ThemeManager::Brush(THEME_COLOR_SEPARATOR));
+    }
+    else if (button == m_overflow.hwnd || button == m_tabMenu.hwnd || button == m_viewMenu.hwnd)
     {
         ::FrameRect(dc, &rect, ThemeManager::Brush(THEME_COLOR_SEPARATOR));
     }
@@ -1152,6 +1200,14 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
         RECT focus = rect;
         ::InflateRect(&focus, -Scale(1), -Scale(1));
         ::FrameRect(dc, &focus, ThemeManager::Brush(THEME_COLOR_FOCUS));
+    }
+
+    if (collapse || pasteOptions || quickMenu)
+    {
+        const COLORREF color = disabled ? ThemeManager::DisabledTextColor() : ThemeManager::TextColor();
+        DrawChromeGlyph(dc, rect, color, collapse && m_transient, collapse && !m_collapsed, Scale(5));
+        DrawKeyTip(button, dc, draw->rc);
+        return CDRF_SKIPDEFAULT;
     }
 
     const bool large = rect.bottom - rect.top > m_row + Scale(3);
@@ -1198,8 +1254,8 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     const HGDIOBJ oldFont = font ? ::SelectObject(dc, font) : nullptr;
     ::SetBkMode(dc, TRANSPARENT);
     ::SetTextColor(dc, captionColor);
-    const UINT alignment = large || tab || !command || quickMenu || pasteOptions ? DT_CENTER : DT_LEFT;
-    ::DrawTextW(dc, (quickMenu || pasteOptions) ? L"⌄" : caption, -1, &rect,
+    const UINT alignment = large || tab || !command ? DT_CENTER : DT_LEFT;
+    ::DrawTextW(dc, caption, -1, &rect,
         alignment | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_HIDEPREFIX);
     DrawKeyTip(button, dc, draw->rc);
     if (oldFont) ::SelectObject(dc, oldFont);
@@ -1209,7 +1265,7 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
 void Host::RegisterScreenTip(HWND window)
 {
     CToolInfo tool(TTF_SUBCLASS, window, 0, nullptr, LPSTR_TEXTCALLBACKW);
-    m_tooltip.AddTool(&tool);
+    ATLVERIFY(m_tooltip.AddTool(&tool));
 }
 
 void Host::HideScreenTip()

@@ -1,3 +1,6 @@
+#include "RibbonGlyphs.h"
+#include "RibbonPopup.h"
+
 namespace
 {
 constexpr UINT RibbonBandId = 0xD321;
@@ -92,15 +95,21 @@ void CMainFrame::ShowRibbonMenu(FbeRibbon::Tab tab, const RECT& anchor)
             item.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_STRING | MIIM_BITMAP | MIIM_DATA;
             item.dwTypeData = caption;
             item.cch = _countof(caption);
-            if (::GetMenuItemInfoW(file, index, TRUE, &item) &&
-                ::InsertMenuItemW(wrapper.popup, wrapper.borrowed, TRUE, &item)) ++wrapper.borrowed;
+            if (!::GetMenuItemInfoW(file, index, TRUE, &item)) continue;
+            if (!item.hSubMenu && !(item.fType & MFT_SEPARATOR) && !RibbonCommandState(item.wID).enabled)
+                item.fState |= MFS_DISABLED;
+            if (::InsertMenuItemW(wrapper.popup, wrapper.borrowed, TRUE, &item)) ++wrapper.borrowed;
         }
         CString settings = RibbonCommandLabel(ID_VIEW_OPTIONS);
         settings.Replace(L"&", L"&&");
         const auto state = RibbonCommandState(ID_VIEW_OPTIONS);
         wrapper.popup.AppendMenuW(MF_SEPARATOR);
         wrapper.popup.AppendMenuW(MF_STRING | (state.enabled ? 0 : MF_GRAYED), ID_VIEW_OPTIONS, settings);
-        command = static_cast<UINT>(m_MenuBar.TrackPopupMenu(wrapper.popup, flags, anchor.left, anchor.bottom));
+        if (ThemeManager::IsHighContrast())
+            command = static_cast<UINT>(m_MenuBar.TrackPopupMenu(wrapper.popup, flags, anchor.left, anchor.bottom));
+        else
+            command = ThemeManager::TrackRibbonPopupMenu(wrapper.popup, flags | TPM_NONOTIFY,
+                anchor.left, anchor.bottom, m_hWnd, FbeRibbon::DrawRibbonOutline);
     }
     else if (position >= 0)
     {
