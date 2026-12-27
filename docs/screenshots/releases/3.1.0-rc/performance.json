@@ -1,0 +1,78 @@
+[
+  {
+    "file": "Performance_Overall.png",
+    "title": "Комплексный сценарий редактирования",
+    "methodology": "Phase D · Win32 · медианы пяти замеров на размер",
+    "scenario": "Открытие, поиск, правки, дерево, проверка, переключения режимов, сохранение и закрытие текстового FB2",
+    "architecture": "Win32",
+    "unit": "с",
+    "decimals": 2,
+    "annotation": "ratio",
+    "series": ["До оптимизации", "После оптимизации"],
+    "source_revision": "85dc1b051b17bb9b45f3839275f659666e5ecef9",
+    "source_path": "docs/performance/phase-d/final-tables.md",
+    "source_url": "https://github.com/sklart/fictionbook-editor-next/blob/85dc1b051b17bb9b45f3839275f659666e5ecef9/docs/performance/phase-d/final-tables.md",
+    "points": [
+      {"label": "1 МиБ", "size_mib": 1, "before": 61.521153, "after": 18.526535, "result": 3.32},
+      {"label": "5 МиБ", "size_mib": 5, "before": 115.651518, "after": 45.903021, "result": 2.52},
+      {"label": "10 МиБ", "size_mib": 10, "before": 384.842268, "after": 84.533625, "result": 4.55}
+    ]
+  },
+  {
+    "file": "Performance_Body_Source.png",
+    "title": "Переключения между «Телом» и «Кодом»",
+    "methodology": "Body ↔ Source 2.0 · x64 · один замер после прогрева на размер",
+    "scenario": "Сумма четырёх переходов с изменением исходника и без него; 2805ecaf6 → d60b804d5",
+    "architecture": "x64",
+    "unit": "с",
+    "decimals": 2,
+    "annotation": "percent",
+    "series": ["До оптимизации", "После оптимизации"],
+    "source_revision": "d60b804d5",
+    "source_path": "PR #101, результаты ускоренной приёмки",
+    "source_url": "https://github.com/sklart/fictionbook-editor-next/pull/101",
+    "points": [
+      {"label": "10 МиБ", "size_mib": 10, "before": 21.88, "after": 12.09, "result": 44.7},
+      {"label": "50 МиБ", "size_mib": 50, "before": 108.07, "after": 71.11, "result": 34.2},
+      {"label": "100 МиБ", "size_mib": 100, "before": 277.71, "after": 191.64, "result": 31.0}
+    ]
+  },
+  {
+    "file": "Performance_XML_Search.png",
+    "title": "Повторный поиск регулярным выражением в XML",
+    "methodology": "Win32 · медианы повторов · одно совпадение в конце XML",
+    "scenario": "Поиск </FictionBook> в FB2 с крупным блоком base64 на одной строке; три процесса по пять повторов",
+    "architecture": "Win32",
+    "unit": "мс",
+    "decimals": 1,
+    "annotation": "ratio",
+    "series": ["Исходный Scintilla", "PCRE2"],
+    "source_revision": "85dc1b051b17bb9b45f3839275f659666e5ecef9",
+    "source_path": "docs/xml-search-engine-2.0-performance.ru.md",
+    "source_url": "https://github.com/sklart/fictionbook-editor-next/blob/85dc1b051b17bb9b45f3839275f659666e5ecef9/docs/xml-search-engine-2.0-performance.ru.md",
+    "points": [
+      {"label": "5 МиБ", "size_mib": 5, "before": 147.3, "after": 15.0, "result": 9.8},
+      {"label": "10 МиБ", "size_mib": 10, "before": 286.8, "after": 18.6, "result": 15.4},
+      {"label": "25 МиБ", "size_mib": 25, "before": 681.9, "after": 19.6, "result": 34.8},
+      {"label": "50 МиБ", "size_mib": 50, "before": 1327.6, "after": 27.7, "result": 47.9}
+    ]
+  },
+  {
+    "file": "Performance_Recovery.png",
+    "title": "Отзывчивость при аварийном копировании",
+    "methodology": "Large Document Stability 1.1 · x64 · один измеренный FB2 50 МиБ",
+    "scenario": "Аварийное копирование; наибольшая задержка max(entry,poll) и полное время цикла",
+    "architecture": "x64",
+    "unit": "с",
+    "decimals": 2,
+    "annotation": "percent",
+    "series": ["До оптимизации", "После оптимизации"],
+    "source_revision": "71d9f7230147cab1d9fe4119a6b5ff26989c4057",
+    "source_path": "PR #99, результаты Large Document Stability 1.1",
+    "source_url": "https://github.com/sklart/fictionbook-editor-next/pull/99",
+    "points": [
+      {"label": "Наибольшая задержка окна", "size_mib": 50, "before": 20.053, "after": 8.621, "result": 57.0},
+      {"label": "Полное время цикла", "size_mib": 50, "before": 21.531, "after": 16.208, "result": 24.7}
+    ]
+  }
+]
