@@ -233,8 +233,38 @@ void CMainFrame::InitializeRibbon()
         host = std::make_unique<FbeRibbon::Host>();
         FbeRibbon::Bindings bindings;
         bindings.label = [this](UINT command) { return RibbonCommandLabel(command); };
-        bindings.tooltip = [this](UINT command) {
-            return FbeSettings::Hotkeys::CommandTooltip(_Settings.m_hotkey_groups, command, RibbonCommandLabel(command));
+        bindings.shortcut = [](UINT command) -> CString {
+            for (const auto& group : _Settings.m_hotkey_groups)
+                for (const auto& hotkey : group.m_hotkeys)
+                    if (hotkey.m_accel.cmd == command && hotkey.m_accel.key)
+                        return U::AccelToString(hotkey.m_accel);
+            return {};
+        };
+        bindings.detail = [this](UINT command) -> CString {
+            const auto tip = [](LPCWSTR key, LPCWSTR fallback) { return FbeLoadRuntimeStringByKey(key, fallback); };
+            if (RequiresOpenDocument(static_cast<WORD>(command)) && !m_document_session.HasDocument())
+                return tip(L"fbe.ribbon.tip.no_document", L"Open a book to use this action.");
+            switch (command)
+            {
+            case ID_FILE_SAVE: return tip(L"fbe.ribbon.tip.save", L"Save the current book to its file.");
+            case ID_FILE_OPEN: return tip(L"fbe.ribbon.tip.open", L"Open a book for editing.");
+            case ID_VIEW_BODY: return tip(L"fbe.ribbon.tip.body", L"Edit the text and structure of the book visually.");
+            case ID_VIEW_DESC: return tip(L"fbe.ribbon.tip.description", L"Edit book metadata such as its title and authors.");
+            case ID_VIEW_SOURCE: return tip(L"fbe.ribbon.tip.source", L"View and edit the FB2 XML source.");
+            case ID_FILE_VALIDATE: return tip(L"fbe.ribbon.tip.validate", L"Check the document against the FB2 schema.");
+            case ID_EDIT_BOLD: return tip(L"fbe.ribbon.tip.bold", L"Toggle bold formatting in the visual text editor.");
+            case ID_EDIT_FIND: return tip(L"fbe.ribbon.tip.find", L"Open the search dialog for the current editor view.");
+            case ID_EDIT_REPLACE: return tip(L"fbe.ribbon.tip.replace", L"Open the dialog to find and replace text.");
+            case ID_EDIT_PASTE: return tip(L"fbe.ribbon.tip.paste", L"Insert the current clipboard contents.");
+            case ID_EDIT_PASTE_TEXT: return tip(L"fbe.ribbon.tip.paste_text", L"Insert clipboard text without its original formatting.");
+            case ID_EDIT_UNDO: return tip(L"fbe.ribbon.tip.undo", L"Undo the most recent available edit.");
+            case ID_EDIT_REDO: return tip(L"fbe.ribbon.tip.redo", L"Redo the most recently undone edit.");
+            case ID_LAST_SCRIPT:
+                if (const auto* script = m_scripts.LastScript())
+                    return tip(L"fbe.ribbon.tip.last_script", L"Run the last script used in this editor.") + L"\r\n" + script->name;
+                return tip(L"fbe.ribbon.tip.no_script", L"Run a script first to make this action available.");
+            default: return GetRuntimeToolbarToolTipText(command);
+            }
         };
         bindings.state = [this](UINT command) { return RibbonCommandState(command); };
         bindings.execute = [this](UINT command) { ExecuteRibbonCommand(command); };

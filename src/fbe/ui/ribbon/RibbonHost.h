@@ -14,7 +14,8 @@ struct CommandState
 struct Bindings
 {
     std::function<CString(UINT)> label;
-    std::function<CString(UINT)> tooltip;
+    std::function<CString(UINT)> shortcut;
+    std::function<CString(UINT)> detail;
     std::function<CommandState(UINT)> state;
     std::function<void(UINT)> execute;
     std::function<void(Tab, const RECT&)> showMenu;
@@ -44,12 +45,14 @@ public:
     bool ViewButtonsVisible() const { return m_viewButtonsVisible; }
     CString QuickAccessSettings() const;
     void FocusMenu();
+    void HideScreenTip();
 
     BEGIN_MSG_MAP(Host)
         MESSAGE_HANDLER(WM_SIZE, OnSize)
         MESSAGE_HANDLER(WM_ERASEBKGND, OnEraseBackground)
         MESSAGE_HANDLER(WM_CTLCOLORSTATIC, OnStaticColor)
         MESSAGE_HANDLER(WM_COMMAND, OnCommand)
+        MESSAGE_HANDLER(WM_CONTEXTMENU, OnContextMenu)
         NOTIFY_CODE_HANDLER(TTN_GETDISPINFOW, OnToolTip)
         NOTIFY_CODE_HANDLER(NM_CUSTOMDRAW, OnButtonDraw)
     END_MSG_MAP()
@@ -67,6 +70,7 @@ private:
     {
         Command command;
         Control control;
+        Control alternatives;
     };
     struct GroupControls
     {
@@ -97,6 +101,12 @@ private:
     void ShowViews(HWND anchor);
     void ShowGroups(HWND anchor);
     void ShowQuickAccess(HWND anchor);
+    void ShowPasteOptions(HWND anchor);
+    void ToggleCollapse();
+    const Command* CommandForWindow(HWND window) const;
+    bool IsPasteOptions(HWND window) const;
+    void RegisterScreenTip(HWND window);
+    void ShowCommandContextMenu(HWND window, POINT location);
     void AddMenuCommand(CMenuHandle menu, const Command& command, UINT item) const;
     UINT Track(HMENU menu, HWND anchor) const;
     void LoadQuickAccess(const CString& setting);
@@ -108,6 +118,7 @@ private:
     LRESULT OnEraseBackground(UINT, WPARAM, LPARAM, BOOL&);
     LRESULT OnStaticColor(UINT, WPARAM, LPARAM, BOOL&);
     LRESULT OnCommand(UINT, WPARAM, LPARAM, BOOL&);
+    LRESULT OnContextMenu(UINT, WPARAM, LPARAM, BOOL&);
     LRESULT OnToolTip(int, LPNMHDR, BOOL&);
     LRESULT OnButtonDraw(int, LPNMHDR, BOOL&);
 

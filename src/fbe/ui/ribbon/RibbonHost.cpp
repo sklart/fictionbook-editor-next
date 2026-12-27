@@ -129,12 +129,18 @@ bool Host::CreateGroup(GroupControls& controls, const Group& group)
     if (!controls.caption.hwnd) return false;
     for (const Command& command : group.commands)
     {
-        controls.buttons.push_back({command, {}});
+        controls.buttons.push_back({command, {}, {}});
         auto& control = controls.buttons.back().control;
         if (!CreateButton(control, command.toggle)) return false;
         control.iconCommand = command.id;
         ::SetWindowLongPtrW(control.hwnd, GWLP_ID, static_cast<LONG_PTR>(command.id));
-        m_tooltip.AddTool(control.hwnd, LPSTR_TEXTCALLBACKW);
+        RegisterScreenTip(control.hwnd);
+        if (group.tab == Tab::Home && command.id == ID_EDIT_PASTE)
+        {
+            auto& alternatives = controls.buttons.back().alternatives;
+            if (!CreateButton(alternatives)) return false;
+            RegisterScreenTip(alternatives.hwnd);
+        }
     }
     return true;
 }
@@ -146,11 +152,13 @@ bool Host::CreateControls()
     if (!m_tooltip.Create(m_hWnd, tooltipBounds, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX)) return false;
     for (auto* control : {&m_file, &m_all, &m_chooseTab, &m_overflow, &m_customize, &m_collapse, &m_tabMenu, &m_viewMenu})
         if (!CreateButton(*control)) return false;
-    m_tooltip.AddTool(m_customize.hwnd, LPSTR_TEXTCALLBACKW);
-    m_tooltip.AddTool(m_viewMenu.hwnd, LPSTR_TEXTCALLBACKW);
+    for (const auto* control : {&m_file, &m_all, &m_chooseTab, &m_overflow, &m_customize, &m_collapse, &m_tabMenu, &m_viewMenu})
+        RegisterScreenTip(control->hwnd);
     for (size_t index = 0; index < _countof(m_tabs); ++index)
     {
         if (!CreateButton(m_tabs[index], true)) return false;
+        const HWND tab = m_tabs[index].hwnd;
+        ::SetWindowLongPtrW(tab, GWL_STYLE, ::GetWindowLongPtrW(tab, GWL_STYLE) | BS_NOTIFY);
         ::SetWindowLongPtrW(m_tabs[index].hwnd, GWLP_ID, static_cast<LONG_PTR>(FirstTabControl + index));
     }
     ::SetWindowLongPtrW(m_file.hwnd, GWLP_ID, FileMenuControl);
@@ -160,7 +168,7 @@ bool Host::CreateControls()
     for (auto& button : m_quickButtons)
     {
         if (!CreateButton(button.control)) return false;
-        m_tooltip.AddTool(button.control.hwnd, LPSTR_TEXTCALLBACKW);
+        RegisterScreenTip(button.control.hwnd);
     }
     constexpr UINT viewCommands[] = {ID_VIEW_BODY, ID_VIEW_DESC, ID_VIEW_SOURCE};
     static_assert(_countof(viewCommands) == _countof(m_viewButtons));
@@ -170,7 +178,7 @@ bool Host::CreateControls()
         button.command = *FindCommand(viewCommands[index]);
         if (!CreateButton(button.control, true)) return false;
         button.control.iconCommand = button.command.id;
-        m_tooltip.AddTool(button.control.hwnd, LPSTR_TEXTCALLBACKW);
+        RegisterScreenTip(button.control.hwnd);
     }
     size_t buttonCount = _countof(m_tabs) + _countof(m_quickButtons) + _countof(m_viewButtons) + 8;
     for (const Group& group : Groups)
@@ -238,10 +246,22 @@ void Host::RefreshPresentation()
     {
         SetCaption(group.caption, Localize(group.group->label));
         for (auto& button : group.buttons)
+        {
             SetCaption(button.control, m_bindings.label(button.command.id));
+            if (button.alternatives.hwnd)
+            {
+                SetCaption(button.alternatives, Localize({L"fbe.ribbon.paste.options", L"Paste options"}));
+                button.alternatives.width = ThemeManager::IsHighContrast() ? button.alternatives.width : Scale(21);
+            }
+        }
     }
     UpdateQuickButtons();
-    m_tooltip.SetMaxTipWidth(Scale(380));
+    HideScreenTip();
+    m_tooltip.SetMaxTipWidth(Scale(340));
+    const bool highContrast = ThemeManager::IsHighContrast();
+    ::SetWindowTheme(m_tooltip, highContrast ? nullptr : L" ", highContrast ? nullptr : L" ");
+    m_tooltip.SetTipBkColor(highContrast ? ::GetSysColor(COLOR_INFOBK) : ThemeManager::WindowColor());
+    m_tooltip.SetTipTextColor(highContrast ? ::GetSysColor(COLOR_INFOTEXT) : ThemeManager::TextColor());
     Arrange();
     Invalidate();
 }
@@ -399,6 +419,12 @@ void Host::UpdateButton(const CommandButton& button)
     const bool enabled = state.enabled;
     if (enabled != (::IsWindowEnabled(button.control.hwnd) != FALSE))
         ::EnableWindow(button.control.hwnd, enabled);
+    if (button.alternatives.hwnd)
+    {
+        const bool available = enabled || m_bindings.state(ID_EDIT_PASTE_TEXT).enabled;
+        if (available != (::IsWindowEnabled(button.alternatives.hwnd) != FALSE))
+            ::EnableWindow(button.alternatives.hwnd, available);
+    }
     if (button.command.toggle)
     {
         const LRESULT checked = state.checked ? BST_CHECKED : BST_UNCHECKED;
@@ -590,11 +616,14 @@ int Host::LayoutGroup(GroupControls& group, int x, int y, bool arrange)
         auto& first = group.buttons[index];
         if (first.command.large && !group.compact)
         {
-            const int width = max(Scale(66), first.control.width);
+            const int mainWidth = max(Scale(66), first.control.width);
+            const int width = mainWidth + first.alternatives.width;
             if (arrange)
             {
                 first.control.iconOnly = false;
-                Show(first.control, x, y, width, row * 3 - gap);
+                Show(first.control, x, y, mainWidth, row * 3 - gap);
+                if (first.alternatives.hwnd)
+                    Show(first.alternatives, x + mainWidth, y, first.alternatives.width, row * 3 - gap);
             }
             x += width + gap;
             ++index;
@@ -609,12 +638,19 @@ int Host::LayoutGroup(GroupControls& group, int x, int y, bool arrange)
             auto& entry = group.buttons[index];
             const bool iconOnly = group.compact && CompactFormattingIcon(entry.command.id);
             if (arrange) entry.control.iconOnly = iconOnly;
-            width = max(width, iconOnly ? Scale(30) : entry.control.width);
+            width = max(width, (iconOnly ? Scale(30) : entry.control.width) + entry.alternatives.width);
             ++index;
         }
         if (arrange)
             for (size_t item = columnStart; item < index; ++item)
-                Show(group.buttons[item].control, x, y + static_cast<int>(item - columnStart) * row, width, row - gap);
+            {
+                auto& entry = group.buttons[item];
+                const int itemY = y + static_cast<int>(item - columnStart) * row;
+                const int mainWidth = width - entry.alternatives.width;
+                Show(entry.control, x, itemY, mainWidth, row - gap);
+                if (entry.alternatives.hwnd)
+                    Show(entry.alternatives, x + mainWidth, itemY, entry.alternatives.width, row - gap);
+            }
         x += width + gap;
     }
     const int width = max(x - start - gap, group.caption.width);
@@ -668,7 +704,11 @@ void Host::ArrangeGroups(int right, int y)
         else
         {
             group.overflowed = active;
-            for (auto& button : group.buttons) Show(button.control, 0, 0, 0, 0);
+            for (auto& button : group.buttons)
+            {
+                Show(button.control, 0, 0, 0, 0);
+                if (button.alternatives.hwnd) Show(button.alternatives, 0, 0, 0, 0);
+            }
             Show(group.caption, 0, 0, 0, 0);
         }
     }
@@ -679,6 +719,7 @@ void Host::ArrangeGroups(int right, int y)
 void Host::SelectTab(Tab tab)
 {
     if (!m_bindings.tabAvailable(tab)) return;
+    HideScreenTip();
     m_tab = tab;
     if (tab < Tab::Table) m_lastGeneralTab = tab;
     SetCaption(m_tabMenu, TabLabel(m_tab) + L" …");
@@ -726,8 +767,9 @@ void Host::AddMenuCommand(CMenuHandle menu, const Command& command, UINT item) c
     if (!state.enabled) flags |= MF_GRAYED;
     if (command.toggle && state.checked) flags |= MF_CHECKED;
     CString caption = MenuText(m_bindings.label(command.id));
-    const CString tooltip = m_bindings.tooltip(command.id);
-    if (caption.IsEmpty()) caption = MenuText(tooltip);
+    if (caption.IsEmpty()) caption = MenuText(m_bindings.detail(command.id));
+    const CString shortcut = m_bindings.shortcut(command.id);
+    if (!shortcut.IsEmpty()) caption += L"\t" + shortcut;
     menu.AppendMenuW(flags, item, caption);
 }
 
@@ -846,6 +888,7 @@ void Host::ShowQuickAccess(HWND anchor)
 
 void Host::Invoke(const Command& command)
 {
+    HideScreenTip();
     if (!m_bindings.state(command.id).enabled) return;
     if (m_transient)
     {
@@ -863,6 +906,8 @@ void Host::FocusMenu()
 bool Host::PreTranslate(MSG& message)
 {
     if (!m_ready) return false;
+    if (message.message == WM_LBUTTONDOWN || message.message == WM_RBUTTONDOWN ||
+        (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE)) HideScreenTip();
     if (m_transient && message.message == WM_LBUTTONDOWN && !::IsChild(m_hWnd, message.hwnd))
     {
         m_transient = false;
@@ -952,14 +997,117 @@ LRESULT Host::OnStaticColor(UINT, WPARAM wParam, LPARAM, BOOL&)
     return reinterpret_cast<LRESULT>(ThemeManager::WindowBrush());
 }
 
+const Command* Host::CommandForWindow(HWND window) const
+{
+    for (const auto& view : m_viewButtons)
+        if (window == view.control.hwnd) return &view.command;
+    for (size_t index = 0; index < m_quickAccess.size(); ++index)
+        if (window == m_quickButtons[index].control.hwnd) return &m_quickButtons[index].command;
+    for (const auto& group : m_groups)
+        for (const auto& entry : group.buttons)
+            if (window == entry.control.hwnd) return &entry.command;
+    return nullptr;
+}
+
+bool Host::IsPasteOptions(HWND window) const
+{
+    for (const auto& group : m_groups)
+        for (const auto& entry : group.buttons)
+            if (entry.alternatives.hwnd && window == entry.alternatives.hwnd) return true;
+    return false;
+}
+
+void Host::ShowPasteOptions(HWND anchor)
+{
+    CMenu popup;
+    if (!popup.CreatePopupMenu()) return;
+    for (const UINT id : {ID_EDIT_PASTE, ID_EDIT_PASTE_TEXT})
+        if (const auto* command = FindCommand(id)) AddMenuCommand(popup.m_hMenu, *command, id);
+    if (const auto* selected = FindCommand(Track(popup, anchor))) Invoke(*selected);
+}
+
+void Host::ToggleCollapse()
+{
+    HideScreenTip();
+    m_collapsed = !m_collapsed;
+    m_transient = false;
+    SetCaption(m_collapse, Localize(m_collapsed ? Text{L"fbe.ribbon.expand", L"Expand"} : Text{L"fbe.ribbon.collapse", L"Collapse"}));
+    m_bindings.layoutChanged();
+    Arrange();
+    RefreshState();
+}
+
+void Host::ShowCommandContextMenu(HWND window, POINT location)
+{
+    HideScreenTip();
+    CMenu popup;
+    if (!popup.CreatePopupMenu()) return;
+    const auto* command = CommandForWindow(window);
+    const UINT id = command ? command->id : 0;
+    const auto item = std::find(m_quickAccess.begin(), m_quickAccess.end(), id);
+    constexpr UINT add = 1, remove = 2, customize = 3, collapse = 4;
+    if (id && item != m_quickAccess.end())
+        popup.AppendMenuW(MF_STRING, remove, Localize({L"fbe.ribbon.context.remove", L"Remove from Quick Access"}));
+    else if (id && FindCommand(id) && m_quickAccess.size() < MaxQuickAccess)
+        popup.AppendMenuW(MF_STRING, add, Localize({L"fbe.ribbon.context.add", L"Add to Quick Access"}));
+    if (popup.GetMenuItemCount() > 0) popup.AppendMenuW(MF_SEPARATOR);
+    popup.AppendMenuW(MF_STRING, customize, Localize({L"fbe.ribbon.quick_access", L"Quick access"}));
+    popup.AppendMenuW(MF_STRING, collapse, Localize(m_collapsed ?
+        Text{L"fbe.ribbon.pin", L"Pin ribbon"} : Text{L"fbe.ribbon.collapse", L"Collapse"}));
+    if (location.x == -1 && location.y == -1)
+    {
+        const RECT bounds = Anchor(window);
+        location = {bounds.left, bounds.bottom};
+    }
+    const UINT selected = ThemeManager::TrackPopupMenu(popup, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN,
+        location.x, location.y, m_hWnd);
+    switch (selected)
+    {
+    case add: m_quickAccess.push_back(id); break;
+    case remove: m_quickAccess.erase(item); break;
+    case customize: ShowQuickAccess(window); return;
+    case collapse: ToggleCollapse(); return;
+    default: return;
+    }
+    UpdateQuickButtons();
+    Arrange();
+}
+
+LRESULT Host::OnContextMenu(UINT, WPARAM wParam, LPARAM lParam, BOOL& handled)
+{
+    HWND window = reinterpret_cast<HWND>(wParam);
+    if (!m_ready || (window != m_hWnd && !::IsChild(m_hWnd, window)))
+    {
+        handled = FALSE;
+        return 0;
+    }
+    if (window == m_hWnd && static_cast<SHORT>(LOWORD(lParam)) == -1 && ::IsChild(m_hWnd, ::GetFocus()))
+        window = ::GetFocus();
+    ShowCommandContextMenu(window, {static_cast<SHORT>(LOWORD(lParam)), static_cast<SHORT>(HIWORD(lParam))});
+    return 0;
+}
+
 LRESULT Host::OnCommand(UINT, WPARAM wParam, LPARAM lParam, BOOL& handled)
 {
-    if (!m_ready || HIWORD(wParam) != BN_CLICKED || !lParam)
+    if (!m_ready || !lParam)
     {
         handled = FALSE;
         return 0;
     }
     const HWND button = reinterpret_cast<HWND>(lParam);
+    const Tab tab = TabForWindow(button);
+    if (HIWORD(wParam) == BN_DOUBLECLICKED && tab != Tab::Count && tab == m_tab)
+    {
+        ToggleCollapse();
+        return 0;
+    }
+    if (HIWORD(wParam) != BN_CLICKED)
+    {
+        handled = FALSE;
+        return 0;
+    }
+
+    HideScreenTip();
     if (button == m_file.hwnd) m_bindings.showMenu(Tab::File, Anchor(button));
     else if (button == m_all.hwnd) m_bindings.showMenu(Tab::Count, Anchor(button));
     else if (button == m_tabMenu.hwnd) m_bindings.showMenu(m_tab, Anchor(button));
@@ -967,27 +1115,10 @@ LRESULT Host::OnCommand(UINT, WPARAM wParam, LPARAM lParam, BOOL& handled)
     else if (button == m_overflow.hwnd) ShowGroups(button);
     else if (button == m_customize.hwnd) ShowQuickAccess(button);
     else if (button == m_viewMenu.hwnd) ShowViews(button);
-    else if (button == m_collapse.hwnd)
-    {
-        m_collapsed = !m_collapsed;
-        m_transient = false;
-        SetCaption(m_collapse, Localize(m_collapsed ? Text{L"fbe.ribbon.expand", L"Expand"} : Text{L"fbe.ribbon.collapse", L"Collapse"}));
-        m_bindings.layoutChanged();
-        Arrange();
-        RefreshState();
-    }
-    else
-    {
-        for (size_t index = 0; index < _countof(m_tabs); ++index)
-            if (button == m_tabs[index].hwnd) { SelectTab(static_cast<Tab>(index)); return 0; }
-        for (size_t index = 0; index < m_quickAccess.size(); ++index)
-            if (button == m_quickButtons[index].control.hwnd) { Invoke(m_quickButtons[index].command); return 0; }
-        for (const auto& view : m_viewButtons)
-            if (button == view.control.hwnd) { Invoke(view.command); return 0; }
-        for (auto& group : m_groups)
-            for (auto& entry : group.buttons)
-                if (button == entry.control.hwnd) { Invoke(entry.command); return 0; }
-    }
+    else if (button == m_collapse.hwnd) ToggleCollapse();
+    else if (tab != Tab::Count) SelectTab(tab);
+    else if (const auto* command = CommandForWindow(button)) Invoke(*command);
+    else if (IsPasteOptions(button)) ShowPasteOptions(button);
     return 0;
 }
 
@@ -1020,6 +1151,7 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
             return std::any_of(group.buttons.cbegin(), group.buttons.cend(), iconControl);
         });
     const bool quickMenu = button == m_customize.hwnd && m_customize.iconOnly;
+    const bool pasteOptions = IsPasteOptions(button);
     const bool file = button == m_file.hwnd;
     const HDC dc = draw->hdc;
     RECT rect = draw->rc;
@@ -1042,7 +1174,7 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
         const RECT marker = {rect.left + Scale(3), rect.bottom - Scale(2), rect.right - Scale(3), rect.bottom};
         ::FillRect(dc, &marker, accent);
     }
-    else if (button == m_overflow.hwnd || button == m_tabMenu.hwnd || button == m_viewMenu.hwnd)
+    else if (button == m_overflow.hwnd || button == m_tabMenu.hwnd || button == m_viewMenu.hwnd || pasteOptions)
     {
         ::FrameRect(dc, &rect, ThemeManager::Brush(THEME_COLOR_SEPARATOR));
     }
@@ -1093,37 +1225,81 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     const HGDIOBJ oldFont = font ? ::SelectObject(dc, font) : nullptr;
     ::SetBkMode(dc, TRANSPARENT);
     ::SetTextColor(dc, captionColor);
-    const UINT alignment = large || tab || !command || quickMenu ? DT_CENTER : DT_LEFT;
-    ::DrawTextW(dc, quickMenu ? L"⌄" : caption, -1, &rect,
+    const UINT alignment = large || tab || !command || quickMenu || pasteOptions ? DT_CENTER : DT_LEFT;
+    ::DrawTextW(dc, (quickMenu || pasteOptions) ? L"⌄" : caption, -1, &rect,
         alignment | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_HIDEPREFIX);
     if (oldFont) ::SelectObject(dc, oldFont);
     return CDRF_SKIPDEFAULT;
+}
+
+void Host::RegisterScreenTip(HWND window)
+{
+    CToolInfo tool(TTF_SUBCLASS, window, 0, nullptr, LPSTR_TEXTCALLBACKW);
+    m_tooltip.AddTool(&tool);
+}
+
+void Host::HideScreenTip()
+{
+    if (m_tooltip.IsWindow()) m_tooltip.Pop();
 }
 
 LRESULT Host::OnToolTip(int, LPNMHDR header, BOOL& handled)
 {
     auto* info = reinterpret_cast<NMTTDISPINFOW*>(header);
     const HWND button = reinterpret_cast<HWND>(header->idFrom);
-    if (button == m_customize.hwnd || button == m_viewMenu.hwnd)
-    {
-        const auto& control = button == m_customize.hwnd ? m_customize : m_viewMenu;
-        info->lpszText = const_cast<LPWSTR>(control.text.GetString());
-        return 0;
-    }
-    UINT id = 0;
-    for (const auto& view : m_viewButtons)
-        if (button == view.control.hwnd) id = view.command.id;
-    for (size_t index = 0; index < m_quickAccess.size(); ++index)
-        if (button == m_quickButtons[index].control.hwnd) id = m_quickButtons[index].command.id;
-    for (const auto& group : m_groups)
-        for (const auto& entry : group.buttons)
-            if (button == entry.control.hwnd) id = entry.command.id;
-    if (!id)
+    if (header->hwndFrom != m_tooltip.m_hWnd)
     {
         handled = FALSE;
         return 0;
     }
-    m_tooltipText = m_bindings.tooltip(id);
+    const auto* command = CommandForWindow(button);
+    CString title;
+    m_tooltipText.Empty();
+    if (command)
+    {
+        title = m_bindings.label(command->id);
+        m_tooltipText = m_bindings.shortcut(command->id);
+        const CString detail = m_bindings.detail(command->id);
+        if (!detail.IsEmpty() && detail != title)
+        {
+            if (!m_tooltipText.IsEmpty()) m_tooltipText += L"\r\n";
+            m_tooltipText += detail;
+        }
+    }
+    else
+    {
+        const auto tip = [this, &title](const Control& control, Text description)
+        {
+            title = control.text;
+            m_tooltipText = Localize(description);
+        };
+        if (button == m_file.hwnd) tip(m_file, {L"fbe.ribbon.tip.file", L"Open file operations and editor settings."});
+        else if (button == m_all.hwnd) tip(m_all, {L"fbe.ribbon.tip.all", L"Browse the full set of editor commands."});
+        else if (button == m_customize.hwnd) tip(m_customize, {L"fbe.ribbon.tip.customize", L"Add, remove or reorder Quick Access commands."});
+        else if (button == m_viewMenu.hwnd) tip(m_viewMenu, {L"fbe.ribbon.tip.views", L"Choose between the visual text editor, description and source."});
+        else if (button == m_chooseTab.hwnd) tip(m_chooseTab, {L"fbe.ribbon.tip.tabs", L"Show the available ribbon tabs."});
+        else if (button == m_overflow.hwnd) tip(m_overflow, {L"fbe.ribbon.tip.overflow", L"Open the command groups that do not fit in the current window."});
+        else if (button == m_collapse.hwnd) tip(m_collapse, m_collapsed ?
+            Text{L"fbe.ribbon.tip.expand", L"Keep the command groups visible above the document."} :
+            Text{L"fbe.ribbon.tip.collapse", L"Hide the command groups and keep the tabs available."});
+        else if (IsPasteOptions(button))
+        {
+            title = Localize({L"fbe.ribbon.paste.options", L"Paste options"});
+            m_tooltipText = Localize({L"fbe.ribbon.tip.paste_options", L"Choose standard paste or paste as plain text."});
+        }
+        else
+        {
+            wchar_t caption[128] = {};
+            ::GetWindowTextW(button, caption, _countof(caption));
+            title = caption;
+        }
+    }
+    if (m_tooltipText.IsEmpty())
+    {
+        m_tooltipText = title;
+        title.Empty();
+    }
+    m_tooltip.SetTitle(UINT_PTR{0}, title);
     info->lpszText = const_cast<LPWSTR>(m_tooltipText.GetString());
     return 0;
 }
