@@ -1,0 +1,189 @@
+#include "PrintPdfWriter.h"
+#include "../common/ExportFileTransaction.h"
+
+#include <cairo-dwrite.h>
+#include <cairo-pdf.h>
+
+#include <climits>
+#include <cstdio>
+#include <memory>
+#include <new>
+#include <unordered_map>
+
+namespace FbePrint {
+namespace {
+
+using Face = std::unique_ptr<cairo_font_face_t, decltype(&cairo_font_face_destroy)>;
+
+bool CanSubset(IDWriteFontFace& face)
+{
+    if (face.GetSimulations() != DWRITE_FONT_SIMULATIONS_NONE)
+        return false;
+    const void* os2 = nullptr;
+    UINT32 bytes = 0;
+    void* table = nullptr;
+    BOOL exists = FALSE;
+    if (FAILED(face.TryGetFontTable(DWRITE_MAKE_OPENTYPE_TAG('O', 'S', '/', '2'),
+        &os2, &bytes, &table, &exists)) || !exists)
+        return false;
+    const auto* flags = static_cast<const unsigned char*>(os2);
+    // Installable, preview/print and editable permissions permit this subset.
+    // Restricted, no-subsetting, bitmap-only and unrecognized flags fail closed.
+    const bool allowed = bytes >= 10 && flags[8] == 0 &&
+        (flags[9] == 0 || flags[9] == 4 || flags[9] == 8);
+    face.ReleaseFontTable(table);
+    return allowed;
+}
+
+HRESULT SetFace(cairo_t* context, IDWriteFontFace* font, std::unordered_map<IDWriteFontFace*, Face>& fonts)
+{
+    if (!font)
+        return E_INVALIDARG;
+    auto it = fonts.find(font);
+    if (it == fonts.end()) {
+        if (!CanSubset(*font))
+            return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+        Face face(cairo_dwrite_font_face_create_for_dwrite_fontface(font), cairo_font_face_destroy);
+        if (cairo_font_face_status(face.get()) != CAIRO_STATUS_SUCCESS)
+            return E_FAIL;
+        it = fonts.emplace(font, std::move(face)).first;
+    }
+    cairo_set_font_face(context, it->second.get());
+    return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
+}
+
+HRESULT DrawRun(cairo_t* context, const PrintGlyphRun& run, double x, double y,
+    std::unordered_map<IDWriteFontFace*, Face>& fonts)
+{
+    const auto face = SetFace(context, run.font, fonts);
+    if (FAILED(face))
+        return face;
+    std::vector<cairo_glyph_t> glyphs;
+    glyphs.reserve(run.glyphs.size());
+    for (const auto& glyph : run.glyphs)
+        glyphs.push_back({glyph.index, x + glyph.x, y + glyph.y});
+    std::vector<cairo_text_cluster_t> clusters;
+    clusters.reserve(run.clusters.size());
+    for (const auto& cluster : run.clusters)
+        clusters.push_back({cluster.utf8Bytes, cluster.glyphCount});
+    cairo_set_font_size(context, run.points);
+    const auto direction = run.reverseClusters ? CAIRO_TEXT_CLUSTER_FLAG_BACKWARD :
+        static_cast<cairo_text_cluster_flags_t>(0);
+    cairo_show_text_glyphs(context, run.utf8.data(), static_cast<int>(run.utf8.size()),
+        glyphs.data(), static_cast<int>(glyphs.size()), clusters.data(), static_cast<int>(clusters.size()), direction);
+    return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
+}
+
+std::string Utf8(std::wstring_view text)
+{
+    if (text.empty() || text.size() > INT_MAX)
+        return {};
+    const auto count = static_cast<int>(text.size());
+    const int bytes = ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), count,
+        nullptr, 0, nullptr, nullptr);
+    if (!bytes)
+        return {};
+    std::string result(static_cast<std::size_t>(bytes), '\0');
+    return ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), count,
+        result.data(), bytes, nullptr, nullptr) == bytes ? result : std::string{};
+}
+
+cairo_status_t WriteBytes(void* file, const unsigned char* bytes, unsigned int size)
+{
+    return std::fwrite(bytes, 1, size, static_cast<FILE*>(file)) == size ?
+        CAIRO_STATUS_SUCCESS : CAIRO_STATUS_WRITE_ERROR;
+}
+
+HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool()>& cancelled)
+{
+    const auto paper = plan.pages.front().geometry.paper;
+    std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> pdf(
+        cairo_pdf_surface_create_for_stream(WriteBytes, output, paper.width, paper.height),
+        cairo_surface_destroy);
+    if (cairo_surface_status(pdf.get()) != CAIRO_STATUS_SUCCESS)
+        return E_FAIL;
+    cairo_pdf_surface_restrict_to_version(pdf.get(), CAIRO_PDF_VERSION_1_7);
+    const auto title = Utf8(plan.title);
+    if (!plan.title.empty() && title.empty())
+        return E_INVALIDARG;
+    if (!title.empty())
+        cairo_pdf_surface_set_metadata(pdf.get(), CAIRO_PDF_METADATA_TITLE, title.c_str());
+    std::unique_ptr<cairo_t, decltype(&cairo_destroy)> context(cairo_create(pdf.get()), cairo_destroy);
+    std::unordered_map<IDWriteFontFace*, Face> fonts;
+    std::vector<std::pair<std::size_t, int>> outline;
+
+    for (std::size_t index = 0; index < plan.pages.size(); ++index) {
+        const auto& page = plan.pages[index];
+        cairo_pdf_surface_set_size(pdf.get(), page.geometry.paper.width, page.geometry.paper.height);
+        for (const auto& fragment : page.fragments) {
+            if (cancelled && cancelled())
+                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            if (fragment.block >= plan.blocks.size())
+                return E_INVALIDARG;
+            const auto& block = plan.blocks[fragment.block];
+            if (block.lines.empty())
+                continue;
+            if (!fragment.firstLine && block.headingLevel && !block.heading.empty()) {
+                while (!outline.empty() && outline.back().first >= block.headingLevel)
+                    outline.pop_back();
+                const int parent = outline.empty() ? CAIRO_PDF_OUTLINE_ROOT : outline.back().second;
+                const auto label = Utf8(block.heading);
+                const auto target = "page=" + std::to_string(index + 1);
+                const auto entry = cairo_pdf_surface_add_outline(pdf.get(), parent, label.c_str(), target.c_str(), {});
+                if (!entry || label.empty())
+                    return E_FAIL;
+                outline.emplace_back(block.headingLevel, entry);
+            }
+            if (fragment.firstLine > block.lines.size() || fragment.lineCount > block.lines.size() - fragment.firstLine ||
+                block.lines.size() != block.glyphs.size())
+                return E_INVALIDARG;
+            double y = fragment.top;
+            for (std::size_t i = 0; i < fragment.lineCount; ++i) {
+                const auto line = fragment.firstLine + i;
+                for (const auto& run : block.glyphs[line]) {
+                    const auto hr = DrawRun(context.get(), run, page.geometry.left, y + block.lines[line].baseline, fonts);
+                    if (FAILED(hr))
+                        return hr;
+                }
+                y += block.lines[line].height;
+            }
+        }
+        if (cancelled && cancelled())
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        cairo_show_page(context.get());
+        if (cairo_status(context.get()) != CAIRO_STATUS_SUCCESS)
+            return E_FAIL;
+    }
+    cairo_surface_finish(pdf.get());
+    return cairo_surface_status(pdf.get()) == CAIRO_STATUS_SUCCESS ? S_OK : STG_E_WRITEFAULT;
+}
+
+}
+
+HRESULT WritePrintPdf(const PrintBookPlan& plan, const wchar_t* destination, bool overwrite,
+    const std::function<bool()>& cancelled)
+try {
+    if (!destination || !*destination || plan.pages.empty())
+        return E_INVALIDARG;
+    FbeExport::FileTransaction transaction;
+    std::wstring staged;
+    HRESULT hr = transaction.Stage(destination, staged);
+    if (FAILED(hr))
+        return hr;
+    FILE* file = nullptr;
+    if (_wfopen_s(&file, staged.c_str(), L"wb") != 0)
+        return STG_E_WRITEFAULT;
+    std::unique_ptr<FILE, decltype(&std::fclose)> output(file, std::fclose);
+    hr = Render(output.get(), plan, cancelled);
+    if (FAILED(hr))
+        return hr;
+    if (std::fclose(output.release()) != 0)
+        return STG_E_WRITEFAULT;
+    if (cancelled && cancelled())
+        return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    return transaction.Commit(overwrite);
+} catch (const std::bad_alloc&) {
+    return E_OUTOFMEMORY;
+}
+
+}
