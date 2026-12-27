@@ -1,0 +1,52 @@
+#pragma once
+
+#include "PrintPagination.h"
+
+#include <atlbase.h>
+#include <dwrite.h>
+
+#include <string>
+#include <string_view>
+
+namespace FbePrint {
+
+struct InlineStyle {
+    UINT32 firstUnit;
+    UINT32 length;
+    bool bold;
+    bool italic;
+};
+
+struct ParagraphTypography {
+    std::wstring family;
+    std::wstring locale;
+    float fontPoints = 11;
+    double lineSpacing = 1.25;
+    bool rightToLeft = false;
+};
+
+struct MeasuredLine {
+    UINT32 firstUnit;
+    UINT32 length;
+    UINT32 trailingWhitespace;
+    UINT32 newlineLength;
+    double baseline;
+    double height;
+    bool trimmed;
+};
+
+struct MeasuredParagraph {
+    ATL::CComPtr<IDWriteTextLayout> layout;
+    std::vector<MeasuredLine> lines;
+
+    MeasuredBlock Block() const;
+};
+
+// Text indices are UTF-16 code units. A DirectWrite layout unit maps to one
+// point in the page plan. Use the same layout for later glyph positions.
+HRESULT MeasureParagraph(IDWriteFactory& factory, IDWriteFontCollection* fonts,
+    std::wstring_view text, const std::vector<InlineStyle>& styles,
+    const ParagraphTypography& typography, double widthPoints, std::size_t lineLimit,
+    MeasuredParagraph& result);
+
+}
