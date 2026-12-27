@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$LibmobiSource,
-    [Parameter(Mandatory)][string]$Cli,
+    [Parameter(Mandatory)][string]$ImportEpubDll,
     [Parameter(Mandatory)][string]$Python,
     [string]$ZlibSource,
     [ValidateSet('Win32', 'x64')][string]$Platform = 'Win32'
@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $source = (Resolve-Path -LiteralPath $LibmobiSource).Path
-$cliPath = (Resolve-Path -LiteralPath $Cli).Path
+$importer = (Resolve-Path -LiteralPath $ImportEpubDll).Path
 $pythonPath = (Resolve-Path -LiteralPath $Python).Path
 $zlib = if ($ZlibSource) {
     (Resolve-Path -LiteralPath $ZlibSource).Path
@@ -60,13 +60,15 @@ $header = Get-Content -LiteralPath (Join-Path $source 'src/mobi.h') -Raw
 $header.Replace('__declspec(dllexport)', '__declspec(dllimport)') |
     Set-Content -LiteralPath (Join-Path $dll 'mobi.h') -Encoding utf8NoBOM
 $compiler = (Get-Command cl.exe).Source
-$probe = Join-Path $dll 'mobi-probe.exe'
+$driver = Join-Path $dll 'mobi-convert-smoke.exe'
 $buildArguments = @('/nologo', '/std:c++17', '/utf-8', '/EHsc', '/W4', '/WX', '/O2', '/MD',
     "/I$dll", "/Fo$run\")
 $sourceFiles = @((Join-Path $root 'src/import-mobi/MobiFormatProbe.cpp'),
     (Join-Path $root 'src/import-mobi/MobiPackage.cpp'))
-Invoke-Checked $compiler ($buildArguments + @("/Fe$probe") + $sourceFiles + @((Join-Path $PSScriptRoot 'probe.cpp'),
-    '/link', '/SUBSYSTEM:CONSOLE,6.01', (Join-Path $dll 'mobi.lib')))
+Invoke-Checked $compiler ($buildArguments + @("/I$zlib", "/Fe$driver") + $sourceFiles + @(
+    (Join-Path $root 'src/import-mobi/MobiConversion.cpp'), (Join-Path $PSScriptRoot 'convert.cpp'),
+    '/link', '/SUBSYSTEM:CONSOLE,6.01', (Join-Path $dll 'mobi.lib'),
+    (Join-Path $zlibBuild 'Release/libzs.lib'), 'ole32.lib', 'oleaut32.lib'))
 Invoke-Checked $pythonPath @((Join-Path $PSScriptRoot 'make-fixtures.py'), "$run/fixtures")
 $limitsTest = Join-Path $dll 'mobi-package-limits-test.exe'
 Invoke-Checked $compiler ($buildArguments + @("/Fe$limitsTest") + $sourceFiles + @(
@@ -74,6 +76,6 @@ Invoke-Checked $compiler ($buildArguments + @("/Fe$limitsTest") + $sourceFiles +
     '/link', '/SUBSYSTEM:CONSOLE,6.01', (Join-Path $dll 'mobi.lib')))
 Invoke-Checked $limitsTest @("$run/fixtures/palm.pdb")
 Invoke-Checked $pythonPath @((Join-Path $PSScriptRoot 'check-bridge.py'),
-    '--probe', $probe, '--cli', $cliPath, '--fixtures', "$run/fixtures",
+    '--driver', $driver, '--importer', $importer, '--fixtures', "$run/fixtures",
     '--schema', (Join-Path $root 'runtime/FictionBook.xsd'), '--output', "$run/result")
 Write-Host "Smoke report saved in $run/result/observations.json"

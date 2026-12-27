@@ -22,8 +22,8 @@
 namespace
 {
     void CheckError(HRESULT result) {if (FAILED(result)) _com_issue_error(result);}
-    EpubImportOptions g_options;
-    EpubImportRuntimeStats g_runtimeStats;
+    thread_local EpubImportOptions g_options;
+    thread_local EpubImportRuntimeStats g_runtimeStats;
     thread_local CStringW g_bookRoot;
     thread_local LPCWSTR g_importStage = L"initialization";
     thread_local wchar_t g_imageStageDetail[256] = {};

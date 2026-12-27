@@ -1,0 +1,121 @@
+#include "MobiConversion.h"
+
+#include "../common/epub/EpubZipWriter.h"
+
+#include <memory>
+#include <share.h>
+
+namespace FbeMobi {
+namespace {
+
+class TemporaryEpub {
+public:
+    ~TemporaryEpub() { if (path[0]) ::DeleteFileW(path); }
+    TemporaryEpub() = default;
+    TemporaryEpub(const TemporaryEpub&) = delete;
+    TemporaryEpub& operator=(const TemporaryEpub&) = delete;
+
+    wchar_t path[MAX_PATH]{};
+};
+
+ImportEpubOptionsV3 EpubOptions()
+{
+    ImportEpubOptionsV3 options{};
+    auto& base = options.base.base;
+    base.cbSize = sizeof(options);
+    base.version = IMPORT_EPUB_API_VERSION_3;
+    base.importCover = base.importImages = base.importNotes = TRUE;
+    base.useNavigationTitles = base.importTables = base.importLists = TRUE;
+    base.importPoemsEpigraphs = base.importSubtitles = base.splitSectionsByHeadings = TRUE;
+    base.preserveLinks = base.importPageBreaks = base.skipHiddenElements = TRUE;
+    base.validateResult = base.useCssSemanticClasses = base.removeFootnoteBacklinks = TRUE;
+    base.svgConversionMode = 1; // Existing ImportEPUB PNG rasterization mode.
+    options.base.separatorSubtitles = options.createTitleBlock = TRUE;
+    return options;
+}
+
+HRESULT FromPackage(PackageStatus status)
+{
+    switch (status) {
+    case PackageStatus::Ok: return S_OK;
+    case PackageStatus::Cancelled: return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    case PackageStatus::SizeLimit: return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+    case PackageStatus::OutOfMemory: return E_OUTOFMEMORY;
+    case PackageStatus::UnsupportedContent: return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+    case PackageStatus::WriteError: return HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
+    default: return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+    }
+}
+
+}
+
+HRESULT ConvertMobiFile(const wchar_t* source, const wchar_t* scratchDirectory,
+    const PackageLimits& limits, BuildEpubXml convert, const IsCancelled& cancelled,
+    PackageResult& package, BSTR* fb2, BSTR* details)
+try {
+    if (!fb2 || !details || fb2 == details)
+        return E_POINTER;
+    *fb2 = *details = nullptr;
+    package = {PackageStatus::InputError};
+    if (!source || !*source || !scratchDirectory || !*scratchDirectory || !convert)
+        return E_INVALIDARG;
+    if (cancelled && cancelled()) {
+        package = {PackageStatus::Cancelled};
+        return FromPackage(package.status);
+    }
+    std::unique_ptr<FILE, decltype(&std::fclose)> input(
+        _wfsopen(source, L"rb", _SH_DENYWR), std::fclose);
+    if (!input)
+        return HRESULT_FROM_WIN32(ERROR_OPEN_FAILED);
+
+    TemporaryEpub temp;
+    if (!::GetTempFileNameW(scratchDirectory, L"fmo", 0, temp.path)) {
+        temp.path[0] = L'\0';
+        package = {PackageStatus::WriteError};
+        return FromPackage(package.status);
+    }
+    FbeEpubPackage::ZipWriter zip;
+    std::wstring writeError;
+    if (!zip.Open(temp.path, &writeError)) {
+        package = {PackageStatus::WriteError};
+        return FromPackage(package.status);
+    }
+    package = WriteMobiPackage(input.get(), limits,
+        [&](std::string_view path, std::string_view bytes) {
+            return zip.AddFileView(path, bytes, &writeError, path == "mimetype");
+        }, cancelled);
+    if (package.status != PackageStatus::Ok)
+        return FromPackage(package.status);
+    if (!zip.Close(&writeError)) {
+        package.status = PackageStatus::WriteError;
+        return FromPackage(package.status);
+    }
+    if (cancelled && cancelled()) {
+        package.status = PackageStatus::Cancelled;
+        return FromPackage(package.status);
+    }
+
+    const auto options = EpubOptions();
+    const HRESULT hr = convert(temp.path, &options.base.base, fb2, nullptr, details);
+    if (cancelled && cancelled()) {
+        ::SysFreeString(*fb2);
+        ::SysFreeString(*details);
+        *fb2 = *details = nullptr;
+        package.status = PackageStatus::Cancelled;
+        return FromPackage(package.status);
+    }
+    if (FAILED(hr) || !::SysStringLen(*fb2)) {
+        ::SysFreeString(*fb2);
+        *fb2 = nullptr;
+        return FAILED(hr) ? hr : E_FAIL;
+    }
+    return hr;
+} catch (const std::bad_alloc&) {
+    ::SysFreeString(*fb2);
+    ::SysFreeString(*details);
+    *fb2 = *details = nullptr;
+    package.status = PackageStatus::OutOfMemory;
+    return E_OUTOFMEMORY;
+}
+
+}

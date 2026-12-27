@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 import subprocess
 from time import perf_counter
-from zipfile import ZipFile, ZipInfo
 
 from lxml import etree
 
@@ -34,49 +33,35 @@ REJECTED = {
 }
 
 
-def create_epub(target, staging):
-    with ZipFile(target, "x") as epub:
-        epub.writestr(ZipInfo("mimetype"), (staging / "mimetype").read_bytes())
-        for path in sorted(staging.rglob("*")):
-            name = path.relative_to(staging).as_posix()
-            if path.is_file() and name != "mimetype":
-                epub.writestr(ZipInfo(name), path.read_bytes())
-
-
 def run(arguments):
     arguments.output.mkdir(exist_ok=True, parents=True)
+    scratch = arguments.output / "scratch"
+    scratch.mkdir()
     schema = etree.XMLSchema(etree.parse(arguments.schema))
     cases = []
     for name in sorted(EXPECTED.keys() | REJECTED.keys()):
         source = arguments.fixtures / name
         source_hash = sha256(source.read_bytes()).hexdigest()
         start = perf_counter()
-        staging = arguments.output / (source.stem + '-entries')
-        result = subprocess.run([arguments.probe, source, staging], capture_output=True, timeout=15)
+        fb2 = arguments.output / (source.stem + ".fb2")
+        result = subprocess.run(
+            [arguments.driver, arguments.importer, source, scratch, fb2],
+            capture_output=True, timeout=30,
+        )
+        assert not any(scratch.iterdir())
         assert sha256(source.read_bytes()).hexdigest() == source_hash
         sample = {"file": name, "sha256": source_hash,
-                  "probe_ms": round((perf_counter() - start) * 1000, 1),
+                  "convert_ms": round((perf_counter() - start) * 1000, 1),
                   "exit": result.returncode, "diagnostic": result.stderr.decode().strip()}
         if name in REJECTED:
             expected_exit = 5 if name == "unsupported-resource.mobi" else 4
             assert result.returncode == expected_exit and not result.stdout
-            assert not any(staging.iterdir())
-            assert sample["diagnostic"] == REJECTED[name]
+            assert not fb2.exists()
+            assert sample["diagnostic"].split()[0] == REJECTED[name]
         else:
             if result.returncode:
                 raise RuntimeError(f"{name}: {sample['diagnostic']}")
             assert ("hybrid=1" if name == "hybrid.mobi" else "hybrid=0") in sample["diagnostic"]
-            epub = arguments.output / (source.stem + ".epub")
-            fb2 = epub.with_suffix(".fb2")
-            create_epub(epub, staging)
-            start = perf_counter()
-            conversion = subprocess.run(
-                [arguments.cli.resolve(), "import", epub.resolve(), fb2.resolve()],
-                cwd=arguments.output, capture_output=True, timeout=30,
-            )
-            sample["import_epub_ms"] = round((perf_counter() - start) * 1000, 1)
-            (arguments.output / (source.stem + ".log")).write_bytes(conversion.stdout + conversion.stderr)
-            conversion.check_returncode()
             book = etree.parse(fb2)
             schema.assertValid(book)
             body = book.xpath("./fb:body//fb:section/fb:p", namespaces=FB2)
@@ -101,7 +86,7 @@ def run(arguments):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for option in ("probe", "cli", "schema", "fixtures", "output"):
+    for option in ("driver", "importer", "schema", "fixtures", "output"):
         parser.add_argument(f"--{option}", type=Path, required=True)
     options = parser.parse_args()
     report = run(options)
