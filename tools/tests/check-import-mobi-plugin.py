@@ -66,6 +66,25 @@ def verify(arguments):
                 assert not destination.exists()
         cases.append({"source": name, "cliExit": result.returncode})
 
+    cover = (arguments.fixtures / "cover.mobi").resolve(strict=True)
+    original = etree.parse(output / "cover.fb2")
+    assert original.xpath("//fb:image", namespaces=FB2)
+    text_only = output / "text-only.fb2"
+    result = run("import", cover, text_only, "--format", "mobi", "--no-report",
+                 "--set", "import-mobi.ImportImages=0", "--set", "import-mobi.ImportCover=false")
+    if result.returncode:
+        raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+    book = etree.parse(text_only)
+    schema.assertValid(book)
+    assert not book.xpath("//fb:image | //fb:binary", namespaces=FB2)
+    previous = text_only.read_bytes()
+    for setting in ("AllowKf7Fallback=1", "Unknown=0"):
+        result = run("import", cover, text_only, "--format", "mobi", "--no-report",
+                     "--overwrite", "--set", f"import-mobi.{setting}")
+        assert result.returncode != 0
+        assert b"Invalid or unsupported MOBI settings." in result.stdout + result.stderr
+        assert text_only.read_bytes() == previous
+
     def isolated_runtime(name, modules):
         directory = output / name
         plugins = directory / "Plugins"

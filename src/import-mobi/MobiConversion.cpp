@@ -18,16 +18,19 @@ public:
     wchar_t path[MAX_PATH]{};
 };
 
-ImportEpubOptionsV3 EpubOptions()
+ImportEpubOptionsV3 EpubOptions(const ImportOptions& import)
 {
     ImportEpubOptionsV3 options{};
     auto& base = options.base.base;
     base.cbSize = sizeof(options);
     base.version = IMPORT_EPUB_API_VERSION_3;
-    base.importCover = base.importImages = base.importNotes = TRUE;
+    base.importCover = import.cover;
+    base.importImages = import.images;
+    base.importNotes = import.notes;
     base.useNavigationTitles = base.importTables = base.importLists = TRUE;
     base.importPoemsEpigraphs = base.importSubtitles = base.splitSectionsByHeadings = TRUE;
-    base.preserveLinks = base.importPageBreaks = base.skipHiddenElements = TRUE;
+    base.preserveLinks = import.links;
+    base.importPageBreaks = base.skipHiddenElements = TRUE;
     base.validateResult = base.useCssSemanticClasses = base.removeFootnoteBacklinks = TRUE;
     base.svgConversionMode = 1; // Existing ImportEPUB PNG rasterization mode.
     options.base.separatorSubtitles = options.createTitleBlock = TRUE;
@@ -51,7 +54,7 @@ HRESULT FromPackage(PackageStatus status)
 
 HRESULT ConvertMobiFile(const wchar_t* source, const wchar_t* scratchDirectory,
     const PackageLimits& limits, BuildEpubXml convert, const IsCancelled& cancelled,
-    PackageResult& package, BSTR* fb2, BSTR* details)
+    PackageResult& package, BSTR* fb2, BSTR* details, const ImportOptions& import)
 try {
     if (!fb2 || !details || fb2 == details)
         return E_POINTER;
@@ -95,7 +98,7 @@ try {
         return FromPackage(package.status);
     }
 
-    const auto options = EpubOptions();
+    const auto options = EpubOptions(import);
     const HRESULT hr = convert(temp.path, &options.base.base, fb2, nullptr, details);
     if (cancelled && cancelled()) {
         ::SysFreeString(*fb2);

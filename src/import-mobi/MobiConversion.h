@@ -7,11 +7,18 @@ namespace FbeMobi {
 
 using BuildEpubXml = decltype(&ImportEPUB_BuildFb2XmlW);
 
+struct ImportOptions {
+    bool cover = true;
+    bool images = true;
+    bool notes = true;
+    bool links = true;
+};
+
 // Runs in the calling thread's COM apartment. The caller keeps the trusted
 // ImportEPUB module loaded and owns both returned BSTRs (SysFreeString).
 // The temporary EPUB is removed before return, including on failure or cancel.
 HRESULT ConvertMobiFile(const wchar_t* source, const wchar_t* scratchDirectory,
     const PackageLimits& limits, BuildEpubXml convert, const IsCancelled& cancelled,
-    PackageResult& package, BSTR* fb2, BSTR* details);
+    PackageResult& package, BSTR* fb2, BSTR* details, const ImportOptions& options = {});
 
 }

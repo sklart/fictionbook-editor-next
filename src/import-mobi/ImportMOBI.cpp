@@ -5,12 +5,14 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <type_traits>
 #include <utility>
 
 #include "FBE.h"
 #include "MobiConversion.h"
 #include "../common/ModernFileDialog.h"
+#include "../common/conversion/ConversionProfile.h"
 #include "../common/conversion/ExplicitImportSource.h"
 #include "../version.h"
 
@@ -133,6 +135,56 @@ void ReportFailure(IFBEPluginHost& host, const FbeMobi::PackageResult& result)
     host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), CComBSTR(L"Could not convert the book to FB2."));
 }
 
+bool ReadMobiOptions(const std::wstring& settings, FbeMobi::ImportOptions& options)
+{
+    using namespace FbeRuntimeLocalization;
+    std::size_t end = 0, version = 0;
+    if (!JsonSkipValue(settings, end))
+        return false;
+    JsonSkipWhitespace(settings, end);
+    if (end != settings.size() || !JsonFindObjectMember(settings, 0, L"schemaVersion", version))
+        return false;
+    end = version;
+    if (!JsonSkipValue(settings, end) || std::wstring_view(settings).substr(version, end - version) != L"1")
+        return false;
+    std::size_t pos = 0;
+    if (!JsonFindObjectMember(settings, 0, L"values", pos) || pos >= settings.size() || settings[pos++] != L'{')
+        return false;
+    std::set<std::wstring> keys;
+    JsonSkipWhitespace(settings, pos);
+    while (pos < settings.size() && settings[pos] != L'}') {
+        std::wstring name;
+        if (!JsonParseString(settings, pos, name) || !keys.insert(name).second)
+            return false;
+        JsonSkipWhitespace(settings, pos);
+        if (pos == settings.size() || settings[pos++] != L':')
+            return false;
+        JsonSkipWhitespace(settings, pos);
+        const auto start = pos;
+        if (!JsonSkipValue(settings, pos))
+            return false;
+        std::wstring value = settings.substr(start, pos - start);
+        if (value == L"\"true\"" || value == L"\"false\"")
+            value = value.substr(1, value.size() - 2);
+        const bool enabled = value == L"1" || value == L"true";
+        if (!enabled && value != L"0" && value != L"false")
+            return false;
+        if (name == L"ImportCover") options.cover = enabled;
+        else if (name == L"ImportImages") options.images = enabled;
+        else if (name == L"ImportNotes") options.notes = enabled;
+        else if (name == L"PreserveLinks") options.links = enabled;
+        else if (!(name == L"PreferKf8" && enabled) && !(name == L"AllowKf7Fallback" && !enabled))
+            return false;
+        JsonSkipWhitespace(settings, pos);
+        if (pos == settings.size() || settings[pos] == L'}')
+            break;
+        if (settings[pos++] != L',')
+            return false;
+        JsonSkipWhitespace(settings, pos);
+    }
+    return pos < settings.size();
+}
+
 }
 
 class ATL_NO_VTABLE ImportMOBIPlugin : public CComObjectRootEx<CComSingleThreadModel>,
@@ -186,6 +238,16 @@ try {
     };
     if (cancelled())
         return FAILED(cancelStatus) ? cancelStatus : HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    FbeMobi::ImportOptions options;
+    CComBSTR profile;
+    hr = FbeConversion::ReadProfileOverride(host, profile);
+    if (FAILED(hr))
+        return hr;
+    if (hr == S_OK && (!profile.Length() ||
+        !ReadMobiOptions(std::wstring(profile.m_str, profile.Length()), options))) {
+        host->ReportMessage(2, CComBSTR(L"mobi-profile"), CComBSTR(L"Invalid or unsupported MOBI settings."));
+        return E_INVALIDARG;
+    }
     std::filesystem::path source;
     hr = SelectSource(*host, source);
     if (FAILED(hr))
@@ -211,7 +273,7 @@ try {
     FbeMobi::PackageResult result{};
     CComBSTR xml, details;
     hr = FbeMobi::ConvertMobiFile(source.c_str(), temporary, limits, convert, cancelled,
-        result, &xml, &details);
+        result, &xml, &details, options);
     if (FAILED(cancelStatus))
         return cancelStatus;
     if (FAILED(hr)) {
