@@ -10,6 +10,8 @@
 | Windows Ribbon Framework | Предоставляет QAT, контекстные режимы и нативные контролы. Маршрут команд основан на IUICommandHandler и разметке UICC. Динамические каталоги FBE, Theme Designer и существующие меню потребовали бы отдельного адаптера и проверки ограничений оформления. Доступность API начиная с Windows 7 подтверждает документация Microsoft. Реальный smoke на Windows 7 и полная проверка API остаются открытыми. |
 | Сторонний компонент | Рассматривается только при доказанном ограничении первого подхода. Потребовал бы отдельного выбора лицензии, совместимости, аудита поставщика и сопровождения. Самостоятельная зависимость в этой стадии не выбрана. |
 
+Проба Windows Ribbon Framework собрана UICC и VC Tools 14.44. На Windows 11 build 26300 Win32 и x64 создали COM-объект, инициализировали скрытое окно, загрузили разметку и получили три команды через IUIApplication. Измерений тем, QAT и доступности Framework в этой пробе нет.
+
 Документация Microsoft. [Windows Ribbon Framework](https://learn.microsoft.com/en-us/windows/win32/api/uiribbon/nn-uiribbon-iuiribbon) · [Контекстные режимы](https://learn.microsoft.com/en-us/windows/win32/windowsribbon/ribbon-applicationmodes)
 
 ## Команды и состояния
