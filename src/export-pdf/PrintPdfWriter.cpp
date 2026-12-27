@@ -14,6 +14,7 @@ namespace FbePrint {
 namespace {
 
 using Face = std::unique_ptr<cairo_font_face_t, decltype(&cairo_font_face_destroy)>;
+using Surface = std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)>;
 
 bool CanSubset(IDWriteFontFace& face)
 {
@@ -111,6 +112,49 @@ HRESULT DrawTableRows(cairo_t* context, const PrintContentBlock& block, const Bl
     return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
 }
 
+HRESULT DrawImage(cairo_t* context, const PrintContentBlock& block, double left, double top,
+    double width, std::unordered_map<const PrintImage*, Surface>& surfaces,
+    std::unordered_map<IDWriteFontFace*, Face>& fonts)
+{
+    const auto& placement = *block.illustration;
+    const auto& image = *placement.image;
+    auto it = surfaces.find(&image);
+    if (it == surfaces.end()) {
+        // The source is painted read-only. The plan retains the buffer and
+        // any JPEG bytes through the destruction of the PDF surface.
+        Surface surface(cairo_image_surface_create_for_data(const_cast<unsigned char*>(image.pixels.data()),
+            CAIRO_FORMAT_ARGB32, static_cast<int>(image.pixelWidth), static_cast<int>(image.pixelHeight),
+            static_cast<int>(image.pixelWidth * 4U)), cairo_surface_destroy);
+        if (cairo_surface_status(surface.get()) != CAIRO_STATUS_SUCCESS)
+            return E_FAIL;
+        if (!image.originalJpeg.empty() && cairo_surface_set_mime_data(surface.get(), CAIRO_MIME_TYPE_JPEG,
+            image.originalJpeg.data(), static_cast<unsigned long>(image.originalJpeg.size()), nullptr, nullptr) !=
+            CAIRO_STATUS_SUCCESS)
+            return E_FAIL;
+        it = surfaces.emplace(&image, std::move(surface)).first;
+    }
+
+    cairo_save(context);
+    cairo_translate(context, left + (width - image.width) / 2, top + placement.top);
+    cairo_scale(context, image.width / image.pixelWidth, image.height / image.pixelHeight);
+    cairo_set_source_surface(context, it->second.get(), 0, 0);
+    cairo_rectangle(context, 0, 0, image.pixelWidth, image.pixelHeight);
+    cairo_fill(context);
+    cairo_restore(context);
+    cairo_set_source_rgb(context, 0, 0, 0);
+
+    double y = top + placement.top + image.height + placement.captionGap;
+    for (std::size_t line = 0; line < block.lines.size(); ++line) {
+        for (const auto& run : block.glyphs[line]) {
+            const auto hr = DrawRun(context, run, left, y + block.lines[line].baseline, fonts);
+            if (FAILED(hr))
+                return hr;
+        }
+        y += block.lines[line].height;
+    }
+    return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
+}
+
 std::string Utf8(std::wstring_view text)
 {
     if (text.empty() || text.size() > INT_MAX)
@@ -147,6 +191,7 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
         cairo_pdf_surface_set_metadata(pdf.get(), CAIRO_PDF_METADATA_TITLE, title.c_str());
     std::unique_ptr<cairo_t, decltype(&cairo_destroy)> context(cairo_create(pdf.get()), cairo_destroy);
     std::unordered_map<IDWriteFontFace*, Face> fonts;
+    std::unordered_map<const PrintImage*, Surface> images;
     std::vector<std::pair<std::size_t, int>> outline;
 
     for (std::size_t index = 0; index < plan.pages.size(); ++index) {
@@ -158,6 +203,16 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
             if (fragment.block >= plan.blocks.size())
                 return E_INVALIDARG;
             const auto& block = plan.blocks[fragment.block];
+            if (block.illustration) {
+                if (!block.illustration->image || fragment.firstLine != 0 || fragment.lineCount != 1 ||
+                    block.lines.size() != block.glyphs.size())
+                    return E_INVALIDARG;
+                const auto hr = DrawImage(context.get(), block, page.geometry.left, fragment.top,
+                    page.geometry.ContentWidth(), images, fonts);
+                if (FAILED(hr))
+                    return hr;
+                continue;
+            }
             if (!block.tableRows.empty()) {
                 const auto hr = DrawTableRows(context.get(), block, fragment, page.geometry.left, fonts);
                 if (FAILED(hr))

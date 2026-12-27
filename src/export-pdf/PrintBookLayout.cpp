@@ -3,7 +3,11 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <map>
 #include <new>
+#include <numeric>
+#include <set>
+#include <tuple>
 #include <utility>
 
 namespace FbePrint {
@@ -18,10 +22,10 @@ const PrintNode* FindChild(const PrintNode& parent, std::wstring_view name)
     return it == parent.children.end() ? nullptr : &*it;
 }
 
-std::wstring_view Attribute(const PrintNode& node, std::wstring_view name)
+std::wstring_view Attribute(const PrintNode& node, std::wstring_view name, std::wstring_view nameSpace = {})
 {
     const auto it = std::find_if(node.attributes.begin(), node.attributes.end(), [&](const PrintAttribute& attr) {
-        return attr.nameSpace.empty() && attr.name == name;
+        return attr.nameSpace == nameSpace && attr.name == name;
     });
     return it == node.attributes.end() ? std::wstring_view{} : std::wstring_view{it->value};
 }
@@ -131,8 +135,9 @@ HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
 class Composer {
 public:
     Composer(IDWriteFactory& factory, IDWriteFontCollection* fonts, const BookLayoutOptions& options,
-        double width, const std::function<bool()>& cancelled)
-        : factory_(factory), fonts_(fonts), options_(options), width_(width),
+        const PageGeometry& geometry, const std::function<bool()>& cancelled)
+        : factory_(factory), fonts_(fonts), options_(options), width_(geometry.ContentWidth()),
+          height_(geometry.ContentHeight()),
           linesLeft_(options.lineLimit), cancelled_(cancelled)
     {
     }
@@ -145,7 +150,7 @@ public:
         case Kind::Description: return ReadMetadata(node);
         case Kind::Binary: case Kind::Stylesheet: return S_OK;
         case Kind::Section:
-            if (sectionLevel == 0 && !blocks.empty())
+            if (sectionLevel == 0 && !blocks.empty() && nextBreak_ == BreakBefore::None)
                 nextBreak_ = options_.chapterBreak;
             return Children(node, sectionLevel + 1);
         case Kind::Title: return AddTitle(node, sectionLevel);
@@ -153,7 +158,9 @@ public:
             return AddParagraph(node);
         case Kind::BlankLine: return AddBlankLine();
         case Kind::Table: return AddTable(node);
-        case Kind::Book: case Kind::Body: case Kind::Poem: case Kind::Stanza:
+        case Kind::Image: return AddImage(node, false);
+        case Kind::Book: return VisitBook(node);
+        case Kind::Body: case Kind::Poem: case Kind::Stanza:
         case Kind::Cite: case Kind::Epigraph: case Kind::Annotation: return Children(node, sectionLevel);
         default: return E_NOTIMPL;
         }
@@ -161,14 +168,42 @@ public:
 
     std::wstring title;
     std::vector<PrintContentBlock> blocks;
+    std::vector<std::wstring> lowResolutionImages;
 
 private:
+    HRESULT VisitBook(const PrintNode& book)
+    {
+        for (const auto& node : book.children) {
+            if (node.kind != Kind::Binary)
+                continue;
+            const auto id = Attribute(node, L"id");
+            if (id.empty())
+                continue;
+            const auto found = binaries_.emplace(id, &node);
+            if (!found.second)
+                found.first->second = nullptr;
+        }
+        return Children(book, 0);
+    }
+
     HRESULT ReadMetadata(const PrintNode& description)
     {
         const auto* info = FindChild(description, L"title-info");
         const auto* name = info ? FindChild(*info, L"book-title") : nullptr;
         std::vector<InlineStyle> unused;
-        return name ? CollectText(*name, false, false, title, unused) : S_OK;
+        auto hr = name ? CollectText(*name, false, false, title, unused) : S_OK;
+        const auto* cover = info && options_.images.includeCover ? FindChild(*info, L"coverpage") : nullptr;
+        if (FAILED(hr) || !cover)
+            return hr;
+        for (const auto& child : cover->children) {
+            if (child.kind != Kind::Image)
+                return HRESULT_FROM_WIN32(ERROR_BAD_FORMAT);
+            hr = AddImage(child, true);
+            if (FAILED(hr))
+                return hr;
+            nextBreak_ = BreakBefore::NewPage;
+        }
+        return S_OK;
     }
 
     HRESULT Children(const PrintNode& node, std::size_t sectionLevel)
@@ -213,6 +248,80 @@ private:
             if (child.kind == Kind::Paragraph)
                 first = false;
         }
+        return S_OK;
+    }
+
+    HRESULT AddImage(const PrintNode& node, bool cover)
+    {
+        if (cancelled_ && cancelled_())
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        const auto href = Attribute(node, L"href", L"http://www.w3.org/1999/xlink");
+        if (href.size() < 2 || href.front() != L'#')
+            return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+        const auto id = href.substr(1);
+        const auto record = binaries_.find(id);
+        if (record == binaries_.end() || !record->second)
+            return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+
+        PrintContentBlock block;
+        const auto caption = Attribute(node, L"title");
+        double captionHeight = 0;
+        if (!caption.empty()) {
+            if (!linesLeft_)
+                return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+            auto typography = options_.text;
+            typography.fontPoints *= 0.9f;
+            MeasuredParagraph paragraph;
+            auto hr = MeasureParagraph(factory_, fonts_, caption, {}, typography, width_, linesLeft_, paragraph);
+            if (SUCCEEDED(hr))
+                hr = paragraph.layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (SUCCEEDED(hr))
+                hr = CapturePrintGlyphRuns(paragraph, block.glyphs);
+            if (FAILED(hr))
+                return hr;
+            for (const auto& line : paragraph.lines)
+                captionHeight += line.height;
+            linesLeft_ -= paragraph.lines.size();
+            block.lines = std::move(paragraph.lines);
+        }
+        const double gap = captionHeight > 0 ? 4 : 0;
+        const double spaceBefore = cover ? 0 : 6;
+        double availableHeight = height_ - captionHeight - gap;
+        if (!cover && nextBreak_ == BreakBefore::None) {
+            double followingGap = spaceBefore;
+            for (auto it = blocks.rbegin(); it != blocks.rend() && it->box.keepWithNext; ++it) {
+                availableHeight -= std::accumulate(it->box.lines.begin(), it->box.lines.end(), followingGap);
+                if (it->box.breakBefore != BreakBefore::None)
+                    break;
+                followingGap = it->box.spaceBefore;
+            }
+        }
+        if (availableHeight < 1 || width_ < 1)
+            return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
+        const auto key = std::make_tuple(id, availableHeight, cover);
+        auto cached = images_.find(key);
+        if (cached == images_.end()) {
+            auto image = std::make_shared<PrintImage>();
+            const auto hr = DecodePrintImage(*record->second, Attribute(*record->second, L"content-type"),
+                options_.images, width_, availableHeight - 0.01, cover, imageMemoryLeft_, *image);
+            if (FAILED(hr))
+                return hr;
+            if (cancelled_ && cancelled_())
+                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            imageMemoryLeft_ -= image->pixels.size() + image->originalJpeg.size();
+            cached = images_.emplace(key, std::move(image)).first;
+        }
+        const auto& image = cached->second;
+        if (image->sourceDpi < 150 && warnedImages_.insert(id).second)
+            lowResolutionImages.emplace_back(id);
+        const double totalHeight = (std::min)(height_, image->height + captionHeight + gap);
+        const double top = cover ? (height_ - totalHeight) / 2 : 0;
+        block.illustration = PrintImagePlacement{image, top, gap};
+        block.box.lines.push_back(cover ? height_ : totalHeight);
+        block.box.spaceBefore = spaceBefore;
+        block.box.keepTogether = true;
+        ApplyBreak(block.box);
+        blocks.push_back(std::move(block));
         return S_OK;
     }
 
@@ -364,9 +473,14 @@ private:
     IDWriteFontCollection* fonts_;
     const BookLayoutOptions& options_;
     double width_;
+    double height_;
     std::size_t linesLeft_;
     const std::function<bool()>& cancelled_;
     BreakBefore nextBreak_ = BreakBefore::None;
+    std::map<std::wstring_view, const PrintNode*> binaries_;
+    std::map<std::tuple<std::wstring_view, double, bool>, std::shared_ptr<const PrintImage>> images_;
+    std::set<std::wstring_view> warnedImages_;
+    std::size_t imageMemoryLeft_ = 128U << 20;
 };
 
 }
@@ -378,7 +492,7 @@ try {
     const auto geometry = MakePageGeometry(options.page, 1);
     if (!geometry || book.kind != Kind::Book || !options.lineLimit || !options.pageLimit)
         return E_INVALIDARG;
-    Composer compose(factory, fonts, options, geometry->ContentWidth(), cancelled);
+    Composer compose(factory, fonts, options, *geometry, cancelled);
     const auto hr = compose.Visit(book);
     if (FAILED(hr))
         return hr;
@@ -393,7 +507,8 @@ try {
         return plan.status == PaginationStatus::PageLimit ? HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE) : E_FAIL;
     for (std::size_t i = 0; i < boxes.size(); ++i)
         compose.blocks[i].box = std::move(boxes[i]);
-    result = {std::move(compose.title), std::move(compose.blocks), std::move(plan.pages)};
+    result = {std::move(compose.title), std::move(compose.blocks), std::move(plan.pages),
+        std::move(compose.lowResolutionImages)};
     return S_OK;
 } catch (const std::bad_alloc&) {
     return E_OUTOFMEMORY;

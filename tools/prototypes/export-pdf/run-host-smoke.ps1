@@ -72,12 +72,13 @@ Invoke-Checked $probe @("$fontDir/DejaVuSans.ttf", "$fontDir/DejaVuSans-Bold.ttf
 Invoke-Checked $pythonPath @((Join-Path $PSScriptRoot 'check-native.py'), $run, $pdf)
 $driver = Join-Path $run 'render-fb2.exe'
 $sources = @('PrintPageGeometry', 'PrintPagination', 'PrintDocument', 'PrintTextLayout',
-    'PrintGlyphRuns', 'PrintBookLayout', 'PrintPdfWriter') | ForEach-Object {
+    'PrintGlyphRuns', 'PrintImage', 'PrintBookLayout', 'PrintPdfWriter') | ForEach-Object {
     Join-Path $root "src/export-pdf/$_.cpp"
 }
 Invoke-Checked $compiler ($compile + @('/DCAIRO_WIN32_STATIC_BUILD',
     "/I$source/src", "/I$build/src", "/Fe$driver", (Join-Path $PSScriptRoot 'render-fb2.cpp')) +
-    $sources + @('/link', '/SUBSYSTEM:CONSOLE,6.01', "$build/src/libcairo.a",
+    $sources + @((Join-Path $root 'src/common/fb2/Fb2BinaryInspector.cpp'),
+        '/link', '/SUBSYSTEM:CONSOLE,6.01', "$build/src/libcairo.a",
         "$build/subprojects/pixman/pixman/libpixman-1.a", $zlib, 'dwrite.lib',
         'gdi32.lib', 'msimg32.lib', 'user32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib',
         'shlwapi.lib', 'windowscodecs.lib'))

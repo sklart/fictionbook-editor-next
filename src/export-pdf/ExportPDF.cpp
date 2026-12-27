@@ -189,6 +189,10 @@ try {
             hr == E_NOTIMPL ? L"The book contains an element that this PDF exporter cannot yet lay out." :
             hr == DWRITE_E_NOFONT ? L"A required PDF font or glyph is unavailable." :
             hr == HRESULT_FROM_WIN32(ERROR_INVALID_DATA) ? L"The book contains an invalid table grid." :
+            hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) ? L"An illustration does not reference a unique embedded FB2 image." :
+            hr == HRESULT_FROM_WIN32(ERROR_BAD_FORMAT) ? L"An embedded FB2 illustration is damaged or has a different image format." :
+            hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ? L"Only embedded PNG and JPEG illustrations are supported." :
+            hr == HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE) ? L"The document exceeds the PDF layout or image size limit." :
             hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) ? L"A table row or another block does not fit the printable area." :
             L"Could not lay out the document for printing.");
     if (progress)
@@ -199,6 +203,10 @@ try {
     if (FAILED(hr))
         return Report(*host, hr, L"export-pdf-write", hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ?
             L"A required font cannot be embedded as a PDF subset." : L"Could not publish the PDF file.");
+    for (const auto& id : plan.lowResolutionImages) {
+        const auto message = L"Effective image resolution below 150 DPI: " + id.substr(0, 100);
+        host->ReportMessage(1, CComBSTR(L"export-pdf-image-resolution"), CComBSTR(message.c_str()));
+    }
     if (progress)
         progress->Report(3, 3, CComBSTR(L"PDF"));
     return S_OK;

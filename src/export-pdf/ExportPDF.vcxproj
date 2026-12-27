@@ -50,14 +50,17 @@
     <ClCompile Include="PrintBookLayout.cpp" />
     <ClCompile Include="PrintDocument.cpp" />
     <ClCompile Include="PrintGlyphRuns.cpp" />
+    <ClCompile Include="PrintImage.cpp" />
     <ClCompile Include="PrintPageGeometry.cpp" />
     <ClCompile Include="PrintPagination.cpp" />
     <ClCompile Include="PrintPdfWriter.cpp" />
     <ClCompile Include="PrintProfile.cpp" />
     <ClCompile Include="PrintTextLayout.cpp" />
+    <ClCompile Include="..\common\fb2\Fb2BinaryInspector.cpp" />
     <ClInclude Include="PrintBookLayout.h" />
     <ClInclude Include="PrintDocument.h" />
     <ClInclude Include="PrintGlyphRuns.h" />
+    <ClInclude Include="PrintImage.h" />
     <ClInclude Include="PrintPageGeometry.h" />
     <ClInclude Include="PrintPagination.h" />
     <ClInclude Include="PrintPdfWriter.h" />

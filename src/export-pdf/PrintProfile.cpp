@@ -49,12 +49,20 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     std::size_t first, std::size_t last, BookLayoutOptions& options)
 {
     auto raw = std::wstring_view(source).substr(first, last - first);
-    if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"ChapterBreak") {
+    if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"ChapterBreak" ||
+        name == L"ImageQuality") {
         std::wstring value;
         if (!JsonParseString(source, first, value) || first != last)
             return false;
         if (name == L"PagePreset")
             return PagePreset(value, options.page.format);
+        if (name == L"ImageQuality") {
+            if (value == L"original") options.images.quality = PrintImageQuality::Original;
+            else if (value == L"balanced") options.images.quality = PrintImageQuality::Balanced;
+            else if (value == L"print") options.images.quality = PrintImageQuality::Print;
+            else return false;
+            return true;
+        }
         if (name == L"BodyFontFamily") {
             if (value.empty() || value.size() > 128 || value.find(L'\0') != value.npos)
                 return false;
@@ -76,6 +84,9 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     }
     if (name == L"MirrorMargins") return Boolean(raw, options.page.margins.mirror);
     if (name == L"Landscape") return Boolean(raw, options.page.landscape);
+    if (name == L"IncludeCover") return Boolean(raw, options.images.includeCover);
+    if (name == L"ImageGrayscale") return Boolean(raw, options.images.grayscale);
+    if (name == L"ImageWhiteBackground") return Boolean(raw, options.images.whiteBackground);
 
     double value = 0;
     if (!Number(raw, value) || value < 0)

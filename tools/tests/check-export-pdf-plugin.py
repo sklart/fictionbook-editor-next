@@ -1,6 +1,8 @@
 """Verify ExportPDF through the normal FBEConvertCLI and plugin manifest."""
 
 import argparse
+from base64 import b64encode
+from io import BytesIO
 import json
 from pathlib import Path
 import shutil
@@ -8,6 +10,116 @@ import subprocess
 
 import pikepdf
 import pymupdf
+from PIL import Image, ImageDraw
+
+
+def verify_images(initial, output, export):
+    png = Image.new("RGBA", (128, 64), (0, 0, 0, 0))
+    ImageDraw.Draw(png).rectangle((0, 0, 62, 63), fill=(200, 30, 80, 120))
+    jpeg = Image.new("RGB", (2000, 1000), (40, 90, 150))
+    ImageDraw.Draw(jpeg).rectangle((200, 200, 1800, 800), fill=(175, 140, 50))
+    image_bytes = {}
+    for kind, picture in (("png", png), ("jpeg", jpeg)):
+        encoded = BytesIO()
+        picture.save(encoded, format=kind.upper())
+        image_bytes[kind] = encoded.getvalue()
+    binaries = b"".join(
+        f'<binary id="{kind}" content-type="image/{kind}">'.encode() + b64encode(data) + b"</binary>"
+        for kind, data in image_bytes.items()
+    )
+    binaries += b'<binary id="unused" content-type="image/png">*malformed unused*</binary>'
+    book = initial.replace(b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
+    book = book.replace(b"<lang>ru</lang>", b'<coverpage><image l:href="#png"/></coverpage><lang>ru</lang>')
+    book = book.replace(b"<poem>", '<image l:href="#png" title="Подпись к PNG"/>'
+                        '<image l:href="#jpeg" title="Подпись к JPEG"/><poem>'.encode())
+    book = book.replace(b"</FictionBook>", binaries + b"</FictionBook>")
+    source = output / "images.fb2"
+    source.write_bytes(book)
+
+    def render(name, *switches):
+        destination = output / f"{name}.pdf"
+        result = export(destination, "--detailed", *switches, source=source)
+        if result.returncode != 1 or b"Effective image resolution below 150 DPI: png" not in result.stdout:
+            raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+        with pikepdf.open(destination, attempt_recovery=False) as doc:
+            assert not doc.check_pdf_syntax()
+        return destination
+
+    original = render("images-original")
+    with pymupdf.open(original) as doc:
+        found = [(page, item) for page in doc for item in page.get_images(full=True)]
+        pngs = [(page, item) for page, item in found if item[2:4] == (128, 64)]
+        photos = [(page, item) for page, item in found if item[2:4] == (2000, 1000)]
+        assert len(pngs) == len(photos) == 1
+        assert pngs[0][1][1] > 0
+        for (page, item), caption in zip((pngs[0], photos[0]), ("Подпись к PNG", "Подпись к JPEG")):
+            [rect] = page.get_image_rects(item[0])
+            assert page.rect.contains(rect) and abs(rect.width / rect.height - 2) < 0.01
+            [label] = page.search_for(caption)
+            assert label.y0 >= rect.y1 and label.y0 - rect.y1 < 16
+    with pikepdf.open(original) as doc:
+        photos = [image for page in doc.pages for image in page.get_images().values()
+                  if image.Width == 2000]
+        assert len(photos) == 1 and photos[0].Filter == pikepdf.Name.DCTDecode
+        assert photos[0].read_raw_bytes() == image_bytes["jpeg"]
+
+    count = {}
+    for quality, dpi in (("print", 300), ("balanced", 180)):
+        target = render(f"images-{quality}", "--set", f"export-pdf.ImageQuality={quality}",
+                        "--set", "export-pdf.ImageWhiteBackground=1", "--set", "export-pdf.ImageGrayscale=1")
+        with pymupdf.open(target) as doc:
+            found = [(page, item) for page in doc for item in page.get_images(full=True)]
+            assert all(item[1] == 0 for _, item in found)
+            page, photo = max(found, key=lambda pair: pair[1][2])
+            [rect] = page.get_image_rects(photo[0])
+            effective = photo[2] * 72 / rect.width
+            assert dpi - 2 < effective <= dpi + 0.01
+            assert photo[2] < 2000
+            pixmap = pymupdf.Pixmap(doc, photo[0])
+            assert len(set(pixmap.pixel(0, 0))) == 1
+            count[quality] = photo[2]
+    assert count["print"] > count["balanced"]
+
+    cover = render("images-cover", "--set", "export-pdf.IncludeCover=true")
+    with pymupdf.open(cover) as doc:
+        assert not doc[0].get_text().strip() and doc[0].get_images()
+        assert doc.get_toc()[0][2] == 2
+        assert sum(len(page.get_images()) for page in doc) >= 3
+
+    tall = BytesIO()
+    Image.new("RGB", (200, 2000), (50, 90, 150)).save(tall, format="PNG")
+    tall_source = output / "images-tall.fb2"
+    tall_source.write_bytes(
+        book.replace(b"</title>", '</title><image l:href="#tall" title="Высокий рисунок"/>'.encode(), 1)
+        .replace(b"</FictionBook>", b'<binary id="tall" content-type="image/png">' +
+                 b64encode(tall.getvalue()) + b"</binary></FictionBook>")
+    )
+    tall_pdf = output / "images-tall.pdf"
+    result = export(tall_pdf, source=tall_source)
+    if result.returncode != 1:
+        raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+    with pymupdf.open(tall_pdf) as doc:
+        assert "Первая глава" in doc[0].get_text()
+        assert "Высокий рисунок" in doc[0].get_text()
+        [tall_image] = [item for item in doc[0].get_images() if item[2:4] == (200, 2000)]
+        [rect] = doc[0].get_image_rects(tall_image[0])
+        assert doc[0].rect.contains(rect) and abs(rect.height / rect.width - 10) < 0.02
+
+    previous = original.read_bytes()
+    wide = BytesIO()
+    Image.new("RGB", (16385, 1)).save(wide, format="PNG")
+    for name, old, new, diagnostic in (
+        ("bad-mime", b'content-type="image/png"', b'content-type="image/jpeg"', b"damaged"),
+        ("remote-image", b'l:href="#jpeg"', b'l:href="https://invalid.invalid/test.jpg"', b"embedded FB2 image"),
+        ("invalid-base64", b64encode(image_bytes["png"]), b"bogus!", b"damaged"),
+        ("too-wide", b64encode(image_bytes["png"]), b64encode(wide.getvalue()), b"image size limit"),
+    ):
+        changed = output / f"images-{name}.fb2"
+        changed.write_bytes(book.replace(old, new, 1))
+        result = export(original, source=changed)
+        assert result.returncode == 5 and diagnostic in result.stderr
+        assert original.read_bytes() == previous
+    return count
 
 
 def verify(cli, fixture, output):
@@ -121,6 +233,7 @@ def verify(cli, fixture, output):
     missing = run("--formats", executable=minimal / cli.name)
     missing.check_returncode()
     assert b"export pdf (.pdf)" not in missing.stdout and b"export epub (.epub)" in missing.stdout
+    checks.append({"imageWidths": verify_images(initial, output, export)})
     (output / "observations.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
 
 
