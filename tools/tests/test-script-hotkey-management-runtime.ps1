@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([string]$FbeExe = (Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe'),
-    [ValidateSet(0,200,300,400,500)][int]$RefreshIterations = 0)
+    [ValidateSet(0,200,300,400,500)][int]$RefreshIterations = 0,
+    [switch]$Ribbon)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $FbeExe = (Resolve-Path -LiteralPath $FbeExe).Path
@@ -8,16 +9,23 @@ $FbeExe = (Resolve-Path -LiteralPath $FbeExe).Path
 $installedIsolation = $null
 $installedPassed = $false
 $portableIsolation = $null
+$desktop = $null
 $allPassed = $false
 $variables = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_HOTKEY_TEST_ROOT','FBE_NEXT_HOTKEY_TEST_PHASE','FBE_NEXT_HOTKEY_TEST_REFRESHES','FBE_NEXT_UI_LOCALE')
 $saved = @{}; foreach ($name in $variables) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 try {
+    if ($Ribbon) {
+        if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+            Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+        }
+        $desktop = [FbeHiddenWindowsDesktop]::new()
+    }
     foreach ($mode in 'installed','portable') {
         if ($mode -eq 'installed') {
-            $installedIsolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'script-hotkeys'
+            $installedIsolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'script-hotkeys' -AbandonedRuntimeSweepDone:$Ribbon
             $directory = $installedIsolation.Root
         } else {
-            $portableIsolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'script-hotkeys-portable'
+            $portableIsolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'script-hotkeys-portable' -AbandonedRuntimeSweepDone:$Ribbon
             $directory = Join-Path $portableIsolation.Root $mode
             $null = New-Item -ItemType Directory -Path $directory
             Get-ChildItem -LiteralPath $portableIsolation.Root -Force | Where-Object { $_.Name -notin @('.fbe-runtime-owner.json', $mode) } | Move-Item -Destination $directory
@@ -29,6 +37,12 @@ try {
             Copy-Item -Path (Join-Path $builtLanguage '*') -Destination $languageTarget -Recurse -Force
         }
         if ($mode -eq 'portable') { [IO.File]::WriteAllText((Join-Path $directory 'portable.ini'), "[Portable]`r`nDataPath=Data`r`n") }
+        if ($Ribbon) {
+            $settingsDirectory = Join-Path $directory $(if ($mode -eq 'portable') { 'Data/Settings' } else { 'Profile' })
+            $null = New-Item -ItemType Directory -Force -Path $settingsDirectory
+            [IO.File]::WriteAllText((Join-Path $settingsDirectory 'Settings.xml'),
+                '<FBE><Settings ID="0"><InterfaceStyle>ribbon</InterfaceStyle></Settings></FBE>', [Text.UTF8Encoding]::new($false))
+        }
         $scripts = Join-Path $directory 'Data\Scripts'
         $null = New-Item -ItemType Directory -Path (Join-Path $scripts '01_Папка'),(Join-Path $scripts '02_Другая') -Force
         foreach ($path in @('01_Папка\Повтор.js','02_Другая\Повтор.js','Root.js','01_Папка\Длинное название команды для проверки колонки.js')) {
@@ -52,10 +66,14 @@ try {
             $env:FBE_NEXT_HOTKEY_TEST_REFRESHES = [string]$RefreshIterations
             $env:FBE_NEXT_UI_LOCALE = 'ru-RU'
             $report = Join-Path $directory "report-$phase.txt"
-            $process = Start-Process -FilePath (Join-Path $directory 'FBE.exe') -WorkingDirectory $directory -ArgumentList @("--$mode", '-b', ('"' + $report + '"'), ('"' + (Join-Path $directory 'fixture.fb2') + '"')) -PassThru -WindowStyle Hidden
-            if (-not $process.WaitForExit($(if($RefreshIterations) { 600000 } else { 90000 }))) { Stop-Process -Id $process.Id -Force; throw "Hotkey $mode/$phase test timed out: $directory" }
+            $exe = Join-Path $directory 'FBE.exe'
+            $process = if ($desktop) { $desktop.Start($exe, $directory, @("--$mode", '-b', $report, (Join-Path $directory 'fixture.fb2')), $null) }
+                else { Start-Process -FilePath $exe -WorkingDirectory $directory -ArgumentList @("--$mode", '-b', ('"' + $report + '"'), ('"' + (Join-Path $directory 'fixture.fb2') + '"')) -PassThru -WindowStyle Hidden }
+            $isolation = if ($mode -eq 'installed') { $installedIsolation } else { $portableIsolation }
+            $timeout = if ($RefreshIterations) { 600 } else { 90 }
+            $code = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario "script-hotkey-$mode-$phase" -Report $report -TimeoutSeconds $timeout
             $text = if (Test-Path -LiteralPath $report) { Get-Content -Raw -LiteralPath $report } else { '<no report>' }
-            if ($process.ExitCode -ne 0 -or $text -notmatch '(?m)^result=pass$') { throw "Hotkey $mode/$phase failed ($($process.ExitCode)):`n$text`nLogs: $directory" }
+            if ($code -ne 0 -or $text -notmatch '(?m)^result=pass$') { throw "Hotkey $mode/$phase failed ($code):`n$text`nLogs: $directory" }
             Write-Host "Script hotkey management $mode/$phase runtime: PASS"
         }
         if ($mode -eq 'installed') { $installedPassed = $true }
@@ -63,6 +81,7 @@ try {
     $allPassed = $true
     Write-Host 'Script hotkey management runtime passed.'
 } finally {
+    if ($desktop) { $desktop.Dispose() }
     foreach ($name in $variables) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     if ($installedIsolation) { Complete-IsolatedFbeRuntime -Isolation $installedIsolation -Passed $installedPassed }
     if ($portableIsolation) { Complete-IsolatedFbeRuntime -Isolation $portableIsolation -Passed $allPassed -PreserveContents }

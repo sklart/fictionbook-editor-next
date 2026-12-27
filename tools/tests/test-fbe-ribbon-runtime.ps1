@@ -2,7 +2,8 @@
 param(
     [string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
     [Parameter(Mandatory)][string]$EvidenceDirectory,
-    [switch]$VisualMatrix
+    [switch]$VisualMatrix,
+    [string]$CaseName
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,14 +46,20 @@ try {
         $cases += @(
             @{ Name = 'dark-ru'; Setting = '<InterfaceStyle>ribbon</InterfaceStyle>'; Extra = @(); Expect = 'ribbon-on'; Theme = 2; Language = 0xFBE002 },
             @{ Name = 'palette-de'; Setting = '<InterfaceStyle>ribbon</InterfaceStyle><InterfacePalette>custom:ribbon-audit</InterfacePalette>'; Extra = @(); Expect = 'ribbon-on'; Theme = 1; Language = 0xFBE004 },
-            @{ Name = 'light-uk'; Setting = '<InterfaceStyle>ribbon</InterfaceStyle>'; Extra = @(); Expect = 'ribbon-on'; Theme = 1; Language = 0xFBE003 }
+            @{ Name = 'light-uk'; Setting = '<InterfaceStyle>ribbon</InterfaceStyle>'; Extra = @(); Expect = 'ribbon-on'; Theme = 1; Language = 0xFBE003 },
+            @{ Name = 'scripts-ru'; Setting = '<InterfaceStyle>ribbon</InterfaceStyle><RibbonTab>5</RibbonTab>'; Extra = @(); Expect = 'ribbon-on'; Theme = 1; Language = 0xFBE002; ScriptTree = $true }
         )
+    }
+    if ($CaseName) {
+        $cases = @($cases | Where-Object Name -eq $CaseName)
+        if (!$cases.Count) { throw "Unknown Ribbon runtime case '$CaseName' for this run." }
     }
     foreach ($case in $cases) {
         $report = Join-Path $isolation.Root ($case.Name + '.txt')
         $caseSettings = $seed.Replace('</Settings>', ($case.Setting + '</Settings>'))
         if ($case.ContainsKey('Theme')) { $caseSettings = $caseSettings.Replace('<InterfaceTheme>0</InterfaceTheme>', "<InterfaceTheme>$($case.Theme)</InterfaceTheme>") }
         if ($case.ContainsKey('Language')) { $caseSettings = $caseSettings.Replace('<IntefaceLangID>16506881</IntefaceLangID>', "<IntefaceLangID>$($case.Language)</IntefaceLangID>") }
+        if ($case.ContainsKey('ScriptTree') -and $case.ScriptTree) { $caseSettings = $caseSettings.Replace('<DocumentTreeScripts>false</DocumentTreeScripts>', '<DocumentTreeScripts>true</DocumentTreeScripts>') }
         [IO.File]::WriteAllText($settings, $caseSettings, [Text.UTF8Encoding]::new($false))
         $arguments = @('--portable') + $case.Extra + @('-b', $report, $fixture)
         $envVars = @{ FBE_NEXT_TEST_MODE = '1'; FBE_NEXT_TEST_SCENARIO = $case.Expect }

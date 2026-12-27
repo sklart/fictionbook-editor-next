@@ -1,15 +1,29 @@
 [CmdletBinding()]
 param(
     [string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
-    [switch]$Baseline
+    [switch]$Baseline,
+    [switch]$Ribbon
 )
 $ErrorActionPreference = 'Stop'
+if ($Baseline -and $Ribbon) { throw 'The baseline does not support Ribbon preferences.' }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
 }
 $utf8 = [Text.UTF8Encoding]::new($false)
 $portableTransfer = $null
+$ribbonPreferences = @{
+    portable = @{ InterfaceStyle = 'ribbon'; RibbonCollapsed = 'true'; RibbonTab = '7'; RibbonQuickAccess = '57603,57601,57643' }
+    installed = @{ InterfaceStyle = 'classic'; RibbonCollapsed = 'false'; RibbonTab = '1'; RibbonQuickAccess = 'none' }
+}
+function Assert-RibbonPreferences([Xml.XmlElement]$General, [hashtable]$Expected, [string]$Context) {
+    foreach ($name in $Expected.Keys) {
+        $element = $General.SelectSingleNode($name)
+        if (!$element -or $element.InnerText -cne $Expected[$name]) {
+            throw "$Context changed $name. Expected '$($Expected[$name])', got '$($element.InnerText)'."
+        }
+    }
+}
 foreach ($mode in 'portable', 'installed') {
     $runtime = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name "profile-migration-$mode" -AbandonedRuntimeSweepDone
     $desktop = $null
@@ -405,6 +419,13 @@ function Run() {
         if (!$xmlOptions) { $xmlOptions = $profileSettings.AppendChild($migrated.CreateElement('XmlSearchOptions')) }
         # Portable exports PCRE2 with absolute anchors, DOTALL, ASCII classes and Match case.
         $xmlOptions.InnerText = if ($mode -eq 'portable') { '507' } else { '133' }
+        if ($Ribbon) {
+            foreach ($name in $ribbonPreferences[$mode].Keys) {
+                $element = $profileSettings.SelectSingleNode($name)
+                if (!$element) { $element = $profileSettings.AppendChild($migrated.CreateElement($name)) }
+                $element.InnerText = $ribbonPreferences[$mode][$name]
+            }
+        }
         $migrated.Save($settingsXml)
         $captured = Join-Path $runtime.Root 'transfer-v2.zip'
         $captureOptions = $options.Clone()
@@ -439,6 +460,9 @@ function Run() {
                 if ($exportedGeneralSettings.SelectSingleNode('/FBE/Settings[@ID="0"]/XmlSearchOptions').InnerText -ne $xmlOptions.InnerText) {
                     throw "Export changed the XML search preferences ($mode)."
                 }
+                if ($Ribbon) {
+                    Assert-RibbonPreferences ($exportedGeneralSettings.SelectSingleNode('/FBE/Settings[@ID="0"]')) $ribbonPreferences[$mode] "Export ($mode)"
+                }
             } finally { $generalReader.Dispose() }
             $templateReader = [IO.StreamReader]::new($templateEntry.Open(), [Text.Encoding]::Unicode)
             try {
@@ -452,6 +476,15 @@ function Run() {
         elseif ($portableTransfer) {
             $incomingV2 = Join-Path $runtime.Root 'incoming-from-portable.zip'
             [IO.File]::WriteAllBytes($incomingV2, $portableTransfer)
+        }
+        if ($Ribbon -and $mode -eq 'portable') {
+            # Change the active values so importing the archive has an observable effect.
+            [xml]$current = Get-Content -Raw -LiteralPath $settingsXml
+            $currentGeneral = $current.SelectSingleNode('/FBE/Settings[@ID="0"]')
+            foreach ($name in $ribbonPreferences.installed.Keys) {
+                $currentGeneral.SelectSingleNode($name).InnerText = $ribbonPreferences.installed[$name]
+            }
+            $current.Save($settingsXml)
         }
         Move-Item -LiteralPath $templatePath -Destination (Join-Path $runtime.Root 'templates-before-v2.xml')
         Queue-TestProfile $incomingV2 'v2-transfer'
@@ -473,6 +506,10 @@ function Run() {
         [xml]$importedSettings = Get-Content -Raw -LiteralPath $settingsXml
         if ($importedSettings.SelectSingleNode('/FBE/Settings[@ID="0"]/XmlSearchOptions').InnerText -ne '507') {
             throw "Import changed the Portable XML search preferences ($mode)."
+        }
+        if ($Ribbon) {
+            Assert-RibbonPreferences ($importedSettings.SelectSingleNode('/FBE/Settings[@ID="0"]')) $ribbonPreferences.portable "Import ($mode)"
+            Write-Host "PASS: Ribbon mode, collapsed state, tab and ordered QAT across profile export and import ($mode)."
         }
         $passed = $true
         Write-Host "PASS: ZIP import, physical modal and modeless HTML dialogs, exact backup restore, stale-plan refusal, cancellation, rollback, ZIP v2 card bindings and revision status, $folder migration, selective settings and no script auto-run ($mode)."

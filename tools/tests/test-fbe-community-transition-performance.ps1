@@ -6,7 +6,8 @@ param(
  [int[]]$SizesMiB=@(1,20,50),
  [ValidateSet('baseline','candidate')][string[]]$Builds=@('baseline','candidate'),
  [ValidateRange(1,2147483647)][long]$AffinityMask=1,
- [ValidateRange(1,600)][int]$TimeoutSeconds=600
+ [ValidateRange(1,600)][int]$TimeoutSeconds=600,
+ [switch]$CompareRibbon
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot RuntimeTestIsolation.ps1)
@@ -15,8 +16,25 @@ New-Item -ItemType Directory -Path $evidence -Force | Out-Null
 $names=@('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TRACE','FBE_NEXT_TEST_PERF_LEGACY','FBE_NEXT_TEST_PERF_AFFINITY','FBE_NEXT_TEST_PERF_KIND');$saved=@{};foreach($name in $names){$saved[$name]=[Environment]::GetEnvironmentVariable($name)}
 $utf8=[Text.UTF8Encoding]::new($false)
 $summary=[Collections.Generic.List[object]]::new()
-[ordered]@{cpu=(Get-CimInstance Win32_Processor).Name;logicalCpus=[Environment]::ProcessorCount;os=[Environment]::OSVersion.VersionString;affinityMask=$AffinityMask;affinityScope='UI thread';priority='Normal';priorityBoost=$false;warmups=1;measuredRepeats=5} | ConvertTo-Json | Set-Content (Join-Path $evidence environment.json)
+$entries = @(@{Name='baseline';Exe=$BaselineExe}, @{Name='candidate';Exe=$CandidateExe}) |
+    Where-Object { $_.Name -in $Builds }
+if ($CompareRibbon) {
+    if ($Builds.Count -ne 2 -or 'baseline' -notin $Builds -or 'candidate' -notin $Builds) {
+        throw 'CompareRibbon requires the baseline and the feature build.'
+    }
+    if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+    }
+    $entries = @(
+        @{Name='baseline';Exe=$BaselineExe;Interface=''}
+        @{Name='classic';Exe=$CandidateExe;Interface='<InterfaceStyle>classic</InterfaceStyle>'}
+        @{Name='ribbon';Exe=$CandidateExe;Interface='<InterfaceStyle>ribbon</InterfaceStyle>'}
+    )
+}
+$desktop = $null
+[ordered]@{cpu=(Get-CimInstance Win32_Processor).Name;logicalCpus=[Environment]::ProcessorCount;os=[Environment]::OSVersion.VersionString;affinityMask=$AffinityMask;affinityScope='UI thread';priority='Normal';priorityBoost=$false;warmups=1;measuredRepeats=5;compareRibbon=[bool]$CompareRibbon} | ConvertTo-Json | Set-Content (Join-Path $evidence environment.json)
 try {
+ if ($CompareRibbon) { $desktop = [FbeHiddenWindowsDesktop]::new() }
  foreach($size in $SizesMiB) {
   if($size -le 0) { throw "Invalid fixture size: $size MiB" }
   $fixture=Join-Path $evidence "fixture-$size.fb2"
@@ -36,17 +54,23 @@ try {
   $validation=New-Object -ComObject Msxml2.DOMDocument.6.0;$validation.async=$false;$validation.schemas=$schema
   try{if(!$validation.load($fixture)){throw "Invalid performance FB2: $($validation.parseError.reason)"}}finally{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($validation);[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($schema)}
   Get-FileHash -LiteralPath $fixture | ConvertTo-Json | Set-Content (Join-Path $evidence "fixture-$size-hash.json")
-  foreach($entry in @(@{Name='baseline';Exe=$BaselineExe},@{Name='candidate';Exe=$CandidateExe}) | Where-Object { $_.Name -in $Builds }) {
+  foreach($entry in $entries) {
    # Separate 50 MiB caret/range processes retain the same per-process timeout
    # and avoid carrying a preceding scenario's heap high-water mark forward.
    foreach($scenarioKind in $(if($size -ge 50){@('caret','range')}else{@('both')})) {
-   $iso=New-IsolatedFbeRuntime -FbeExe $entry.Exe -Name transition-perf;$passed=$false
+   $iso=New-IsolatedFbeRuntime -FbeExe $entry.Exe -Name transition-perf -AbandonedRuntimeSweepDone:$CompareRibbon;$passed=$false
    try {
-    $null=New-IsolatedFbeSettingsSeed -Isolation $iso -StartupScriptsDirectory (Join-Path $iso.Root empty-scripts)
-    $env:FBE_NEXT_TEST_MODE='1';$env:FBE_NEXT_TEST_SCENARIO='community-transition-performance';$env:FBE_NEXT_TRACE='0';$env:FBE_NEXT_TEST_PERF_AFFINITY=$AffinityMask.ToString();$env:FBE_NEXT_TEST_PERF_KIND=$scenarioKind;$env:FBE_NEXT_TEST_PERF_LEGACY=if($entry.Name -eq 'baseline'){'1'}else{'0'}
+    $settings = New-IsolatedFbeSettingsSeed -Isolation $iso -StartupScriptsDirectory (Join-Path $iso.Root empty-scripts)
+    if ($CompareRibbon) {
+        $xml = [IO.File]::ReadAllText($settings).Replace('</Settings>', ($entry.Interface + '</Settings>'))
+        [IO.File]::WriteAllText($settings, $xml, $utf8)
+    }
+    $env:FBE_NEXT_TEST_MODE='1';$env:FBE_NEXT_TEST_SCENARIO='community-transition-performance';$env:FBE_NEXT_TRACE='0';$env:FBE_NEXT_TEST_PERF_AFFINITY=$AffinityMask.ToString();$env:FBE_NEXT_TEST_PERF_KIND=$scenarioKind;$env:FBE_NEXT_TEST_PERF_LEGACY=if(!$CompareRibbon -and $entry.Name -eq 'baseline'){'1'}else{'0'}
     $reportName=if($scenarioKind -eq 'both'){"{0}-{1}.tsv" -f $entry.Name,$size}else{"{0}-{1}-{2}.tsv" -f $entry.Name,$size,$scenarioKind}
     $report=Join-Path $evidence $reportName
-    $process=Start-Process -FilePath $iso.Exe -WorkingDirectory $iso.Runtime -ArgumentList @('--portable','-b',$report,$fixture) -WindowStyle Hidden -PassThru
+    $arguments = @('--portable','-b',$report,$fixture)
+    $process = if ($desktop) { $desktop.Start($iso.Exe, $iso.Runtime, $arguments, $null) }
+        else { Start-Process -FilePath $iso.Exe -WorkingDirectory $iso.Runtime -ArgumentList $arguments -WindowStyle Hidden -PassThru }
     $process.PriorityClass=[Diagnostics.ProcessPriorityClass]::Normal
     $process.PriorityBoostEnabled=$false
     $exitCode=Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds $TimeoutSeconds
@@ -66,4 +90,7 @@ try {
   }
  }
 }
-} finally {foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$saved[$name])}}
+} finally {
+    if ($desktop) { $desktop.Dispose() }
+    foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$saved[$name])}
+}
