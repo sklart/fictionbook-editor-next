@@ -272,6 +272,7 @@ void CMainFrame::RefreshLocalizedMainFrameUi()
 	m_contextAttributeBars.UpdateLocalization();
 	m_document_tree.RefreshLocalizedTitle();
 	m_script_card_window.RefreshLocalization();
+	if (m_ribbon) { m_ribbon->RefreshPresentation(); UpdateRibbonBand(); }
 	UpdateLayout();
 	if (m_doc && !m_document_session.HasDocument()) PresentClosedDocument();
 }

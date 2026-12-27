@@ -252,6 +252,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClCompile Include="source\ui\SourceEditorControl.cpp" />
 	<ClCompile Include="ui\ContextAttributeBars.cpp" />
 	<ClCompile Include="ui\ContextAttributeControls.cpp" />
+	<ClCompile Include="ui\ribbon\RibbonHost.cpp" />
     <ClCompile Include="apputils.cpp">
       <Optimization Condition="'$(Configuration)'=='Debug'">Disabled</Optimization>
       <AdditionalIncludeDirectories Condition="'$(Configuration)'=='Debug'">%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -786,6 +787,10 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="testing\RuntimeTestXmlScriptBackend.inl" />
     <ClInclude Include="testing\XmlUndoLifetimeProbe.h" />
     <ClInclude Include="ui\MainFrameRuntimeUi.inl" />
+    <ClInclude Include="testing\RuntimeTestRibbon.inl" />
+    <ClInclude Include="ui\ribbon\MainFrameRibbon.inl" />
+    <ClInclude Include="ui\ribbon\RibbonCatalog.h" />
+    <ClInclude Include="ui\ribbon\RibbonHost.h" />
     <ClInclude Include="EditorEngine.h" />
   </ItemGroup>
   <ItemGroup>

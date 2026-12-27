@@ -237,6 +237,10 @@ class CSettings : public ISerializable, public IObjectFactory
 	DWORD m_script_icon_size;
 	DWORD m_main_toolbar_icon_size;
 	DWORD m_interface_icon_scale;
+	bool m_ribbon_enabled = false;
+	bool m_ribbon_collapsed = false;
+	int m_ribbon_tab = 1;
+	CString m_ribbon_quick_access;
 	DWORD		m_scripts_toolbar_customize_width;
 	DWORD		m_scripts_toolbar_customize_height;
 
@@ -392,6 +396,17 @@ public:
 	void SetScriptIconSize(int size, bool apply = false);
 	int GetMainToolbarIconSize() const;
 	int GetInterfaceIconScale() const;
+	bool RibbonEnabled() const { return m_ribbon_enabled; }
+	void SetRibbonEnabled(bool enabled) { m_ribbon_enabled = enabled; }
+	bool RibbonCollapsed() const { return m_ribbon_collapsed; }
+	int RibbonTab() const { return m_ribbon_tab; }
+	const CString& RibbonQuickAccess() const { return m_ribbon_quick_access; }
+	void SetRibbonLayout(bool collapsed, int tab, const CString& quickAccess)
+	{
+		m_ribbon_collapsed = collapsed;
+		m_ribbon_tab = tab;
+		m_ribbon_quick_access = quickAccess;
+	}
 	void SetInterfaceIconScale(int percent);
 	UINT InterfaceIconDpi(UINT systemDpi) const;
 	static UINT InterfaceIconDpi(UINT systemDpi, int percent);

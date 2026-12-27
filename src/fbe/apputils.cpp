@@ -78,7 +78,8 @@ bool  ParseCmdLineArgs() {
   // accidentally treated as a document name.
   for (int index = _ARGV.GetSize() - 1; index >= 0; --index)
     if (_ARGV[index].CompareNoCase(L"--portable") == 0 ||
-        _ARGV[index].CompareNoCase(L"--installed") == 0)
+        _ARGV[index].CompareNoCase(L"--installed") == 0 ||
+        _ARGV[index].CompareNoCase(L"--classic-ui") == 0)
       _ARGV.RemoveAt(index);
   const TCHAR	*arg,*state=NULL;
   int		argp=0;

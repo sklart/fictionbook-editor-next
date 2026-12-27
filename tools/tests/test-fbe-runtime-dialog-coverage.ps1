@@ -22,6 +22,7 @@ if ($RuntimeDirectory) {
 # the remaining dialogs retain their existing specialised consumer.
 $consumers = @{
     IDR_MAINFRAME = @{ File = 'src\fbe\mainfrm.cpp'; AdditionalFiles = @('src\fbe\FBDoc.cpp', 'src\fbe\FBEview.cpp'); Invocation = 'FbeLoadRuntimeStringByKey' }
+    RibbonHost = @{ File = 'src\fbe\ui\ribbon\RibbonHost.cpp'; AdditionalFiles = @('src\fbe\ui\ribbon\RibbonCatalog.h', 'src\fbe\ui\ribbon\MainFrameRibbon.inl'); Invocation = 'FbeLoadRuntimeStringByKey' }
     IDD_PROFILE_TRANSFER = @{ File = 'src\fbe\settings\ui\ProfileTransferDialog.h'; AdditionalFiles = @('src\fbe\mainfrm.cpp', 'src\fbe\FBE.cpp'); Invocation = 'FbeLoadRuntimeStringByKey' }
     IDD_PROFILE_REVIEW = @{ File = 'src\fbe\settings\ui\ProfileTransferDialog.h'; Invocation = 'FbeLoadRuntimeStringByKey' }
     IDD_DIAGNOSTICS = @{ File = 'src\fbe\diagnostics\DiagnosticDialog.h'; Invocation = 'FbeLoadRuntimeStringByKey' }

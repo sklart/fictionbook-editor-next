@@ -227,10 +227,16 @@ __declspec(noinline) LRESULT CMainFrame::RunScriptingStage2Runtime(CAtlFile& out
 }
 
 #include "RuntimeTestLargeTextWorkload.inl"
+#include "RuntimeTestRibbon.inl"
 
 LRESULT CMainFrame::OnSourceMemoryBenchmark(UINT message, WPARAM wparam, LPARAM lparam, BOOL& handled)
 {
 #include "RuntimeTestXmlSearch.inl"
+    if (RuntimeTests::IsScenario(L"ribbon-on") || RuntimeTests::IsScenario(L"ribbon-off") || RuntimeTests::IsScenario(L"ribbon-fallback")) {
+        CAtlFile output;
+        if (FAILED(output.Create(AU::_ARGS.source_memory_benchmark_path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS))) return 0;
+        return RunRibbonRuntime(output);
+    }
     if (RuntimeTests::IsScenario(L"large-text-workload")) {
         static bool active = false;
         if (active) return 0;

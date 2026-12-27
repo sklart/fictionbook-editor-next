@@ -2362,6 +2362,7 @@ void  CMainFrame::GoTo(MSHTML::IHTMLElement *e) {
 // message handlers
 BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 {
+	if (m_ribbon && m_ribbon->PreTranslate(*pMsg)) return TRUE;
 	if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_F3 && m_doc && IsSourceActive() &&
 		(::GetKeyState(VK_SHIFT) & 0x8000) && !(::GetKeyState(VK_CONTROL) & 0x8000) &&
 		!(::GetKeyState(VK_MENU) & 0x8000)) {
@@ -2422,6 +2423,12 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 	// let other windows do their translations
 	if(CFrameWindowImpl<CMainFrame>::PreTranslateMessage(pMsg))
 		return TRUE;
+	if (m_ribbon && pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_F10 &&
+		::GetKeyState(VK_CONTROL) >= 0 && ::GetKeyState(VK_SHIFT) >= 0 && ::GetKeyState(VK_MENU) >= 0)
+	{
+		m_ribbon->FocusMenu();
+		return TRUE;
+	}
 
 	// this is needed to pass certain keys to the web browser
 	HWND hWndFocus = ::GetFocus();
@@ -2618,6 +2625,7 @@ BOOL CMainFrame::OnIdle()
 	}
     if (m_doc && !m_document_session.HasDocument()) {
         if (m_ui_dirty != UiDirtyNone || m_need_title_update) PresentClosedDocument();
+        if (m_ribbon) { UpdateRibbonContextBands(); m_ribbon->RefreshState(); }
         m_ui_dirty = UiDirtyNone;
         if (profileIdle) g_idleProfile.Finish(idleStarted);
         return false;
@@ -2627,6 +2635,7 @@ BOOL CMainFrame::OnIdle()
 	if (!m_doc || !m_doc->m_body.HasDoc())
 	{
 		UIEnable(ID_FILE_QUALITY_CHECK, false);
+		if (m_ribbon) m_ribbon->RefreshState();
 		if (profileIdle) g_idleProfile.Finish(idleStarted);
 		return false;
 	}
@@ -3010,6 +3019,7 @@ BOOL CMainFrame::OnIdle()
 		if (profileIdle) ++g_idleProfile.toolbarUpdates;
 		const ULONGLONG toolbarStarted = profileIdle ? ::GetTickCount64() : 0;
 		UIUpdateToolBar();
+		if (m_ribbon) { UpdateRibbonContextBands(); m_ribbon->RefreshState(); }
 		if (profileIdle) g_idleProfile.toolbarMilliseconds += ::GetTickCount64() - toolbarStarted;
 	}
 
@@ -3975,6 +3985,8 @@ std::vector<PortableToolbarItem> MergeUnavailableScriptToolbarItems(const std::v
 }
 }
 
+#include "ui/ribbon/MainFrameRibbon.inl"
+
 CString CMainFrame::CaptureToolbarBandSettings()
 {
     CString settings;
@@ -3983,7 +3995,18 @@ CString CMainFrame::CaptureToolbarBandSettings()
     info.fMask = RBBIM_ID | RBBIM_SIZE | RBBIM_STYLE;
     const int count = m_rebar.GetBandCount();
     for (int i = 0; i < count; ++i) {
-        m_rebar.GetBandInfo(i, &info);
+        if (!m_rebar.GetBandInfo(i, &info)) continue;
+        if (m_ribbon)
+        {
+            if (info.wID == RibbonBandId) continue;
+            if ((info.wID == ATL_IDW_BAND_FIRST && !m_classicMenuBandHidden) ||
+                (info.wID == ATL_IDW_BAND_FIRST + 1 && !m_classicCommandBandHidden)) info.fStyle &= ~RBBS_HIDDEN;
+            if (info.wID >= ATL_IDW_BAND_FIRST + 3 && info.wID <= ATL_IDW_BAND_FIRST + 5)
+            {
+                if (m_classicContextBandVisible[info.wID - (ATL_IDW_BAND_FIRST + 3)]) info.fStyle &= ~RBBS_HIDDEN;
+                else info.fStyle |= RBBS_HIDDEN;
+            }
+        }
         CString key;
         for (const auto& toolbar : m_scriptToolbars.Items()) {
             if (toolbar.definition.id != L"scripts-main" && toolbar.rebarBandId == info.wID) {
@@ -4924,6 +4947,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
   m_rebar.SendMessage(WM_SIZE);
   UpdateLayout();
 
+  InitializeRibbon();
   StartupTrace::AppendTestStartupBreadcrumb("mainframe-layout-complete");
   // register object for message filtering and idle updates
 	StartupTrace::AppendTestStartupBreadcrumb("mainframe-message-hooks-start");
@@ -5142,6 +5166,12 @@ void CMainFrame::PersistProfileState()
 
 	CString toolbarBands = CaptureToolbarBandSettings();
 	_Settings.SetToolbarsSettings(toolbarBands);
+	if (m_ribbon)
+	{
+		const auto tab = m_ribbon->SelectedTab();
+		_Settings.SetRibbonLayout(m_ribbon->Collapsed(),
+			static_cast<int>(tab < FbeRibbon::Tab::Table ? tab : FbeRibbon::Tab::Home), m_ribbon->QuickAccessSettings());
+	}
 	_Settings.SaveHotkeyGroups();
 	_Settings.SaveWords();
 }
@@ -5834,6 +5864,7 @@ LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
 	if (resultsVisible)
 		ApplyFindResultsPaneHeight();
 	m_find_results_pane.ApplyDpi();
+	if (m_ribbon) { m_ribbon->RefreshPresentation(); UpdateRibbonBand(); }
 
 	m_rebar.SendMessage(WM_SIZE);
 	m_status.SendMessage(WM_SIZE);
@@ -6926,6 +6957,14 @@ LRESULT CMainFrame::OnFileSaveAs(WORD, WORD, HWND, BOOL&)
 
 LRESULT CMainFrame::OnViewToolBar(WORD, WORD wID, HWND, BOOL&)
 {
+  if (m_ribbon && (wID == ATL_IDW_BAND_FIRST || wID == ATL_IDW_BAND_FIRST + 1)) return 0;
+  if (m_ribbon && wID >= ATL_IDW_BAND_FIRST + 3 && wID <= ATL_IDW_BAND_FIRST + 5)
+  {
+      auto& preference = wID == ATL_IDW_BAND_FIRST + 3 ? m_ribbonLinksVisible : m_ribbonTableVisible;
+      preference = !IsBandVisible(wID);
+      UpdateRibbonContextBands();
+      return 0;
+  }
   int nBandIndex = m_rebar.IdToIndex(wID);
   BOOL bVisible = !IsBandVisible(wID);
   m_rebar.ShowBand(nBandIndex, bVisible);
@@ -9826,6 +9865,7 @@ LRESULT CMainFrame::OnThemeChanged(UINT, WPARAM, LPARAM, BOOL&)
 		::GetPropW(m_CmdToolbar,L"FBE.Toolbar.DarkImages")!=imagePalette))
 		RebuildCommandToolbarImages(UiMetrics::DpiForWindow(m_CmdToolbar));
 	m_contextAttributeBars.ApplyTheme();
+	if (m_ribbon) { m_ribbon->RefreshPresentation(); UpdateRibbonBand(); }
 	ApplyMainRebarTheme(m_rebar);
 	ApplyMainMenuRebarBandTheme(m_rebar, m_MenuBar);
 	ApplyContextAttributeRebarBandTheme(m_rebar, m_contextAttributeBars);

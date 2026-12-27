@@ -133,6 +133,7 @@
 	<ClCompile Include="UiMetrics.cpp"><Filter>Source Files</Filter></ClCompile>
 	<ClCompile Include="ui\ContextAttributeBars.cpp"><Filter>Source Files</Filter></ClCompile>
 	<ClCompile Include="ui\ContextAttributeControls.cpp"><Filter>Source Files</Filter></ClCompile>
+	<ClCompile Include="ui\ribbon\RibbonHost.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="DiagnosticPackage.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -477,6 +478,10 @@
 	<ClInclude Include="UiMetrics.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="ui\ContextAttributeBars.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="ui\ContextAttributeControls.h"><Filter>Header Files</Filter></ClInclude>
+	<ClInclude Include="ui\ribbon\MainFrameRibbon.inl"><Filter>Header Files</Filter></ClInclude>
+	<ClInclude Include="ui\ribbon\RibbonCatalog.h"><Filter>Header Files</Filter></ClInclude>
+	<ClInclude Include="ui\ribbon\RibbonHost.h"><Filter>Header Files</Filter></ClInclude>
+	<ClInclude Include="testing\RuntimeTestRibbon.inl"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="MemProtocol.h">
       <Filter>Header Files</Filter>
     </ClInclude>

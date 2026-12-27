@@ -30261,6 +30261,856 @@
     "valuePath": "/seedStrings/fbe.replace.words.done/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.ribbon.all_commands": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.all_commands/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.clone": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/MainFrameRibbon.inl",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.clone/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.collapse": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.collapse/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.expand": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.expand/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.blocks": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.blocks/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.cells": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.cells/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.clipboard": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.clipboard/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.columns": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.columns/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.containers": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.containers/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.documents": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.documents/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.fb2": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.fb2/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.format": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.format/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.help": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.help/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.history": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.history/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.images": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.images/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.links": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.links/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.modes": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.modes/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.navigation": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.navigation/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.panels": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.panels/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.preferences": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.preferences/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.rows": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.rows/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.scripts": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.scripts/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.search": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.search/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.sections": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.sections/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.styles": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.styles/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.group.validation": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.group.validation/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.more": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.more/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.quick.add": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.quick.add/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.quick.earlier": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.quick.earlier/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.quick.later": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.quick.later/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.quick.remove": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.quick.remove/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.quick.reset": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.quick.reset/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.quick_access": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.quick_access/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.style.classic": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "IDD_SETTINGS_GENERAL",
+    "sourcePath": "src/fbe/settings/ui/SettingsGeneralPage.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.style.classic/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.style.label": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "LTEXT",
+    "resource": "IDD_SETTINGS_GENERAL",
+    "sourcePath": "src/fbe/settings/ui/SettingsGeneralPage.cpp",
+    "targetId": "IDC_INTERFACE_STYLE_LABEL",
+    "valuePath": "/strings/fbe.ribbon.style.label/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.style.ribbon": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "IDD_SETTINGS_GENERAL",
+    "sourcePath": "src/fbe/settings/ui/SettingsGeneralPage.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.style.ribbon/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.description": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.description/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.file": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.file/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.help": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.help/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.home": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.home/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.insert": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.insert/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.links": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.links/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.review": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.review/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.scripts": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.scripts/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.source": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.source/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.structure": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.structure/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.table": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.table/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tab.view": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonCatalog.h",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tab.view/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.tabs": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/RibbonHost.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.tabs/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.ribbon.toolbar_commands": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "RibbonHost",
+    "sourcePath": "src/fbe/ui/ribbon/MainFrameRibbon.inl",
+    "targetId": "",
+    "valuePath": "/strings/fbe.ribbon.toolbar_commands/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.save.access_denied": {
     "catalog": "localization/app-ui/catalog.json",
     "checks": {

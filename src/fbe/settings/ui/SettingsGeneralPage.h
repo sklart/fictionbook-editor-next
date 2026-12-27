@@ -40,6 +40,7 @@ class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public 
 	CComboBox m_interfaceIconScale;
 	CComboBox m_genreCatalog;
 	CComboBox m_descriptionLayout;
+	CComboBox m_interfaceStyle;
 	CComboBox m_defaultEncoding;
 	CButton m_keepEncoding;
 	CButton m_restorePosition;

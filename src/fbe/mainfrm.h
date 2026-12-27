@@ -8,6 +8,7 @@
 #include "stdafx.h"
 #include <dlgs.h>
 #include <thread>
+#include <optional>
 #include "resource.h"
 #include "res1.h"
 #include "RuntimeLocalization.h"
@@ -62,6 +63,7 @@
 #include "StatusBarBehavior.h"
 #include "StatusBarState.h"
 #include "ui/ContextAttributeBars.h"
+#include "ui/ribbon/RibbonHost.h"
 #include "ThemeManager.h"
 #include "view/ui/EditorViewPresentationHost.h"
 
@@ -323,6 +325,21 @@ public:
 	void ReleaseScriptResources();
 	void RestorePortableToolbarLayout(HWND toolbar, bool scriptsToolbar);
 	CString CaptureToolbarBandSettings();
+	std::unique_ptr<FbeRibbon::Host> m_ribbon;
+	bool m_classicCommandBandHidden = false;
+	bool m_classicMenuBandHidden = false;
+	bool m_classicContextBandVisible[3] = {};
+	std::optional<bool> m_ribbonLinksVisible;
+	std::optional<bool> m_ribbonTableVisible;
+	void UpdateRibbonContextBands();
+	void InitializeRibbon();
+	void UpdateRibbonBand();
+	CString RibbonCommandLabel(UINT command) const;
+	FbeRibbon::CommandState RibbonCommandState(UINT command);
+	bool RibbonTabAvailable(FbeRibbon::Tab tab);
+	void ShowRibbonMenu(FbeRibbon::Tab tab, const RECT& anchor);
+	void ExecuteRibbonCommand(UINT command);
+	LRESULT RunRibbonRuntime(CAtlFile& output);
 	void SavePortableToolbarLayout();
 	void DestroyScriptToolbarRuntimeControls();
 	void DestroyScriptToolbarRuntime(ScriptToolbarRuntime& runtime);

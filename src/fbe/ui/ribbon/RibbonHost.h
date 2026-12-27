@@ -1,0 +1,118 @@
+#pragma once
+
+#include <functional>
+#include "RibbonCatalog.h"
+
+namespace FbeRibbon
+{
+struct CommandState
+{
+    bool enabled = true;
+    bool checked = false;
+};
+
+struct Bindings
+{
+    std::function<CString(UINT)> label;
+    std::function<CString(UINT)> tooltip;
+    std::function<CommandState(UINT)> state;
+    std::function<void(UINT)> execute;
+    std::function<void(Tab, const RECT&)> showMenu;
+    std::function<bool(Tab)> tabAvailable;
+    std::function<void()> layoutChanged;
+    std::function<void()> focusEditor;
+};
+
+class Host : public CWindowImpl<Host>
+{
+public:
+    DECLARE_WND_CLASS_EX(L"FBE.Ribbon", CS_DBLCLKS, COLOR_BTNFACE)
+    static constexpr int FirstTabControl = 100;
+    static constexpr int CollapseControl = 120;
+    static constexpr int OverflowControl = 121;
+    static constexpr int AllCommandsControl = 122;
+
+    ~Host();
+    bool Initialize(HWND parent, Bindings bindings, bool collapsed, int tab, const CString& quickAccess);
+    void RefreshPresentation();
+    void RefreshState();
+    int PreferredHeight() const;
+    bool PreTranslate(MSG& message);
+    bool Collapsed() const { return m_collapsed; }
+    Tab SelectedTab() const { return m_tab; }
+    CString QuickAccessSettings() const;
+    void FocusMenu();
+
+    BEGIN_MSG_MAP(Host)
+        MESSAGE_HANDLER(WM_SIZE, OnSize)
+        MESSAGE_HANDLER(WM_ERASEBKGND, OnEraseBackground)
+        MESSAGE_HANDLER(WM_CTLCOLORSTATIC, OnStaticColor)
+        MESSAGE_HANDLER(WM_COMMAND, OnCommand)
+        NOTIFY_CODE_HANDLER(TTN_GETDISPINFOW, OnToolTip)
+        NOTIFY_CODE_HANDLER(NM_CUSTOMDRAW, OnButtonDraw)
+    END_MSG_MAP()
+
+private:
+    struct Control
+    {
+        HWND hwnd = nullptr;
+        CString text;
+        int width = 0;
+        UINT iconCommand = 0;
+    };
+    struct CommandButton
+    {
+        Command command;
+        Control control;
+    };
+    struct GroupControls
+    {
+        const Group* group = nullptr;
+        Control caption;
+        std::vector<CommandButton> buttons;
+    };
+
+    bool CreateControls();
+    bool CreateButton(Control& control, bool toggle = false);
+    bool CreateGroup(GroupControls& controls, const Group& group);
+    void SetCaption(Control& control, const CString& text);
+    void Show(Control& control, int x, int y, int width, int height);
+    void Arrange();
+    void ArrangeGroups(int width, int y);
+    void UpdateButton(const CommandButton& button);
+    void SelectTab(Tab tab);
+    void ShowTabs(HWND anchor);
+    void ShowGroups(HWND anchor);
+    void ShowQuickAccess(HWND anchor);
+    void AddMenuCommand(CMenuHandle menu, const Command& command, UINT item) const;
+    UINT Track(HMENU menu, HWND anchor) const;
+    void LoadQuickAccess(const CString& setting);
+    void UpdateQuickButtons();
+    void Invoke(const Command& command);
+    int Scale(int value) const;
+
+    LRESULT OnSize(UINT, WPARAM, LPARAM, BOOL&);
+    LRESULT OnEraseBackground(UINT, WPARAM, LPARAM, BOOL&);
+    LRESULT OnStaticColor(UINT, WPARAM, LPARAM, BOOL&);
+    LRESULT OnCommand(UINT, WPARAM, LPARAM, BOOL&);
+    LRESULT OnToolTip(int, LPNMHDR, BOOL&);
+    LRESULT OnButtonDraw(int, LPNMHDR, BOOL&);
+
+    Bindings m_bindings;
+    std::vector<GroupControls> m_groups;
+    std::vector<UINT> m_quickAccess;
+    std::vector<HWND> m_navigation;
+    std::vector<int> m_groupSeparators;
+    CommandButton m_quickButtons[MaxQuickAccess] = {};
+    Control m_tabs[static_cast<size_t>(Tab::Count)] = {};
+    Control m_all, m_chooseTab, m_overflow, m_customize, m_collapse, m_tabMenu;
+    CToolTipCtrl m_tooltip;
+    CString m_tooltipText;
+    Tab m_tab = Tab::Home;
+    UINT m_dpi = 96;
+    int m_row = 28;
+    bool m_collapsed = false;
+    bool m_transient = false;
+    bool m_ready = false;
+};
+}

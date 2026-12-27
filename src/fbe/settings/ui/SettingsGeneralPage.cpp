@@ -145,6 +145,10 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_interfaceIconScale = GetDlgItem(IDC_INTERFACE_ICON_SCALE);
 	m_genreCatalog = GetDlgItem(IDC_GENRE_CATALOG);
 	m_descriptionLayout = GetDlgItem(IDC_DESCRIPTION_LAYOUT);
+	m_interfaceStyle = GetDlgItem(IDC_INTERFACE_STYLE);
+	m_interfaceStyle.AddString(FbeLoadRuntimeStringByKey(L"fbe.ribbon.style.classic", L"Classic"));
+	m_interfaceStyle.AddString(FbeLoadRuntimeStringByKey(L"fbe.ribbon.style.ribbon", L"Ribbon (preview)"));
+	m_interfaceStyle.SetCurSel(_Settings.RibbonEnabled() ? 1 : 0);
 	SetText(m_hWnd, IDC_DESCRIPTION_LAYOUT_LABEL, L"fbe.description.layout", L"Description layout:");
 	SetText(m_hWnd, IDC_SHOW_TREE_IN_DESCRIPTION, L"fbe.settings.tree_in_description", L"Show document tree in Description");
 	CheckDlgButton(IDC_SHOW_TREE_IN_DESCRIPTION, _Settings.ShowTreeInDescription() ? BST_CHECKED : BST_UNCHECKED);
@@ -213,6 +217,7 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	SetText(m_hWnd, IDC_SCRIPT_ICON_SIZE_LABEL, L"fbe.settings.script_icon_size", L"Script icon size:");
 	SetText(m_hWnd, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, L"fbe.settings.main_toolbar_icon_size", L"Main toolbar icon size:");
 	SetText(m_hWnd, IDC_INTERFACE_ICON_SCALE_LABEL, L"fbe.settings.interface_icon_scale", L"Interface icon scale:");
+	SetText(m_hWnd, IDC_INTERFACE_STYLE_LABEL, L"fbe.ribbon.style.label", L"Interface style (restart):");
 	SetText(m_hWnd, IDC_OPTIONS_GENRE_CATALOG_LABEL, L"fbe.dialog.idd_options.genre_catalog", L"Genre catalog:");
 	SetText(m_hWnd, IDC_SETTINGS_OTHER_OPEN_GROUP, L"fbe.dialog.idd_setting_other.open_file", L"Open file");
 	SetText(m_hWnd, IDC_RESTORE_POS, L"fbe.dialog.idd_setting_other.restore_position", L"Restore position");
@@ -404,11 +409,11 @@ void CSettingsGeneralPage::FitLocalizedLayout()
 	};
 	shift(IDC_OPTIONS_INTERFACE_GROUP, { IDC_OPTIONS_LANGUAGE_LABEL, IDC_LANG,
 		IDC_OPTIONS_GENRE_CATALOG_LABEL, IDC_GENRE_CATALOG, IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_THEME,
-		IDC_INTERFACE_PALETTE_LABEL, IDC_INTERFACE_PALETTE, IDC_INTERFACE_PALETTE_COPY, IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE, IDC_PALETTE_ROLE_LABEL, IDC_PALETTE_ROLE, IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR, IDC_PALETTE_CONTRAST, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT });
+		IDC_INTERFACE_PALETTE_LABEL, IDC_INTERFACE_PALETTE, IDC_INTERFACE_PALETTE_COPY, IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE, IDC_PALETTE_ROLE_LABEL, IDC_PALETTE_ROLE, IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR, IDC_PALETTE_CONTRAST, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT, IDC_INTERFACE_STYLE_LABEL, IDC_INTERFACE_STYLE });
 	const CRect interfaceGroup = bounds(IDC_OPTIONS_INTERFACE_GROUP);
 	int comboLeft = bounds(IDC_LANG).left;
 	for(int id : { IDC_OPTIONS_LANGUAGE_LABEL, IDC_OPTIONS_GENRE_CATALOG_LABEL,
-		IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_PALETTE_LABEL, IDC_PALETTE_ROLE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_SETTINGS_OTHER_ENCODING, IDC_UPDATE_CHANNEL_LABEL })
+		IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_PALETTE_LABEL, IDC_PALETTE_ROLE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_INTERFACE_STYLE_LABEL, IDC_SETTINGS_OTHER_ENCODING, IDC_UPDATE_CHANNEL_LABEL })
 		comboLeft = max(comboLeft, bounds(id).left + measure(id, 10000, false).cx + gap);
 	comboLeft = min(comboLeft, interfaceGroup.right - margin - UiMetrics::ScaleForDpi(130, dpi));
 	const int interfaceComboRight = interfaceGroup.right - margin;
@@ -421,6 +426,7 @@ void CSettingsGeneralPage::FitLocalizedLayout()
 	fitLabelCombo(IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, comboLeft, interfaceComboRight);
 	fitLabelCombo(IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE, comboLeft, interfaceComboRight);
 	fitLabelCombo(IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT, comboLeft, interfaceComboRight);
+	fitLabelCombo(IDC_INTERFACE_STYLE_LABEL, IDC_INTERFACE_STYLE, comboLeft, interfaceComboRight);
 	separateRows(IDC_OPTIONS_LANGUAGE_LABEL, IDC_LANG, IDC_OPTIONS_GENRE_CATALOG_LABEL, IDC_GENRE_CATALOG);
 	separateRows(IDC_OPTIONS_GENRE_CATALOG_LABEL, IDC_GENRE_CATALOG, IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_THEME);
 	separateRows(IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_THEME, IDC_INTERFACE_PALETTE_LABEL, IDC_INTERFACE_PALETTE);
@@ -459,7 +465,8 @@ void CSettingsGeneralPage::FitLocalizedLayout()
 	separateRows(IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE);
 	separateRows(IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE);
 	separateRows(IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT);
-	grow(IDC_OPTIONS_INTERFACE_GROUP, { IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT });
+	separateRows(IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT, IDC_INTERFACE_STYLE_LABEL, IDC_INTERFACE_STYLE);
+	grow(IDC_OPTIONS_INTERFACE_GROUP, { IDC_INTERFACE_STYLE_LABEL, IDC_INTERFACE_STYLE });
 	if(!m_darkThemeSupported) {
 		CRect note = bounds(IDC_INTERFACE_THEME_NOTE);
 		note.left = interfaceGroup.left + margin; note.right = interfaceGroup.right - margin;
@@ -523,7 +530,7 @@ void CSettingsGeneralPage::MakeAppearanceOnly()
     ::MapWindowPoints(NULL, m_hWnd, reinterpret_cast<POINT*>(&group), 2);
     const int left = group.left + margin;
     const int labelIds[] = {IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_PALETTE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL,
-        IDC_SCRIPT_ICON_SIZE_LABEL, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DOCUMENT_TREE_EXPANSION_LABEL};
+        IDC_SCRIPT_ICON_SIZE_LABEL, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_STYLE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DOCUMENT_TREE_EXPANSION_LABEL};
     int labelWidth = 0, buttonWidth = 0, comboWidth = UiMetrics::ScaleForDpi(130, dpi);
     HDC dc = ::GetDC(m_hWnd);
     HFONT font = reinterpret_cast<HFONT>(::SendMessage(m_hWnd, WM_GETFONT, 0, 0));
@@ -564,6 +571,7 @@ void CSettingsGeneralPage::MakeAppearanceOnly()
     };
     row(IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_THEME);
     row(IDC_INTERFACE_PALETTE_LABEL, IDC_INTERFACE_PALETTE);
+    row(IDC_INTERFACE_STYLE_LABEL, IDC_INTERFACE_STYLE);
     ::ShowWindow(GetDlgItem(IDC_INTERFACE_PALETTE_COPY), SW_HIDE);
     place(IDC_PALETTE_MANAGE, left, y, right - left, line);
     y += line + gap;
@@ -1584,6 +1592,7 @@ void CSettingsGeneralPage::Commit()
 		_Settings.SetInterfaceTheme(static_cast<InterfaceTheme>(interfaceTheme));
 	else if(m_preserveUnavailableDark) ThemeManager::SetSelectedTheme(m_originalTheme);
 	_Settings.SetDescriptionLayout(m_descriptionLayout.GetCurSel() == 1 ? L"classic" : L"modern");
+	_Settings.SetRibbonEnabled(m_interfaceStyle.GetCurSel() == 1);
 }
 bool CSettingsGeneralPage::CancelChanges()
 {

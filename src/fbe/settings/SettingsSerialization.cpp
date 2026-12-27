@@ -106,6 +106,10 @@ const wchar_t FAVORITE_SCRIPTS_KEY[] = L"FavoriteScripts";
 const wchar_t SCRIPT_ICON_SIZE_KEY[] = L"ScriptIconSize";
 const wchar_t MAIN_TOOLBAR_ICON_SIZE_KEY[] = L"MainToolbarIconSize";
 const wchar_t INTERFACE_ICON_SCALE_KEY[] = L"InterfaceIconScale";
+const wchar_t RIBBON_MODE_KEY[] = L"InterfaceStyle";
+const wchar_t RIBBON_COLLAPSED_KEY[] = L"RibbonCollapsed";
+const wchar_t RIBBON_TAB_KEY[] = L"RibbonTab";
+const wchar_t RIBBON_QUICK_ACCESS_KEY[] = L"RibbonQuickAccess";
 const wchar_t SCRIPTS_TOOLBAR_CUSTOMIZE_SIZE_KEY[] = L"ScriptsToolbarCustomizeSize";
 const wchar_t SCRIPTS_TOOLBAR_CUSTOMIZE_PLACEMENT_KEY[] = L"ScriptsToolbarCustomizePlacement";
 const wchar_t RESTORE_FILE_POS_KEY[]	= L"RestoreFilePosition";
@@ -208,6 +212,10 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.push_back(SCRIPT_ICON_SIZE_KEY);
 	properties.push_back(MAIN_TOOLBAR_ICON_SIZE_KEY);
 	properties.push_back(INTERFACE_ICON_SCALE_KEY);
+	properties.push_back(RIBBON_MODE_KEY);
+	properties.push_back(RIBBON_COLLAPSED_KEY);
+	properties.push_back(RIBBON_TAB_KEY);
+	properties.push_back(RIBBON_QUICK_ACCESS_KEY);
 	properties.push_back(SCRIPTS_TOOLBAR_CUSTOMIZE_SIZE_KEY);
 	properties.push_back(RESTORE_FILE_POS_KEY);
 	properties.push_back(INTERFACE_LANG_KEY);
@@ -462,6 +470,10 @@ bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 	else if(sProperty == SCRIPT_ICON_SIZE_KEY) { property = GetStringedProperty(&m_script_icon_size, KEY_INT); return true; }
 	else if(sProperty == MAIN_TOOLBAR_ICON_SIZE_KEY) { property = GetStringedProperty(&m_main_toolbar_icon_size, KEY_INT); return true; }
 	else if(sProperty == INTERFACE_ICON_SCALE_KEY) { property = GetStringedProperty(&m_interface_icon_scale, KEY_INT); return true; }
+	else if(sProperty == RIBBON_MODE_KEY) { property = m_ribbon_enabled ? L"ribbon" : L"classic"; return true; }
+	else if(sProperty == RIBBON_COLLAPSED_KEY) { property = GetStringedProperty(&m_ribbon_collapsed, KEY_BOOL); return true; }
+	else if(sProperty == RIBBON_TAB_KEY) { property = GetStringedProperty(&m_ribbon_tab, KEY_INT); return true; }
+	else if(sProperty == RIBBON_QUICK_ACCESS_KEY) { property = m_ribbon_quick_access; return true; }
 	else if(sProperty == SCRIPTS_TOOLBAR_CUSTOMIZE_SIZE_KEY)
 	{
 		CString value; value.Format(L"%u;%u", m_scripts_toolbar_customize_width, m_scripts_toolbar_customize_height);
@@ -904,6 +916,20 @@ bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 	else if(sProperty == SCRIPT_ICON_SIZE_KEY) { SetScriptIconSize(StrToInt(sValue.GetStringValue())); return true; }
 	else if(sProperty == MAIN_TOOLBAR_ICON_SIZE_KEY) { SetMainToolbarIconSize(StrToInt(sValue.GetStringValue())); return true; }
 	else if(sProperty == INTERFACE_ICON_SCALE_KEY) { SetInterfaceIconScale(StrToInt(sValue.GetStringValue())); return true; }
+	else if(sProperty == RIBBON_MODE_KEY) { m_ribbon_enabled = CString(sValue.GetStringValue()) == L"ribbon"; return true; }
+	else if(sProperty == RIBBON_COLLAPSED_KEY) { m_ribbon_collapsed = StrToBool(sValue.GetStringValue()); return true; }
+	else if(sProperty == RIBBON_TAB_KEY)
+	{
+		const CString tab(sValue.GetStringValue());
+		m_ribbon_tab = tab.GetLength() == 1 && tab[0] >= L'0' && tab[0] <= L'7' ? tab[0] - L'0' : 1;
+		return true;
+	}
+	else if(sProperty == RIBBON_QUICK_ACCESS_KEY)
+	{
+		m_ribbon_quick_access = sValue.GetStringValue();
+		if (m_ribbon_quick_access.GetLength() > 64) m_ribbon_quick_access.Empty();
+		return true;
+	}
 	else if(sProperty == SCRIPTS_TOOLBAR_CUSTOMIZE_SIZE_KEY)
 	{
 		unsigned int width = 0, height = 0;
