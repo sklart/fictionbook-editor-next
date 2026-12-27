@@ -1,0 +1,282 @@
+#include "MobiPackage.h"
+
+#include "mobi.h"
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <climits>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <unordered_set>
+
+namespace FbeMobi {
+namespace {
+
+constexpr std::string_view Container =
+    R"(<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">)"
+    R"(<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>)"
+    R"(</rootfiles></container>)";
+
+bool ValidUtf8(std::string_view text)
+{
+    return text.size() <= INT_MAX && (text.empty() || MultiByteToWideChar(CP_UTF8,
+        MB_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()), nullptr, 0) > 0);
+}
+
+bool HasUnprocessedMedia(const MOBIData& book)
+{
+    for (auto record = book.rec; record; record = record->next) {
+        if (record->size >= 4 &&
+            (!std::memcmp(record->data, "FONT", 4) || !std::memcmp(record->data, "AUDI", 4) ||
+                !std::memcmp(record->data, "VIDE", 4)))
+            return true;
+    }
+    return false;
+}
+
+bool MatchesFormat(const MOBIData& book, BookKind kind)
+{
+    return (kind == BookKind::Hybrid) == mobi_is_hybrid(&book) &&
+        (kind == BookKind::Hybrid || kind == BookKind::Kf8) == mobi_is_kf8(&book);
+}
+
+std::string EntryPath(std::string_view prefix, const MOBIPart& part)
+{
+    const auto type = mobi_get_filemeta_by_type(part.type);
+    auto digits = std::to_string(part.uid);
+    std::string path(prefix);
+    if (digits.size() < 5)
+        path.append(5 - digits.size(), '0');
+    return path + digits + '.' + type.extension;
+}
+
+bool AppendXmlText(std::string& xml, std::string_view text, std::size_t limit)
+{
+    for (const char ch : text) {
+        std::string_view escaped(&ch, 1);
+        switch (ch) {
+        case '<': escaped = "&lt;"; break;
+        case '>': escaped = "&gt;"; break;
+        case '&': escaped = "&amp;"; break;
+        }
+        if (escaped.size() > limit - xml.size())
+            return false;
+        xml += escaped;
+    }
+    return true;
+}
+
+// PalmDOC has no markup. Empty lines delimit paragraphs, while line wrapping
+// inside a paragraph is a space. UTF-8 is accepted when it can be validated.
+PackageStatus PalmMarkup(std::string_view text, std::size_t limit, std::string& xml)
+{
+    using Status = PackageStatus;
+    if (!ValidUtf8(text) || text.find("\xEF\xBF\xBE") != std::string_view::npos ||
+        text.find("\xEF\xBF\xBF") != std::string_view::npos)
+        return Status::InvalidContent;
+    for (const unsigned char ch : text) {
+        if (ch < 32 && ch != '\r' && ch != '\n' && ch != '\t')
+            return Status::InvalidContent;
+    }
+    if (text.substr(0, 3) == "\xEF\xBB\xBF")
+        text.remove_prefix(3);
+    const auto tag = [&](std::string_view element) {
+        if (element.size() > limit - xml.size())
+            return false;
+        xml += element;
+        return true;
+    };
+    if (!tag(R"(<html xmlns="http://www.w3.org/1999/xhtml"><head><title></title></head><body>)"))
+        return Status::SizeLimit;
+    bool inParagraph = false;
+    bool hasText = false;
+    while (!text.empty()) {
+        auto end = text.find_first_of("\r\n");
+        auto line = text.substr(0, end);
+        const auto start = line.find_first_not_of(" \t");
+        if (start == std::string_view::npos) {
+            if (inParagraph && !tag("</p>"))
+                return Status::SizeLimit;
+            inParagraph = false;
+        } else {
+            line = line.substr(start, line.find_last_not_of(" \t") - start + 1);
+            if (!tag(inParagraph ? " " : "<p>") || !AppendXmlText(xml, line, limit))
+                return Status::SizeLimit;
+            inParagraph = true;
+            hasText = true;
+        }
+        if (end == std::string_view::npos)
+            break;
+        if (text[end] == '\r' && end + 1 < text.size() && text[end + 1] == '\n')
+            ++end;
+        text.remove_prefix(end + 1);
+    }
+    if (!hasText)
+        return Status::InvalidContent;
+    if ((inParagraph && !tag("</p>")) || !tag("</body></html>"))
+        return Status::SizeLimit;
+    return Status::Ok;
+}
+
+std::string_view Bytes(const MOBIPart& part)
+{
+    return {reinterpret_cast<const char*>(part.data), part.size};
+}
+
+PackageStatus EmitEntries(const MOBIRawml& raw, BookKind kind, const PackageLimits& limits,
+    const PackageEntrySink& sink, const IsCancelled& cancelled)
+{
+    using Status = PackageStatus;
+    std::size_t remaining = limits.packageBytes;
+    std::unordered_set<std::string> paths;
+    const auto add = [&](std::string path, std::string_view bytes) {
+        if (cancelled && cancelled())
+            return Status::Cancelled;
+        if (bytes.size() > remaining)
+            return Status::SizeLimit;
+        if (bytes.empty() || !paths.emplace(path).second)
+            return Status::InvalidContent;
+        if (!sink(path, bytes))
+            return Status::WriteError;
+        remaining -= bytes.size();
+        return Status::Ok;
+    };
+
+    auto status = add("mimetype", "application/epub+zip");
+    if (status != Status::Ok)
+        return status;
+    status = add("META-INF/container.xml", Container);
+    if (status != Status::Ok)
+        return status;
+    for (auto part = raw.markup; part; part = part->next) {
+        if (part->type != T_HTML || !part->data || !part->size)
+            return Status::InvalidContent;
+        const auto path = EntryPath("OEBPS/part", *part);
+        if (kind == BookKind::PalmDoc) {
+            std::string xml;
+            const auto markup = PalmMarkup(Bytes(*part), remaining, xml);
+            if (markup != Status::Ok)
+                return markup;
+            status = add(path, xml);
+        } else {
+            if (!ValidUtf8(Bytes(*part)))
+                return Status::InvalidContent;
+            status = add(path, Bytes(*part));
+        }
+        if (status != Status::Ok)
+            return status;
+    }
+    for (auto part = raw.flow ? raw.flow->next : nullptr; part; part = part->next) {
+        if (part->type != T_CSS && part->type != T_SVG)
+            return Status::UnsupportedContent;
+        if (!part->data || !ValidUtf8(Bytes(*part)))
+            return Status::InvalidContent;
+        status = add(EntryPath("OEBPS/flow", *part), Bytes(*part));
+        if (status != Status::Ok)
+            return status;
+    }
+    for (auto part = raw.resources; part; part = part->next) {
+        if (!part->size || !part->data)
+            return Status::InvalidContent;
+        std::string path;
+        switch (part->type) {
+        case T_OPF:
+            path = "OEBPS/content.opf";
+            break;
+        case T_NCX: case T_JPG: case T_PNG: case T_GIF: case T_BMP: case T_SVG:
+            path = EntryPath("OEBPS/resource", *part);
+            break;
+        default:
+            return Status::UnsupportedContent;
+        }
+        status = add(std::move(path), Bytes(*part));
+        if (status != Status::Ok)
+            return status;
+    }
+    return paths.count("OEBPS/content.opf") ? Status::Ok : Status::InvalidContent;
+}
+
+PackageStatus LibraryFailure(MOBI_RET code)
+{
+    return code == MOBI_MALLOC_FAILED ? PackageStatus::OutOfMemory : PackageStatus::InvalidContent;
+}
+
+}
+
+PackageResult WriteMobiPackage(FILE* source, const PackageLimits& limits,
+    const PackageEntrySink& sink, const IsCancelled& cancelled)
+try {
+    using Status = PackageStatus;
+    if (!source || _ftelli64(source) != 0 || !sink)
+        return {Status::InputError};
+    if (_fseeki64(source, 0, SEEK_END) != 0)
+        return {Status::InputError};
+    const auto sourceSize = _ftelli64(source);
+    if (sourceSize < 0 || _fseeki64(source, 0, SEEK_SET) != 0)
+        return {Status::InputError};
+    // The pinned libmobi file API seeks with long offsets on Windows.
+    if (sourceSize > LONG_MAX || static_cast<uint64_t>(sourceSize) > limits.sourceBytes)
+        return {Status::SizeLimit};
+    if (cancelled && cancelled())
+        return {Status::Cancelled};
+
+    const auto format = ProbeFormat(source);
+    if (format.status != ProbeStatus::Ok)
+        return {Status::FormatRejected, format.status};
+    const auto result = [kind = format.kind](Status status) {
+        return PackageResult{status, ProbeStatus::Ok, kind};
+    };
+    if (cancelled && cancelled())
+        return result(Status::Cancelled);
+    std::unique_ptr<MOBIData, decltype(&mobi_free)> book(mobi_init(), mobi_free);
+    if (!book)
+        return result(Status::OutOfMemory);
+    const auto load = mobi_load_file(book.get(), source);
+    if (load != MOBI_SUCCESS)
+        return result(LibraryFailure(load));
+    if (!book->rh || !MatchesFormat(*book, format.kind))
+        return result(Status::InvalidContent);
+    if (book->rh->encryption_type != 0 || (book->next &&
+        (!book->next->rh || book->next->rh->encryption_type != 0)))
+        return {Status::FormatRejected, ProbeStatus::Protected};
+    if (mobi_is_dictionary(book.get()) || mobi_is_replica(book.get()) || HasUnprocessedMedia(*book))
+        return result(Status::UnsupportedContent);
+    const auto textBound = mobi_get_text_maxsize(book.get());
+    if (textBound == MOBI_NOTSET || textBound > limits.decodedTextBytes)
+        return result(Status::SizeLimit);
+    if (cancelled && cancelled())
+        return result(Status::Cancelled);
+
+    std::unique_ptr<MOBIRawml, decltype(&mobi_free_rawml)> raw(
+        mobi_init_rawml(book.get()), mobi_free_rawml);
+    if (!raw)
+        return result(Status::OutOfMemory);
+    const auto parse = mobi_parse_rawml_opt(raw.get(), book.get(), true, false, true);
+    if (parse != MOBI_SUCCESS)
+        return result(LibraryFailure(parse));
+    if (!raw->markup)
+        return result(Status::InvalidContent);
+    return result(EmitEntries(*raw, format.kind, limits, sink, cancelled));
+} catch (const std::bad_alloc&) {
+    return {PackageStatus::OutOfMemory};
+}
+
+const char* PackageDiagnostic(PackageStatus status)
+{
+    switch (status) {
+    case PackageStatus::Ok: return "ok";
+    case PackageStatus::FormatRejected: return "format-rejected";
+    case PackageStatus::InputError: return "input-error";
+    case PackageStatus::UnsupportedContent: return "unsupported-content";
+    case PackageStatus::SizeLimit: return "size-limit";
+    case PackageStatus::Cancelled: return "cancelled";
+    case PackageStatus::InvalidContent: return "invalid-content";
+    case PackageStatus::OutOfMemory: return "out-of-memory";
+    case PackageStatus::WriteError: return "write-error";
+    }
+    return "invalid-package-status";
+}
+
+}

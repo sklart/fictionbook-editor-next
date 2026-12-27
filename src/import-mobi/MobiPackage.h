@@ -1,0 +1,38 @@
+#pragma once
+
+#include "MobiFormatProbe.h"
+
+#include <cstddef>
+#include <functional>
+#include <string_view>
+
+namespace FbeMobi {
+
+struct PackageLimits {
+    uint64_t sourceBytes;
+    std::size_t decodedTextBytes;
+    std::size_t packageBytes;
+};
+
+enum class PackageStatus {
+    Ok, FormatRejected, InputError, UnsupportedContent, SizeLimit, Cancelled,
+    InvalidContent, OutOfMemory, WriteError
+};
+
+struct PackageResult {
+    PackageStatus status;
+    ProbeStatus probeStatus = ProbeStatus::Ok;
+    BookKind kind = BookKind::Unknown;
+};
+
+// Entry slices are borrowed only during the call. A failed operation can leave
+// partially written entries. The sink must own the staging area and discard it
+// after failure. The binary input stream must be opened at byte zero.
+using PackageEntrySink = std::function<bool(std::string_view path, std::string_view data)>;
+using IsCancelled = std::function<bool()>;
+PackageResult WriteMobiPackage(FILE* source, const PackageLimits& limits,
+    const PackageEntrySink& sink, const IsCancelled& cancelled = {});
+
+const char* PackageDiagnostic(PackageStatus status);
+
+}

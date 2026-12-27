@@ -61,11 +61,18 @@ $header.Replace('__declspec(dllexport)', '__declspec(dllimport)') |
     Set-Content -LiteralPath (Join-Path $dll 'mobi.h') -Encoding utf8NoBOM
 $compiler = (Get-Command cl.exe).Source
 $probe = Join-Path $dll 'mobi-probe.exe'
-Invoke-Checked $compiler @('/nologo', '/std:c++17', '/utf-8', '/EHsc', '/W4', '/WX', '/O2', '/MD',
-    "/I$dll", "/Fo$run\", "/Fe$probe", (Join-Path $PSScriptRoot 'probe.cpp'),
-    (Join-Path $root 'src/import-mobi/MobiFormatProbe.cpp'), (Join-Path $dll 'mobi.lib'),
-    '/link', '/SUBSYSTEM:CONSOLE,6.01')
+$buildArguments = @('/nologo', '/std:c++17', '/utf-8', '/EHsc', '/W4', '/WX', '/O2', '/MD',
+    "/I$dll", "/Fo$run\")
+$sourceFiles = @((Join-Path $root 'src/import-mobi/MobiFormatProbe.cpp'),
+    (Join-Path $root 'src/import-mobi/MobiPackage.cpp'))
+Invoke-Checked $compiler ($buildArguments + @("/Fe$probe") + $sourceFiles + @((Join-Path $PSScriptRoot 'probe.cpp'),
+    '/link', '/SUBSYSTEM:CONSOLE,6.01', (Join-Path $dll 'mobi.lib')))
 Invoke-Checked $pythonPath @((Join-Path $PSScriptRoot 'make-fixtures.py'), "$run/fixtures")
+$limitsTest = Join-Path $dll 'mobi-package-limits-test.exe'
+Invoke-Checked $compiler ($buildArguments + @("/Fe$limitsTest") + $sourceFiles + @(
+    (Join-Path $root 'tools/tests/mobi-package-limits-test.cpp'),
+    '/link', '/SUBSYSTEM:CONSOLE,6.01', (Join-Path $dll 'mobi.lib')))
+Invoke-Checked $limitsTest @("$run/fixtures/palm.pdb")
 Invoke-Checked $pythonPath @((Join-Path $PSScriptRoot 'check-bridge.py'),
     '--probe', $probe, '--cli', $cliPath, '--fixtures', "$run/fixtures",
     '--schema', (Join-Path $root 'runtime/FictionBook.xsd'), '--output', "$run/result")
