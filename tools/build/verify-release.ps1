@@ -71,8 +71,8 @@ $batchOutputDir = if ($BatchOutputDirectory) {
     $outputDir
 }
 $batchNames = @("FBEConvertCLI.exe", "FBEConvertCLI.pdb")
-$pluginDllNames = @("ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportFB3.dll", "ExportFB3.dll")
-$pluginSymbolNames = @("ExportHTML.pdb", "ExportDOCX.pdb", "ExportEPUB.pdb", "ImportEPUB.pdb", "ImportEPUBLunaSVG.pdb", "ImportFB3.pdb", "ExportFB3.pdb")
+$pluginDllNames = @("ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportFB3.dll", "ExportFB3.dll", "ExportPDF.dll", "cairo-2.dll")
+$pluginSymbolNames = @("ExportHTML.pdb", "ExportDOCX.pdb", "ExportEPUB.pdb", "ImportEPUB.pdb", "ImportEPUBLunaSVG.pdb", "ImportFB3.pdb", "ExportFB3.pdb", "ExportPDF.pdb")
 function Get-ReleaseOutputPath([string]$Name) {
     $directory = if ($Name -in $batchNames) { $batchOutputDir } elseif ($Name -in ($pluginDllNames + $pluginSymbolNames)) { Join-Path $outputDir 'Plugins' } else { $outputDir }
     return Join-Path $directory $Name
@@ -116,6 +116,8 @@ $requiredFiles = @(
     "ExportHTML.dll",
     "ExportDOCX.dll",
     "ExportEPUB.dll",
+    "ExportPDF.dll",
+    "cairo-2.dll",
     "ImportEPUB.dll",
     "ImportEPUBLunaSVG.dll",
     "ImportFB3.dll",
@@ -139,6 +141,7 @@ $requiredSymbols = @(
     "ExportHTML.pdb",
     "ExportDOCX.pdb",
     "ExportEPUB.pdb",
+    "ExportPDF.pdb",
     "ImportEPUB.pdb",
     "ImportEPUBLunaSVG.pdb",
     "ImportFB3.pdb",
@@ -660,7 +663,8 @@ if ($FullValidation) {
 & (Join-Path $repoRoot "tools\tests\test-win7-import-input-coverage.ps1") -Platform $Platform
 $sharedReleaseFiles = @(
     "FBE.exe", "FBV.exe", "Plugins\ExportHTML.dll", "Plugins\ExportDOCX.dll", "Plugins\ExportEPUB.dll",
-    "Plugins\ImportEPUB.dll", "Plugins\ImportEPUBLunaSVG.dll", "Plugins\ImportFB3.dll", "Plugins\ExportFB3.dll", "FBShell.dll"
+    "Plugins\ImportEPUB.dll", "Plugins\ImportEPUBLunaSVG.dll", "Plugins\ImportFB3.dll", "Plugins\ExportFB3.dll",
+    "Plugins\ExportPDF.dll", "Plugins\cairo-2.dll", "FBShell.dll"
 )
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") -Configuration $Configuration -OutputDirectory $outputDir -IncludeNames $sharedReleaseFiles
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") -Configuration $Configuration -OutputDirectory (Join-Path $repoRoot "out\$Configuration") -IncludeNames @("Lang\Shell\FBVVerbResources.dll")
@@ -790,7 +794,7 @@ foreach ($name in $requiredSymbols) {
     }
 }
 
-foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "FBEConvertCLI.exe", "FBShell.dll")) {
+foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ExportPDF.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "FBEConvertCLI.exe", "FBShell.dll")) {
     $path = Get-ReleaseOutputPath $name
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
 
@@ -809,6 +813,7 @@ $requiredFileDescriptions = @{
     "ExportHTML.dll" = "FictionBook Editor HTML export plugin"
     "ExportDOCX.dll" = "FictionBook Editor DOCX export plugin"
     "ExportEPUB.dll" = "FictionBook Editor EPUB export plugin"
+    "ExportPDF.dll" = "FictionBook Editor PDF export plugin"
     "ImportEPUB.dll" = "FictionBook Editor EPUB import plugin"
     "ImportEPUBLunaSVG.dll" = "FictionBook Editor EPUB SVG cover converter"
     "FBEConvertCLI.exe" = "FictionBook Editor Next command-line converter"

@@ -22,16 +22,16 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
-    <OutDir>$(FbeNativeOutputRoot)$(Configuration)\Plugins\</OutDir>
-    <IntDir>$(FbeRepoRoot)\build\obj\ExportPDF\$(Platform)\$(Configuration)\</IntDir>
-    <FbeCairoSourceDir Condition="'$(FbeCairoSourceDir)' == ''">$(FbeRepoRoot)\third_party\cairo</FbeCairoSourceDir>
-    <FbeCairoBuildDir Condition="'$(FbeCairoBuildDir)' == ''">$(FbeRepoRoot)\build\cairo\$(Platform)\$(Configuration)</FbeCairoBuildDir>
-    <FbePdfZlibLibrary Condition="'$(FbePdfZlibLibrary)' == ''">$(FbeCairoBuildDir)\libzs.lib</FbePdfZlibLibrary>
+    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeNativeOutputRoot)$(Configuration)\Plugins\</OutDir>
+    <OutDir Condition="'$(FbeSanitizer)' == 'Address'">$(FbeRepoRoot)\out\asan\$(FbeSanitizerPlatformDirectory)$(Configuration)\Plugins\</OutDir>
+    <OutDir Condition="'$(FbeSanitizer)' == 'Undefined'">$(FbeRepoRoot)\out\ubsan\$(FbeSanitizerPlatformDirectory)$(Configuration)\Plugins\</OutDir>
+    <IntDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeRepoRoot)\build\obj\ExportPDF\$(Platform)\$(Configuration)\</IntDir>
+    <FbeCairoSdk Condition="'$(FbeCairoSdk)' == ''">$(FbeRepoRoot)\build\cairo\install\$(Platform)\Release</FbeCairoSdk>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(FbeApiOutputDirectory);$(FbeCairoSourceDir)\src;$(FbeCairoBuildDir)\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_WINDOWS;_USRDLL;CAIRO_WIN32_STATIC_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(FbeApiOutputDirectory);$(FbeCairoSdk)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <TreatWChar_tAsBuiltInType>false</TreatWChar_tAsBuiltInType>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -39,7 +39,7 @@
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>$(FbeCairoBuildDir)\src\libcairo.a;$(FbeCairoBuildDir)\subprojects\pixman\pixman\libpixman-1.a;$(FbePdfZlibLibrary);dwrite.lib;gdi32.lib;msimg32.lib;user32.lib;ole32.lib;oleaut32.lib;uuid.lib;windowscodecs.lib;comdlg32.lib;comctl32.lib;shlwapi.lib;shell32.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(FbeCairoSdk)\lib\cairo.lib;dwrite.lib;gdi32.lib;user32.lib;ole32.lib;oleaut32.lib;uuid.lib;windowscodecs.lib;comdlg32.lib;comctl32.lib;shlwapi.lib;shell32.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ModuleDefinitionFile>ExportPDF.def</ModuleDefinitionFile>
       <RegisterOutput>false</RegisterOutput>
       <SubSystem>Windows</SubSystem>
@@ -73,10 +73,22 @@
     <ClInclude Include="PrintProfile.h" />
     <ClInclude Include="PrintTextLayout.h" />
     <None Include="ExportPDF.def" />
+    <ResourceCompile Include="ExportPDF.rc" />
     <ProjectReference Include="..\contracts\FBEContracts.vcxproj">
       <Project>{A6F27D46-6116-4A85-A1E5-8C68E79E5B4D}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
   </ItemGroup>
+  <ItemGroup>
+    <CairoPayload Include="$(FbeCairoSdk)\bin\cairo-2.dll" />
+    <CairoPayload Include="$(FbeCairoSdk)\licenses\Cairo-COPYING.txt;$(FbeCairoSdk)\licenses\Cairo-LGPL-2.1.txt;$(FbeCairoSdk)\licenses\Cairo-MPL-1.1.txt;$(FbeCairoSdk)\licenses\Pixman.txt;$(FbeCairoSdk)\licenses\zlib.txt" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CheckCairoSdk" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(FbeCairoSdk)\lib\cairo.lib') Or !Exists('$(FbeCairoSdk)\include\cairo.h')"
+           Text="Cairo SDK missing at $(FbeCairoSdk). Run tools\build\build-cairo.ps1 -Platform $(Platform) or the standard build." />
+  </Target>
+  <Target Name="StageCairoSdk" AfterTargets="Build">
+    <Copy SourceFiles="@(CairoPayload)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

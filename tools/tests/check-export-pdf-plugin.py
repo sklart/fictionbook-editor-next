@@ -556,6 +556,12 @@ def verify(cli, fixture, output):
     missing = run("--formats", executable=minimal / cli.name)
     missing.check_returncode()
     assert b"export pdf (.pdf)" not in missing.stdout and b"export epub (.epub)" in missing.stdout
+    no_cairo = output / "without-cairo"
+    shutil.copytree(minimal, no_cairo)
+    shutil.copy2(cli.parent / "Plugins" / "ExportPDF.dll", no_cairo / "Plugins")
+    dependency = export(existing, executable=no_cairo / cli.name)
+    assert dependency.returncode == 5 and b"A dependency of the conversion plug-in is missing" in dependency.stderr
+    assert existing.read_bytes() == previous
     checks.append({"imageWidths": verify_images(initial, output, export)})
     checks.append({"wrappedLinkRegions": verify_links(initial, output, export)})
     checks.append({"contentsPages": verify_navigation(initial, output, export)})

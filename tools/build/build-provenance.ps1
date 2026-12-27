@@ -36,8 +36,9 @@ function Get-CommonSourcePath([string]$Directory, [string]$Name) {
     return Get-SourcePath $Directory $Name
 }
 
-$commonNames = @('FBE.exe','FBV.exe','Resources\easter_egg.dll','ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll','html.xsl')
-$pluginNames = @('ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll')
+$pluginNames = @('ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll',
+    'ExportPDF.dll','cairo-2.dll','Cairo-COPYING.txt','Cairo-LGPL-2.1.txt','Cairo-MPL-1.1.txt','Pixman.txt','zlib.txt')
+$commonNames = @('FBE.exe','FBV.exe','Resources\easter_egg.dll','html.xsl') + $pluginNames
 $profileNames = @('Scintilla.dll','Lexilla.dll')
 if ($Kind -ne 'CommonCore') { $profileNames += 'FBEConvertCLI.exe' }
 

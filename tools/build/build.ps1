@@ -601,8 +601,9 @@ Export-EditorBackgroundAssets -OutputDirectory $commonOutput
 # A partial or interrupted build must never leave the previous ImportEPUB
 # output looking authoritative.
 
-$bundledPluginDlls = @('ExportHTML.dll', 'ExportDOCX.dll', 'ExportEPUB.dll', 'ImportEPUB.dll', 'ImportEPUBLunaSVG.dll', 'ImportFB3.dll', 'ExportFB3.dll')
-$bundledPluginSymbols = @('ExportHTML.pdb', 'ExportDOCX.pdb', 'ExportEPUB.pdb', 'ImportEPUB.pdb', 'ImportEPUBLunaSVG.pdb', 'ImportFB3.pdb', 'ExportFB3.pdb')
+$bundledPluginDlls = @('ExportHTML.dll', 'ExportDOCX.dll', 'ExportEPUB.dll', 'ImportEPUB.dll', 'ImportEPUBLunaSVG.dll', 'ImportFB3.dll', 'ExportFB3.dll', 'ExportPDF.dll', 'cairo-2.dll')
+$bundledPluginSymbols = @('ExportHTML.pdb', 'ExportDOCX.pdb', 'ExportEPUB.pdb', 'ImportEPUB.pdb', 'ImportEPUBLunaSVG.pdb', 'ImportFB3.pdb', 'ExportFB3.pdb', 'ExportPDF.pdb')
+$bundledPluginFiles = $bundledPluginDlls + $bundledPluginSymbols + @('Cairo-COPYING.txt', 'Cairo-LGPL-2.1.txt', 'Cairo-MPL-1.1.txt', 'Pixman.txt', 'zlib.txt')
 $pluginOutput = Join-Path $commonOutput 'Plugins'
 $obsoleteConverters = @('ExportDOCXBatch', 'ExportEPUBBatch', 'ImportEPUBBatch', 'ImportFB3Batch', 'ExportFB3Batch', 'FBEConvert')
 foreach ($directory in @($commonOutput, $BatchOutputDirectory) | Where-Object { $_ } | Select-Object -Unique) {
@@ -613,12 +614,14 @@ foreach ($directory in @($commonOutput, $BatchOutputDirectory) | Where-Object { 
         }
     }
 }
-foreach ($name in $bundledPluginDlls + $bundledPluginSymbols + @('ImportEPUB.lib', 'ImportEPUB.exp')) {
+foreach ($name in $bundledPluginFiles + @('ImportEPUB.lib', 'ImportEPUB.exp')) {
     Remove-Item -LiteralPath (Join-Path $commonOutput $name) -Force -ErrorAction SilentlyContinue
-    if ($name -in ($bundledPluginDlls + $bundledPluginSymbols)) {
+    if ($name -in $bundledPluginFiles) {
         Remove-Item -LiteralPath (Join-Path $pluginOutput $name) -Force -ErrorAction SilentlyContinue
     }
 }
+
+& (Join-Path $PSScriptRoot 'build-cairo.ps1') -Platform $Platform
 
 & $msbuild (Join-Path $repoRoot "FBE.sln") /m /nr:false /t:Build `
     $properties /v:minimal /nologo
@@ -666,7 +669,7 @@ Copy-EditorRuntimeToDevelopmentOutput `
 # matching PDBs beside plugins.json so direct local launches and diagnostics
 # exercise the packaged layout too.
 New-Item -ItemType Directory -Force -Path $pluginOutput | Out-Null
-foreach ($name in $bundledPluginDlls + $bundledPluginSymbols) {
+foreach ($name in $bundledPluginFiles) {
     $source = Join-Path $commonOutput $name
     $destination = Join-Path $pluginOutput $name
     if (Test-Path -LiteralPath $source -PathType Leaf) {

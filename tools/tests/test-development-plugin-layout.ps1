@@ -15,8 +15,8 @@ $BatchOutputDirectory = if ($BatchOutputDirectory) {
     $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BatchOutputDirectory)
 } else { $OutputDirectory }
 $pluginsDirectory = Join-Path $OutputDirectory 'Plugins'
-$pluginDllNames = @('ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll')
-$pluginSymbolNames = @('ExportHTML.pdb','ExportDOCX.pdb','ExportEPUB.pdb','ImportEPUB.pdb','ImportEPUBLunaSVG.pdb','ImportFB3.pdb','ExportFB3.pdb')
+$pluginDllNames = @('ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll','ExportPDF.dll','cairo-2.dll')
+$pluginSymbolNames = @('ExportHTML.pdb','ExportDOCX.pdb','ExportEPUB.pdb','ImportEPUB.pdb','ImportEPUBLunaSVG.pdb','ImportFB3.pdb','ExportFB3.pdb','ExportPDF.pdb')
 
 foreach ($name in $pluginDllNames + $pluginSymbolNames) {
     $packagedPath = Join-Path $pluginsDirectory $name
@@ -35,6 +35,7 @@ $pluginProjects = @(
     'src\export-html\ExportHTML.vcxproj',
     'src\export-docx\ExportDOCX.vcxproj',
     'src\export-epub\ExportEPUB.vcxproj',
+    'src\export-pdf\ExportPDF.vcxproj',
     'src\import-epub\ImportEPUB.vcxproj',
     'src\import-epub\ImportEPUBLunaSVG.vcxproj',
     'src\import-fb3\ImportFB3.vcxproj',
