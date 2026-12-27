@@ -58,4 +58,7 @@
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="StageMobiDecoder" AfterTargets="Build">
+    <Copy SourceFiles="$(FbeMobiSdk)bin\mobi.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
