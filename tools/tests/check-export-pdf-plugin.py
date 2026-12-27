@@ -13,6 +13,87 @@ import pymupdf
 from PIL import Image, ImageDraw
 
 
+def verify_links(initial, output, export):
+    source = output / "links.fb2"
+    book = initial.replace(b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
+    references = (
+        '<p><a l:href="#second"><strong>Вторая глава по ссылке</strong></a> затем обычный текст.</p>'
+        '<p><a l:href="https://example.test/задача?q=O\'Reilly">'
+        + "Связанный текст на нескольких строках. " * 24
+        + '</a> Последнее слово.</p>'
+        '<p><a l:href="#ячейка">Ссылка на ячейку</a> и '
+        '<a l:href="mailto:book@example.test">Почта</a>.</p>'
+        '<p><a l:href="#note-1" type="note">Знак примечания</a> и '
+        '<a l:href="#unknown">Утерянная цель</a>, '
+        '<a l:href="javascript:invalid">Неподдерживаемая схема</a>, '
+        '<a l:href="https://:80/">Повреждённый адрес</a>, '
+        '<a l:href="#duplicate">Неоднозначная цель</a>.</p>'
+        '<p id="duplicate">Первый дубликат.</p><p id="duplicate">Второй дубликат.</p>'
+    )
+    book = book.replace(b"<poem>", references.encode("utf-8") + b"<poem>")
+    cell = ('<table><tr><td>Левый столбец</td><td id="ячейка">'
+            '<a l:href="#first">Целевая ячейка</a></td></tr></table>')
+    book = book.replace(b"</section>\r\n</body>", cell.encode("utf-8") + b"</section>\r\n</body>")
+    if b'id="duplicate"' not in book or 'id="ячейка"'.encode() not in book:
+        raise ValueError("Unexpected CLI fixture layout")
+    notes = '<body name="notes"><section id="note-1"><p>Текст примечания.</p></section></body>'
+    source.write_bytes(book.replace(b"</FictionBook>", notes.encode("utf-8") + b"</FictionBook>"))
+
+    def render(name, *switches):
+        destination = output / f"{name}.pdf"
+        result = export(destination, "--detailed", "--set", "export-pdf.ChapterBreak=recto",
+                        "--set", "export-pdf.PagePreset=a6", *switches, source=source)
+        if result.returncode != 1 or b"Invalid or unsupported link destinations left as text: 4" not in result.stdout:
+            raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+        with pikepdf.open(destination, attempt_recovery=False) as doc:
+            assert not doc.check_pdf_syntax()
+        return destination
+
+    active = render("links-active")
+    with pymupdf.open(active) as doc:
+        annotations = [(page, link) for page in doc for link in page.get_links()]
+
+        def find_link(label):
+            matches = [link for page, link in annotations
+                       if any(link["from"].intersects(rect) for rect in page.search_for(label))]
+            assert matches, label
+            return matches[0]
+
+        def assert_target(label, destination):
+            link = find_link(label)
+            assert link["kind"] == pymupdf.LINK_GOTO
+            [rect] = doc[link["page"]].search_for(destination)
+            assert 0 < rect.y0 - link["to"].y < 15
+            return link
+
+        chapter = assert_target("Вторая глава по ссылке", "Вторая глава")
+        assert chapter["page"] % 2 == 0
+        table = assert_target("Ссылка на ячейку", "Целевая ячейка")
+        assert table["page"] == chapter["page"] and table["to"].x > doc[table["page"]].rect.width / 2 - 20
+        assert assert_target("Целевая ячейка", "Первая глава")["page"] == 0
+        assert_target("Знак примечания", "Текст примечания.")
+        expected_uri = "https://example.test/%D0%B7%D0%B0%D0%B4%D0%B0%D1%87%D0%B0?q=O%27Reilly"
+        external = [(page, link) for page, link in annotations if link.get("uri") == expected_uri]
+        assert len(external) >= 5
+        assert len({page.number for page, _ in external}) >= 2
+        for page, link in external:
+            assert page.rect.contains(link["from"])
+            assert all(not link["from"].intersects(rect) for rect in page.search_for("Последнее слово."))
+        assert find_link("Почта")["uri"] == "mailto:book@example.test"
+        text = "".join(page.get_text() for page in doc)
+        assert text.count("Текст примечания.") == 1
+        for label in ("Утерянная цель", "Неподдерживаемая схема", "Повреждённый адрес", "Неоднозначная цель"):
+            assert not any(link["from"].intersects(rect) for page, link in annotations
+                           for rect in page.search_for(label))
+
+    text_only = render("links-text", "--set", "export-pdf.ExternalLinks=text")
+    with pymupdf.open(text_only) as doc:
+        annotations = [link for page in doc for link in page.get_links()]
+        assert len(annotations) == 4 and all(link["kind"] == pymupdf.LINK_GOTO for link in annotations)
+        assert "Последнее слово." in " ".join(" ".join(page.get_text().split()) for page in doc)
+    return len(external)
+
+
 def verify_images(initial, output, export):
     png = Image.new("RGBA", (128, 64), (0, 0, 0, 0))
     ImageDraw.Draw(png).rectangle((0, 0, 62, 63), fill=(200, 30, 80, 120))
@@ -234,6 +315,7 @@ def verify(cli, fixture, output):
     missing.check_returncode()
     assert b"export pdf (.pdf)" not in missing.stdout and b"export epub (.epub)" in missing.stdout
     checks.append({"imageWidths": verify_images(initial, output, export)})
+    checks.append({"wrappedLinkRegions": verify_links(initial, output, export)})
     (output / "observations.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
 
 

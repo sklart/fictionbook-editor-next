@@ -207,6 +207,11 @@ try {
         const auto message = L"Effective image resolution below 150 DPI: " + id.substr(0, 100);
         host->ReportMessage(1, CComBSTR(L"export-pdf-image-resolution"), CComBSTR(message.c_str()));
     }
+    if (plan.invalidLinkTargets) {
+        const auto message = L"Invalid or unsupported link destinations left as text: " +
+            std::to_wstring(plan.invalidLinkTargets);
+        host->ReportMessage(1, CComBSTR(L"export-pdf-link-target"), CComBSTR(message.c_str()));
+    }
     if (progress)
         progress->Report(3, 3, CComBSTR(L"PDF"));
     return S_OK;

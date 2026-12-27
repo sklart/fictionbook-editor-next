@@ -4,6 +4,7 @@
 #include <cairo-dwrite.h>
 #include <cairo-pdf.h>
 
+#include <charconv>
 #include <climits>
 #include <cstdio>
 #include <memory>
@@ -75,8 +76,59 @@ HRESULT DrawRun(cairo_t* context, const PrintGlyphRun& run, double x, double y,
     return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
 }
 
+void AppendCoordinate(std::string& attributes, double point)
+{
+    char buffer[48];
+    const auto number = std::to_chars(buffer, buffer + sizeof(buffer), point, std::chars_format::fixed, 3);
+    attributes.append(buffer, number.ptr);
+}
+
+std::string DestinationAction(const PrintDestination& location)
+{
+    auto action = "page=" + std::to_string(location.page) + " pos=[";
+    AppendCoordinate(action, location.x);
+    action += ' ';
+    AppendCoordinate(action, location.y);
+    action += ']';
+    return action;
+}
+
+HRESULT DrawLinks(cairo_t* context, const PrintLinkLines& lines, std::size_t line, double x, double y,
+    const MeasuredLine& box, const std::vector<PrintLinkTarget>& targets)
+{
+    if (lines.empty())
+        return S_OK;
+    if (line >= lines.size())
+        return E_INVALIDARG;
+    for (const auto& region : lines[line]) {
+        if (region.target >= targets.size())
+            return E_INVALIDARG;
+        const auto& target = targets[region.target];
+        if (!target.destination && target.uri.empty())
+            continue;
+        auto action = target.destination ? DestinationAction(*target.destination) : "uri='" + target.uri + "'";
+        action += " rect=[";
+        AppendCoordinate(action, x + region.left);
+        action += ' ';
+        AppendCoordinate(action, y);
+        action += ' ';
+        AppendCoordinate(action, region.width);
+        action += ' ';
+        AppendCoordinate(action, box.height);
+        action += ']';
+        cairo_tag_begin(context, CAIRO_TAG_LINK, action.c_str());
+        cairo_set_line_width(context, 0.4);
+        cairo_move_to(context, x + region.left, y + box.baseline + 1);
+        cairo_rel_line_to(context, region.width, 0);
+        cairo_stroke(context);
+        cairo_tag_end(context, CAIRO_TAG_LINK);
+    }
+    return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
+}
+
 HRESULT DrawTableRows(cairo_t* context, const PrintContentBlock& block, const BlockFragment& fragment,
-    double left, std::unordered_map<IDWriteFontFace*, Face>& fonts)
+    double left, const std::vector<PrintLinkTarget>& targets,
+    std::unordered_map<IDWriteFontFace*, Face>& fonts)
 {
     if (block.tableRows.size() != block.box.lines.size() || fragment.firstLine > block.tableRows.size() ||
         fragment.lineCount > block.tableRows.size() - fragment.firstLine)
@@ -104,6 +156,10 @@ HRESULT DrawTableRows(cairo_t* context, const PrintContentBlock& block, const Bl
                     if (FAILED(hr))
                         return hr;
                 }
+                const auto link = DrawLinks(context, cell.links, line, x + TableCellPadding, lineTop,
+                    cell.lines[line], targets);
+                if (FAILED(link))
+                    return link;
                 lineTop += cell.lines[line].height;
             }
         }
@@ -214,7 +270,8 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
                 continue;
             }
             if (!block.tableRows.empty()) {
-                const auto hr = DrawTableRows(context.get(), block, fragment, page.geometry.left, fonts);
+                const auto hr = DrawTableRows(context.get(), block, fragment, page.geometry.left,
+                    plan.linkTargets, fonts);
                 if (FAILED(hr))
                     return hr;
                 continue;
@@ -226,7 +283,7 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
                     outline.pop_back();
                 const int parent = outline.empty() ? CAIRO_PDF_OUTLINE_ROOT : outline.back().second;
                 const auto label = Utf8(block.heading);
-                const auto target = "page=" + std::to_string(index + 1);
+                const auto target = DestinationAction({index + 1, page.geometry.left, fragment.top});
                 const auto entry = cairo_pdf_surface_add_outline(pdf.get(), parent, label.c_str(), target.c_str(), {});
                 if (!entry || label.empty())
                     return E_FAIL;
@@ -243,6 +300,10 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
                     if (FAILED(hr))
                         return hr;
                 }
+                const auto link = DrawLinks(context.get(), block.links, line, page.geometry.left, y,
+                    block.lines[line], plan.linkTargets);
+                if (FAILED(link))
+                    return link;
                 y += block.lines[line].height;
             }
         }

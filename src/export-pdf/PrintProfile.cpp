@@ -50,12 +50,18 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
 {
     auto raw = std::wstring_view(source).substr(first, last - first);
     if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"ChapterBreak" ||
-        name == L"ImageQuality") {
+        name == L"ImageQuality" || name == L"ExternalLinks") {
         std::wstring value;
         if (!JsonParseString(source, first, value) || first != last)
             return false;
         if (name == L"PagePreset")
             return PagePreset(value, options.page.format);
+        if (name == L"ExternalLinks") {
+            if (value != L"active" && value != L"text")
+                return false;
+            options.activeExternalLinks = value == L"active";
+            return true;
+        }
         if (name == L"ImageQuality") {
             if (value == L"original") options.images.quality = PrintImageQuality::Original;
             else if (value == L"balanced") options.images.quality = PrintImageQuality::Balanced;

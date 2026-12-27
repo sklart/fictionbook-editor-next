@@ -105,7 +105,7 @@ HRESULT ReadGrid(const PrintNode& table, TableGrid& grid, const std::function<bo
 }
 
 HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
-    std::wstring& text, std::vector<InlineStyle>& styles)
+    std::wstring& text, std::vector<InlineStyle>& styles, std::vector<TextLinkRange>* links = nullptr)
 {
     switch (node.kind) {
     case Kind::Text:
@@ -120,15 +120,21 @@ HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
     case Kind::Strong: bold = true; break;
     case Kind::Emphasis: italic = true; break;
     case Kind::Style: case Kind::Paragraph: case Kind::Subtitle: case Kind::Verse:
-    case Kind::TextAuthor: case Kind::Date: case Kind::Metadata: case Kind::HeaderCell: case Kind::Cell: break;
+    case Kind::TextAuthor: case Kind::Date: case Kind::Metadata: case Kind::HeaderCell: case Kind::Cell:
+    case Kind::Link: break;
     default: return E_NOTIMPL;
     }
 
+    const auto start = text.size();
+    const bool link = node.kind == Kind::Link;
     for (const auto& child : node.children) {
-        const auto hr = CollectText(child, bold, italic, text, styles);
+        const auto hr = CollectText(child, bold, italic, text, styles, link ? nullptr : links);
         if (FAILED(hr))
             return hr;
     }
+    if (link && links && text.size() > start)
+        links->push_back({static_cast<UINT32>(start), static_cast<UINT32>(text.size() - start),
+            Attribute(node, L"href", L"http://www.w3.org/1999/xlink")});
     return S_OK;
 }
 
@@ -146,6 +152,45 @@ public:
     {
         if (cancelled_ && cancelled_())
             return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        const auto before = blocks.size();
+        const auto hr = VisitContent(node, sectionLevel);
+        if (SUCCEEDED(hr) && blocks.size() > before)
+            AddAnchor(node, blocks[before]);
+        return hr;
+    }
+
+    std::wstring title;
+    std::vector<PrintContentBlock> blocks;
+    std::vector<std::wstring> lowResolutionImages;
+
+    HRESULT ResolveLinks(const std::vector<PlannedPage>& pages, std::vector<PrintLinkTarget>& targets,
+        std::size_t& invalid);
+
+private:
+    static void AddAnchor(const PrintNode& node, PrintContentBlock& block, std::size_t line = 0,
+        double x = 0, double y = 0)
+    {
+        const auto id = Attribute(node, L"id");
+        if (!id.empty())
+            block.anchors.push_back({std::wstring(id), line, x, y});
+    }
+
+    HRESULT CaptureLinks(const MeasuredParagraph& paragraph, const std::vector<TextLinkRange>& linkRanges,
+        PrintLinkLines& positions)
+    {
+        std::vector<PrintLinkRange> ranges;
+        ranges.reserve(linkRanges.size());
+        for (const auto& range : linkRanges) {
+            const auto target = addressIndices_.try_emplace(range.href, addresses_.size());
+            if (target.second)
+                addresses_.push_back(range.href);
+            ranges.push_back({range.firstUnit, range.length, target.first->second});
+        }
+        return MeasurePrintLinks(paragraph, ranges, positions);
+    }
+
+    HRESULT VisitContent(const PrintNode& node, std::size_t sectionLevel)
+    {
         switch (node.kind) {
         case Kind::Description: return ReadMetadata(node);
         case Kind::Binary: case Kind::Stylesheet: return S_OK;
@@ -166,11 +211,6 @@ public:
         }
     }
 
-    std::wstring title;
-    std::vector<PrintContentBlock> blocks;
-    std::vector<std::wstring> lowResolutionImages;
-
-private:
     HRESULT VisitBook(const PrintNode& book)
     {
         for (const auto& node : book.children) {
@@ -201,6 +241,7 @@ private:
             hr = AddImage(child, true);
             if (FAILED(hr))
                 return hr;
+            AddAnchor(child, blocks.back());
             nextBreak_ = BreakBefore::NewPage;
         }
         return S_OK;
@@ -245,6 +286,7 @@ private:
             if (FAILED(hr))
                 return hr;
             blocks.back().box.keepWithNext = true;
+            AddAnchor(child, blocks.back());
             if (child.kind == Kind::Paragraph)
                 first = false;
         }
@@ -331,7 +373,8 @@ private:
             return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
         std::wstring text;
         std::vector<InlineStyle> styles;
-        auto hr = CollectText(node, cell.header, false, text, styles);
+        std::vector<TextLinkRange> links;
+        auto hr = CollectText(node, cell.header, false, text, styles, &links);
         if (FAILED(hr))
             return hr;
         MeasuredParagraph paragraph;
@@ -350,6 +393,8 @@ private:
         if (FAILED(hr) || metrics.width > width + 0.01)
             return FAILED(hr) ? hr : HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
         hr = CapturePrintGlyphRuns(paragraph, cell.glyphs);
+        if (SUCCEEDED(hr))
+            hr = CaptureLinks(paragraph, links, cell.links);
         if (FAILED(hr))
             return hr;
         for (const auto& line : paragraph.lines)
@@ -423,6 +468,7 @@ private:
                 const auto valign = Attribute(*slot.node, L"valign");
                 const double space = (std::max)(0.0, cell.height - 2 * TableCellPadding - textHeights[index]);
                 cell.textTop = TableCellPadding + (valign == L"middle" ? space * 0.5 : valign == L"bottom" ? space : 0);
+                AddAnchor(*slot.node, block, block.box.lines.size(), cell.left, cell.top);
                 group.push_back(std::move(cell));
             }
             block.box.lines.push_back(offsets[end] - offsets[row]);
@@ -436,8 +482,9 @@ private:
     {
         std::wstring text;
         std::vector<InlineStyle> styles;
+        std::vector<TextLinkRange> links;
         const bool headline = titleLine || node.kind == Kind::Subtitle;
-        auto hr = CollectText(node, headline, false, text, styles);
+        auto hr = CollectText(node, headline, false, text, styles, &links);
         if (FAILED(hr))
             return hr;
         if (text.empty())
@@ -453,6 +500,8 @@ private:
             return hr;
         PrintContentBlock block;
         hr = CapturePrintGlyphRuns(paragraph, block.glyphs);
+        if (SUCCEEDED(hr))
+            hr = CaptureLinks(paragraph, links, block.links);
         if (FAILED(hr))
             return hr;
         linesLeft_ -= paragraph.lines.size();
@@ -480,8 +529,69 @@ private:
     std::map<std::wstring_view, const PrintNode*> binaries_;
     std::map<std::tuple<std::wstring_view, double, bool>, std::shared_ptr<const PrintImage>> images_;
     std::set<std::wstring_view> warnedImages_;
+    std::map<std::wstring_view, std::size_t> addressIndices_;
+    std::vector<std::wstring_view> addresses_;
     std::size_t imageMemoryLeft_ = 128U << 20;
 };
+
+HRESULT Composer::ResolveLinks(const std::vector<PlannedPage>& pages, std::vector<PrintLinkTarget>& targets,
+    std::size_t& invalid)
+{
+    if (addresses_.empty())
+        return S_OK;
+    struct Placement {
+        const PrintAnchor* anchor;
+        PrintDestination position;
+        bool ambiguous = false;
+    };
+    std::map<std::wstring_view, Placement> placements;
+    for (auto& block : blocks) {
+        std::sort(block.anchors.begin(), block.anchors.end(),
+            [](const PrintAnchor& a, const PrintAnchor& b) { return a.line < b.line; });
+    }
+    for (std::size_t i = 0; i < pages.size(); ++i) {
+        if (cancelled_ && cancelled_())
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        const auto& page = pages[i];
+        for (const auto& fragment : page.fragments) {
+            const auto& block = blocks[fragment.block];
+            auto anchor = std::lower_bound(block.anchors.begin(), block.anchors.end(), fragment.firstLine,
+                [](const PrintAnchor& seed, std::size_t line) { return seed.line < line; });
+            double top = fragment.top;
+            auto line = fragment.firstLine;
+            for (; anchor != block.anchors.end() && anchor->line < fragment.firstLine + fragment.lineCount; ++anchor) {
+                if (anchor->line != line) {
+                    top = std::accumulate(block.box.lines.data() + line,
+                        block.box.lines.data() + anchor->line, top);
+                    line = anchor->line;
+                }
+                const auto entry = placements.try_emplace(anchor->id,
+                    Placement{&*anchor, {i + 1, page.geometry.left + anchor->x, top + anchor->y}});
+                // Repeated table headers keep the destination of their first occurrence.
+                if (!entry.second && entry.first->second.anchor != &*anchor)
+                    entry.first->second.ambiguous = true;
+            }
+        }
+    }
+    for (const auto address : addresses_) {
+        PrintLinkTarget target;
+        if (!address.empty() && address.front() == L'#') {
+            const auto found = placements.find(address.substr(1));
+            if (found != placements.end() && !found->second.ambiguous)
+                target.destination = found->second.position;
+            else
+                ++invalid;
+        } else {
+            auto uri = PrintExternalUri(address);
+            if (uri.empty())
+                ++invalid;
+            else if (options_.activeExternalLinks)
+                target.uri = std::move(uri);
+        }
+        targets.push_back(std::move(target));
+    }
+    return S_OK;
+}
 
 }
 
@@ -507,8 +617,13 @@ try {
         return plan.status == PaginationStatus::PageLimit ? HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE) : E_FAIL;
     for (std::size_t i = 0; i < boxes.size(); ++i)
         compose.blocks[i].box = std::move(boxes[i]);
+    std::vector<PrintLinkTarget> links;
+    std::size_t invalidLinks = 0;
+    const auto resolved = compose.ResolveLinks(plan.pages, links, invalidLinks);
+    if (FAILED(resolved))
+        return resolved;
     result = {std::move(compose.title), std::move(compose.blocks), std::move(plan.pages),
-        std::move(compose.lowResolutionImages)};
+        std::move(compose.lowResolutionImages), std::move(links), invalidLinks};
     return S_OK;
 } catch (const std::bad_alloc&) {
     return E_OUTOFMEMORY;
