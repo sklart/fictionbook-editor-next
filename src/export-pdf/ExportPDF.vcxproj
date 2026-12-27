@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32"><Configuration>Debug</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{01A2B9A6-F8F0-7379-A97E-B159A6B3058E}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(MSBuildThisFileDirectory)..\..\tools\msbuild\FBE.Common.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>$(FbePlatformToolset)</PlatformToolset>
+    <UseOfAtl>Static</UseOfAtl>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)' == 'Debug'">true</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(FbeNativeOutputRoot)$(Configuration)\Plugins\</OutDir>
+    <IntDir>$(FbeRepoRoot)\build\obj\ExportPDF\$(Platform)\$(Configuration)\</IntDir>
+    <FbeCairoSourceDir Condition="'$(FbeCairoSourceDir)' == ''">$(FbeRepoRoot)\third_party\cairo</FbeCairoSourceDir>
+    <FbeCairoBuildDir Condition="'$(FbeCairoBuildDir)' == ''">$(FbeRepoRoot)\build\cairo\$(Platform)\$(Configuration)</FbeCairoBuildDir>
+    <FbePdfZlibLibrary Condition="'$(FbePdfZlibLibrary)' == ''">$(FbeCairoBuildDir)\libzs.lib</FbePdfZlibLibrary>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(FbeApiOutputDirectory);$(FbeCairoSourceDir)\src;$(FbeCairoBuildDir)\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_WINDOWS;_USRDLL;CAIRO_WIN32_STATIC_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <TreatWChar_tAsBuiltInType>false</TreatWChar_tAsBuiltInType>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(FbeCairoBuildDir)\src\libcairo.a;$(FbeCairoBuildDir)\subprojects\pixman\pixman\libpixman-1.a;$(FbePdfZlibLibrary);dwrite.lib;gdi32.lib;msimg32.lib;user32.lib;ole32.lib;oleaut32.lib;uuid.lib;windowscodecs.lib;comdlg32.lib;comctl32.lib;shlwapi.lib;shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <ModuleDefinitionFile>ExportPDF.def</ModuleDefinitionFile>
+      <RegisterOutput>false</RegisterOutput>
+      <SubSystem>Windows</SubSystem>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="ExportPDF.cpp" />
+    <ClCompile Include="PrintBookLayout.cpp" />
+    <ClCompile Include="PrintDocument.cpp" />
+    <ClCompile Include="PrintGlyphRuns.cpp" />
+    <ClCompile Include="PrintPageGeometry.cpp" />
+    <ClCompile Include="PrintPagination.cpp" />
+    <ClCompile Include="PrintPdfWriter.cpp" />
+    <ClCompile Include="PrintProfile.cpp" />
+    <ClCompile Include="PrintTextLayout.cpp" />
+    <ClInclude Include="PrintBookLayout.h" />
+    <ClInclude Include="PrintDocument.h" />
+    <ClInclude Include="PrintGlyphRuns.h" />
+    <ClInclude Include="PrintPageGeometry.h" />
+    <ClInclude Include="PrintPagination.h" />
+    <ClInclude Include="PrintPdfWriter.h" />
+    <ClInclude Include="PrintProfile.h" />
+    <ClInclude Include="PrintTextLayout.h" />
+    <None Include="ExportPDF.def" />
+    <ProjectReference Include="..\contracts\FBEContracts.vcxproj">
+      <Project>{A6F27D46-6116-4A85-A1E5-8C68E79E5B4D}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

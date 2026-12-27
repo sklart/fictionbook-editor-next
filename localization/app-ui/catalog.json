@@ -4365,6 +4365,24 @@
         "bg-BG": "От FictionBook 3 (.fb3)..."
       }
     },
+    "fbe.plugin.export_pdf.menu": {"sourcePath":"src/fbe/plugins/PluginManager.cpp",
+      "resourceId": "RUNTIME_FBE_PLUGIN_EXPORT_PDF_MENU",
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "PDF for printing...",
+        "ru-RU": "PDF для печати...",
+        "uk-UA": "PDF для друку...",
+        "de-DE": "PDF zum Drucken...",
+        "fr-FR": "PDF pour impression...",
+        "es-ES": "PDF para impresión...",
+        "it-IT": "PDF per la stampa...",
+        "pl-PL": "PDF do druku...",
+        "pt-PT": "PDF para impressão...",
+        "nl-NL": "PDF om af te drukken...",
+        "cs-CZ": "PDF pro tisk...",
+        "bg-BG": "PDF за печат..."
+      }
+    },
     "fbe.plugin.export_fb3.menu": {"sourcePath":"src/fbe/testing/RuntimeTestEditorAndExport.inl",
       "resourceId": "RUNTIME_FBE_PLUGIN_EXPORT_FB3_MENU",
       "component": "fbe.core",
