@@ -314,6 +314,7 @@ $symbolNames = @(
     "ExportDOCX.pdb",
     "ExportEPUB.pdb",
     "ImportEPUB.pdb",
+    "ImportMOBI.pdb",
     "ImportEPUBLunaSVG.pdb",
     "ImportFB3.pdb",
     "ExportFB3.pdb",
@@ -326,6 +327,7 @@ $pluginSymbolNames = @(
     "ExportDOCX.pdb",
     "ExportEPUB.pdb",
     "ImportEPUB.pdb",
+    "ImportMOBI.pdb",
     "ImportEPUBLunaSVG.pdb",
     "ImportFB3.pdb",
     "ExportFB3.pdb"

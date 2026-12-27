@@ -22,9 +22,11 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
-    <OutDir>$(FbeNativeOutputRoot)$(Configuration)\Plugins\</OutDir>
-    <IntDir>$(FbeRepoRoot)\build\obj\ImportMOBI\$(Platform)\$(Configuration)\</IntDir>
-    <FbeMobiSdk Condition="'$(FbeMobiSdk)' == ''">$(FbeRepoRoot)\build\libmobi\install\$(Platform)\$(Configuration)\</FbeMobiSdk>
+    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeNativeOutputRoot)$(Configuration)\Plugins\</OutDir>
+    <OutDir Condition="'$(FbeSanitizer)' == 'Address'">$(FbeRepoRoot)\out\asan\$(FbeSanitizerPlatformDirectory)$(Configuration)\Plugins\</OutDir>
+    <OutDir Condition="'$(FbeSanitizer)' == 'Undefined'">$(FbeRepoRoot)\out\ubsan\$(FbeSanitizerPlatformDirectory)$(Configuration)\Plugins\</OutDir>
+    <IntDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeRepoRoot)\build\obj\ImportMOBI\$(Platform)\$(Configuration)\</IntDir>
+    <FbeMobiSdk Condition="'$(FbeMobiSdk)' == ''">$(FbeRepoRoot)\build\libmobi\install\$(Platform)\Release\</FbeMobiSdk>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -58,7 +60,12 @@
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CheckMobiSdk" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(FbeMobiSdk)bin\mobi.dll') Or !Exists('$(FbeMobiSdk)lib\mobi.lib') Or !Exists('$(FbeMobiSdk)lib\libzs.lib')"
+           Text="libmobi SDK missing at $(FbeMobiSdk). Run tools\build\build-libmobi.ps1 -Platform $(Platform) or the standard build." />
+  </Target>
   <Target Name="StageMobiDecoder" AfterTargets="Build">
     <Copy SourceFiles="$(FbeMobiSdk)bin\mobi.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(FbeMobiSdk)libmobi-COPYING.txt" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

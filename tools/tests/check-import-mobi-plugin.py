@@ -107,6 +107,16 @@ def verify(arguments):
     assert result.returncode != 0 and not unavailable.exists()
     assert b"Cannot load the installed EPUB conversion component." in result.stdout + result.stderr
     (output / "without-epub.log").write_bytes(result.stdout + result.stderr)
+
+    no_decoder = isolated_runtime("without-decoder", ["ImportMOBI.dll", "ImportEPUB.dll"])
+    discovery = run("--formats", executable=no_decoder)
+    discovery.check_returncode()
+    assert b"import epub (.epub)" in discovery.stdout
+    result = run("import", cover, text_only, "--format", "mobi", "--overwrite", "--no-report",
+                 executable=no_decoder)
+    assert result.returncode != 0 and text_only.read_bytes() == previous
+    assert b"A dependency of the conversion plug-in is missing" in result.stdout + result.stderr
+    (output / "without-decoder.log").write_bytes(result.stdout + result.stderr)
     (output / "observations.json").write_text(json.dumps(cases, indent=2), encoding="utf-8")
 
 

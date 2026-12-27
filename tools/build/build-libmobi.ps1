@@ -1,15 +1,36 @@
 <# Builds the pinned libmobi and matching zlib for ImportMOBI. #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$SourceArchive,
+    [string]$SourceArchive,
     [ValidateSet('Win32', 'x64')][string]$Platform = 'Win32',
     [string]$ZlibSource
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$archive = (Resolve-Path -LiteralPath $SourceArchive).Path
 $expected = '78826d161c02ce93ff1cd62838b4d749df754f52185474b82e4093badf4689c1'
+if (!$SourceArchive) {
+    $cache = Join-Path $root 'build/libmobi/downloads'
+    $SourceArchive = Join-Path $cache 'libmobi-v0.12.tar.gz'
+    if (!(Test-Path -LiteralPath $SourceArchive -PathType Leaf)) {
+        New-Item -ItemType Directory -Force $cache | Out-Null
+        $download = Join-Path $cache ("download-" + [Guid]::NewGuid().ToString('N'))
+        try {
+            $uri = 'https://codeload.github.com/bfabiszewski/libmobi/tar.gz/refs/tags/v0.12'
+            Invoke-WebRequest -Uri $uri -OutFile $download -TimeoutSec 120
+            if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $expected) {
+                throw 'The downloaded source does not match the pinned libmobi 0.12 archive.'
+            }
+            [IO.File]::Move($download, $SourceArchive, $true)
+        }
+        finally {
+            if (Test-Path -LiteralPath $download -PathType Leaf) {
+                Remove-Item -LiteralPath $download -Force
+            }
+        }
+    }
+}
+$archive = (Resolve-Path -LiteralPath $SourceArchive).Path
 if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
     throw 'The archive does not match the pinned libmobi 0.12 source.'
 }
@@ -56,9 +77,13 @@ Invoke-Checked $vs.CMake (@('-S', $upstream, '-B', $mobiBuild) + $generator +
 Invoke-Checked $vs.CMake @('--build', $mobiBuild, '--config', 'Release', '--target', 'mobi')
 
 $dll = Join-Path $mobiBuild 'src/Release'
-$header = Get-Content -LiteralPath (Join-Path $upstream 'src/mobi.h') -Raw
-$header.Replace('__declspec(dllexport)', '__declspec(dllimport)') |
-    Set-Content -LiteralPath (Join-Path $install 'include/mobi.h') -Encoding utf8NoBOM
+$header = (Get-Content -LiteralPath (Join-Path $upstream 'src/mobi.h') -Raw).
+    Replace('__declspec(dllexport)', '__declspec(dllimport)')
+$installedHeader = Join-Path $install 'include/mobi.h'
+if (!(Test-Path -LiteralPath $installedHeader -PathType Leaf) -or
+    (Get-Content -LiteralPath $installedHeader -Raw) -cne $header) {
+    Set-Content -LiteralPath $installedHeader -Value $header -NoNewline -Encoding utf8NoBOM
+}
 Copy-Item -LiteralPath "$zlib/zlib.h", "$zlib/zconf.h" -Destination "$install/include" -Force
 Copy-Item -LiteralPath "$dll/mobi.lib", "$zlibBuild/Release/libzs.lib" -Destination "$install/lib" -Force
 Copy-Item -LiteralPath "$dll/mobi.dll" -Destination "$install/bin" -Force

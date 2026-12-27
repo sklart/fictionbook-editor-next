@@ -1482,11 +1482,11 @@ skip_shell_mui:
 	File "${INPUTDIR}\Resources\Words.xml"
 	File "${INPUTDIR}\Resources\easter_egg.dll"
 	SetOutPath "$INSTDIR"
-  ; Bundled plug-ins are discovered from this local manifest. The DLLs are
-  ; optional components below, but the catalog itself is part of the editor
-  ; runtime and must always be installed.
+  ; Keep the catalog and its mandatory Mobipocket importer in the core.
   SetOutPath "$INSTDIR\Plugins"
   File "${INPUTDIR}\Plugins\plugins.json"
+  File "${INPUTDIR}\Plugins\ImportMOBI.dll"
+  File "${INPUTDIR}\Plugins\mobi.dll"
   SetOutPath "$INSTDIR"
 
   StrCmp $DeploymentMode "portable" portable_core_done installed_core_state
@@ -1734,6 +1734,7 @@ SectionGroup /e !$(PluginsGroup) PluginsGroup_id
 ; Plugins
 	SectionGroup /e !$(ImportPluginsGroup) ImportPluginsGroup_id
 		Section $(Plugin_ImportEPUB) ImportEPUB_Plugin_id
+			SectionIn RO
 			SetOutPath "$INSTDIR\Plugins"
 			File "${INPUTDIR}\Plugins\ImportEPUB.dll"
 		SectionEnd
@@ -2110,6 +2111,8 @@ Section Uninstall
   Delete "$INSTDIR\ExportFB3Batch.exe"
   Delete "$INSTDIR\ImportEPUBLunaSVG.dll"
   Delete "$INSTDIR\Plugins\ImportEPUB.dll"
+  Delete "$INSTDIR\Plugins\ImportMOBI.dll"
+  Delete "$INSTDIR\Plugins\mobi.dll"
   Delete "$INSTDIR\Plugins\ExportHTML.dll"
   Delete "$INSTDIR\Plugins\ExportDOCX.dll"
   Delete "$INSTDIR\Plugins\ExportEPUB.dll"

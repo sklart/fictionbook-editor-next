@@ -5,6 +5,7 @@
       "FBE.exe", "FBV.exe", "html.xsl", "FBEConvertCLI.exe", "Scintilla.dll", "Lexilla.dll",
       "Plugins\\plugins.json", "Plugins\\ExportHTML.dll", "Plugins\\ExportDOCX.dll",
       "Plugins\\ExportEPUB.dll", "Plugins\\ImportEPUB.dll", "Plugins\\ImportEPUBLunaSVG.dll",
+      "Plugins\\ImportMOBI.dll", "Plugins\\mobi.dll", "THIRD-PARTY-LICENSES\\libmobi.txt",
       "Plugins\\ImportFB3.dll", "Plugins\\ExportFB3.dll",
       "FB3Schemas\\fb3_body.xsd", "FB3Schemas\\fb3_descr.xsd", "FB3Schemas\\fb3_descr_classes.xsd",
       "FB3Schemas\\fb3_general.xsd", "FB3Schemas\\fb3_links.xsd", "FB3Schemas\\fb3_relations.xsd", "FB3Schemas\\license.txt",
