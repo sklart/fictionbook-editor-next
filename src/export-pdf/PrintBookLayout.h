@@ -4,6 +4,7 @@
 #include "PrintGlyphRuns.h"
 #include "PrintImage.h"
 #include "PrintLinks.h"
+#include "PrintNotes.h"
 
 #include <memory>
 
@@ -95,6 +96,7 @@ struct BookLayoutOptions {
     PrintImageOptions images;
     bool activeExternalLinks = true;
     PrintNavigationOptions navigation;
+    PrintNotesMode notes = PrintNotesMode::SourceOrder;
 };
 
 HRESULT LayoutPrintBook(IDWriteFactory& factory, IDWriteFontCollection* fonts, const PrintNode& book,

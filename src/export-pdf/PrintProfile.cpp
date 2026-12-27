@@ -51,12 +51,18 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     auto raw = std::wstring_view(source).substr(first, last - first);
     if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"ChapterBreak" ||
         name == L"ImageQuality" || name == L"ExternalLinks" || name == L"TocTitle" ||
-        name == L"PageNumberPosition") {
+        name == L"PageNumberPosition" || name == L"NotesMode") {
         std::wstring value;
         if (!JsonParseString(source, first, value) || first != last)
             return false;
         if (name == L"PagePreset")
             return PagePreset(value, options.page.format);
+        if (name == L"NotesMode") {
+            if (value == L"source") options.notes = PrintNotesMode::SourceOrder;
+            else if (value == L"endnotes") options.notes = PrintNotesMode::Endnotes;
+            else return false;
+            return true;
+        }
         if (name == L"TocTitle") {
             if (value.empty() || value.size() > 200 || value.find_first_not_of(L" \t\r\n") == value.npos ||
                 value.find(L'\0') != value.npos)

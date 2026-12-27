@@ -53,6 +53,7 @@
     <ClCompile Include="PrintGlyphRuns.cpp" />
     <ClCompile Include="PrintImage.cpp" />
     <ClCompile Include="PrintLinks.cpp" />
+    <ClCompile Include="PrintNotes.cpp" />
     <ClCompile Include="PrintPageGeometry.cpp" />
     <ClCompile Include="PrintPagination.cpp" />
     <ClCompile Include="PrintPdfWriter.cpp" />
@@ -65,6 +66,7 @@
     <ClInclude Include="PrintGlyphRuns.h" />
     <ClInclude Include="PrintImage.h" />
     <ClInclude Include="PrintLinks.h" />
+    <ClInclude Include="PrintNotes.h" />
     <ClInclude Include="PrintPageGeometry.h" />
     <ClInclude Include="PrintPagination.h" />
     <ClInclude Include="PrintPdfWriter.h" />

@@ -106,7 +106,8 @@ HRESULT ReadGrid(const PrintNode& table, TableGrid& grid, const std::function<bo
 }
 
 HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
-    std::wstring& text, std::vector<InlineStyle>& styles, std::vector<TextLinkRange>* links = nullptr)
+    std::wstring& text, std::vector<InlineStyle>& styles, std::vector<TextLinkRange>* links = nullptr,
+    const PrintNotes* notes = nullptr)
 {
     switch (node.kind) {
     case Kind::Text:
@@ -127,15 +128,33 @@ HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
     }
 
     const auto start = text.size();
+    const auto firstStyle = styles.size();
     const bool link = node.kind == Kind::Link;
     for (const auto& child : node.children) {
-        const auto hr = CollectText(child, bold, italic, text, styles, link ? nullptr : links);
+        const auto hr = CollectText(child, bold, italic, text, styles, link ? nullptr : links, notes);
         if (FAILED(hr))
             return hr;
     }
-    if (link && links && text.size() > start)
-        links->push_back({static_cast<UINT32>(start), static_cast<UINT32>(text.size() - start),
-            Attribute(node, L"href", L"http://www.w3.org/1999/xlink")});
+    if (link && links) {
+        auto href = Attribute(node, L"href", L"http://www.w3.org/1999/xlink");
+        if (const auto* note = notes ? notes->Reference(node) : nullptr) {
+            const auto marker = std::wstring_view(text).substr(start);
+            if (marker.empty() || PrintNotes::IsNumericMarker(marker)) {
+                text.resize(start);
+                styles.resize(firstStyle);
+            } else {
+                text += L' ';
+            }
+            if (note->label.size() > (std::numeric_limits<UINT32>::max)() - text.size())
+                return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+            if (bold || italic)
+                styles.push_back({static_cast<UINT32>(text.size()), static_cast<UINT32>(note->label.size()), bold, italic});
+            text += note->label;
+            href = note->forwardHref;
+        }
+        if (text.size() > start)
+            links->push_back({static_cast<UINT32>(start), static_cast<UINT32>(text.size() - start), href});
+    }
     return S_OK;
 }
 
@@ -153,6 +172,8 @@ public:
     {
         if (cancelled_ && cancelled_())
             return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        if (notes_.IsMoved(node))
+            return S_OK;
         const auto before = blocks.size();
         const auto hr = VisitContent(node, sectionLevel);
         if (SUCCEEDED(hr) && blocks.size() > before)
@@ -230,7 +251,81 @@ private:
             if (!found.second)
                 found.first->second = nullptr;
         }
-        return Children(book, 0);
+        if (options_.notes == PrintNotesMode::SourceOrder)
+            return Children(book, 0);
+        auto hr = notes_.Prepare(book, cancelled_);
+        if (FAILED(hr))
+            return hr;
+        if (notes_.Ordered().empty())
+            return Children(book, 0);
+        const PrintNode* originalTitle = nullptr;
+        for (const auto& node : book.children) {
+            if (PrintNotes::IsNotesBody(node)) {
+                if (!originalTitle)
+                    originalTitle = FindChild(node, L"title");
+            } else if (!PrintNotes::IsCommentsBody(node)) {
+                hr = Visit(node);
+                if (FAILED(hr))
+                    return hr;
+            }
+        }
+        hr = AddEndnotes(originalTitle);
+        if (FAILED(hr))
+            return hr;
+        for (const auto& node : book.children) {
+            if (!PrintNotes::IsNotesBody(node) && !PrintNotes::IsCommentsBody(node))
+                continue;
+            for (const auto& child : node.children) {
+                if (&child != originalTitle) {
+                    hr = Visit(child, 1);
+                    if (FAILED(hr))
+                        return hr;
+                }
+            }
+        }
+        return S_OK;
+    }
+
+    HRESULT AddEndnotes(const PrintNode* originalTitle)
+    {
+        PrintNode generated{Kind::Title, L"title", {}, {}, {
+            {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, std::wstring(PrintNotes::Heading(language_)), {}, {}}}},
+        }};
+        nextBreak_ = BreakBefore::NewPage;
+        auto hr = AddTitle(originalTitle ? *originalTitle : generated, 1);
+        if (FAILED(hr))
+            return hr;
+        for (const auto& note : notes_.Ordered()) {
+            if (cancelled_ && cancelled_())
+                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            const PrintNode marker{Kind::Paragraph, L"p", {}, {}, {
+                {Kind::Strong, L"strong", {}, {}, {{Kind::Text, {}, note.label, {}, {}}}},
+            }};
+            const auto before = blocks.size();
+            // Use the address stored in the note index, not the temporary XML node.
+            hr = AddParagraph(marker, false, nullptr, note.backwardHref);
+            if (FAILED(hr))
+                return hr;
+            AddAnchor(*note.section, blocks.back());
+            blocks.back().anchors.push_back({note.forwardHref.substr(1), 0, 0, 0});
+            for (const auto& child : note.section->children) {
+                if (child.kind == Kind::Title && child.children.size() == 1) {
+                    std::wstring oldNumber;
+                    std::vector<InlineStyle> unused;
+                    if (SUCCEEDED(CollectText(child.children.front(), false, false, oldNumber, unused)) &&
+                        PrintNotes::IsNumericMarker(oldNumber)) {
+                        AddAnchor(child, blocks[before]);
+                        AddAnchor(child.children.front(), blocks[before]);
+                        continue;
+                    }
+                }
+                hr = Visit(child, 2);
+                if (FAILED(hr))
+                    return hr;
+            }
+            blocks[before].box.keepWithNext = blocks.size() > before + 1;
+        }
+        return S_OK;
     }
 
     HRESULT ReadMetadata(const PrintNode& description)
@@ -241,7 +336,7 @@ private:
         auto hr = name ? CollectText(*name, false, false, title, unused) : S_OK;
         if (FAILED(hr) || !info)
             return hr;
-        if (options_.navigation.includeToc) {
+        if (options_.navigation.includeToc || options_.notes == PrintNotesMode::Endnotes) {
             if (const auto* language = FindChild(*info, L"lang")) {
                 hr = CollectText(*language, false, false, language_, unused);
                 if (FAILED(hr))
@@ -419,7 +514,7 @@ private:
         std::wstring text;
         std::vector<InlineStyle> styles;
         std::vector<TextLinkRange> links;
-        auto hr = CollectText(node, cell.header, false, text, styles, &links);
+        auto hr = CollectText(node, cell.header, false, text, styles, &links, &notes_);
         if (FAILED(hr))
             return hr;
         MeasuredParagraph paragraph;
@@ -523,17 +618,22 @@ private:
         return S_OK;
     }
 
-    HRESULT AddParagraph(const PrintNode& node, bool titleLine = false, std::wstring* heading = nullptr)
+    HRESULT AddParagraph(const PrintNode& node, bool titleLine = false, std::wstring* heading = nullptr,
+        std::wstring_view wholeParagraphLink = {})
     {
         std::wstring text;
         std::vector<InlineStyle> styles;
         std::vector<TextLinkRange> links;
         const bool headline = titleLine || node.kind == Kind::Subtitle;
-        auto hr = CollectText(node, headline, false, text, styles, &links);
+        auto hr = CollectText(node, headline, false, text, styles, &links, &notes_);
         if (FAILED(hr))
             return hr;
         if (text.empty())
             return AddBlankLine();
+        if (!wholeParagraphLink.empty()) {
+            links.clear();
+            links.push_back({0, static_cast<UINT32>(text.size()), wholeParagraphLink});
+        }
         if (!linesLeft_)
             return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
         auto typography = options_.text;
@@ -583,6 +683,7 @@ private:
     std::size_t imageMemoryLeft_ = 128U << 20;
     std::size_t coverBlocks_ = 0;
     std::wstring author_, language_;
+    PrintNotes notes_;
 };
 
 HRESULT Composer::ResolveLinks(const std::vector<PlannedPage>& pages, std::vector<PrintLinkTarget>& targets,
@@ -596,6 +697,23 @@ HRESULT Composer::ResolveLinks(const std::vector<PlannedPage>& pages, std::vecto
         bool ambiguous = false;
     };
     std::map<std::wstring_view, Placement> placements;
+    const auto& endnotes = notes_.Ordered();
+    const auto noNote = endnotes.size();
+    std::vector<std::size_t> noteByTarget(addresses_.size(), noNote);
+    std::vector<std::optional<PrintDestination>> sources(endnotes.size());
+    for (std::size_t i = 0; i < endnotes.size(); ++i) {
+        const auto target = addressIndices_.find(endnotes[i].forwardHref);
+        if (target != addressIndices_.end())
+            noteByTarget[target->second] = i;
+    }
+    const auto rememberSources = [&](const std::vector<PrintLinkRegion>& regions,
+        std::size_t page, double left, double top) {
+        for (const auto& region : regions) {
+            const auto note = noteByTarget[region.target];
+            if (note != noNote && !sources[note])
+                sources[note] = PrintDestination{page, left + region.left, top};
+        }
+    };
     for (auto& block : blocks) {
         std::sort(block.anchors.begin(), block.anchors.end(),
             [](const PrintAnchor& a, const PrintAnchor& b) { return a.line < b.line; });
@@ -622,6 +740,30 @@ HRESULT Composer::ResolveLinks(const std::vector<PlannedPage>& pages, std::vecto
                 if (!entry.second && entry.first->second.anchor != &*anchor)
                     entry.first->second.ambiguous = true;
             }
+            if (endnotes.empty())
+                continue;
+            top = fragment.top + block.textTop;
+            for (line = fragment.firstLine; line < fragment.firstLine + fragment.lineCount; ++line) {
+                if (!block.links.empty())
+                    rememberSources(block.links[line], i + 1, page.geometry.left, top);
+                if (!block.tableRows.empty()) {
+                    for (const auto& cell : block.tableRows[line]) {
+                        double cellTop = top + cell.top + cell.textTop;
+                        for (std::size_t row = 0; row < cell.links.size(); ++row) {
+                            rememberSources(cell.links[row], i + 1,
+                                page.geometry.left + cell.left + TableCellPadding, cellTop);
+                            cellTop += cell.lines[row].height;
+                        }
+                    }
+                }
+                top += block.box.lines[line];
+            }
+        }
+    }
+    for (std::size_t i = 0; i < endnotes.size(); ++i) {
+        if (sources[i]) {
+            const auto id = std::wstring_view(endnotes[i].backwardHref).substr(1);
+            placements.emplace(id, Placement{nullptr, *sources[i]});
         }
     }
     for (const auto address : addresses_) {

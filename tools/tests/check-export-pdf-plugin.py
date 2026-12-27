@@ -13,6 +13,80 @@ import pymupdf
 from PIL import Image, ImageDraw
 
 
+def verify_endnotes(initial, output, export):
+    source = output / "endnotes.fb2"
+    head = initial.split(b"<body>", 1)[0].replace(
+        b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
+    notes = (
+        '<body name="notes"><title><p>Авторские примечания</p></title>'
+        '<section id="note-a"><title><p>[71]</p></title><p>Начало длинного примечания.</p>'
+        + "".join(f"<p>Продолжение примечания {i:03d}.</p>" for i in range(45))
+        + '<p>Последняя строка примечания. <a type="note" l:href="#note-c">15</a></p></section>'
+        '<section id="note-b"><title><p>[99]</p></title><p>Короткое примечание.</p>'
+        '<table><tr><td>Таблица примечания.</td><td>Правая ячейка.</td></tr></table></section>'
+        '<section id="note-c"><title><p>[15]</p></title><p>Связанное примечание. '
+        '<a type="note" l:href="#note-a">71</a></p></section>'
+        '<section id="unused-note"><p>Непроцитированное примечание.</p></section></body>'
+    )
+    body = (
+        '<body><section id="chapter"><title><p>Основная глава</p></title>'
+        '<table><tr><td>Первое упоминание <a type="note" l:href="#note-b">99</a>.</td></tr></table>'
+        '<p><a type="note" l:href="#note-b">[99]</a> Повторное упоминание.</p>'
+        '<p><a type="note" l:href="#note-a">Пояснение</a> перед концом главы.</p>'
+        '<p><a l:href="#note-a">Обычная ссылка</a> на примечание.</p>'
+        '<p><a type="note" l:href="#chapter">Ссылка на главу</a> и '
+        '<a type="note" l:href="#comment">Комментарий</a>.</p>'
+        '<p>Последняя строка главы.</p></section></body>'
+    )
+    comments = '<body name="comments"><section id="comment"><p>Текст комментария.</p></section></body>'
+    source.write_bytes(head + (notes + body + comments + "</FictionBook>").encode("utf-8"))
+    target = output / "endnotes.pdf"
+    result = export(target, "--set", "export-pdf.PagePreset=a6", "--set", "export-pdf.NotesMode=endnotes",
+                    source=source)
+    if result.returncode:
+        raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+    with pikepdf.open(target, attempt_recovery=False) as doc:
+        assert not doc.check_pdf_syntax()
+    with pymupdf.open(target) as doc:
+        text = " ".join(" ".join(page.get_text().split()) for page in doc)
+        assert text.index("Последняя строка главы.") < text.index("Короткое примечание.")
+        assert text.index("Короткое примечание.") < text.index("Начало длинного примечания.")
+        assert text.index("Последняя строка примечания.") < text.index("Текст комментария.")
+        assert "[71]" not in text and "[99]" not in text and "[15]" not in text
+        assert text.count("[1]") == 3 and text.count("[2]") == 3 and text.count("[3]") == 2
+        assert "Пояснение [2]" in text
+        for phrase in ("Таблица примечания.", "Короткое примечание.", "Начало длинного примечания.",
+                       "Непроцитированное примечание.", "Текст комментария.", "Связанное примечание."):
+            assert text.count(phrase) == 1
+        assert all(text.count(f"Продолжение примечания {i:03d}.") == 1 for i in range(45))
+
+        def find_page(phrase):
+            return next(page for page in doc if page.search_for(phrase))
+
+        first = find_page("Первое упоминание")
+        repeated = find_page("Повторное упоминание.")
+        note = find_page("Короткое примечание.")
+        long_note = find_page("Начало длинного примечания.")
+        long_end = find_page("Последняя строка примечания.")
+        assert long_end.number > long_note.number
+        forward = [link for index in {first.number, repeated.number} for link in doc[index].get_links()
+                   if link["kind"] == pymupdf.LINK_GOTO and link["page"] == note.number
+                   and any(link["from"].intersects(rect) for rect in doc[index].search_for("[1]"))]
+        assert len({(link["from"].y0, link["to"].y) for link in forward}) == 2
+        assert len({link["to"].y for link in forward}) == 1
+        [marker] = note.search_for("[1]")
+        [back] = [link for link in note.get_links()
+                  if link["page"] == first.number and link["from"].intersects(marker)]
+        assert abs(back["to"].y - first.search_for("Первое упоминание")[0].y0) < 16
+        assert any(link["page"] == long_note.number for link in find_page("Обычная ссылка").get_links())
+        assert any(link["page"] == find_page("Текст комментария.").number
+                   for link in find_page("Комментарий").get_links())
+        related = find_page("Связанное примечание.")
+        [reference] = [link for link in related.get_links() if link["page"] == long_note.number]
+        assert any(reference["from"].intersects(rect) for rect in related.search_for("[2]"))
+        return {"shortNotePage": note.number + 1, "longNotePages": long_end.number - long_note.number + 1}
+
+
 def verify_navigation(initial, output, export):
     source = output / "navigation.fb2"
     cover = BytesIO()
@@ -386,7 +460,7 @@ def verify(cli, fixture, output):
     result = export(existing, "--set", "export-pdf.PagePreset=a6", source=oversized)
     assert result.returncode == 5 and b"does not fit the printable area" in result.stderr
     assert existing.read_bytes() == previous
-    for option in ("PagePreset=no-such-preset", "TopMarginMm=9999", "TocDepth=0",
+    for option in ("PagePreset=no-such-preset", "TopMarginMm=9999", "TocDepth=0", "NotesMode=mistyped",
                    "BodyFontFamily=Nonexistent fixture font bf647d8e"):
         assert export(existing, "--set", f"export-pdf.{option}").returncode == 5
         assert existing.read_bytes() == previous
@@ -403,6 +477,7 @@ def verify(cli, fixture, output):
     checks.append({"imageWidths": verify_images(initial, output, export)})
     checks.append({"wrappedLinkRegions": verify_links(initial, output, export)})
     checks.append({"contentsPages": verify_navigation(initial, output, export)})
+    checks.append({"endnotes": verify_endnotes(initial, output, export)})
     (output / "observations.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
 
 
