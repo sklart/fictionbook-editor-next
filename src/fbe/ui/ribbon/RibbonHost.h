@@ -31,6 +31,7 @@ public:
     static constexpr int CollapseControl = 120;
     static constexpr int OverflowControl = 121;
     static constexpr int AllCommandsControl = 122;
+    static constexpr int FileMenuControl = 123;
 
     ~Host();
     bool Initialize(HWND parent, Bindings bindings, bool collapsed, int tab, const CString& quickAccess);
@@ -115,7 +116,7 @@ private:
     std::vector<int> m_groupSeparators;
     CommandButton m_quickButtons[MaxQuickAccess] = {};
     Control m_tabs[static_cast<size_t>(Tab::Count)] = {};
-    Control m_all, m_chooseTab, m_overflow, m_customize, m_collapse, m_tabMenu;
+    Control m_file, m_all, m_chooseTab, m_overflow, m_customize, m_collapse, m_tabMenu;
     CToolTipCtrl m_tooltip;
     CImageList m_smallImages, m_largeImages, m_smallScriptImages, m_largeScriptImages;
     std::vector<UINT> m_imageCommands;

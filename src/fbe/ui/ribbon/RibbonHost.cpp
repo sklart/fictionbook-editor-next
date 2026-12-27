@@ -32,6 +32,52 @@ bool HasOutlineGlyph(UINT command)
         command == ID_INSERT_TABLE || command == ID_EDIT_REPLACE;
 }
 
+LPCWSTR RibbonSymbol(UINT command)
+{
+    switch (command)
+    {
+    case ID_FILE_SAVE_AS: return L"⇥";
+    case ID_FILE_CLOSE: return L"×";
+    case ID_FILE_MERGE_FB2:
+    case ID_EDIT_MERGE: return L"⊕";
+    case ID_FILE_SPLIT_FB2: return L"÷";
+    case ID_EDIT_PASTE_TEXT: return L"T";
+    case ID_EDIT_ADD_TITLE: return L"T";
+    case ID_EDIT_ADD_EPIGRAPH:
+    case ID_EDIT_INS_CITE: return L"”";
+    case ID_EDIT_ADD_ANN: return L"≡";
+    case ID_EDIT_ADD_TA: return L"A";
+    case ID_EDIT_CLONE: return L"▣";
+    case ID_EDIT_REMOVE_OUTER_SECTION: return L"−";
+    case ID_EDIT_ADD_IMAGE: return L"▧";
+    case ID_EDIT_INS_POEM: return L"♪";
+    case ID_VIEW_FIND_RESULTS: return L"≡";
+    case ID_FILE_QUALITY_CHECK: return L"✓";
+    case ID_TOOLS_WORDS: return L"W";
+    case ID_TOOLS_REFRESH_SCRIPTS: return L"↻";
+    case ID_VIEW_SCRIPT_TOOLBARS_MANAGE: return L"☷";
+    case ID_VIEW_TREE: return L"├";
+    case ID_VIEW_STATUS_BAR: return L"▬";
+    case ID_VIEW_OPTIONS: return L"⚙";
+    case ID_APP_ABOUT: return L"ℹ";
+    case ID_HELP_SCRIPTING_API: return L"?";
+    case ID_TOOLS_DIAGNOSTIC_TRACE: return L"☷";
+    case ID_TABLE_INSERT_ROW_ABOVE: return L"↑";
+    case ID_TABLE_INSERT_ROW_BELOW: return L"↓";
+    case ID_TABLE_INSERT_COLUMN_LEFT: return L"←";
+    case ID_TABLE_INSERT_COLUMN_RIGHT: return L"→";
+    case ID_TABLE_DELETE_ROW:
+    case ID_TABLE_DELETE_COLUMN:
+    case ID_TABLE_DELETE_TABLE: return L"×";
+    case ID_TABLE_MAKE_HEADER_CELLS: return L"H";
+    case ID_TABLE_MAKE_NORMAL_CELLS: return L"▦";
+    case ID_GOTO_MATCHTAG: return L"‹›";
+    case ID_GOTO_WRONGTAG: return L"!";
+    case ID_GOTO_REFERENCE: return L"⇗";
+    default: return nullptr;
+    }
+}
+
 RECT Anchor(HWND button)
 {
     RECT rect = {};
@@ -96,7 +142,7 @@ bool Host::CreateControls()
     // The WTL tooltip wrapper calculates a width and height from this rectangle.
     RECT tooltipBounds = {};
     if (!m_tooltip.Create(m_hWnd, tooltipBounds, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX)) return false;
-    for (auto* control : {&m_all, &m_chooseTab, &m_overflow, &m_customize, &m_collapse, &m_tabMenu})
+    for (auto* control : {&m_file, &m_all, &m_chooseTab, &m_overflow, &m_customize, &m_collapse, &m_tabMenu})
         if (!CreateButton(*control)) return false;
     m_tooltip.AddTool(m_customize.hwnd, LPSTR_TEXTCALLBACKW);
     for (size_t index = 0; index < _countof(m_tabs); ++index)
@@ -104,6 +150,7 @@ bool Host::CreateControls()
         if (!CreateButton(m_tabs[index], true)) return false;
         ::SetWindowLongPtrW(m_tabs[index].hwnd, GWLP_ID, static_cast<LONG_PTR>(FirstTabControl + index));
     }
+    ::SetWindowLongPtrW(m_file.hwnd, GWLP_ID, FileMenuControl);
     ::SetWindowLongPtrW(m_all.hwnd, GWLP_ID, AllCommandsControl);
     ::SetWindowLongPtrW(m_collapse.hwnd, GWLP_ID, CollapseControl);
     ::SetWindowLongPtrW(m_overflow.hwnd, GWLP_ID, OverflowControl);
@@ -142,7 +189,7 @@ void Host::SetCaption(Control& control, const CString& text)
     if (oldFont) ::SelectObject(dc, oldFont);
     int index = -1;
     const bool hasGlyph = control.iconCommand &&
-        (CommandImages(control.iconCommand, false, index) || HasOutlineGlyph(control.iconCommand) ||
+        (CommandImages(control.iconCommand, false, index) || HasOutlineGlyph(control.iconCommand) || RibbonSymbol(control.iconCommand) ||
          ThemeManager::NativeMenuBitmap(control.iconCommand));
     control.width = max(Scale(32), extent.cx + Scale(hasGlyph ? 34 : 14));
 }
@@ -154,6 +201,8 @@ void Host::RefreshPresentation()
     m_row = Scale(27);
     ThemeManager::ApplyToWindow(m_hWnd);
     RefreshImages();
+    SetCaption(m_file, TabLabel(Tab::File));
+    m_file.width = max(m_file.width, Scale(68));
     SetCaption(m_all, Localize({L"fbe.ribbon.all_commands", L"All commands"}));
     SetCaption(m_chooseTab, Localize({L"fbe.ribbon.tabs", L"Tabs"}));
     SetCaption(m_overflow, Localize({L"fbe.ribbon.more", L"More commands"}));
@@ -273,18 +322,36 @@ bool Host::DrawCommandGlyph(HDC dc, UINT command, const RECT& rect, bool large, 
     }
 
     // Menu-only images are used at their original compact role.
-    if (large) return false;
-    const HBITMAP image = ThemeManager::NativeMenuBitmap(command);
+    const HBITMAP image = large ? nullptr : ThemeManager::NativeMenuBitmap(command);
     BITMAP bitmap = {};
-    if (!image || !::GetObjectW(image, sizeof(bitmap), &bitmap) || bitmap.bmBitsPixel != 32) return false;
     CDC memory;
-    if (!memory.CreateCompatibleDC(dc)) return false;
-    const HGDIOBJ oldImage = ::SelectObject(memory, image);
-    const BLENDFUNCTION blend = {AC_SRC_OVER, 0, static_cast<BYTE>(disabled ? 115 : 255), AC_SRC_ALPHA};
-    const BOOL drawn = ::AlphaBlend(dc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
-        memory, 0, 0, bitmap.bmWidth, bitmap.bmHeight, blend);
-    ::SelectObject(memory, oldImage);
-    return drawn != FALSE;
+    if (image && ::GetObjectW(image, sizeof(bitmap), &bitmap) && bitmap.bmBitsPixel == 32 &&
+        memory.CreateCompatibleDC(dc))
+    {
+        const HGDIOBJ oldImage = ::SelectObject(memory, image);
+        const BLENDFUNCTION blend = {AC_SRC_OVER, 0, static_cast<BYTE>(disabled ? 115 : 255), AC_SRC_ALPHA};
+        const BOOL drawn = ::AlphaBlend(dc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+            memory, 0, 0, bitmap.bmWidth, bitmap.bmHeight, blend);
+        ::SelectObject(memory, oldImage);
+        if (drawn) return true;
+    }
+
+    const LPCWSTR symbol = RibbonSymbol(command);
+    if (!symbol) return false;
+    LOGFONTW spec = {};
+    spec.lfHeight = -(rect.bottom - rect.top);
+    wcscpy_s(spec.lfFaceName, L"Segoe UI Symbol");
+    CFont font;
+    if (!font.CreateFontIndirect(&spec)) return false;
+    const HGDIOBJ oldFont = ::SelectObject(dc, font);
+    const int oldMode = ::SetBkMode(dc, TRANSPARENT);
+    const COLORREF oldColor = ::SetTextColor(dc, disabled ? ThemeManager::DisabledTextColor() : ThemeManager::TextColor());
+    RECT target = rect;
+    ::DrawTextW(dc, symbol, -1, &target, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    ::SetTextColor(dc, oldColor);
+    ::SetBkMode(dc, oldMode);
+    ::SelectObject(dc, oldFont);
+    return true;
 }
 
 void Host::UpdateQuickButtons()
@@ -422,6 +489,9 @@ void Host::Arrange()
 
     int x = left;
     const int top = left;
+    const int fileWidth = min(m_file.width, max(0, right - left));
+    Show(m_file, left, top, fileWidth, 2 * m_row - gap);
+    x += fileWidth + Scale(5);
     place(m_all, x, top, right, true);
     place(m_customize, x, top, right);
     for (size_t index = 0; index < _countof(m_quickButtons); ++index)
@@ -431,7 +501,7 @@ void Host::Arrange()
         else place(control, x, top, right);
     }
 
-    x = left;
+    x = left + fileWidth + Scale(5);
     const int tabsY = top + m_row;
     const int collapseWidth = min(m_collapse.width, max(0, (right - left) / 2));
     const int tabsRight = right - collapseWidth - gap;
@@ -458,7 +528,7 @@ void Host::Arrange()
     {
         const HWND activeTab = m_tabs[static_cast<size_t>(m_tab)].hwnd;
         const bool headerFocus = focus == m_chooseTab.hwnd || TabForWindow(focus) != Tab::Count;
-        HWND replacement = m_all.hwnd;
+        HWND replacement = ::IsWindowVisible(m_all.hwnd) ? m_all.hwnd : m_file.hwnd;
         if (headerFocus && ::IsWindowVisible(activeTab)) replacement = activeTab;
         else if (headerFocus && ::IsWindowVisible(m_chooseTab.hwnd)) replacement = m_chooseTab.hwnd;
         else if (::IsWindowVisible(m_overflow.hwnd)) replacement = m_overflow.hwnd;
@@ -829,7 +899,8 @@ LRESULT Host::OnCommand(UINT, WPARAM wParam, LPARAM lParam, BOOL& handled)
         return 0;
     }
     const HWND button = reinterpret_cast<HWND>(lParam);
-    if (button == m_all.hwnd) m_bindings.showMenu(Tab::Count, Anchor(button));
+    if (button == m_file.hwnd) m_bindings.showMenu(Tab::File, Anchor(button));
+    else if (button == m_all.hwnd) m_bindings.showMenu(Tab::Count, Anchor(button));
     else if (button == m_tabMenu.hwnd) m_bindings.showMenu(m_tab, Anchor(button));
     else if (button == m_chooseTab.hwnd) ShowTabs(button);
     else if (button == m_overflow.hwnd) ShowGroups(button);
@@ -884,6 +955,7 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
             return std::any_of(group.buttons.cbegin(), group.buttons.cend(), iconControl);
         });
     const bool quickMenu = button == m_customize.hwnd && m_customize.iconOnly;
+    const bool file = button == m_file.hwnd;
     const HDC dc = draw->hdc;
     RECT rect = draw->rc;
     POINT buttonPosition = {};
@@ -892,6 +964,7 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     if (pressed || (checked && !tab)) background = THEME_COLOR_PRESSED;
     else if (hovered) background = THEME_COLOR_HOVER;
     else if (checked && tab) background = THEME_COLOR_WINDOW;
+    if (file) background = pressed ? THEME_COLOR_PRESSED : hovered ? THEME_COLOR_HOVER : THEME_COLOR_SELECTION_BACKGROUND;
     ::FillRect(dc, &rect, ThemeManager::Brush(background));
     const HBRUSH accent = ThemeManager::Brush(THEME_COLOR_ACCENT);
     if (tab && (checked || contextual))
@@ -913,13 +986,33 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     }
 
     const bool large = rect.bottom - rect.top > m_row + Scale(3);
-    const UINT command = !tab && id > 0 ? static_cast<UINT>(id) : 0;
+    const bool headerMenu = file || button == m_all.hwnd || button == m_collapse.hwnd || button == m_overflow.hwnd;
+    const UINT command = !headerMenu && !tab && id > 0 ? static_cast<UINT>(id) : 0;
     ::InflateRect(&rect, -Scale(6), 0);
-    const int iconSize = Scale(large ? 32 : 16);
+    const int iconSize = Scale(file ? 18 : (large ? 32 : 16));
     const int iconX = large || iconOnly ? rect.left + (rect.right - rect.left - iconSize) / 2 : rect.left;
     const int iconY = large ? rect.top + Scale(7) : rect.top + (rect.bottom - rect.top - iconSize) / 2;
     const RECT glyph = {iconX, iconY, iconX + iconSize, iconY + iconSize};
-    const bool drawn = command && DrawCommandGlyph(dc, command, glyph, large, disabled);
+    const COLORREF captionColor = disabled ? ThemeManager::DisabledTextColor() :
+        (background == THEME_COLOR_SELECTION_BACKGROUND ? ThemeManager::SelectionTextColor() : ThemeManager::TextColor());
+    bool drawn = false;
+    if (file)
+    {
+        const HGDIOBJ pen = ::SelectObject(dc, ::GetStockObject(DC_PEN));
+        const HGDIOBJ brush = ::SelectObject(dc, ::GetStockObject(NULL_BRUSH));
+        const COLORREF oldColor = ::SetDCPenColor(dc, captionColor);
+        const int center = (glyph.left + glyph.right) / 2;
+        ::Rectangle(dc, glyph.left + Scale(3), glyph.top + Scale(1), glyph.right - Scale(3), glyph.bottom);
+        ::MoveToEx(dc, center - Scale(3), glyph.top + Scale(8), nullptr);
+        ::LineTo(dc, center + Scale(4), glyph.top + Scale(8));
+        ::MoveToEx(dc, center - Scale(3), glyph.top + Scale(12), nullptr);
+        ::LineTo(dc, center + Scale(4), glyph.top + Scale(12));
+        ::SetDCPenColor(dc, oldColor);
+        ::SelectObject(dc, brush);
+        ::SelectObject(dc, pen);
+        drawn = true;
+    }
+    else if (command) drawn = DrawCommandGlyph(dc, command, glyph, large, disabled);
     if (iconOnly && drawn) return CDRF_SKIPDEFAULT;
     if (drawn && large) rect.top = glyph.bottom + Scale(2);
     else if (drawn) rect.left = glyph.right + Scale(4);
@@ -929,7 +1022,7 @@ LRESULT Host::OnButtonDraw(int, LPNMHDR header, BOOL& handled)
     const HFONT font = reinterpret_cast<HFONT>(::SendMessageW(button, WM_GETFONT, 0, 0));
     const HGDIOBJ oldFont = font ? ::SelectObject(dc, font) : nullptr;
     ::SetBkMode(dc, TRANSPARENT);
-    ::SetTextColor(dc, disabled ? ThemeManager::DisabledTextColor() : ThemeManager::TextColor());
+    ::SetTextColor(dc, captionColor);
     const UINT alignment = large || tab || !command || quickMenu ? DT_CENTER : DT_LEFT;
     ::DrawTextW(dc, quickMenu ? L"⌄" : caption, -1, &rect,
         alignment | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_HIDEPREFIX);

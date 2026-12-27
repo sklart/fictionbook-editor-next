@@ -50,6 +50,7 @@ inline const Group Groups[] = {
     {Tab::File, {L"fbe.ribbon.group.documents", L"Documents"}, {
         Primary(ID_FILE_OPEN, false, false), Primary(ID_FILE_SAVE), {ID_FILE_NEW, false, false}, {ID_FILE_SAVE_AS}, {ID_FILE_CLOSE}}},
     {Tab::File, {L"fbe.ribbon.group.fb2", L"FB2 files"}, {{ID_FILE_MERGE_FB2, false, false}, {ID_FILE_SPLIT_FB2}}},
+    {Tab::Home, {L"fbe.ribbon.group.modes", L"Document views"}, {Primary(ID_VIEW_BODY, true), Primary(ID_VIEW_DESC, true), Primary(ID_VIEW_SOURCE, true)}},
     {Tab::Home, {L"fbe.ribbon.group.clipboard", L"Clipboard"}, {Primary(ID_EDIT_PASTE), {ID_EDIT_CUT}, {ID_EDIT_COPY}, {ID_EDIT_PASTE_TEXT}}},
     {Tab::Home, {L"fbe.ribbon.group.format", L"Formatting"}, {
         {ID_EDIT_BOLD, true}, {ID_EDIT_ITALIC, true}, {ID_EDIT_STRIK, true},

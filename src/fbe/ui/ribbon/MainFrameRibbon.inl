@@ -52,6 +52,7 @@ FbeRibbon::CommandState CMainFrame::RibbonCommandState(UINT command)
 
 bool CMainFrame::RibbonTabAvailable(FbeRibbon::Tab tab)
 {
+    if (tab == FbeRibbon::Tab::File) return false; // The corner button owns the file menu.
     if (tab < FbeRibbon::Tab::Table) return true;
     if (!m_doc || !m_document_session.HasDocument() || !m_doc->m_body.HasDoc()) return false;
     switch (tab)
@@ -72,7 +73,29 @@ void CMainFrame::ShowRibbonMenu(FbeRibbon::Tab tab, const RECT& anchor)
     constexpr UINT flags = TPM_RETURNCMD | TPM_LEFTALIGN | TPM_VERTICAL;
     UINT command = 0;
     const int position = RibbonMenuPosition(tab);
-    if (position >= 0)
+    if (tab == FbeRibbon::Tab::File)
+    {
+        HMENU file = ::GetSubMenu(root, position);
+        BorrowedMenuRoot wrapper;
+        if (!file || !wrapper.popup.CreatePopupMenu()) return;
+        for (int index = 0; index < ::GetMenuItemCount(file); ++index)
+        {
+            wchar_t caption[MAX_LOAD_STRING + 1] = {};
+            MENUITEMINFOW item = {sizeof(item)};
+            item.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_STRING | MIIM_BITMAP | MIIM_DATA;
+            item.dwTypeData = caption;
+            item.cch = _countof(caption);
+            if (::GetMenuItemInfoW(file, index, TRUE, &item) &&
+                ::InsertMenuItemW(wrapper.popup, wrapper.borrowed, TRUE, &item)) ++wrapper.borrowed;
+        }
+        CString settings = RibbonCommandLabel(ID_VIEW_OPTIONS);
+        settings.Replace(L"&", L"&&");
+        const auto state = RibbonCommandState(ID_VIEW_OPTIONS);
+        wrapper.popup.AppendMenuW(MF_SEPARATOR);
+        wrapper.popup.AppendMenuW(MF_STRING | (state.enabled ? 0 : MF_GRAYED), ID_VIEW_OPTIONS, settings);
+        command = static_cast<UINT>(m_MenuBar.TrackPopupMenu(wrapper.popup, flags, anchor.left, anchor.bottom));
+    }
+    else if (position >= 0)
     {
         if (HMENU submenu = ::GetSubMenu(root, position))
             command = static_cast<UINT>(m_MenuBar.TrackPopupMenu(submenu, flags, anchor.left, anchor.bottom));
