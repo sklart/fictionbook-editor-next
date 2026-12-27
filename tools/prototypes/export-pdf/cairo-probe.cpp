@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-#include "../../../src/export-pdf/PrintPageGeometry.h"
+#include "../../../src/export-pdf/PrintPagination.h"
 
 namespace {
 using Face = std::unique_ptr<cairo_font_face_t, decltype(&cairo_font_face_destroy)>;
@@ -111,32 +111,54 @@ try {
     const std::unique_ptr<FILE, decltype(&std::fclose)> output(file, std::fclose);
     FbePrint::PageOptions pageOptions;
     pageOptions.margins.inner = 21.0;
-    const auto oddPage = FbePrint::MakePageGeometry(pageOptions, 1);
-    const auto evenPage = FbePrint::MakePageGeometry(pageOptions, 2);
-    Require(oddPage && evenPage, "invalid A5 page plan");
+    const std::vector<FbePrint::MeasuredBlock> blocks{
+        {{26}, 0, FbePrint::BreakBefore::None, true},
+        {{20}}, {{20}},
+        {{26}, 0, FbePrint::BreakBefore::NewPage, true},
+        {{48}}, {{20}}
+    };
+    const auto plan = FbePrint::Paginate(pageOptions, blocks, 8);
+    Require(plan.status == FbePrint::PaginationStatus::Ok && !plan.pages.empty(), "invalid A5 page plan");
+    const auto paper = plan.pages.front().geometry.paper;
     std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> pdf(
-        cairo_pdf_surface_create_for_stream(WritePdf, output.get(),
-            oddPage->paper.width, oddPage->paper.height),
+        cairo_pdf_surface_create_for_stream(WritePdf, output.get(), paper.width, paper.height),
         cairo_surface_destroy);
     Require(cairo_surface_status(pdf.get()) == CAIRO_STATUS_SUCCESS, "PDF surface");
     cairo_pdf_surface_restrict_to_version(pdf.get(), CAIRO_PDF_VERSION_1_7);
     std::unique_ptr<cairo_t, decltype(&cairo_destroy)> context(cairo_create(pdf.get()), cairo_destroy);
-    const double odd = oddPage->left;
-    const double even = evenPage->left;
-    cairo_pdf_surface_add_outline(pdf.get(), CAIRO_PDF_OUTLINE_ROOT, u8"Текст", "page=1", {});
-    cairo_pdf_surface_add_outline(pdf.get(), CAIRO_PDF_OUTLINE_ROOT, u8"Рисунок", "page=2", {});
-    bold.Show(context.get(), U"Текст и шрифты", odd, 64, 16);
-    regular.Show(context.get(), U"Ёж, їжак, ґанок. Łódź, příliš, café.", odd, 90, 11);
-    italic.Show(context.get(), U"Дополнительная плоскость: 😀.", odd, 110, 11);
-    cairo_show_page(context.get());
-    bold.Show(context.get(), U"Таблица и рисунок", even, 64, 16);
-    cairo_set_source_rgb(context.get(), 0.24, 0.42, 0.64);
-    cairo_rectangle(context.get(), even, 90, 90, 30);
-    cairo_fill(context.get());
-    cairo_tag_begin(context.get(), CAIRO_TAG_LINK, "page=1");
-    regular.Show(context.get(), U"К первой главе", even, 145, 11);
-    cairo_tag_end(context.get(), CAIRO_TAG_LINK);
-    cairo_show_page(context.get());
+    const std::u32string_view text[]{
+        U"Текст и шрифты", U"Ёж, їжак, ґанок. Łódź, příliš, café.", U"Дополнительная плоскость: 😀.",
+        U"Таблица и рисунок", {}, U"К первой главе"
+    };
+    for (std::size_t index = 0; index < plan.pages.size(); ++index) {
+        const auto& page = plan.pages[index];
+        const auto destination = "page=" + std::to_string(index + 1);
+        for (const auto& fragment : page.fragments) {
+            const auto block = fragment.block;
+            const double x = page.geometry.left;
+            const double y = fragment.top;
+            if (block == 4) {
+                cairo_save(context.get());
+                cairo_set_source_rgb(context.get(), 0.24, 0.42, 0.64);
+                cairo_rectangle(context.get(), x, y, 90, 30);
+                cairo_fill(context.get());
+                cairo_restore(context.get());
+            } else if (block == 0 || block == 3) {
+                cairo_pdf_surface_add_outline(pdf.get(), CAIRO_PDF_OUTLINE_ROOT,
+                    block == 0 ? u8"Текст" : u8"Рисунок", destination.c_str(), {});
+                bold.Show(context.get(), text[block], x, y + 16, 16);
+            } else if (block == 2) {
+                italic.Show(context.get(), text[block], x, y + 11, 11);
+            } else {
+                if (block == 5)
+                    cairo_tag_begin(context.get(), CAIRO_TAG_LINK, "page=1");
+                regular.Show(context.get(), text[block], x, y + 11, 11);
+                if (block == 5)
+                    cairo_tag_end(context.get(), CAIRO_TAG_LINK);
+            }
+        }
+        cairo_show_page(context.get());
+    }
     Require(cairo_status(context.get()) == CAIRO_STATUS_SUCCESS, "emit pages");
     cairo_surface_finish(pdf.get());
     Require(cairo_surface_status(pdf.get()) == CAIRO_STATUS_SUCCESS && !std::fflush(output.get()),

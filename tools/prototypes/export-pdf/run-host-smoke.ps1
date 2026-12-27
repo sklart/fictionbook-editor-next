@@ -40,11 +40,17 @@ $geometryTest = Join-Path $run 'geometry-test.exe'
 Invoke-Checked $compiler ($compile + @("/Fe$geometryTest", $geometry,
     (Join-Path $root 'tools/tests/print-pdf-page-geometry-test.cpp')))
 Invoke-Checked $geometryTest
+$paginationTest = Join-Path $run 'pagination-test.exe'
+Invoke-Checked $compiler ($compile + @("/Fe$paginationTest", $geometry,
+    (Join-Path $root 'src/export-pdf/PrintPagination.cpp'),
+    (Join-Path $root 'tools/tests/print-pdf-pagination-test.cpp')))
+Invoke-Checked $paginationTest
 
 $probe = Join-Path $run 'cairo-probe.exe'
 Invoke-Checked $compiler ($compile + @('/DCAIRO_WIN32_STATIC_BUILD',
     "/I$source/src", "/I$build/src", "/Fe$probe", (Join-Path $PSScriptRoot 'cairo-probe.cpp'),
-    $geometry, '/link', '/SUBSYSTEM:CONSOLE,6.01', "$build/src/libcairo.a",
+    $geometry, (Join-Path $root 'src/export-pdf/PrintPagination.cpp'),
+    '/link', '/SUBSYSTEM:CONSOLE,6.01', "$build/src/libcairo.a",
     "$build/subprojects/pixman/pixman/libpixman-1.a", $zlib, 'dwrite.lib',
     'gdi32.lib', 'msimg32.lib', 'user32.lib', 'ole32.lib', 'windowscodecs.lib'))
 $pdf = Join-Path $run 'a5-native.pdf'
