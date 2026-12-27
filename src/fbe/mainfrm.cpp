@@ -2423,7 +2423,7 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 	// let other windows do their translations
 	if(CFrameWindowImpl<CMainFrame>::PreTranslateMessage(pMsg))
 		return TRUE;
-	if (m_ribbon && pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_F10 &&
+	if (m_ribbon && (pMsg->message == WM_KEYDOWN || pMsg->message == WM_SYSKEYDOWN) && pMsg->wParam == VK_F10 &&
 		::GetKeyState(VK_CONTROL) >= 0 && ::GetKeyState(VK_SHIFT) >= 0 && ::GetKeyState(VK_MENU) >= 0)
 	{
 		m_ribbon->FocusMenu();

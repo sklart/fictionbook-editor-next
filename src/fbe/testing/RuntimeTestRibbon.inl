@@ -161,8 +161,12 @@ __declspec(noinline) LRESULT CMainFrame::RunRibbonRuntime(CAtlFile& output)
             const HWND focused = ::GetFocus();
             return focused == static_cast<HWND>(m_view) || ::IsChild(m_view, focused);
         };
-        m_ribbon->FocusMenu();
         const HWND allCommands = button(FbeRibbon::Host::AllCommandsControl);
+        MSG f10 = {};
+        f10.hwnd = ::GetFocus();
+        f10.message = WM_SYSKEYDOWN;
+        f10.wParam = VK_F10;
+        check(PreTranslateMessage(&f10) && ::GetFocus() == allCommands, "f10-focuses-all-commands");
         check(::GetFocus() == allCommands && ribbonKey(VK_RIGHT) &&
             ::IsChild(*m_ribbon, ::GetFocus()) && ::GetFocus() != allCommands &&
             ribbonKey(VK_LEFT) && ::GetFocus() == allCommands, "arrow-focus");
