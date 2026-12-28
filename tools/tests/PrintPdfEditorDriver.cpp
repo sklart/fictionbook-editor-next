@@ -75,6 +75,7 @@ HWND FindExportDialog(HWND frame, bool preview)
 
 struct ReplacePrompt {
     HWND window = nullptr;
+    HWND yes = nullptr;
     HWND no = nullptr;
 };
 
@@ -106,7 +107,7 @@ ReplacePrompt FindReplacePrompt(HWND save)
         }, reinterpret_cast<LPARAM>(&buttons));
         if (!buttons.yes || !buttons.no)
             return TRUE;
-        lookup.prompt = {window, buttons.no};
+        lookup.prompt = {window, buttons.yes, buttons.no};
         return FALSE;
     }, reinterpret_cast<LPARAM>(&search));
     return search.prompt;
@@ -158,18 +159,25 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
     if (paragraph == original.npos || EditorValue(source, SCI_GETMODIFY) != 0)
         return false;
     const auto pos = paragraph + 3;
-    constexpr char marker[] = "UNSAVED PDF MARKER ";
-    SendMessageW(source, SCI_GOTOPOS, pos, 0);
-    for (const char ch : std::string_view(marker))
-        SendMessageW(source, WM_CHAR, static_cast<WPARAM>(ch), 1);
-    SendMessageW(source, SCI_SETSEL, pos, static_cast<LPARAM>(pos + sizeof(marker) - 1));
     auto expected = original;
-    expected.insert(pos, marker);
+    auto selectionEnd = pos;
+    const auto insert = [&](std::string_view text) {
+        SendMessageW(source, SCI_GOTOPOS, pos, 0);
+        SendMessageW(source, SCI_BEGINUNDOACTION, 0, 0);
+        for (const char ch : text)
+            SendMessageW(source, WM_CHAR, static_cast<WPARAM>(ch), 1);
+        SendMessageW(source, SCI_ENDUNDOACTION, 0, 0);
+        expected.insert(pos, text);
+        selectionEnd = pos + text.size();
+        SendMessageW(source, SCI_SETSEL, pos, static_cast<LPARAM>(selectionEnd));
+    };
+    insert("UNSAVED PDF MARKER ");
+    const auto firstEdit = expected;
     const auto unchanged = [&] {
         return IsWindowVisible(source) && EditorValue(source, SCI_GETMODIFY) == 1 &&
             EditorValue(source, SCI_CANUNDO) == 1 && EditorValue(source, SCI_CANREDO) == 0 &&
             EditorValue(source, SCI_GETSELECTIONSTART) == static_cast<LRESULT>(pos) &&
-            EditorValue(source, SCI_GETSELECTIONEND) == static_cast<LRESULT>(pos + sizeof(marker) - 1) &&
+            EditorValue(source, SCI_GETSELECTIONEND) == static_cast<LRESULT>(selectionEnd) &&
             SourceText(source) == expected;
     };
     if (!unchanged())
@@ -177,9 +185,16 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
     std::puts("source-edit=PASS");
     std::fflush(stdout);
 
-    enum class ExportAction { CancelPreview, SaveNew, DeclineReplace };
+    enum class ExportAction { CancelPreview, SaveNew, DeclineReplace, ConfirmReplace };
     std::string originalPdf;
-    for (const auto action : {ExportAction::CancelPreview, ExportAction::SaveNew, ExportAction::DeclineReplace}) {
+    for (const auto action : {ExportAction::CancelPreview, ExportAction::SaveNew,
+                             ExportAction::DeclineReplace, ExportAction::ConfirmReplace}) {
+        const bool confirm = action == ExportAction::ConfirmReplace;
+        if (confirm) {
+            insert("PDF REPLACEMENT MARKER ");
+            if (!unchanged())
+                return false;
+        }
         PostMessageW(frame, WM_COMMAND, command, 0);
         HWND preview = nullptr;
         if (!WaitFor([&] {
@@ -204,17 +219,21 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
         }))
             return false;
         PostMessageW(save, WM_COMMAND, IDOK, 0);
-        if (action == ExportAction::DeclineReplace) {
+        if (confirm || action == ExportAction::DeclineReplace) {
             ReplacePrompt prompt;
             if (!WaitFor([&] { return (prompt = FindReplacePrompt(save)).window != nullptr; }))
                 return false;
             std::puts("replace-prompt=opened");
             std::fflush(stdout);
-            PostMessageW(prompt.no, BM_CLICK, 0, 0);
-            if (!WaitFor([&] { return !IsWindow(prompt.window) && IsWindowEnabled(save); }) ||
-                FileBytes(pdf) != originalPdf)
+            if (FileBytes(pdf) != originalPdf)
                 return false;
-            PostMessageW(save, WM_COMMAND, IDCANCEL, 0);
+            PostMessageW(confirm ? prompt.yes : prompt.no, BM_CLICK, 0, 0);
+            if (!confirm) {
+                if (!WaitFor([&] { return !IsWindow(prompt.window) && IsWindowEnabled(save); }) ||
+                    FileBytes(pdf) != originalPdf)
+                    return false;
+                PostMessageW(save, WM_COMMAND, IDCANCEL, 0);
+            }
         }
         if (!WaitFor([&] {
             return !IsWindow(save) && IsWindowEnabled(frame) && std::filesystem::exists(pdf);
@@ -224,6 +243,14 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
             originalPdf = FileBytes(pdf);
             if (originalPdf.rfind("%PDF-", 0) != 0)
                 return false;
+        } else if (confirm) {
+            if (!WaitFor([&] {
+                const auto replacement = FileBytes(pdf);
+                return replacement.rfind("%PDF-", 0) == 0 && replacement != originalPdf;
+            }))
+                return false;
+            std::puts("confirm-replace=PASS");
+            std::fflush(stdout);
         } else {
             if (FileBytes(pdf) != originalPdf)
                 return false;
@@ -232,7 +259,7 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
         }
     }
     SendMessageW(source, SCI_UNDO, 0, 0);
-    if (SourceText(source).size() >= expected.size() || EditorValue(source, SCI_CANREDO) != 1)
+    if (SourceText(source) != firstEdit || EditorValue(source, SCI_CANREDO) != 1)
         return false;
     SendMessageW(source, SCI_REDO, 0, 0);
     return SourceText(source) == expected && EditorValue(source, SCI_GETMODIFY) == 1;

@@ -64,12 +64,12 @@ try {
     if ($probe.ExitCode -ne 0) { throw "The PDF editor driver failed. Report: $report" }
     if ([FbeHiddenWindowsDesktop]::InputDesktopName() -ne $inputDesktop) { throw 'The input desktop changed.' }
     if ((Get-FileHash -LiteralPath $fixture).Hash -ne $original) { throw 'Export modified the original FB2.' }
-    $check = 'import sys, pymupdf; doc=pymupdf.open(sys.argv[1]); assert "UNSAVED PDF MARKER" in " ".join(page.get_text() for page in doc)'
-    & $Python -c $check $pdf
-    if ($LASTEXITCODE) { throw 'The exported PDF is missing the unsaved source edit.' }
     Copy-Item -LiteralPath $pdf -Destination $evidence
+    $check = 'import sys, pymupdf; doc=pymupdf.open(sys.argv[1]); text=" ".join(" ".join(page.get_text().split()) for page in doc); assert all(marker in text for marker in ("UNSAVED PDF MARKER", "PDF REPLACEMENT MARKER")), ascii(text)'
+    & $Python -c $check $pdf
+    if ($LASTEXITCODE) { throw 'The replaced PDF is missing an unsaved source edit.' }
     $passed = $true
-    Write-Host "Editor PDF snapshot, preview cancellation, declined replacement, source selection and undo/redo passed. Evidence: $evidence"
+    Write-Host "Editor PDF snapshot, preview cancellation, declined and confirmed replacement, source selection and undo/redo passed. Evidence: $evidence"
 } finally {
     if ($editor -and !$editor.HasExited) { $null = Stop-IsolatedRuntimeProcess $editor }
     try { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed -PreserveContents }
