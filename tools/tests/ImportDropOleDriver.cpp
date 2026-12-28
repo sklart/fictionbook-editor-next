@@ -11,6 +11,7 @@
 #include <memory>
 #include <thread>
 #include <vector>
+#include "../../src/import-mobi/MobiOptionsResource.h"
 
 namespace {
 
@@ -135,6 +136,31 @@ HRESULT Drop(IDataObject* files, HWND target, POINT screenPoint, DWORD& effect)
     return result == DRAGDROP_S_DROP && !source.hitTarget ? E_UNEXPECTED : result;
 }
 
+bool ConfirmMobiOptions(HWND owner)
+{
+    const DWORD thread = GetWindowThreadProcessId(owner, nullptr);
+    const auto deadline = GetTickCount64() + 8000;
+    do {
+        struct Dialog {
+            HWND owner;
+            HWND match = nullptr;
+        } dialog{owner};
+        EnumThreadWindows(thread, [](HWND window, LPARAM parameter) -> BOOL {
+            auto& probe = *reinterpret_cast<Dialog*>(parameter);
+            if (GetWindow(window, GW_OWNER) != probe.owner || !IsWindowVisible(window) ||
+                !GetDlgItem(window, IDC_MOBI_BOOK_COUNTS) || !GetDlgItem(window, IDC_MOBI_SECTIONS) ||
+                !IsWindowEnabled(GetDlgItem(window, IDOK)))
+                return TRUE;
+            probe.match = window;
+            return FALSE;
+        }, reinterpret_cast<LPARAM>(&dialog));
+        if (dialog.match)
+            return PostMessageW(dialog.match, WM_COMMAND, IDOK, 0) != FALSE;
+        Sleep(25);
+    } while (GetTickCount64() < deadline);
+    return false;
+}
+
 int Run(int count, wchar_t** arguments)
 {
     const DWORD process = wcstoul(arguments[1], nullptr, 10);
@@ -159,7 +185,16 @@ int Run(int count, wchar_t** arguments)
     const HRESULT result = Drop(files, target.window, point, effect);
     wprintf(L"target=%ls\nresult=0x%08lX\neffect=%lu\n", target.windowClass,
         static_cast<unsigned long>(result), effect);
-    return result == DRAGDROP_S_DROP && effect == DROPEFFECT_COPY ? 0 : 7;
+    if (result != DRAGDROP_S_DROP || effect != DROPEFFECT_COPY)
+        return 7;
+    wchar_t accept[2]{};
+    if (GetEnvironmentVariableW(L"FBE_NEXT_TEST_CONFIRM_MOBI", accept, _countof(accept)) == 1 && accept[0] == L'1') {
+        const bool confirmed = ConfirmMobiOptions(frame.window);
+        wprintf(L"mobi-options=%ls\n", confirmed ? L"confirmed" : L"missing");
+        if (!confirmed)
+            return 8;
+    }
+    return 0;
 }
 
 } // namespace

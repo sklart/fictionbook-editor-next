@@ -3,9 +3,11 @@ param(
     [Parameter(Mandatory)][string]$FbeExe,
     [Parameter(Mandatory)][string]$EvidenceDirectory,
     [ValidateSet('portable', 'installed')][string[]]$Mode = @('portable', 'installed'),
-    [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source', 'fb2-body', 'archive-body')]
+    [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source', 'fb2-body', 'archive-body',
+                 'mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-mixed-source', 'mobi-folder')]
     [string[]]$Case = @('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source'),
     [string]$DriverExe,
+    [string]$MobiFixtureDirectory,
     [ValidateSet('Win32','x64')][string]$Platform = 'Win32',
     [ValidateSet('Win32','x64')][string]$DriverPlatform
 )
@@ -14,6 +16,13 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 . (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
 if (!$DriverPlatform) { $DriverPlatform = $Platform }
+$mobiSingles = @('mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body')
+$mobiCases = $mobiSingles + @('mobi-mixed-source', 'mobi-folder')
+$runMobi = @($Case | Where-Object { $_ -in $mobiCases }).Count -gt 0
+if ($runMobi) {
+    if (!$MobiFixtureDirectory) { throw 'MobiFixtureDirectory is required for MOBI drop scenarios.' }
+    $mobiFixtures = (Resolve-Path -LiteralPath $MobiFixtureDirectory).Path
+}
 $editorMachine=if($Platform -eq 'x64'){'0x8664'}else{'0x014c'}
 $driverMachine=if($DriverPlatform -eq 'x64'){'0x8664'}else{'0x014c'}
 if ((Get-FbePeMetrics -Path $FbeExe).machine -ne $editorMachine) { throw 'Shell drop editor platform mismatch.' }
@@ -58,6 +67,21 @@ foreach ($deployment in $Mode) {
         $epub = Join-Path $inputDirectory 'book.epub'
         $fb3 = Join-Path $inputDirectory 'second.fb3'
         Move-Item -LiteralPath (Join-Path $inputDirectory 'book.fb3') -Destination $fb3
+        if ($runMobi) {
+            $palmFixture = @(Get-ChildItem -LiteralPath $mobiFixtures -Filter 'palm-*.prc' -File)
+            if ($palmFixture.Count -ne 1) { throw 'Expected one PalmDOC PRC fixture.' }
+            foreach ($name in 'kf7.mobi', 'kf7-cp1252.azw', 'kf8.azw3', $palmFixture[0].Name, 'palm.pdb') {
+                Copy-Item -LiteralPath (Join-Path $mobiFixtures $name) -Destination $inputDirectory
+            }
+            $mobi = Join-Path $inputDirectory 'kf7.mobi'
+            $azw = Join-Path $inputDirectory 'kf7-cp1252.azw'
+            $azw3 = Join-Path $inputDirectory 'kf8.azw3'
+            $prc = Join-Path $inputDirectory $palmFixture[0].Name
+            $pdb = Join-Path $inputDirectory 'palm.pdb'
+            $mobiFolder = Join-Path $isolation.Root 'mobi-imports'
+            New-Item -ItemType Directory -Path $mobiFolder | Out-Null
+            Copy-Item -LiteralPath $mobi, $azw, $azw3, $prc, $pdb -Destination $mobiFolder
+        }
         $settings = New-IsolatedFbeSettingsSeed $isolation
         $seed = [IO.File]::ReadAllText($settings).Replace('</Settings>', '<CheckScriptsOnStartup>false</CheckScriptsOnStartup></Settings>')
         [IO.File]::WriteAllText($settings, $seed)
@@ -65,12 +89,12 @@ foreach ($deployment in $Mode) {
 
         foreach ($name in $Case) {
             $view = switch ($name) {
-                'fb3-description' { 'description' }
-                { $_ -in 'mixed-source', 'epub-unsaved-source' } { 'source' }
+                { $_ -in 'fb3-description', 'azw3-description' } { 'description' }
+                { $_ -in 'mixed-source', 'epub-unsaved-source', 'prc-source', 'mobi-mixed-source' } { 'source' }
                 default { 'body' }
             }
             $target = switch ($name) {
-                'folder-frame' { 'msctls_statusbar32' }
+                { $_ -in 'folder-frame', 'mobi-folder' } { 'msctls_statusbar32' }
                 { $view -eq 'source' } { 'Scintilla' }
                 default { 'Internet Explorer_Server' }
             }
@@ -81,9 +105,17 @@ foreach ($deployment in $Mode) {
                 'folder-frame' { $inputDirectory }
                 'fb2-body' { $fb2 }
                 'archive-body' { $archive }
+                'mobi-body' { $mobi }
+                'azw-body' { $azw }
+                'azw3-description' { $azw3 }
+                'prc-source' { $prc }
+                'pdb-body' { $pdb }
+                'mobi-mixed-source' { $fb2; $epub; $mobi; $azw; $azw3; $prc; $pdb }
+                'mobi-folder' { $mobiFolder }
                 default { $epub }
             })
-            $batch = $paths.Count -gt 1 -or $name -eq 'folder-frame'
+            $batch = $paths.Count -gt 1 -or $name -in 'folder-frame', 'mobi-folder'
+            $confirmMobi = $name -in $mobiSingles
             $report = Join-Path $evidence "$deployment-$name.txt"
             $transport = Join-Path $evidence "$deployment-$name-ole.txt"
             foreach ($artifact in $report, "$report.ready", $transport) {
@@ -109,7 +141,8 @@ foreach ($deployment in $Mode) {
             }
             if (!(Test-Path -LiteralPath "$report.ready")) { throw "Editor did not become ready for $deployment/$name." }
             $arguments = [string[]](@([string]$editor.Id, $target, $transport) + $paths)
-            $driver = $desktop.Start($DriverExe, $evidence, $arguments, @{})
+            $driverEnvironment = if ($confirmMobi) { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '1' } } else { @{} }
+            $driver = $desktop.Start($DriverExe, $evidence, $arguments, $driverEnvironment)
             $null = $driver.Handle
             if (!$driver.WaitForExit(15000)) {
                 $driver.Kill()
