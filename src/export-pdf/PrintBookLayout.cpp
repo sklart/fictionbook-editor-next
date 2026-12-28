@@ -751,6 +751,11 @@ private:
         auto typography = TextTypography();
         if (headline)
             typography.fontPoints *= footnoteText_ ? 1.1f : titleLine ? 1.4f : 1.15f;
+        const bool bodyParagraph = !headline && !footnoteText_ && node.kind == Kind::Paragraph;
+        if (bodyParagraph) {
+            typography.firstLineIndent = MillimetersToPoints(options_.paragraphIndentMm);
+            typography.justify = options_.justifyBody;
+        }
         MeasuredParagraph paragraph;
         hr = MeasureParagraph(factory_, fonts_, text, styles, typography, width_, linesLeft_, paragraph);
         if (FAILED(hr))
@@ -763,7 +768,8 @@ private:
             return hr;
         linesLeft_ -= paragraph.lines.size();
         block.box = paragraph.Block();
-        block.box.spaceBefore = headline ? 8.0 : node.kind == Kind::Verse ? 0.0 : 4.0;
+        block.box.spaceBefore = bodyParagraph ? options_.paragraphSpacingPt :
+            headline ? 8.0 : node.kind == Kind::Verse ? 0.0 : 4.0;
         block.box.keepWithNext = headline;
         ApplyBreak(block.box);
         block.lines = std::move(paragraph.lines);

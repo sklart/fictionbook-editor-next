@@ -1,5 +1,6 @@
 #include "PrintTextLayout.h"
 
+#include <atlcom.h>
 #include <cmath>
 #include <limits>
 #include <new>
@@ -7,6 +8,30 @@
 
 namespace FbePrint {
 namespace {
+
+class ATL_NO_VTABLE ParagraphIndent : public ATL::CComObjectRootEx<ATL::CComSingleThreadModel>,
+    public IDWriteInlineObject {
+public:
+    BEGIN_COM_MAP(ParagraphIndent)
+        COM_INTERFACE_ENTRY(IDWriteInlineObject)
+    END_COM_MAP()
+
+    float width = 0;
+
+    STDMETHOD(Draw)(void*, IDWriteTextRenderer*, float, float, BOOL, BOOL, IUnknown*) override { return S_OK; }
+    STDMETHOD(GetMetrics)(DWRITE_INLINE_OBJECT_METRICS* metrics) override {
+        *metrics = {width, 0, 0, FALSE};
+        return S_OK;
+    }
+    STDMETHOD(GetOverhangMetrics)(DWRITE_OVERHANG_METRICS* metrics) override {
+        *metrics = {};
+        return S_OK;
+    }
+    STDMETHOD(GetBreakConditions)(DWRITE_BREAK_CONDITION* before, DWRITE_BREAK_CONDITION* after) override {
+        *before = *after = DWRITE_BREAK_CONDITION_MAY_NOT_BREAK;
+        return S_OK;
+    }
+};
 
 bool BreaksSurrogate(std::wstring_view text, std::size_t index)
 {
@@ -16,7 +41,7 @@ bool BreaksSurrogate(std::wstring_view text, std::size_t index)
 }
 
 HRESULT ApplyStyles(IDWriteTextLayout& layout, std::wstring_view text,
-    const std::vector<InlineStyle>& styles)
+    const std::vector<InlineStyle>& styles, UINT32 prefixUnits)
 {
     UINT32 end = 0;
     for (const auto& style : styles) {
@@ -26,7 +51,7 @@ HRESULT ApplyStyles(IDWriteTextLayout& layout, std::wstring_view text,
         end = style.firstUnit + style.length;
         if (BreaksSurrogate(text, style.firstUnit) || BreaksSurrogate(text, end))
             return E_INVALIDARG;
-        const DWRITE_TEXT_RANGE range{style.firstUnit, style.length};
+        const DWRITE_TEXT_RANGE range{style.firstUnit + prefixUnits, style.length};
         auto hr = layout.SetFontWeight(style.bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL, range);
         if (FAILED(hr))
             return hr;
@@ -54,9 +79,12 @@ HRESULT MeasureParagraph(IDWriteFactory& factory, IDWriteFontCollection* fonts,
     MeasuredParagraph& result)
 try {
     result = {};
-    if (text.size() > (std::numeric_limits<UINT32>::max)() || !lineLimit ||
+    const UINT32 prefixUnits = typography.firstLineIndent > 0 && !text.empty() ? 1 : 0;
+    if (text.size() > (std::numeric_limits<UINT32>::max)() - prefixUnits || !lineLimit ||
         typography.family.empty() || !std::isfinite(typography.fontPoints) ||
         typography.fontPoints <= 0 || !std::isfinite(typography.lineSpacing) || typography.lineSpacing < 1 ||
+        !std::isfinite(typography.firstLineIndent) || typography.firstLineIndent < 0 ||
+        typography.firstLineIndent >= widthPoints ||
         !std::isfinite(widthPoints) || widthPoints <= 0 || widthPoints > (std::numeric_limits<float>::max)())
         return E_INVALIDARG;
 
@@ -78,14 +106,31 @@ try {
         return hr;
     hr = format->SetReadingDirection(typography.rightToLeft ?
         DWRITE_READING_DIRECTION_RIGHT_TO_LEFT : DWRITE_READING_DIRECTION_LEFT_TO_RIGHT);
+    if (SUCCEEDED(hr) && typography.justify)
+        hr = format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_JUSTIFIED);
     if (FAILED(hr))
         return hr;
+    std::wstring indented;
+    std::wstring_view layoutText = text;
+    if (prefixUnits) {
+        // The layout reserves the indent as a nonprinting object. Glyph
+        // capture omits it, and source styles and links skip its UTF-16 unit.
+        indented.assign(1, L'\uFFFC');
+        indented.append(text);
+        layoutText = indented;
+    }
     ATL::CComPtr<IDWriteTextLayout> layout;
-    hr = factory.CreateTextLayout(text.empty() ? L"" : text.data(), static_cast<UINT32>(text.size()),
+    hr = factory.CreateTextLayout(layoutText.empty() ? L"" : layoutText.data(), static_cast<UINT32>(layoutText.size()),
         format, static_cast<float>(widthPoints), (std::numeric_limits<float>::max)(), &layout);
+    if (SUCCEEDED(hr) && prefixUnits) {
+        auto* rawIndent = new ATL::CComObjectNoLock<ParagraphIndent>;
+        const ATL::CComPtr<IDWriteInlineObject> indent(rawIndent);
+        rawIndent->width = static_cast<float>(typography.firstLineIndent);
+        hr = layout->SetInlineObject(indent, {0, prefixUnits});
+    }
     if (FAILED(hr))
         return hr;
-    hr = ApplyStyles(*layout, text, styles);
+    hr = ApplyStyles(*layout, text, styles, prefixUnits);
     if (FAILED(hr))
         return hr;
 
@@ -101,10 +146,11 @@ try {
     if (FAILED(hr) || lines != metrics.lineCount)
         return FAILED(hr) ? hr : E_UNEXPECTED;
     MeasuredParagraph measured;
+    measured.prefixUnits = prefixUnits;
     measured.lines.reserve(lines);
     UINT32 offset = 0;
     for (const auto& line : raw) {
-        if (line.length > text.size() - offset || line.trailingWhitespaceLength > line.length ||
+        if (line.length > layoutText.size() - offset || line.trailingWhitespaceLength > line.length ||
             line.newlineLength > line.trailingWhitespaceLength)
             return E_UNEXPECTED;
         const double height = line.height * typography.lineSpacing;
@@ -114,7 +160,7 @@ try {
             line.newlineLength, line.baseline + (height - line.height) / 2, height, line.isTrimmed != FALSE});
         offset += line.length;
     }
-    if (offset != text.size())
+    if (offset != layoutText.size() || (prefixUnits && raw.front().length <= prefixUnits))
         return E_UNEXPECTED;
     measured.layout = std::move(layout);
     result = std::move(measured);

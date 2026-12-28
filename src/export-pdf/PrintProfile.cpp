@@ -53,12 +53,18 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     auto raw = std::wstring_view(source).substr(first, last - first);
     if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"ChapterBreak" ||
         name == L"ImageQuality" || name == L"ExternalLinks" || name == L"TocTitle" ||
-        name == L"PageNumberPosition" || name == L"NotesMode") {
+        name == L"PageNumberPosition" || name == L"NotesMode" || name == L"BodyAlignment") {
         std::wstring value;
         if (!JsonParseString(source, first, value) || first != last)
             return false;
         if (name == L"PagePreset")
             return PagePreset(value, options.page.format);
+        if (name == L"BodyAlignment") {
+            if (value != L"left" && value != L"justify")
+                return false;
+            options.justifyBody = value == L"justify";
+            return true;
+        }
         if (name == L"NotesMode") {
             if (value == L"source") options.notes = PrintNotesMode::SourceOrder;
             else if (value == L"endnotes") options.notes = PrintNotesMode::Endnotes;
@@ -139,6 +145,10 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
         options.text.fontPoints = static_cast<float>(value);
     else if (name == L"LineSpacing" && value >= 1 && value <= 3)
         options.text.lineSpacing = value;
+    else if (name == L"ParagraphIndentMm" && value >= 0 && value <= 50)
+        options.paragraphIndentMm = value;
+    else if (name == L"ParagraphSpacingPt" && value >= 0 && value <= 72)
+        options.paragraphSpacingPt = value;
     else if (name == L"TocDepth" && value >= 1 && value <= 12 && std::floor(value) == value)
         options.navigation.tocDepth = static_cast<unsigned>(value);
     else if (name == L"PageNumberStart" && value >= 1 && value <= 999999 && std::floor(value) == value)
@@ -223,6 +233,9 @@ void VisitStoredSettings(const BookLayoutOptions& opt, Visit visit)
     visit(L"BodyFontFamily", opt.text.family.c_str());
     visit(L"BodyFontPt", static_cast<double>(opt.text.fontPoints));
     visit(L"LineSpacing", opt.text.lineSpacing);
+    visit(L"ParagraphIndentMm", opt.paragraphIndentMm);
+    visit(L"ParagraphSpacingPt", opt.paragraphSpacingPt);
+    visit(L"BodyAlignment", opt.justifyBody ? L"justify" : L"left");
     visit(L"ChapterBreak", breaks[static_cast<std::size_t>(opt.chapterBreak)]);
     visit(L"IncludeCover", opt.images.includeCover);
     visit(L"ImageQuality", quality[static_cast<std::size_t>(opt.images.quality)]);

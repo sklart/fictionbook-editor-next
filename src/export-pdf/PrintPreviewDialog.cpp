@@ -202,6 +202,9 @@ void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& optio
     SetNumber(dialog, IDC_PDF_GUTTER, m.gutter);
     SetNumber(dialog, IDC_PDF_BODY_SIZE, options.text.fontPoints);
     SetNumber(dialog, IDC_PDF_LINE_SPACING, options.text.lineSpacing);
+    SetNumber(dialog, IDC_PDF_PARAGRAPH_INDENT, options.paragraphIndentMm);
+    SetNumber(dialog, IDC_PDF_PARAGRAPH_SPACING, options.paragraphSpacingPt);
+    SendDlgItemMessageW(dialog, IDC_PDF_BODY_ALIGNMENT, CB_SETCURSEL, options.justifyBody ? 1 : 0, 0);
     SetDlgItemTextW(dialog, IDC_PDF_FONT_FAMILY, options.text.family.c_str());
     const std::pair<int, bool> controls[]{
         {IDC_PDF_LANDSCAPE, page.landscape}, {IDC_PDF_MIRROR, m.mirror},
@@ -222,11 +225,13 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
     const auto notes = SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_GETCURSEL, 0, 0);
     const auto chapter = SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_GETCURSEL, 0, 0);
     const auto quality = SendDlgItemMessageW(dialog, IDC_PDF_IMAGE_QUALITY, CB_GETCURSEL, 0, 0);
+    const auto alignment = SendDlgItemMessageW(dialog, IDC_PDF_BODY_ALIGNMENT, CB_GETCURSEL, 0, 0);
     if (paper < 0 || static_cast<std::size_t>(paper) >= Papers.size() ||
         notes < 0 || static_cast<std::size_t>(notes) >= NotesModes.size() ||
         chapter < 0 || static_cast<std::size_t>(chapter) >= ChapterBreaks.size() ||
-        quality < 0 || static_cast<std::size_t>(quality) >= ImageQualities.size())
+        quality < 0 || static_cast<std::size_t>(quality) >= ImageQualities.size() || alignment < 0 || alignment > 1)
         return false;
+    options.justifyBody = alignment == 1;
     auto& page = options.page;
     page.format = Papers[static_cast<std::size_t>(paper)];
     options.notes = NotesModes[static_cast<std::size_t>(notes)];
@@ -243,7 +248,9 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
         !ReadNumber(dialog, IDC_PDF_INNER, m.inner) || !ReadNumber(dialog, IDC_PDF_OUTER, m.outer) ||
         !ReadNumber(dialog, IDC_PDF_GUTTER, m.gutter) || !ReadNumber(dialog, IDC_PDF_BODY_SIZE, size) ||
         size < 4 || size > 144 || !ReadNumber(dialog, IDC_PDF_LINE_SPACING, options.text.lineSpacing) ||
-        options.text.lineSpacing < 1 || options.text.lineSpacing > 3)
+        options.text.lineSpacing < 1 || options.text.lineSpacing > 3 ||
+        !ReadNumber(dialog, IDC_PDF_PARAGRAPH_INDENT, options.paragraphIndentMm) || options.paragraphIndentMm > 50 ||
+        !ReadNumber(dialog, IDC_PDF_PARAGRAPH_SPACING, options.paragraphSpacingPt) || options.paragraphSpacingPt > 72)
         return false;
     const auto font = GetDlgItem(dialog, IDC_PDF_FONT_FAMILY);
     const auto length = GetWindowTextLengthW(font);
@@ -550,6 +557,9 @@ try {
             {IDC_PDF_BODY_SIZE_LABEL, L"fbe.export_pdf.layout_font_size", L"Body size (pt)"},
             {IDC_PDF_FONT_FAMILY_LABEL, L"fbe.export_pdf.layout_font_family", L"Body font"},
             {IDC_PDF_LINE_SPACING_LABEL, L"fbe.export_pdf.layout_line_spacing", L"Line spacing"},
+            {IDC_PDF_PARAGRAPH_INDENT_LABEL, L"fbe.export_pdf.layout_paragraph_indent", L"First line indent (mm)"},
+            {IDC_PDF_PARAGRAPH_SPACING_LABEL, L"fbe.export_pdf.layout_paragraph_spacing", L"Paragraph spacing (pt)"},
+            {IDC_PDF_BODY_ALIGNMENT_LABEL, L"fbe.export_pdf.layout_body_alignment", L"Body alignment"},
             {IDC_PDF_CHAPTER_BREAK_LABEL, L"fbe.export_pdf.layout_chapter_break", L"Chapter start"},
             {IDC_PDF_TITLE_PAGE, L"fbe.export_pdf.layout_title_page", L"Title page"},
             {IDC_PDF_ANNOTATION, L"fbe.export_pdf.layout_annotation", L"Print annotation"},
@@ -598,6 +608,10 @@ try {
             Text(*state, L"fbe.export_pdf.layout_folio_top_outer", L"Top outer edge")};
         for (const auto* label : folioLabels)
             SendDlgItemMessageW(dialog, IDC_PDF_FOLIO_POSITION, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        const wchar_t* alignments[]{Text(*state, L"fbe.export_pdf.layout_body_left", L"Left"),
+            Text(*state, L"fbe.export_pdf.layout_body_justify", L"Justified")};
+        for (const auto* label : alignments)
+            SendDlgItemMessageW(dialog, IDC_PDF_BODY_ALIGNMENT, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
         SendDlgItemMessageW(dialog, IDC_PDF_TOC_TITLE, EM_SETLIMITTEXT, TocTitleLimit, 0);
         SendDlgItemMessageW(dialog, IDC_PDF_TOC_DEPTH, EM_SETLIMITTEXT, 2, 0);
         SendDlgItemMessageW(dialog, IDC_PDF_FOLIO_START, EM_SETLIMITTEXT, 6, 0);
@@ -605,7 +619,8 @@ try {
         SendMessageW(font, CB_LIMITTEXT, FontFamilyLimit, 0);
         FillFontFamilies(font);
         for (const int field : {IDC_PDF_CUSTOM_WIDTH, IDC_PDF_CUSTOM_HEIGHT, IDC_PDF_TOP, IDC_PDF_BOTTOM,
-            IDC_PDF_INNER, IDC_PDF_OUTER, IDC_PDF_GUTTER, IDC_PDF_BODY_SIZE, IDC_PDF_LINE_SPACING})
+            IDC_PDF_INNER, IDC_PDF_OUTER, IDC_PDF_GUTTER, IDC_PDF_BODY_SIZE, IDC_PDF_LINE_SPACING,
+            IDC_PDF_PARAGRAPH_INDENT, IDC_PDF_PARAGRAPH_SPACING})
             SendDlgItemMessageW(dialog, field, EM_SETLIMITTEXT, 30, 0);
         SetControls(dialog, *state, state->baseline);
         if (!SetTimer(dialog, LayoutTimer, 50, nullptr)) {
@@ -670,7 +685,7 @@ try {
         QueueLayout(dialog, *state, false);
         return TRUE;
     case IDC_PDF_PAPER: case IDC_PDF_NOTES: case IDC_PDF_CHAPTER_BREAK: case IDC_PDF_IMAGE_QUALITY:
-    case IDC_PDF_FOLIO_POSITION:
+    case IDC_PDF_FOLIO_POSITION: case IDC_PDF_BODY_ALIGNMENT:
         if (HIWORD(wParam) == CBN_SELCHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;
@@ -687,6 +702,7 @@ try {
     case IDC_PDF_CUSTOM_WIDTH: case IDC_PDF_CUSTOM_HEIGHT: case IDC_PDF_TOP: case IDC_PDF_BOTTOM:
     case IDC_PDF_INNER: case IDC_PDF_OUTER: case IDC_PDF_GUTTER: case IDC_PDF_BODY_SIZE: case IDC_PDF_LINE_SPACING:
     case IDC_PDF_TOC_TITLE: case IDC_PDF_TOC_DEPTH: case IDC_PDF_FOLIO_START:
+    case IDC_PDF_PARAGRAPH_INDENT: case IDC_PDF_PARAGRAPH_SPACING:
         if (HIWORD(wParam) == EN_CHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;

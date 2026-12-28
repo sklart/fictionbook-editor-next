@@ -75,14 +75,15 @@ HRESULT MeasurePrintLinks(const MeasuredParagraph& paragraph, const std::vector<
     std::vector<DWRITE_HIT_TEST_METRICS> hits;
     for (const auto& range : ranges) {
         UINT32 count = 0;
-        auto hr = paragraph.layout->HitTestTextRange(range.firstUnit, range.length, 0, 0,
+        const auto first = range.firstUnit + paragraph.prefixUnits;
+        auto hr = paragraph.layout->HitTestTextRange(first, range.length, 0, 0,
             nullptr, 0, &count);
         if (FAILED(hr) && hr != E_NOT_SUFFICIENT_BUFFER)
             return hr;
         if (!count)
             continue;
         hits.resize(count);
-        hr = paragraph.layout->HitTestTextRange(range.firstUnit, range.length, 0, 0,
+        hr = paragraph.layout->HitTestTextRange(first, range.length, 0, 0,
             hits.data(), count, &count);
         if (FAILED(hr))
             return hr;

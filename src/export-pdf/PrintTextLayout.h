@@ -23,6 +23,8 @@ struct ParagraphTypography {
     float fontPoints = 11;
     double lineSpacing = 1.25;
     bool rightToLeft = false;
+    double firstLineIndent = 0;
+    bool justify = false;
 };
 
 struct MeasuredLine {
@@ -38,6 +40,7 @@ struct MeasuredLine {
 struct MeasuredParagraph {
     ATL::CComPtr<IDWriteTextLayout> layout;
     std::vector<MeasuredLine> lines;
+    UINT32 prefixUnits = 0;
 
     MeasuredBlock Block() const;
 };

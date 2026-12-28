@@ -110,6 +110,9 @@ struct BookLayoutOptions {
     bool activeExternalLinks = true;
     PrintNavigationOptions navigation;
     PrintNotesMode notes = PrintNotesMode::SourceOrder;
+    double paragraphIndentMm = 0;
+    double paragraphSpacingPt = 4;
+    bool justifyBody = false;
 };
 
 HRESULT LayoutPrintBook(IDWriteFactory& factory, IDWriteFontCollection* fonts, const PrintNode& book,

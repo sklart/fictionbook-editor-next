@@ -76,6 +76,10 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         SendMessageW(font, CB_SETCURSEL, static_cast<WPARAM>(arial), 0);
         SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_FONT_FAMILY, CBN_SELCHANGE), 0);
         SetDlgItemTextW(dialog, IDC_PDF_LINE_SPACING, L"1,75");
+        SetDlgItemTextW(dialog, IDC_PDF_PARAGRAPH_INDENT, L"3,5");
+        SetDlgItemTextW(dialog, IDC_PDF_PARAGRAPH_SPACING, L"7,5");
+        SendDlgItemMessageW(dialog, IDC_PDF_BODY_ALIGNMENT, CB_SETCURSEL, 1, 0);
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_BODY_ALIGNMENT, CBN_SELCHANGE), 0);
         SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_SETCURSEL, 2, 0);
         SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_CHAPTER_BREAK, CBN_SELCHANGE), 0);
         CheckDlgButton(dialog, IDC_PDF_TITLE_PAGE, BST_CHECKED);
@@ -204,6 +208,8 @@ bool Exercise(const FbePrint::PrintNode& book, bool cancel)
         100, reference);
     return SUCCEEDED(measure) && reference.lines.size() == 1 && std::wcscmp(familyName, L"Arial") == 0 &&
         std::abs(run.points - 10.5) < 0.01 &&
+        !run.glyphs.empty() && std::abs(run.glyphs.front().x - FbePrint::MillimetersToPoints(3.5)) < 0.01 &&
+        body.box.spaceBefore == 7.5 &&
         std::abs(body.lines.front().height - 1.75 * reference.lines.front().height) < 0.01 &&
         plan.metadata.title == L"Тестовая книга" && plan.pages[1].blank && plan.pages[3].blank &&
         std::abs(plan.pages[0].geometry.paper.width - FbePrint::MillimetersToPoints(148)) < 0.01 &&
@@ -394,6 +400,7 @@ int wmain(int argc, wchar_t** argv)
         reloaded.page.format == FbePrint::PageFormat::A6 && reloaded.page.landscape &&
         reloaded.page.margins.gutter == 3.125 && reloaded.text.family == L"Arial" &&
         reloaded.text.fontPoints == 10.5f && reloaded.text.lineSpacing == 1.75 &&
+        reloaded.paragraphIndentMm == 3.5 && reloaded.paragraphSpacingPt == 7.5 && reloaded.justifyBody &&
         reloaded.chapterBreak == FbePrint::BreakBefore::Recto && reloaded.navigation.includeTitlePage &&
         reloaded.navigation.tocTitle == L"Содержание книги" &&
         reloaded.navigation.includeAnnotation && reloaded.navigation.includeSeries &&

@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Win32', 'x64')][string]$Platform = 'Win32',
-    [string]$CairoSdk
+    [string]$CairoSdk,
+    [string]$WorkRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,7 +12,8 @@ if (!$CairoSdk) { $CairoSdk = Join-Path $root "build/cairo/install/$Platform/Rel
 $sdk = (Resolve-Path -LiteralPath $CairoSdk).Path
 $arch = if ($Platform -eq 'Win32') { 'x86' } else { 'x64' }
 . (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $arch -PlatformToolset v143 -VcVarsVersion 14.44
-$work = Join-Path $root "out/tests/pdf-preview-$Platform-$([Guid]::NewGuid().ToString('N').Substring(0,8))"
+if (!$WorkRoot) { $WorkRoot = Join-Path $root 'out/tests' }
+$work = Join-Path $WorkRoot "pdf-preview-$Platform-$([Guid]::NewGuid().ToString('N').Substring(0,8))"
 New-Item -ItemType Directory -Force $work | Out-Null
 [IO.File]::WriteAllText("$work/portable.ini", "[Portable]`r`nDataPath=ProfileA`r`n")
 & (Join-Path $root 'tools/localization/export-runtime-lang.ps1') -OutputDirectory "$work/Lang"

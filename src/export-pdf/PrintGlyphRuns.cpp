@@ -85,8 +85,9 @@ public:
     STDMETHOD(DrawStrikethrough)(void*, float, float, const DWRITE_STRIKETHROUGH*, IUnknown*) override {
         return E_NOTIMPL;
     }
-    STDMETHOD(DrawInlineObject)(void*, float, float, IDWriteInlineObject*, BOOL, BOOL, IUnknown*) override {
-        return E_NOTIMPL;
+    STDMETHOD(DrawInlineObject)(void* context, float x, float y, IDWriteInlineObject* object,
+        BOOL sideways, BOOL rightToLeft, IUnknown* effect) override {
+        return object->Draw(context, this, x, y, sideways, rightToLeft, effect);
     }
 
     STDMETHOD(DrawGlyphRun)(void*, float x, float, DWRITE_MEASURING_MODE, const DWRITE_GLYPH_RUN* run,
