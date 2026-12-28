@@ -1,4 +1,5 @@
 #include "PrintTextLayout.h"
+#include "PrintImage.h"
 
 #include <atlcom.h>
 #include <algorithm>
@@ -10,18 +11,18 @@
 namespace FbePrint {
 namespace {
 
-class ATL_NO_VTABLE ParagraphIndent : public ATL::CComObjectRootEx<ATL::CComSingleThreadModel>,
+class ATL_NO_VTABLE InlineBox : public ATL::CComObjectRootEx<ATL::CComSingleThreadModel>,
     public IDWriteInlineObject {
 public:
-    BEGIN_COM_MAP(ParagraphIndent)
+    BEGIN_COM_MAP(InlineBox)
         COM_INTERFACE_ENTRY(IDWriteInlineObject)
     END_COM_MAP()
 
-    float width = 0;
+    DWRITE_INLINE_OBJECT_METRICS dimensions{};
 
     STDMETHOD(Draw)(void*, IDWriteTextRenderer*, float, float, BOOL, BOOL, IUnknown*) override { return S_OK; }
     STDMETHOD(GetMetrics)(DWRITE_INLINE_OBJECT_METRICS* metrics) override {
-        *metrics = {width, 0, 0, FALSE};
+        *metrics = dimensions;
         return S_OK;
     }
     STDMETHOD(GetOverhangMetrics)(DWRITE_OVERHANG_METRICS* metrics) override {
@@ -29,10 +30,19 @@ public:
         return S_OK;
     }
     STDMETHOD(GetBreakConditions)(DWRITE_BREAK_CONDITION* before, DWRITE_BREAK_CONDITION* after) override {
-        *before = *after = DWRITE_BREAK_CONDITION_MAY_NOT_BREAK;
+        *before = *after = dimensions.height > 0 ? DWRITE_BREAK_CONDITION_NEUTRAL :
+            DWRITE_BREAK_CONDITION_MAY_NOT_BREAK;
         return S_OK;
     }
 };
+
+HRESULT SetInlineBox(IDWriteTextLayout& layout, UINT32 index, double width, double height)
+{
+    auto* raw = new ATL::CComObjectNoLock<InlineBox>;
+    const ATL::CComPtr<IDWriteInlineObject> box(raw);
+    raw->dimensions = {static_cast<float>(width), static_cast<float>(height), static_cast<float>(height), FALSE};
+    return layout.SetInlineObject(box, {index, 1});
+}
 
 class ATL_NO_VTABLE InlineEffect : public ATL::CComObjectRootEx<ATL::CComSingleThreadModel>,
     public IUnknown {
@@ -133,7 +143,7 @@ MeasuredBlock MeasuredParagraph::Block() const
 HRESULT MeasureParagraph(IDWriteFactory& factory, IDWriteFontCollection* fonts,
     std::wstring_view text, const std::vector<InlineStyle>& styles,
     const ParagraphTypography& typography, double widthPoints, std::size_t lineLimit,
-    MeasuredParagraph& result)
+    MeasuredParagraph& result, const std::vector<InlineImage>& images)
 try {
     result = {};
     const UINT32 prefixUnits = typography.firstLineIndent > 0 && !text.empty() ? 1 : 0;
@@ -189,17 +199,20 @@ try {
     ATL::CComPtr<IDWriteTextLayout> layout;
     hr = factory.CreateTextLayout(layoutText.empty() ? L"" : layoutText.data(), static_cast<UINT32>(layoutText.size()),
         format, static_cast<float>(widthPoints), (std::numeric_limits<float>::max)(), &layout);
-    if (SUCCEEDED(hr) && prefixUnits) {
-        auto* rawIndent = new ATL::CComObjectNoLock<ParagraphIndent>;
-        const ATL::CComPtr<IDWriteInlineObject> indent(rawIndent);
-        rawIndent->width = static_cast<float>(typography.firstLineIndent);
-        hr = layout->SetInlineObject(indent, {0, prefixUnits});
-    }
+    if (SUCCEEDED(hr) && prefixUnits)
+        hr = SetInlineBox(*layout, 0, typography.firstLineIndent, 0);
     if (FAILED(hr))
         return hr;
     hr = ApplyStyles(*layout, text, styles, prefixUnits, typography);
     if (FAILED(hr))
         return hr;
+    for (const auto& entry : images) {
+        if (entry.textPosition >= text.size() || text[entry.textPosition] != L'\uFFFC' || !entry.image)
+            return E_INVALIDARG;
+        hr = SetInlineBox(*layout, entry.textPosition + prefixUnits, entry.image->width, entry.image->height);
+        if (FAILED(hr))
+            return hr;
+    }
 
     DWRITE_TEXT_METRICS metrics{};
     hr = layout->GetMetrics(&metrics);
@@ -247,6 +260,29 @@ try {
     return S_OK;
 } catch (const std::bad_alloc&) {
     return E_OUTOFMEMORY;
+}
+
+HRESULT PositionPrintInlineImages(const MeasuredParagraph& paragraph, const std::vector<InlineImage>& images,
+    PrintInlineImageLines& result)
+{
+    if (images.empty())
+        return S_OK;
+    result.resize(paragraph.lines.size());
+    for (const auto& entry : images) {
+        const auto position = entry.textPosition + paragraph.prefixUnits;
+        const auto next = std::upper_bound(paragraph.lines.begin(), paragraph.lines.end(), position,
+            [](UINT32 offset, const MeasuredLine& line) { return offset < line.firstUnit; });
+        if (next == paragraph.lines.begin())
+            return E_UNEXPECTED;
+        float x = 0, y = 0;
+        DWRITE_HIT_TEST_METRICS hit{};
+        const auto hr = paragraph.layout->HitTestTextPosition(position, FALSE, &x, &y, &hit);
+        if (FAILED(hr) || hit.width <= 0 || hit.isTrimmed)
+            return FAILED(hr) ? hr : E_UNEXPECTED;
+        const auto line = static_cast<std::size_t>(next - paragraph.lines.begin() - 1);
+        result[line].push_back({hit.left, entry.image});
+    }
+    return S_OK;
 }
 
 }

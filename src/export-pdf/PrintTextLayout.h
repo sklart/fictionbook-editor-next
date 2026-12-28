@@ -5,6 +5,7 @@
 #include <atlbase.h>
 #include <dwrite.h>
 
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -61,12 +62,28 @@ struct MeasuredParagraph {
     MeasuredBlock Block() const;
 };
 
+struct PrintImage;
+
+struct InlineImage {
+    UINT32 textPosition;
+    std::shared_ptr<const PrintImage> image;
+};
+
+struct PositionedInlineImage {
+    double left;
+    std::shared_ptr<const PrintImage> image;
+};
+
+using PrintInlineImageLines = std::vector<std::vector<PositionedInlineImage>>;
+
 // Text indices are UTF-16 code units. A DirectWrite layout unit maps to one
 // point in the page plan. Use the same layout for later glyph positions.
 HRESULT MeasureParagraph(IDWriteFactory& factory, IDWriteFontCollection* fonts,
     std::wstring_view text, const std::vector<InlineStyle>& styles,
     const ParagraphTypography& typography, double widthPoints, std::size_t lineLimit,
-    MeasuredParagraph& result);
+    MeasuredParagraph& result, const std::vector<InlineImage>& images = {});
+HRESULT PositionPrintInlineImages(const MeasuredParagraph& paragraph, const std::vector<InlineImage>& images,
+    PrintInlineImageLines& result);
 bool IsMonospacedFamily(IDWriteFontFamily& family);
 
 }

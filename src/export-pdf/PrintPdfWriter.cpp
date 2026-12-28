@@ -160,9 +160,13 @@ HRESULT DrawTocLine(cairo_t* context, const PrintTocRow& row, double left, doubl
     return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
 }
 
+HRESULT DrawInlineImages(cairo_t* context, const PrintInlineImageLines& images, std::size_t line,
+    double left, double baseline, std::unordered_map<const PrintImage*, Surface>& surfaces);
+
 HRESULT DrawTableRows(cairo_t* context, const PrintContentBlock& block, const BlockFragment& fragment,
     double left, const std::vector<PrintLinkTarget>& targets,
-    std::unordered_map<IDWriteFontFace*, Face>& fonts, bool annotate)
+    std::unordered_map<IDWriteFontFace*, Face>& fonts,
+    std::unordered_map<const PrintImage*, Surface>& surfaces, bool annotate)
 {
     if (block.tableRows.size() != block.box.lines.size() || fragment.firstLine > block.tableRows.size() ||
         fragment.lineCount > block.tableRows.size() - fragment.firstLine)
@@ -184,9 +188,13 @@ HRESULT DrawTableRows(cairo_t* context, const PrintContentBlock& block, const Bl
             cairo_stroke(context);
             double lineTop = y + cell.textTop;
             for (std::size_t line = 0; line < cell.lines.size(); ++line) {
+                const auto baseline = lineTop + cell.lines[line].baseline;
+                const auto images = DrawInlineImages(context, cell.inlineImages, line, x + TableCellPadding,
+                    baseline, surfaces);
+                if (FAILED(images))
+                    return images;
                 for (const auto& run : cell.glyphs[line]) {
-                    const auto hr = DrawRun(context, run, x + TableCellPadding,
-                        lineTop + cell.lines[line].baseline, fonts);
+                    const auto hr = DrawRun(context, run, x + TableCellPadding, baseline, fonts);
                     if (FAILED(hr))
                         return hr;
                 }
@@ -202,12 +210,9 @@ HRESULT DrawTableRows(cairo_t* context, const PrintContentBlock& block, const Bl
     return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
 }
 
-HRESULT DrawImage(cairo_t* context, const PrintContentBlock& block, double left, double top,
-    double width, std::unordered_map<const PrintImage*, Surface>& surfaces,
-    std::unordered_map<IDWriteFontFace*, Face>& fonts)
+HRESULT DrawPlacedImage(cairo_t* context, const PrintImage& image, double left, double top,
+    std::unordered_map<const PrintImage*, Surface>& surfaces)
 {
-    const auto& placement = *block.illustration;
-    const auto& image = *placement.image;
     auto it = surfaces.find(&image);
     if (it == surfaces.end()) {
         // The source is painted read-only. The plan retains the buffer and
@@ -225,14 +230,40 @@ HRESULT DrawImage(cairo_t* context, const PrintContentBlock& block, double left,
     }
 
     cairo_save(context);
-    cairo_translate(context, left + (width - image.width) / 2, top + placement.top);
+    cairo_translate(context, left, top);
     cairo_scale(context, image.width / image.pixelWidth, image.height / image.pixelHeight);
     cairo_set_source_surface(context, it->second.get(), 0, 0);
     cairo_rectangle(context, 0, 0, image.pixelWidth, image.pixelHeight);
     cairo_fill(context);
     cairo_restore(context);
     cairo_set_source_rgb(context, 0, 0, 0);
+    return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
+}
 
+HRESULT DrawInlineImages(cairo_t* context, const PrintInlineImageLines& images, std::size_t line,
+    double left, double baseline, std::unordered_map<const PrintImage*, Surface>& surfaces)
+{
+    if (images.empty())
+        return S_OK;
+    if (line >= images.size())
+        return E_INVALIDARG;
+    for (const auto& item : images[line]) {
+        const auto hr = DrawPlacedImage(context, *item.image, left + item.left, baseline - item.image->height, surfaces);
+        if (FAILED(hr))
+            return hr;
+    }
+    return S_OK;
+}
+
+HRESULT DrawImage(cairo_t* context, const PrintContentBlock& block, double left, double top,
+    double width, std::unordered_map<const PrintImage*, Surface>& surfaces,
+    std::unordered_map<IDWriteFontFace*, Face>& fonts)
+{
+    const auto& placement = *block.illustration;
+    const auto& image = *placement.image;
+    const auto status = DrawPlacedImage(context, image, left + (width - image.width) / 2, top + placement.top, surfaces);
+    if (FAILED(status))
+        return status;
     double y = top + placement.top + image.height + placement.captionGap;
     for (std::size_t line = 0; line < block.lines.size(); ++line) {
         for (const auto& run : block.glyphs[line]) {
@@ -297,7 +328,7 @@ HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index
         }
         if (!block.tableRows.empty()) {
             const auto hr = DrawTableRows(context, block, fragment, page.geometry.left,
-                plan.linkTargets, fonts, outline != nullptr);
+                plan.linkTargets, fonts, images, outline != nullptr);
             if (FAILED(hr))
                 return hr;
             continue;
@@ -322,9 +353,12 @@ HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index
         for (std::size_t i = 0; i < fragment.lineCount; ++i) {
             const auto line = fragment.firstLine + i;
             const auto left = page.geometry.left + block.TextLeft(line);
+            const auto baseline = y + block.lines[line].baseline;
+            const auto placed = DrawInlineImages(context, block.inlineImages, line, left, baseline, images);
+            if (FAILED(placed))
+                return placed;
             for (const auto& run : block.glyphs[line]) {
-                const auto hr = DrawRun(context, run, left,
-                    y + block.lines[line].baseline, fonts);
+                const auto hr = DrawRun(context, run, left, baseline, fonts);
                 if (FAILED(hr))
                     return hr;
             }

@@ -339,12 +339,19 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
     };
     auto& chapter = book.children[1].children.front();
     chapter.children.insert(chapter.children.begin(), title(L"Глава"));
+    chapter.children[1].children.push_back({Kind::Image, L"image", {},
+        {{L"href", L"http://www.w3.org/1999/xlink", L"#test-icon"}}, {}});
     chapter.children.push_back({Kind::Section, L"section", {}, {}, {
         title(L"Подраздел"),
         {Kind::Paragraph, L"p", {}, {}, {
             {Kind::Code, L"code", {}, {}, {{Kind::Text, {}, L"Wi  m0", {}, {}}}},
         }},
     }});
+    book.children.push_back({Kind::Binary, L"binary", {},
+        {{L"id", {}, L"test-icon"}, {L"content-type", {}, L"image/png"}}, {
+            {Kind::Text, {}, L"iVBORw0KGgoAAAANSUhEUgAAABAAAAAICAIAAAB/FOjAAAAAGElEQVR4n"
+                L"GM8JaXGQApgIkk1w6gGBqIAAKO3ARqyxbRwAAAAAElFTkSuQmCC", {}, {}},
+        }});
     FbePrint::PrintSettings settings;
     auto saved = FbePrint::DefaultBookLayout();
     if (settings.Load(saved) != S_OK)
@@ -362,8 +369,12 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
         plan.folios.empty() || !plan.folios.front() || !plan.blocks[1].toc)
         return false;
     std::size_t contentsRows = 0;
-    for (const auto& block : plan.blocks)
+    std::size_t inlineImages = 0;
+    for (const auto& block : plan.blocks) {
         contentsRows += block.toc.has_value() ? 1U : 0U;
+        for (const auto& line : block.inlineImages)
+            inlineImages += line.size();
+    }
     std::string contentsTitle, firstNumber;
     for (const auto& line : plan.blocks.front().glyphs) {
         for (const auto& run : line) {
@@ -375,7 +386,7 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
     const auto& folio = *plan.folios.front();
     for (const auto& run : folio.glyphs)
         firstNumber += run.utf8;
-    return contentsRows == 1 && contentsTitle == u8"Указатель глав" && firstNumber == "17" &&
+    return contentsRows == 1 && inlineImages == 1 && contentsTitle == u8"Указатель глав" && firstNumber == "17" &&
         folio.top < plan.pages.front().geometry.top &&
         FbePrint::PrintSettings().Load(saved) == S_OK && saved.navigation.includeToc &&
         saved.navigation.tocDepth == 1 && saved.navigation.tocTitle == L"Указатель глав" &&

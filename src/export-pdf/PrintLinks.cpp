@@ -89,7 +89,7 @@ HRESULT MeasurePrintLinks(const MeasuredParagraph& paragraph, const std::vector<
             return hr;
         hits.resize(count);
         for (const auto& hit : hits) {
-            if (!hit.isText || hit.width <= 0)
+            if (hit.isTrimmed || hit.width <= 0)
                 continue;
             const auto next = std::upper_bound(paragraph.lines.begin(), paragraph.lines.end(), hit.textPosition,
                 [](UINT32 offset, const MeasuredLine& line) { return offset < line.firstUnit; });

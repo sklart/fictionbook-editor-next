@@ -149,9 +149,14 @@ HRESULT ReadGrid(const PrintNode& table, TableGrid& grid, const std::function<bo
     return rows ? S_OK : invalidTable;
 }
 
+struct InlineImageReference {
+    UINT32 textPosition;
+    const PrintNode* node;
+};
+
 HRESULT CollectText(const PrintNode& node, InlineStyle style,
     std::wstring& text, std::vector<InlineStyle>& styles, std::vector<TextLinkRange>* links = nullptr,
-    const PrintNotes* notes = nullptr)
+    const PrintNotes* notes = nullptr, std::vector<InlineImageReference>* images = nullptr)
 {
     const auto addStyle = [&](std::size_t length) {
         if (style.bold || style.italic || style.strike || style.script != ScriptPosition::Normal || style.code) {
@@ -175,6 +180,14 @@ HRESULT CollectText(const PrintNode& node, InlineStyle style,
     case Kind::Subscript: style.script = ScriptPosition::Subscript; break;
     case Kind::Superscript: style.script = ScriptPosition::Superscript; break;
     case Kind::Code: style.code = true; break;
+    case Kind::Image:
+        if (!images)
+            return E_NOTIMPL;
+        if (text.size() >= (std::numeric_limits<UINT32>::max)())
+            return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+        images->push_back({static_cast<UINT32>(text.size()), &node});
+        text += L'\uFFFC';
+        return S_OK;
     case Kind::Style: case Kind::Paragraph: case Kind::Subtitle: case Kind::Verse:
     case Kind::TextAuthor: case Kind::Date: case Kind::Metadata: case Kind::HeaderCell: case Kind::Cell:
     case Kind::Link: break;
@@ -185,7 +198,7 @@ HRESULT CollectText(const PrintNode& node, InlineStyle style,
     const auto firstStyle = styles.size();
     const bool link = node.kind == Kind::Link;
     for (const auto& child : node.children) {
-        const auto hr = CollectText(child, style, text, styles, link ? nullptr : links, notes);
+        const auto hr = CollectText(child, style, text, styles, link ? nullptr : links, notes, images);
         if (FAILED(hr))
             return hr;
     }
@@ -577,7 +590,8 @@ private:
         return S_OK;
     }
 
-    HRESULT AddImage(const PrintNode& node, bool cover)
+    HRESULT LoadImage(const PrintNode& node, double width, double height, bool cover,
+        std::shared_ptr<const PrintImage>& output)
     {
         if (cancelled_ && cancelled_())
             return HRESULT_FROM_WIN32(ERROR_CANCELLED);
@@ -589,6 +603,41 @@ private:
         if (record == binaries_.end() || !record->second)
             return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
 
+        const auto key = std::make_tuple(id, width, height, cover);
+        auto cached = images_.find(key);
+        if (cached == images_.end()) {
+            auto image = std::make_shared<PrintImage>();
+            const auto hr = DecodePrintImage(*record->second, Attribute(*record->second, L"content-type"),
+                options_.images, width, height, cover, imageMemoryLeft_, *image);
+            if (FAILED(hr))
+                return hr;
+            if (cancelled_ && cancelled_())
+                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            imageMemoryLeft_ -= image->pixels.size() + image->originalJpeg.size();
+            cached = images_.emplace(key, std::move(image)).first;
+        }
+        output = cached->second;
+        if (output->sourceDpi < 150 && warnedImages_.insert(id).second)
+            lowResolutionImages.emplace_back(id);
+        return S_OK;
+    }
+
+    HRESULT LoadInlineImages(const std::vector<InlineImageReference>& references, double width, double height,
+        std::vector<InlineImage>& images)
+    {
+        images.reserve(references.size());
+        for (const auto& reference : references) {
+            auto& entry = images.emplace_back();
+            entry.textPosition = reference.textPosition;
+            const auto hr = LoadImage(*reference.node, width, height, false, entry.image);
+            if (FAILED(hr))
+                return hr;
+        }
+        return S_OK;
+    }
+
+    HRESULT AddImage(const PrintNode& node, bool cover)
+    {
         PrintContentBlock block;
         const auto caption = Attribute(node, L"title");
         double captionHeight = 0;
@@ -624,22 +673,10 @@ private:
         }
         if (availableHeight < 1 || width_ < 1)
             return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
-        const auto key = std::make_tuple(id, availableHeight, cover);
-        auto cached = images_.find(key);
-        if (cached == images_.end()) {
-            auto image = std::make_shared<PrintImage>();
-            const auto hr = DecodePrintImage(*record->second, Attribute(*record->second, L"content-type"),
-                options_.images, width_, availableHeight - 0.01, cover, imageMemoryLeft_, *image);
-            if (FAILED(hr))
-                return hr;
-            if (cancelled_ && cancelled_())
-                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
-            imageMemoryLeft_ -= image->pixels.size() + image->originalJpeg.size();
-            cached = images_.emplace(key, std::move(image)).first;
-        }
-        const auto& image = cached->second;
-        if (image->sourceDpi < 150 && warnedImages_.insert(id).second)
-            lowResolutionImages.emplace_back(id);
+        std::shared_ptr<const PrintImage> image;
+        const auto hr = LoadImage(node, width_, availableHeight - 0.01, cover, image);
+        if (FAILED(hr))
+            return hr;
         const double totalHeight = (std::min)(height_, image->height + captionHeight + gap);
         const double top = cover ? (height_ - totalHeight) / 2 : 0;
         block.illustration = PrintImagePlacement{image, top, gap};
@@ -658,11 +695,17 @@ private:
         std::wstring text;
         std::vector<InlineStyle> styles;
         std::vector<TextLinkRange> links;
-        auto hr = CollectText(node, {0, 0, cell.header, false}, text, styles, &links, &notes_);
+        std::vector<InlineImageReference> references;
+        auto hr = CollectText(node, {0, 0, cell.header, false}, text, styles, &links, &notes_, &references);
+        if (FAILED(hr))
+            return hr;
+        const auto typography = TextTypography();
+        std::vector<InlineImage> images;
+        hr = LoadInlineImages(references, width, typography.fontPoints, images);
         if (FAILED(hr))
             return hr;
         MeasuredParagraph paragraph;
-        hr = MeasureParagraph(factory_, fonts_, text, styles, TextTypography(), width, linesLeft_, paragraph);
+        hr = MeasureParagraph(factory_, fonts_, text, styles, typography, width, linesLeft_, paragraph, images);
         if (FAILED(hr))
             return hr;
         const auto alignment = Attribute(node, L"align");
@@ -677,6 +720,8 @@ private:
         if (FAILED(hr) || metrics.width > width + 0.01)
             return FAILED(hr) ? hr : HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
         hr = CapturePrintGlyphRuns(paragraph, cell.glyphs);
+        if (SUCCEEDED(hr))
+            hr = PositionPrintInlineImages(paragraph, images, cell.inlineImages);
         if (SUCCEEDED(hr))
             hr = CaptureLinks(paragraph, links, cell.links);
         if (FAILED(hr))
@@ -768,9 +813,11 @@ private:
         std::wstring text;
         std::vector<InlineStyle> styles;
         std::vector<TextLinkRange> links;
+        std::vector<InlineImageReference> references;
         const bool headline = titleLine || node.kind == Kind::Subtitle;
         const bool attribution = node.kind == Kind::TextAuthor && literary_.left > 0;
-        auto hr = CollectText(node, {0, 0, headline, literary_.italic || attribution}, text, styles, &links, &notes_);
+        auto hr = CollectText(node, {0, 0, headline, literary_.italic || attribution}, text, styles, &links, &notes_,
+            &references);
         if (FAILED(hr))
             return hr;
         if (text.empty())
@@ -797,7 +844,11 @@ private:
         const auto available = width_ - literary_.left - literary_.right;
         const auto hanging = node.kind == Kind::Verse ? (std::min)(8.0, available * 0.1) : 0.0;
         const auto width = available - hanging;
-        hr = MeasureParagraph(factory_, fonts_, text, styles, typography, width, linesLeft_, paragraph);
+        std::vector<InlineImage> images;
+        hr = LoadInlineImages(references, width - typography.firstLineIndent, typography.fontPoints, images);
+        if (FAILED(hr))
+            return hr;
+        hr = MeasureParagraph(factory_, fonts_, text, styles, typography, width, linesLeft_, paragraph, images);
         if (SUCCEEDED(hr) && attribution)
             hr = paragraph.layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
         if (FAILED(hr))
@@ -806,6 +857,8 @@ private:
         block.textLeft = literary_.left;
         block.continuationIndent = hanging;
         hr = CapturePrintGlyphRuns(paragraph, block.glyphs);
+        if (SUCCEEDED(hr))
+            hr = PositionPrintInlineImages(paragraph, images, block.inlineImages);
         if (SUCCEEDED(hr))
             hr = CaptureLinks(paragraph, links, block.links);
         if (FAILED(hr))
@@ -818,6 +871,8 @@ private:
         ApplyBreak(block.box);
         block.lines = std::move(paragraph.lines);
         if (heading) {
+            for (auto reference = references.rbegin(); reference != references.rend(); ++reference)
+                text.replace(reference->textPosition, 1, Attribute(*reference->node, L"alt"));
             const auto first = text.find_first_not_of(L" \t\r\n");
             if (first != text.npos) {
                 if (!heading->empty())
@@ -852,7 +907,7 @@ private:
         bool italic = false;
     } literary_;
     std::map<std::wstring_view, const PrintNode*> binaries_;
-    std::map<std::tuple<std::wstring_view, double, bool>, std::shared_ptr<const PrintImage>> images_;
+    std::map<std::tuple<std::wstring_view, double, double, bool>, std::shared_ptr<const PrintImage>> images_;
     std::set<std::wstring_view> warnedImages_;
     std::map<std::wstring_view, std::size_t> addressIndices_;
     std::vector<std::wstring_view> addresses_;

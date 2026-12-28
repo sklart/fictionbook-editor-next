@@ -19,6 +19,7 @@ struct PrintTableCell {
     bool header;
     std::vector<MeasuredLine> lines;
     PrintGlyphLines glyphs;
+    PrintInlineImageLines inlineImages;
     PrintLinkLines links;
 };
 
@@ -56,6 +57,7 @@ struct PrintContentBlock {
     MeasuredBlock box;
     std::vector<MeasuredLine> lines;
     PrintGlyphLines glyphs;
+    PrintInlineImageLines inlineImages;
     PrintLinkLines links;
     std::vector<std::vector<PrintTableCell>> tableRows;
     std::optional<PrintImagePlacement> illustration;
