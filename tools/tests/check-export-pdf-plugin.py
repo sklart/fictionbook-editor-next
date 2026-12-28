@@ -13,6 +13,47 @@ import pymupdf
 from PIL import Image, ImageDraw
 
 
+def verify_discretionary_hyphens(initial, output, export):
+    source = output / "discretionary-hyphens.fb2"
+    head = initial.split(b"<body>", 1)[0].replace(
+        b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
+    url = "https://example.test/" + "abcdefghijklmnopqrstuvwxyz" * 7
+    original = head + (
+        '<body><section><p>prior <a l:href="https://example.test/">alpha\u00adbetagamma</a> tail</p>'
+        '<p>before Alpha\u00a0Beta after</p><p>before Alpha\u2011Beta after</p>'
+        f'<p>{url}</p><p>' + 'cafe\u0301' * 8 + '\U0001f600</p><p>terminal\u00ad</p></section></body></FictionBook>'
+    ).encode("utf-8")
+    source.write_bytes(original)
+    for width, opening in ((60, ["prior", "alpha\u2010"]),
+                           (72, ["prior alpha\u2010", "betagamma tail"]),
+                           (148, ["prior alphabetagamma tail"])):
+        target = output / f"discretionary-hyphens-{width}.pdf"
+        result = export(target, "--set", "export-pdf.PagePreset=custom", "--set", f"export-pdf.PageWidthMm={width}",
+                        "--set", "export-pdf.PageHeightMm=210", "--set", "export-pdf.BodyFontPt=12", source=source)
+        if result.returncode:
+            raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+        with pikepdf.open(target, attempt_recovery=False) as doc:
+            assert not doc.check_pdf_syntax()
+        with pymupdf.open(target) as doc:
+            lines = [line for page in doc for line in page.get_text().splitlines()]
+            assert [line.rstrip() for line in lines[:len(opening)]] == opening, lines[:len(opening)]
+            if width < 148:
+                page = doc[0]
+                [glyph] = [char for block in page.get_text("rawdict")["blocks"] for line in block["lines"]
+                           for span in line["spans"] for char in span["chars"] if char["c"] == "\u2010"]
+                hyphen = pymupdf.Rect(glyph["bbox"])
+                assert hyphen.width > 0 and any(link["from"].intersects(hyphen) for link in page.get_links())
+                assert hyphen.x1 < page.rect.width - 15 * 72 / 25.4
+            else:
+                assert not any("\u2010" in line for line in lines)
+            assert any("Alpha\u00a0Beta" in line for line in lines)
+            assert any("Alpha\u2011Beta" in line for line in lines)
+            payload = "".join(lines).replace(" ", "")
+            assert url in payload and "cafe\u0301" * 8 + "\U0001f600" in payload
+            assert payload.endswith("terminal")
+    assert source.read_bytes() == original
+
+
 def verify_section_breaks(initial, output, export):
     source = output / "section-level.fb2"
     source.write_bytes(initial.split(b"<body>", 1)[0] + (
@@ -726,6 +767,8 @@ def verify(cli, fixture, output):
     assert existing.read_bytes() == previous
     checks.append({"imageWidths": verify_images(initial, output, export)})
     checks.append({"wrappedLinkRegions": verify_links(initial, output, export)})
+    verify_discretionary_hyphens(initial, output, export)
+    checks.append({"discretionaryHyphens": "PASS"})
     checks.append({"contentsPages": verify_navigation(initial, output, export)})
     checks.append({"endnotes": verify_endnotes(initial, output, export)})
     checks.append({"footnoteContinuationPages": verify_footnotes(initial, output, export)})

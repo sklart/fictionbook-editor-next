@@ -11,6 +11,34 @@
 namespace FbePrint {
 namespace {
 
+constexpr wchar_t SoftHyphen = L'\u00AD';
+constexpr wchar_t PrintedHyphen = L'\u2010';
+constexpr wchar_t WordJoiner = L'\u2060';
+
+bool ResolveSoftHyphens(std::wstring_view source, const std::vector<DWRITE_LINE_METRICS>& lines,
+    std::wstring& renderText)
+{
+    bool changed = false;
+    std::size_t end = 0;
+    auto position = source.find(SoftHyphen);
+    for (const auto& line : lines) {
+        end += line.length;
+        for (; position < end; position = source.find(SoftHyphen, position + 1)) {
+            const bool breaksHere = position + 1 == end && end < source.size() && !line.newlineLength;
+            if (breaksHere && renderText[position] == SoftHyphen) {
+                renderText[position] = PrintedHyphen;
+                changed = true;
+            } else if (!breaksHere && renderText[position] == PrintedHyphen) {
+                // A visible hyphen consumes space. If it displaced the previous break,
+                // suppress that discretionary point in this layout to avoid oscillation.
+                renderText[position] = WordJoiner;
+                changed = true;
+            }
+        }
+    }
+    return changed;
+}
+
 class ATL_NO_VTABLE InlineBox : public ATL::CComObjectRootEx<ATL::CComSingleThreadModel>,
     public IDWriteInlineObject {
 public:
@@ -197,37 +225,55 @@ try {
         layoutText = indented;
     }
     ATL::CComPtr<IDWriteTextLayout> layout;
-    hr = factory.CreateTextLayout(layoutText.empty() ? L"" : layoutText.data(), static_cast<UINT32>(layoutText.size()),
-        format, static_cast<float>(widthPoints), (std::numeric_limits<float>::max)(), &layout);
-    if (SUCCEEDED(hr) && prefixUnits)
-        hr = SetInlineBox(*layout, 0, typography.firstLineIndent, 0);
+    std::vector<DWRITE_LINE_METRICS> raw;
+    const auto measure = [&](std::wstring_view value) -> HRESULT {
+        layout.Release();
+        auto status = factory.CreateTextLayout(value.empty() ? L"" : value.data(), static_cast<UINT32>(value.size()),
+            format, static_cast<float>(widthPoints), (std::numeric_limits<float>::max)(), &layout);
+        if (SUCCEEDED(status) && prefixUnits)
+            status = SetInlineBox(*layout, 0, typography.firstLineIndent, 0);
+        if (SUCCEEDED(status))
+            status = ApplyStyles(*layout, text, styles, prefixUnits, typography);
+        if (FAILED(status))
+            return status;
+        for (const auto& entry : images) {
+            if (entry.textPosition >= text.size() || text[entry.textPosition] != L'\uFFFC' || !entry.image)
+                return E_INVALIDARG;
+            status = SetInlineBox(*layout, entry.textPosition + prefixUnits, entry.image->width, entry.image->height);
+            if (FAILED(status))
+                return status;
+        }
+        DWRITE_TEXT_METRICS metrics{};
+        status = layout->GetMetrics(&metrics);
+        if (FAILED(status))
+            return status;
+        if (!metrics.lineCount || metrics.lineCount > lineLimit)
+            return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
+        raw.resize(metrics.lineCount);
+        UINT32 lines = 0;
+        status = layout->GetLineMetrics(raw.data(), metrics.lineCount, &lines);
+        if (FAILED(status) || lines != metrics.lineCount)
+            return FAILED(status) ? status : E_UNEXPECTED;
+        return S_OK;
+    };
+    hr = measure(layoutText);
     if (FAILED(hr))
         return hr;
-    hr = ApplyStyles(*layout, text, styles, prefixUnits, typography);
-    if (FAILED(hr))
-        return hr;
-    for (const auto& entry : images) {
-        if (entry.textPosition >= text.size() || text[entry.textPosition] != L'\uFFFC' || !entry.image)
-            return E_INVALIDARG;
-        hr = SetInlineBox(*layout, entry.textPosition + prefixUnits, entry.image->width, entry.image->height);
-        if (FAILED(hr))
-            return hr;
+    if (raw.size() > 1 && text.find(SoftHyphen) != text.npos) {
+        // Keep UTF-16 indices stable for the existing style, image and link ranges.
+        std::wstring renderText(layoutText);
+        constexpr unsigned MaxReflows = 8;
+        for (unsigned reflow = 0; ResolveSoftHyphens(layoutText, raw, renderText); ++reflow) {
+            if (reflow == MaxReflows)
+                return E_FAIL;
+            hr = measure(renderText);
+            if (FAILED(hr))
+                return hr;
+        }
     }
-
-    DWRITE_TEXT_METRICS metrics{};
-    hr = layout->GetMetrics(&metrics);
-    if (FAILED(hr))
-        return hr;
-    if (!metrics.lineCount || metrics.lineCount > lineLimit)
-        return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
-    std::vector<DWRITE_LINE_METRICS> raw(metrics.lineCount);
-    UINT32 lines = 0;
-    hr = layout->GetLineMetrics(raw.data(), metrics.lineCount, &lines);
-    if (FAILED(hr) || lines != metrics.lineCount)
-        return FAILED(hr) ? hr : E_UNEXPECTED;
     MeasuredParagraph measured;
     measured.prefixUnits = prefixUnits;
-    measured.lines.reserve(lines);
+    measured.lines.reserve(raw.size());
     UINT32 offset = 0;
     auto activeStyle = styles.begin();
     for (const auto& line : raw) {
