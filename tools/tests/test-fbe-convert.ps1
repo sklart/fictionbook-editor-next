@@ -54,6 +54,9 @@ foreach ($command in 'import','export') {
 
 $formats = & $exe --formats
 if ($formats -contains 'export mht (.mht)') { throw 'MHT remains available for batch export.' }
+foreach ($extension in '.mobi', '.azw', '.azw3', '.prc', '.pdb') {
+    if ($formats -notcontains "import mobi ($extension)") { throw "Missing MOBI import for $extension." }
+}
 foreach ($line in 'import epub (.epub)', 'import fb3 (.fb3)', 'export epub (.epub)',
     'export fb3 (.fb3)', 'export docx (.docx)', 'export html (.html)') {
     if ($formats -notcontains $line) { throw "Missing conversion format: $line" }

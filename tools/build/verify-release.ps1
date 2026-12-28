@@ -575,6 +575,8 @@ if ($AllowUserComRegistration) {
 
 if ($FullValidation) {
     Write-Host 'Running FULL GUI, production, stress and benchmark validation.'
+    & (Join-Path $repoRoot 'tools\tests\test-import-mobi-options-dialog.ps1') -Platform $Platform -WorkRoot (Join-Path $repoRoot "$outputPrefix/tests/mobi-options")
+    if ($LASTEXITCODE -ne 0) { throw "ImportMOBI options test failed (exit $LASTEXITCODE)." }
     & (Join-Path $repoRoot 'tools\tests\test-fbe-small-defects-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case before
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case after
