@@ -345,7 +345,9 @@ public:
     }
     STDMETHOD(GetCapabilities)(ULONGLONG* value) override {
         if (!value) return E_POINTER;
-        *value = FbeConversion::ExplicitImportSourceCapability;
+        constexpr ULONGLONG capabilities = FbeConversion::ExplicitImportSourceCapability;
+        // Win32 COM callers may only provide four-byte alignment.
+        std::memcpy(reinterpret_cast<unsigned char*>(value), &capabilities, sizeof(capabilities));
         return S_OK;
     }
     STDMETHOD(Import)(IFBEPluginHost* host, BSTR* suggestedFileName, IStream** fb2Xml) override;
