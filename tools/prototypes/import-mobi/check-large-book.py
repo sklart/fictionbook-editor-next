@@ -28,7 +28,9 @@ def convert(cli, source, output, scratch):
     destination = output / "large-book.fb2"
     report = output / "conversion.json"
     environment = dict(os.environ, TEMP=str(scratch), TMP=str(scratch))
-    peak_working_set = 0
+    sampled_tree_working_set = 0
+    peak_worker_working_set = 0
+    peak_worker_commit = 0
     largest_temporary_epub = 0
     start = perf_counter()
     with (output / "cli.txt").open("wb") as log, subprocess.Popen(
@@ -38,11 +40,18 @@ def convert(cli, source, output, scratch):
         try:
             monitored = psutil.Process(process.pid)
             while process.poll() is None:
-                try:
-                    working_set = monitored.memory_info().peak_wset
-                    peak_working_set = max(peak_working_set, working_set)
-                except psutil.NoSuchProcess:
-                    break
+                workers = monitored.children(recursive=True)
+                sample = 0
+                for member in [monitored, *workers]:
+                    try:
+                        memory = member.memory_info()
+                    except psutil.NoSuchProcess:
+                        continue
+                    sample += memory.rss
+                    if member.pid != process.pid:
+                        peak_worker_working_set = max(peak_worker_working_set, memory.peak_wset)
+                        peak_worker_commit = max(peak_worker_commit, memory.peak_pagefile)
+                sampled_tree_working_set = max(sampled_tree_working_set, sample)
                 for path in scratch.glob("fmo*"):
                     try:
                         largest_temporary_epub = max(largest_temporary_epub, path.stat().st_size)
@@ -56,14 +65,16 @@ def convert(cli, source, output, scratch):
             raise
         assert process.wait() == 0, (output / "cli.txt").read_text(encoding="utf-8", errors="replace")
     wall_ms = round((perf_counter() - start) * 1000, 1)
-    assert peak_working_set > 0
+    assert peak_worker_working_set > 0 and peak_worker_commit > 0, "The conversion worker was not sampled."
     assert not list(scratch.iterdir()), "The converter left temporary files."
     job, = json.loads(report.read_text(encoding="utf-8-sig"))["jobs"]
     assert job["status"] == "success", job
     return destination, {
         "cli_wall_ms": wall_ms,
         "job_ms": job["elapsedMs"],
-        "peak_working_set_bytes": peak_working_set,
+        "sampled_tree_working_set_bytes": sampled_tree_working_set,
+        "peak_worker_working_set_bytes": peak_worker_working_set,
+        "peak_worker_commit_bytes": peak_worker_commit,
         "observed_temporary_epub_bytes": largest_temporary_epub,
     }
 
