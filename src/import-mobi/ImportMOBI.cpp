@@ -163,17 +163,20 @@ void ReportFailure(IFBEPluginHost& host, const FbeMobi::PackageResult& result, c
         host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), CComBSTR(L"Could not convert the book to FB2."));
 }
 
-void ReportContentOptions(IFBEPluginHost& host, const FbeMobi::ImportOptions& options)
+void ReportContentOptions(IFBEPluginHost& host, const FbeMobi::ImportOptions& options, FbeMobi::BookKind kind)
 {
     const auto report = [&](const wchar_t* code, const wchar_t* message) {
         host.ReportMessage(0, CComBSTR(code), CComBSTR(message));
     };
-    if (!options.cover) report(L"mobi-skip-cover", L"Cover import disabled.");
-    if (!options.images) report(L"mobi-skip-images", L"Illustration import disabled.");
-    if (!options.notes) report(L"mobi-skip-notes", L"Note import disabled.");
-    if (!options.links) report(L"mobi-skip-links", L"Link preservation disabled.");
+    if (kind != FbeMobi::BookKind::PalmDoc) {
+        if (!options.cover) report(L"mobi-skip-cover", L"Cover import disabled.");
+        if (!options.images) report(L"mobi-skip-images", L"Illustration import disabled.");
+        if (!options.notes) report(L"mobi-skip-notes", L"Note import disabled.");
+        if (!options.links) report(L"mobi-skip-links", L"Link preservation disabled.");
+        if ((options.cover || options.images) && options.svg == FbeMobi::SvgMode::Skip)
+            report(L"mobi-skip-svg", L"SVG import disabled.");
+    }
     if (!options.metadata) report(L"mobi-skip-metadata", L"Source metadata import disabled.");
-    if (options.svg == FbeMobi::SvgMode::Skip) report(L"mobi-skip-svg", L"SVG import disabled.");
 }
 
 bool ReadContentOption(const std::wstring& name, const std::wstring& value, FbeMobi::ImportOptions& options)
@@ -403,7 +406,7 @@ try {
     if (options.metadata && result.asin.front())
         host->ReportMessage(0, CComBSTR(L"mobi-source-asin"),
             CComBSTR((std::wstring(L"ASIN: ") + result.asin.data()).c_str()));
-    ReportContentOptions(*host, options);
+    ReportContentOptions(*host, options, result.kind);
     if (progress)
         progress->Report(3, 3, CComBSTR(L"mobi-complete"));
     *suggestedFileName = name.Detach();

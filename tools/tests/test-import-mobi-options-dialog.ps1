@@ -25,7 +25,7 @@ if ($LASTEXITCODE) { throw "MOBI resources failed to compile: $LASTEXITCODE." }
 $compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2', '/MD', '/DUNICODE', '/D_UNICODE',
     "/Fo$work\", "/Fe$exe", "$source/MobiOptionsDialog.cpp", "$source/MobiFormatProbe.cpp", "$source/MobiProgressDialog.cpp",
     (Join-Path $PSScriptRoot 'import-mobi-options-dialog-test.cpp'), $resource,
-    '/link', 'user32.lib', 'ole32.lib', 'oleaut32.lib', 'shlwapi.lib', 'shell32.lib', 'advapi32.lib', 'comctl32.lib')
+    '/link', 'user32.lib', 'gdi32.lib', 'ole32.lib', 'oleaut32.lib', 'shlwapi.lib', 'shell32.lib', 'advapi32.lib', 'comctl32.lib')
 & cl.exe @compilerArgs
 if ($LASTEXITCODE) { throw "MOBI options test failed to compile: $LASTEXITCODE." }
 & $exe "$work/fixtures"

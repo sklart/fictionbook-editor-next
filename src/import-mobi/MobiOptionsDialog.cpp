@@ -1,6 +1,7 @@
 #include "MobiOptionsDialog.h"
 #include "MobiOptionsResource.h"
 #include "MobiSettings.h"
+#include "../common/PluginWindowPlacement.h"
 #include "../common/RuntimeLocalizationCommon.h"
 
 namespace FbeMobi {
@@ -63,11 +64,32 @@ void ApplyOptions(HWND dialog, const ImportOptions& options)
 
 void UpdateSvgAvailability(HWND dialog, const DialogState& state)
 {
-    const bool available = state.probe.status == ProbeStatus::Ok && state.probe.kind != BookKind::PalmDoc &&
+    const bool available = state.probe.status == ProbeStatus::Ok;
+    const bool palm = state.probe.kind == BookKind::PalmDoc;
+    const bool svg = available && !palm &&
         (::IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_CHECKED ||
-            ::IsDlgButtonChecked(dialog, IDC_MOBI_IMAGES) == BST_CHECKED);
-    ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SVG), available);
-    ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SVG_LABEL), available);
+         ::IsDlgButtonChecked(dialog, IDC_MOBI_IMAGES) == BST_CHECKED);
+    ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SVG), svg);
+    ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SVG_LABEL), svg);
+    std::wstring hint;
+    if (available && palm) {
+        hint = Text(state, L"fbe.import_mobi.hint_palm", L"PalmDOC contains plain text. You can also import the book title.");
+    } else if (available) {
+        if (!svg)
+            hint = Text(state, L"fbe.import_mobi.hint_svg", L"SVG settings require cover or illustration import.");
+        if (state.probe.kind != BookKind::Hybrid) {
+            if (!hint.empty())
+                hint += L"\r\n";
+            hint += Text(state, L"fbe.import_mobi.hint_kf7", L"KF7 fallback is available for hybrid books.");
+        }
+    }
+    ::SetDlgItemTextW(dialog, IDC_MOBI_OPTIONS_HINT, hint.c_str());
+}
+
+void RememberWindow(HWND dialog, const DialogState& state, bool save)
+{
+    FbePluginUi::ReportWindowPlacement(dialog, L"ImportMOBI", save,
+        Text(state, L"import_epub.settings.window_error", L"Could not restore or remember the window position."));
 }
 
 const wchar_t* FormatName(BookKind kind)
@@ -120,12 +142,13 @@ try
             Text(*state, L"fbe.import_mobi.invalid", L"The book is unreadable or has an unsupported format.");
         ::SetDlgItemTextW(dialog, IDC_MOBI_STATUS, status);
         const bool available = state->probe.status == ProbeStatus::Ok;
+        const bool richContent = available && state->probe.kind != BookKind::PalmDoc;
         if (available)
             ShowBookMetadata(dialog, *state);
         for (const auto& check : Checks) {
             if (const auto* label = Text(*state, check.key); *label)
                 ::SetDlgItemTextW(dialog, check.id, label);
-            ::EnableWindow(::GetDlgItem(dialog, check.id), available &&
+            ::EnableWindow(::GetDlgItem(dialog, check.id), (check.id == IDC_MOBI_METADATA ? available : richContent) &&
                 (check.id != IDC_MOBI_KF7_FALLBACK || state->probe.kind == BookKind::Hybrid));
         }
         ::SetDlgItemTextW(dialog, IDC_MOBI_SECTION_LABEL,
@@ -138,7 +161,8 @@ try
         for (const auto& choice : SvgModes)
             ::SendDlgItemMessageW(dialog, IDC_MOBI_SVG, CB_ADDSTRING, 0,
                 reinterpret_cast<LPARAM>(Text(*state, choice.key, choice.fallback)));
-        ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SECTIONS), available);
+        ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SECTIONS), richContent);
+        ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SECTION_LABEL), richContent);
         if (const auto* label = Text(*state, L"fbe.import_mobi.defaults"); *label)
             ::SetDlgItemTextW(dialog, IDC_MOBI_DEFAULTS, label);
         if (const auto* label = Text(*state, L"fbe.import_mobi.confirm"); *label)
@@ -152,11 +176,17 @@ try
         ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_DEFAULTS), available);
         ApplyOptions(dialog, state->options);
         UpdateSvgAvailability(dialog, *state);
+        RememberWindow(dialog, *state, false);
         if (!available) {
             ::SendMessageW(dialog, DM_SETDEFID, IDCANCEL, 0);
             ::SetFocus(::GetDlgItem(dialog, IDCANCEL));
             return FALSE;
         }
+        return TRUE;
+    }
+    if (message == WM_CLOSE && state) {
+        RememberWindow(dialog, *state, true);
+        ::EndDialog(dialog, IDCANCEL);
         return TRUE;
     }
     if (message == WM_COMMAND && state) {
@@ -179,11 +209,12 @@ try
                     Text(*state, L"import_epub.settings.save_error", L"Could not save plug-in settings. Try again."),
                     Text(*state, L"import_epub.settings.conflict", L"Settings changed. Reopen this dialog.")))
                 return TRUE;
+            RememberWindow(dialog, *state, true);
             ::EndDialog(dialog, IDOK);
             return TRUE;
         }
         case IDCANCEL:
-            ::EndDialog(dialog, IDCANCEL);
+            ::SendMessageW(dialog, WM_CLOSE, 0, 0);
             return TRUE;
         case IDC_MOBI_DEFAULTS:
             ApplyOptions(dialog, {});

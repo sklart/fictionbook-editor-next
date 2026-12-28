@@ -18,10 +18,11 @@ namespace {
 using FbeMobi::BookKind;
 using FbeMobi::ProbeStatus;
 
-enum class Action { Confirm, Remember, Cancel, Protected, Hybrid };
+enum class Action { Confirm, Remember, Cancel, Protected, Hybrid, PalmDoc };
 Action action;
 bool passed = false;
 unsigned attempts = 0;
+RECT savedBounds{};
 
 std::wstring Text(HWND window)
 {
@@ -44,6 +45,21 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     const auto import = GetDlgItem(dialog, IDOK);
     const auto sections = GetDlgItem(dialog, IDC_MOBI_SECTIONS);
     const auto svg = GetDlgItem(dialog, IDC_MOBI_SVG);
+    const auto hint = GetDlgItem(dialog, IDC_MOBI_OPTIONS_HINT);
+    if (action == Action::PalmDoc) {
+        RECT bounds{};
+        passed = GetWindowRect(dialog, &bounds) && EqualRect(&bounds, &savedBounds) &&
+            Text(GetDlgItem(dialog, IDC_MOBI_KIND)) == L"PalmDOC" &&
+            Text(hint) == L"PalmDOC содержит простой текст. Можно также импортировать название книги." &&
+            IsWindowEnabled(import) && IsWindowEnabled(metadata) &&
+            !IsWindowEnabled(cover) && !IsWindowEnabled(images) && !IsWindowEnabled(sections) &&
+            !IsWindowEnabled(GetDlgItem(dialog, IDC_MOBI_SECTION_LABEL)) &&
+            !IsWindowEnabled(GetDlgItem(dialog, IDC_MOBI_NOTES)) && !IsWindowEnabled(GetDlgItem(dialog, IDC_MOBI_LINKS)) &&
+            !IsWindowEnabled(svg) && !IsWindowEnabled(GetDlgItem(dialog, IDC_MOBI_SVG_LABEL)) && !IsWindowEnabled(fallback);
+        SendMessageW(metadata, BM_CLICK, 0, 0);
+        SendMessageW(dialog, WM_COMMAND, IDOK, 0);
+        return;
+    }
     if (action == Action::Protected) {
         passed = !IsWindowEnabled(import) && !IsWindowEnabled(cover) && !IsWindowEnabled(sections) &&
             !IsWindowEnabled(svg) && !IsWindowEnabled(metadata) && !IsWindowEnabled(fallback) &&
@@ -71,6 +87,7 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
             L"Текстовых записей: 1  ·  Записей с растровыми изображениями: 0" &&
         Text(GetDlgItem(dialog, IDC_MOBI_SECTION_LABEL)) == L"Вложенность разделов" &&
         IsWindowEnabled(import) && !IsWindowEnabled(fallback) &&
+        Text(hint) == L"Переход на KF7 доступен для гибридных книг." &&
         IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_UNCHECKED &&
         SendMessageW(sections, CB_GETCURSEL, 0, 0) == 1;
     SendMessageW(dialog, WM_COMMAND, IDC_MOBI_DEFAULTS, 0);
@@ -83,11 +100,20 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     SendMessageW(images, BM_CLICK, 0, 0);
     SendMessageW(metadata, BM_CLICK, 0, 0);
     SendMessageW(cover, BM_CLICK, 0, 0);
-    passed = passed && !IsWindowEnabled(svg);
+    passed = passed && !IsWindowEnabled(svg) &&
+        Text(hint).find(L"Настройки SVG доступны при импорте обложки или иллюстраций.") == 0;
     SendMessageW(cover, BM_CLICK, 0, 0);
     passed = passed && IsWindowEnabled(svg);
     if (action == Action::Remember || action == Action::Cancel)
         CheckDlgButton(dialog, IDC_MOBI_REMEMBER, BST_CHECKED);
+    if (action == Action::Cancel) {
+        MONITORINFO monitor{sizeof(monitor)};
+        RECT bounds{};
+        passed = passed && GetWindowRect(dialog, &bounds) &&
+            GetMonitorInfoW(MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST), &monitor) &&
+            SetWindowPos(dialog, nullptr, monitor.rcWork.left, monitor.rcWork.top, 0, 0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) && GetWindowRect(dialog, &savedBounds);
+    }
     SendMessageW(dialog, WM_COMMAND, action == Action::Cancel ? IDCANCEL : IDOK, 0);
 }
 
@@ -109,7 +135,7 @@ bool Exercise(Action next, const std::filesystem::path& fixtures)
     FbeMobi::FormatProbeResult probe{ProbeStatus::IoError};
     FbeMobi::BookMetadata metadata;
     const auto source = action == Action::Protected ? L"hybrid-marker.mobi" :
-        action == Action::Hybrid ? L"hybrid-damaged-kf8.mobi" : L"kf8.azw3";
+        action == Action::Hybrid ? L"hybrid-damaged-kf8.mobi" : action == Action::PalmDoc ? L"palm.pdb" : L"kf8.azw3";
     if (!Probe(fixtures / source, probe, metadata))
         return false;
     const auto timer = SetTimer(nullptr, 0, 50, CheckDialog);
@@ -123,6 +149,9 @@ bool Exercise(Action next, const std::filesystem::path& fixtures)
     KillTimer(nullptr, timer);
     if (action == Action::Hybrid)
         return passed && result == S_OK && options.allowKf7Fallback;
+    if (action == Action::PalmDoc)
+        return passed && result == S_OK && !options.metadata && !options.cover && options.images &&
+            options.sections == FbeMobi::SectionMode::Flat && options.svg == FbeMobi::SvgMode::Png;
     if (action == Action::Confirm || action == Action::Remember)
         return passed && result == S_OK && options.cover && !options.images && !options.metadata && options.notes && options.links &&
             options.sections == FbeMobi::SectionMode::FromToc && options.svg == FbeMobi::SvgMode::Skip;
@@ -273,7 +302,7 @@ int wmain(int argc, wchar_t** argv)
     FbeMobi::MobiSettings stale;
     FbeMobi::ImportOptions defaults, reloaded;
     const bool ok = stale.Load(defaults) == S_OK && defaults.images &&
-        Exercise(Action::Confirm, fixtures) && Exercise(Action::Cancel, fixtures) &&
+        Exercise(Action::Confirm, fixtures) && Exercise(Action::Cancel, fixtures) && Exercise(Action::PalmDoc, fixtures) &&
         Exercise(Action::Protected, fixtures) && Exercise(Action::Hybrid, fixtures) && !std::filesystem::exists(saved) &&
         Exercise(Action::Remember, fixtures) && std::filesystem::exists(saved) &&
         stale.Save(defaults) == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) &&
