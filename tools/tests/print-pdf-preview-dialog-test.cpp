@@ -76,6 +76,17 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         SendMessageW(font, CB_SETCURSEL, static_cast<WPARAM>(arial), 0);
         SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_FONT_FAMILY, CBN_SELCHANGE), 0);
         SetDlgItemTextW(dialog, IDC_PDF_LINE_SPACING, L"1,75");
+        const auto code = GetDlgItem(dialog, IDC_PDF_CODE_FONT);
+        const auto courier = SendMessageW(code, CB_FINDSTRINGEXACT, static_cast<WPARAM>(-1),
+            reinterpret_cast<LPARAM>(L"Courier New"));
+        if (courier == CB_ERR) {
+            std::fwprintf(stderr, L"Courier New missing from the preview code font list\n");
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        SendMessageW(code, CB_SETCURSEL, static_cast<WPARAM>(courier), 0);
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_CODE_FONT, CBN_SELCHANGE), 0);
+        SetDlgItemTextW(dialog, IDC_PDF_CODE_SIZE, L"9,5");
         SetDlgItemTextW(dialog, IDC_PDF_PARAGRAPH_INDENT, L"3,5");
         SetDlgItemTextW(dialog, IDC_PDF_PARAGRAPH_SPACING, L"7,5");
         SendDlgItemMessageW(dialog, IDC_PDF_BODY_ALIGNMENT, CB_SETCURSEL, 1, 0);
@@ -262,8 +273,22 @@ void CALLBACK CheckNavigationDialog(HWND, UINT, UINT_PTR, DWORD)
         SetDlgItemTextW(dialog, IDC_PDF_FOLIO_START, L"17");
         SendDlgItemMessageW(dialog, IDC_PDF_FOLIO_POSITION, CB_SETCURSEL, 3, 0);
         SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_FOLIO_POSITION, CBN_SELCHANGE), 0);
+        SetDlgItemTextW(dialog, IDC_PDF_CODE_FONT, L"Segoe UI");
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_CODE_FONT, CBN_EDITCHANGE), 0);
         ++check->step;
-    } else if (check->step == 2 && enabled(IDOK)) {
+    } else if (check->step == 2) {
+        wchar_t status[120]{};
+        GetDlgItemTextW(dialog, IDC_PDF_STATUS, status, _countof(status));
+        if (std::wcscmp(status, L"Выберите установленный моноширинный шрифт для кода.") != 0)
+            return;
+        if (enabled(IDOK)) {
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        SetDlgItemTextW(dialog, IDC_PDF_CODE_FONT, L"Consolas");
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_CODE_FONT, CBN_EDITCHANGE), 0);
+        ++check->step;
+    } else if (check->step == 3 && enabled(IDOK)) {
         CheckDlgButton(dialog, IDC_PDF_REMEMBER, BST_CHECKED);
         check->passed = true;
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
@@ -282,7 +307,9 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
     chapter.children.insert(chapter.children.begin(), title(L"Глава"));
     chapter.children.push_back({Kind::Section, L"section", {}, {}, {
         title(L"Подраздел"),
-        {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, L"Текст подраздела.", {}, {}}}},
+        {Kind::Paragraph, L"p", {}, {}, {
+            {Kind::Code, L"code", {}, {}, {{Kind::Text, {}, L"Wi  m0", {}, {}}}},
+        }},
     }});
     FbePrint::PrintSettings settings;
     auto saved = FbePrint::DefaultBookLayout();
@@ -400,6 +427,7 @@ int wmain(int argc, wchar_t** argv)
         reloaded.page.format == FbePrint::PageFormat::A6 && reloaded.page.landscape &&
         reloaded.page.margins.gutter == 3.125 && reloaded.text.family == L"Arial" &&
         reloaded.text.fontPoints == 10.5f && reloaded.text.lineSpacing == 1.75 &&
+        reloaded.text.codeFamily == L"Courier New" && reloaded.text.codePoints == 9.5f &&
         reloaded.paragraphIndentMm == 3.5 && reloaded.paragraphSpacingPt == 7.5 && reloaded.justifyBody &&
         reloaded.chapterBreak == FbePrint::BreakBefore::Recto && reloaded.navigation.includeTitlePage &&
         reloaded.navigation.tocTitle == L"Содержание книги" &&

@@ -61,7 +61,7 @@ bool BreaksSurrogate(std::wstring_view text, std::size_t index)
 }
 
 HRESULT ApplyStyles(IDWriteTextLayout& layout, std::wstring_view text,
-    const std::vector<InlineStyle>& styles, UINT32 prefixUnits, float points)
+    const std::vector<InlineStyle>& styles, UINT32 prefixUnits, const ParagraphTypography& typography)
 {
     UINT32 end = 0;
     for (const auto& style : styles) {
@@ -72,12 +72,15 @@ HRESULT ApplyStyles(IDWriteTextLayout& layout, std::wstring_view text,
         if (BreaksSurrogate(text, style.firstUnit) || BreaksSurrogate(text, end))
             return E_INVALIDARG;
         const DWRITE_TEXT_RANGE range{style.firstUnit + prefixUnits, style.length};
+        const auto points = style.code && typography.codePoints ? typography.codePoints : typography.fontPoints;
         auto hr = layout.SetFontWeight(style.bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL, range);
         if (FAILED(hr))
             return hr;
         hr = layout.SetFontStyle(style.italic ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL, range);
-        if (SUCCEEDED(hr) && style.script != ScriptPosition::Normal)
-            hr = layout.SetFontSize(points * 0.72f, range);
+        if (SUCCEEDED(hr) && style.code)
+            hr = layout.SetFontFamilyName(typography.codeFamily.c_str(), range);
+        if (SUCCEEDED(hr) && (style.script != ScriptPosition::Normal || style.code))
+            hr = layout.SetFontSize(style.script == ScriptPosition::Normal ? points : points * 0.72f, range);
         if (SUCCEEDED(hr) && (style.strike || style.script != ScriptPosition::Normal)) {
             auto* raw = new ATL::CComObjectNoLock<InlineEffect>;
             const ATL::CComPtr<IUnknown> effect(static_cast<IUnknown*>(raw));
@@ -96,6 +99,26 @@ InlineRendering PrintInlineRendering(IUnknown* effect)
 {
     // ApplyStyles is the only producer of drawing effects on these layouts.
     return effect ? static_cast<InlineEffect*>(effect)->rendering : InlineRendering{};
+}
+
+bool IsMonospacedFamily(IDWriteFontFamily& family)
+{
+    ATL::CComPtr<IDWriteFont> font;
+    ATL::CComPtr<IDWriteFontFace> face;
+    if (FAILED(family.GetFirstMatchingFont(DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+            DWRITE_FONT_STYLE_NORMAL, &font)) || FAILED(font->CreateFontFace(&face)))
+        return false;
+    constexpr UINT32 text[]{L'i', L'W', L'm', L'0', L' '};
+    UINT16 indices[_countof(text)]{};
+    DWRITE_GLYPH_METRICS metrics[_countof(text)]{};
+    if (FAILED(face->GetGlyphIndices(text, _countof(text), indices)) ||
+        FAILED(face->GetDesignGlyphMetrics(indices, _countof(indices), metrics)))
+        return false;
+    for (std::size_t i = 0; i < _countof(text); ++i) {
+        if (!indices[i] || !metrics[i].advanceWidth || metrics[i].advanceWidth != metrics[0].advanceWidth)
+            return false;
+    }
+    return true;
 }
 
 MeasuredBlock MeasuredParagraph::Block() const
@@ -131,6 +154,16 @@ try {
     hr = collection->FindFamilyName(typography.family.c_str(), &index, &found);
     if (FAILED(hr) || !found)
         return FAILED(hr) ? hr : DWRITE_E_NOFONT;
+    if (std::any_of(styles.begin(), styles.end(), [](const auto& style) { return style.code; })) {
+        if (!std::isfinite(typography.codePoints) || typography.codePoints < 0)
+            return E_INVALIDARG;
+        ATL::CComPtr<IDWriteFontFamily> code;
+        hr = collection->FindFamilyName(typography.codeFamily.c_str(), &index, &found);
+        if (SUCCEEDED(hr) && found)
+            hr = collection->GetFontFamily(index, &code);
+        if (FAILED(hr) || !code || !IsMonospacedFamily(*code))
+            return FAILED(hr) ? hr : UnsuitableCodeFont;
+    }
 
     ATL::CComPtr<IDWriteTextFormat> format;
     hr = factory.CreateTextFormat(typography.family.c_str(), collection, DWRITE_FONT_WEIGHT_NORMAL,
@@ -164,7 +197,7 @@ try {
     }
     if (FAILED(hr))
         return hr;
-    hr = ApplyStyles(*layout, text, styles, prefixUnits, typography.fontPoints);
+    hr = ApplyStyles(*layout, text, styles, prefixUnits, typography);
     if (FAILED(hr))
         return hr;
 
@@ -193,7 +226,8 @@ try {
             ++activeStyle;
         double above = 0, below = 0;
         for (auto style = activeStyle; style != styles.end() && style->firstUnit + prefixUnits < end; ++style) {
-            const auto shift = static_cast<double>(BaselineShift(style->script, typography.fontPoints));
+            const auto points = style->code && typography.codePoints ? typography.codePoints : typography.fontPoints;
+            const auto shift = static_cast<double>(BaselineShift(style->script, points));
             above = (std::max)(above, -shift);
             below = (std::max)(below, shift);
         }

@@ -51,7 +51,7 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     std::size_t first, std::size_t last, BookLayoutOptions& options)
 {
     auto raw = std::wstring_view(source).substr(first, last - first);
-    if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"ChapterBreak" ||
+    if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"CodeFontFamily" || name == L"ChapterBreak" ||
         name == L"ImageQuality" || name == L"ExternalLinks" || name == L"TocTitle" ||
         name == L"PageNumberPosition" || name == L"NotesMode" || name == L"BodyAlignment") {
         std::wstring value;
@@ -100,10 +100,10 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
             else return false;
             return true;
         }
-        if (name == L"BodyFontFamily") {
+        if (name == L"BodyFontFamily" || name == L"CodeFontFamily") {
             if (value.empty() || value.size() > 128 || value.find(L'\0') != value.npos)
                 return false;
-            options.text.family = std::move(value);
+            (name == L"CodeFontFamily" ? options.text.codeFamily : options.text.family) = std::move(value);
             return true;
         }
         if (value == L"none") options.chapterBreak = BreakBefore::None;
@@ -143,6 +143,8 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     else if (name == L"GutterMm") options.page.margins.gutter = value;
     else if (name == L"BodyFontPt" && value >= 4 && value <= 144)
         options.text.fontPoints = static_cast<float>(value);
+    else if (name == L"CodeFontPt" && (value == 0 || (value >= 4 && value <= 144)))
+        options.text.codePoints = static_cast<float>(value);
     else if (name == L"LineSpacing" && value >= 1 && value <= 3)
         options.text.lineSpacing = value;
     else if (name == L"ParagraphIndentMm" && value >= 0 && value <= 50)
@@ -232,6 +234,8 @@ void VisitStoredSettings(const BookLayoutOptions& opt, Visit visit)
     visit(L"GutterMm", page.margins.gutter);
     visit(L"BodyFontFamily", opt.text.family.c_str());
     visit(L"BodyFontPt", static_cast<double>(opt.text.fontPoints));
+    visit(L"CodeFontFamily", opt.text.codeFamily.c_str());
+    visit(L"CodeFontPt", static_cast<double>(opt.text.codePoints));
     visit(L"LineSpacing", opt.text.lineSpacing);
     visit(L"ParagraphIndentMm", opt.paragraphIndentMm);
     visit(L"ParagraphSpacingPt", opt.paragraphSpacingPt);

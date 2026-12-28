@@ -201,6 +201,7 @@ try {
         return Report(*host, hr, L"export-pdf-layout",
             hr == E_NOTIMPL ? L"The book contains an element that this PDF exporter cannot yet lay out." :
             hr == DWRITE_E_NOFONT ? L"A required PDF font or glyph is unavailable." :
+            hr == FbePrint::UnsuitableCodeFont ? L"The code font is unavailable or not monospaced. Select an installed monospaced font." :
             hr == HRESULT_FROM_WIN32(ERROR_INVALID_DATA) ? L"The book contains an invalid table grid." :
             hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) ? L"An illustration does not reference a unique embedded FB2 image." :
             hr == HRESULT_FROM_WIN32(ERROR_BAD_FORMAT) ? L"An embedded FB2 illustration is damaged or has a different image format." :

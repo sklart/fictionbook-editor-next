@@ -72,7 +72,7 @@ LPCWSTR Text(const DialogState& state, const wchar_t* key, const wchar_t* fallba
     return value == state.strings.end() ? fallback : value->second.GetString();
 }
 
-void FillFontFamilies(HWND combo)
+void FillFontFamilies(HWND combo, bool monospacedOnly = false)
 {
     ATL::CComPtr<IDWriteFactory> factory;
     ATL::CComPtr<IDWriteFontCollection> collection;
@@ -85,7 +85,8 @@ void FillFontFamilies(HWND combo)
     for (UINT32 i = 0; i < count; ++i) {
         ATL::CComPtr<IDWriteFontFamily> family;
         ATL::CComPtr<IDWriteLocalizedStrings> names;
-        if (FAILED(collection->GetFontFamily(i, &family)) || FAILED(family->GetFamilyNames(&names)))
+        if (FAILED(collection->GetFontFamily(i, &family)) || (monospacedOnly && !IsMonospacedFamily(*family)) ||
+            FAILED(family->GetFamilyNames(&names)))
             continue;
         UINT32 index = 0;
         BOOL found = FALSE;
@@ -141,6 +142,20 @@ bool ReadNumber(HWND dialog, int id, double& value)
 bool Checked(HWND dialog, int id)
 {
     return IsDlgButtonChecked(dialog, id) == BST_CHECKED;
+}
+
+bool ReadFontFamily(HWND dialog, int id, std::wstring& result)
+{
+    const auto font = GetDlgItem(dialog, id);
+    const auto length = GetWindowTextLengthW(font);
+    if (length <= 0 || static_cast<std::size_t>(length) > FontFamilyLimit)
+        return false;
+    wchar_t family[FontFamilyLimit + 1]{};
+    const auto read = GetWindowTextW(font, family, _countof(family));
+    if (read != length)
+        return false;
+    result.assign(family, static_cast<std::size_t>(read));
+    return true;
 }
 
 bool ReadNavigation(HWND dialog, PrintNavigationOptions& navigation)
@@ -206,6 +221,8 @@ void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& optio
     SetNumber(dialog, IDC_PDF_PARAGRAPH_SPACING, options.paragraphSpacingPt);
     SendDlgItemMessageW(dialog, IDC_PDF_BODY_ALIGNMENT, CB_SETCURSEL, options.justifyBody ? 1 : 0, 0);
     SetDlgItemTextW(dialog, IDC_PDF_FONT_FAMILY, options.text.family.c_str());
+    SetDlgItemTextW(dialog, IDC_PDF_CODE_FONT, options.text.codeFamily.c_str());
+    SetNumber(dialog, IDC_PDF_CODE_SIZE, options.text.codePoints);
     const std::pair<int, bool> controls[]{
         {IDC_PDF_LANDSCAPE, page.landscape}, {IDC_PDF_MIRROR, m.mirror},
         {IDC_PDF_COVER, options.images.includeCover}, {IDC_PDF_CONTENTS, options.navigation.includeToc},
@@ -252,16 +269,13 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
         !ReadNumber(dialog, IDC_PDF_PARAGRAPH_INDENT, options.paragraphIndentMm) || options.paragraphIndentMm > 50 ||
         !ReadNumber(dialog, IDC_PDF_PARAGRAPH_SPACING, options.paragraphSpacingPt) || options.paragraphSpacingPt > 72)
         return false;
-    const auto font = GetDlgItem(dialog, IDC_PDF_FONT_FAMILY);
-    const auto length = GetWindowTextLengthW(font);
-    if (length <= 0 || static_cast<std::size_t>(length) > FontFamilyLimit)
+    double codeSize = 0;
+    if (!ReadNumber(dialog, IDC_PDF_CODE_SIZE, codeSize) || (codeSize != 0 && (codeSize < 4 || codeSize > 144)) ||
+        !ReadFontFamily(dialog, IDC_PDF_FONT_FAMILY, options.text.family) ||
+        !ReadFontFamily(dialog, IDC_PDF_CODE_FONT, options.text.codeFamily))
         return false;
-    wchar_t family[FontFamilyLimit + 1]{};
-    const auto read = GetWindowTextW(font, family, _countof(family));
-    if (read != length)
-        return false;
-    options.text.family.assign(family, static_cast<std::size_t>(read));
     options.text.fontPoints = static_cast<float>(size);
+    options.text.codePoints = static_cast<float>(codeSize);
     page.landscape = Checked(dialog, IDC_PDF_LANDSCAPE);
     m.mirror = Checked(dialog, IDC_PDF_MIRROR);
     options.images.includeCover = Checked(dialog, IDC_PDF_COVER);
@@ -333,6 +347,8 @@ void PollLayout(HWND dialog, DialogState& state)
             if (FAILED(result->status) || result->plan.pages.empty()) {
                 const auto message = result->status == DWRITE_E_NOFONT ?
                     Text(state, L"fbe.export_pdf.layout_font_missing", L"The font or a required glyph is unavailable.") :
+                    result->status == UnsuitableCodeFont ?
+                    Text(state, L"fbe.export_pdf.layout_code_font_unsuitable", L"Select an installed monospaced font for code.") :
                     result->status == AnimatedPrintImage ?
                     Text(state, L"fbe.export_pdf.layout_animated_gif", L"Use a static illustration in place of the animated GIF.") :
                     result->status == FootnoteUnsupported ?
@@ -556,6 +572,8 @@ try {
             {IDC_PDF_GUTTER_LABEL, L"fbe.export_pdf.layout_gutter", L"Gutter (mm)"},
             {IDC_PDF_BODY_SIZE_LABEL, L"fbe.export_pdf.layout_font_size", L"Body size (pt)"},
             {IDC_PDF_FONT_FAMILY_LABEL, L"fbe.export_pdf.layout_font_family", L"Body font"},
+            {IDC_PDF_CODE_FONT_LABEL, L"fbe.export_pdf.layout_code_font", L"Code font"},
+            {IDC_PDF_CODE_SIZE_LABEL, L"fbe.export_pdf.layout_code_size", L"Code size (pt, 0 = body)"},
             {IDC_PDF_LINE_SPACING_LABEL, L"fbe.export_pdf.layout_line_spacing", L"Line spacing"},
             {IDC_PDF_PARAGRAPH_INDENT_LABEL, L"fbe.export_pdf.layout_paragraph_indent", L"First line indent (mm)"},
             {IDC_PDF_PARAGRAPH_SPACING_LABEL, L"fbe.export_pdf.layout_paragraph_spacing", L"Paragraph spacing (pt)"},
@@ -618,9 +636,12 @@ try {
         const auto font = GetDlgItem(dialog, IDC_PDF_FONT_FAMILY);
         SendMessageW(font, CB_LIMITTEXT, FontFamilyLimit, 0);
         FillFontFamilies(font);
+        const auto codeFont = GetDlgItem(dialog, IDC_PDF_CODE_FONT);
+        SendMessageW(codeFont, CB_LIMITTEXT, FontFamilyLimit, 0);
+        FillFontFamilies(codeFont, true);
         for (const int field : {IDC_PDF_CUSTOM_WIDTH, IDC_PDF_CUSTOM_HEIGHT, IDC_PDF_TOP, IDC_PDF_BOTTOM,
             IDC_PDF_INNER, IDC_PDF_OUTER, IDC_PDF_GUTTER, IDC_PDF_BODY_SIZE, IDC_PDF_LINE_SPACING,
-            IDC_PDF_PARAGRAPH_INDENT, IDC_PDF_PARAGRAPH_SPACING})
+            IDC_PDF_PARAGRAPH_INDENT, IDC_PDF_PARAGRAPH_SPACING, IDC_PDF_CODE_SIZE})
             SendDlgItemMessageW(dialog, field, EM_SETLIMITTEXT, 30, 0);
         SetControls(dialog, *state, state->baseline);
         if (!SetTimer(dialog, LayoutTimer, 50, nullptr)) {
@@ -689,7 +710,7 @@ try {
         if (HIWORD(wParam) == CBN_SELCHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;
-    case IDC_PDF_FONT_FAMILY:
+    case IDC_PDF_FONT_FAMILY: case IDC_PDF_CODE_FONT:
         if (HIWORD(wParam) == CBN_SELCHANGE || HIWORD(wParam) == CBN_EDITCHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;
@@ -702,7 +723,7 @@ try {
     case IDC_PDF_CUSTOM_WIDTH: case IDC_PDF_CUSTOM_HEIGHT: case IDC_PDF_TOP: case IDC_PDF_BOTTOM:
     case IDC_PDF_INNER: case IDC_PDF_OUTER: case IDC_PDF_GUTTER: case IDC_PDF_BODY_SIZE: case IDC_PDF_LINE_SPACING:
     case IDC_PDF_TOC_TITLE: case IDC_PDF_TOC_DEPTH: case IDC_PDF_FOLIO_START:
-    case IDC_PDF_PARAGRAPH_INDENT: case IDC_PDF_PARAGRAPH_SPACING:
+    case IDC_PDF_PARAGRAPH_INDENT: case IDC_PDF_PARAGRAPH_SPACING: case IDC_PDF_CODE_SIZE:
         if (HIWORD(wParam) == EN_CHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;

@@ -10,6 +10,8 @@
 
 namespace FbePrint {
 
+inline constexpr HRESULT UnsuitableCodeFont = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x704);
+
 enum class ScriptPosition { Normal, Subscript, Superscript };
 
 struct InlineStyle {
@@ -19,6 +21,7 @@ struct InlineStyle {
     bool italic;
     bool strike = false;
     ScriptPosition script = ScriptPosition::Normal;
+    bool code = false;
 };
 
 struct InlineRendering {
@@ -36,6 +39,8 @@ struct ParagraphTypography {
     bool rightToLeft = false;
     double firstLineIndent = 0;
     bool justify = false;
+    std::wstring codeFamily = L"Consolas";
+    float codePoints = 0;
 };
 
 struct MeasuredLine {
@@ -62,5 +67,6 @@ HRESULT MeasureParagraph(IDWriteFactory& factory, IDWriteFontCollection* fonts,
     std::wstring_view text, const std::vector<InlineStyle>& styles,
     const ParagraphTypography& typography, double widthPoints, std::size_t lineLimit,
     MeasuredParagraph& result);
+bool IsMonospacedFamily(IDWriteFontFamily& family);
 
 }

@@ -154,7 +154,7 @@ HRESULT CollectText(const PrintNode& node, InlineStyle style,
     const PrintNotes* notes = nullptr)
 {
     const auto addStyle = [&](std::size_t length) {
-        if (style.bold || style.italic || style.strike || style.script != ScriptPosition::Normal) {
+        if (style.bold || style.italic || style.strike || style.script != ScriptPosition::Normal || style.code) {
             style.firstUnit = static_cast<UINT32>(text.size());
             style.length = static_cast<UINT32>(length);
             styles.push_back(style);
@@ -174,6 +174,7 @@ HRESULT CollectText(const PrintNode& node, InlineStyle style,
     case Kind::Strike: style.strike = true; break;
     case Kind::Subscript: style.script = ScriptPosition::Subscript; break;
     case Kind::Superscript: style.script = ScriptPosition::Superscript; break;
+    case Kind::Code: style.code = true; break;
     case Kind::Style: case Kind::Paragraph: case Kind::Subtitle: case Kind::Verse:
     case Kind::TextAuthor: case Kind::Date: case Kind::Metadata: case Kind::HeaderCell: case Kind::Cell:
     case Kind::Link: break;
