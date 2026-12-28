@@ -514,6 +514,8 @@
   "import_epub.runtime.image_placeholder": "[Afbeelding]",
   "import_epub.runtime.image_placeholder_open": "[Afbeelding: ",
   "import_epub.runtime.image_prepare_failed": "Kan afbeelding niet voorbereiden: ",
+  "import_epub.runtime.image_resource_missing": "Afbeeldingsbestand ontbreekt: ",
+  "import_epub.runtime.image_resource_unresolved": "Afbeeldingsbron kon niet worden gevonden: ",
   "import_epub.runtime.image_spacing_skipped": "Afbeeldingsafstand overgeslagen: de volgorde van FB2-elementen zou ongeldig zijn.",
   "import_epub.runtime.import_warnings_title": "      <title><p>EPUB-importwaarschuwingen</p></title>\\r\\n",
   "import_epub.runtime.internal_link_missing_id": "Interne link verwijst naar ontbrekende id: ",

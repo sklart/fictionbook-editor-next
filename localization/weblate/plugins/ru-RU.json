@@ -514,6 +514,8 @@
   "import_epub.runtime.image_placeholder": "[Изображение]",
   "import_epub.runtime.image_placeholder_open": "[Изображение: ",
   "import_epub.runtime.image_prepare_failed": "Не удалось подготовить изображение: ",
+  "import_epub.runtime.image_resource_missing": "Файл изображения отсутствует: ",
+  "import_epub.runtime.image_resource_unresolved": "Не удалось найти ресурс изображения: ",
   "import_epub.runtime.image_spacing_skipped": "Пустые строки у изображения пропущены: они нарушили бы порядок элементов FB2.",
   "import_epub.runtime.import_warnings_title": "      <title><p>Предупреждения импорта EPUB</p></title>\\r\\n",
   "import_epub.runtime.internal_link_missing_id": "Внутренняя ссылка указывает на отсутствующий id: ",
