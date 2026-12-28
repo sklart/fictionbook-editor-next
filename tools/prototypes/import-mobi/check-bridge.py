@@ -68,10 +68,12 @@ def run(arguments):
             actual = ["".join(node.itertext()) for node in body]
             assert actual == EXPECTED[name], (name, EXPECTED[name], actual)
             title = book.xpath("string(./fb:description/fb:title-info/fb:book-title)", namespaces=FB2)
-            assert title == "FBE Probe", (name, title)
+            expected_title = {"hybrid.mobi": "Ёж KF8", "kf7-cp1252.azw": "Café"}.get(name, "FBE Probe")
+            assert title == expected_title, (name, title)
             if not name.startswith("palm"):
                 author = book.find("./fb:description/fb:title-info/fb:author", namespaces=FB2)
-                assert [value for value in author.itertext() if value.strip()] == ["FBE", "Test"]
+                expected_author = "Émile Test" if name == "kf7-cp1252.azw" else "FBE Test"
+                assert author.xpath("fb:nickname/text()", namespaces=FB2) == [expected_author]
                 language = book.xpath("string(./fb:description/fb:title-info/fb:lang)", namespaces=FB2)
                 assert language == "ru"
             if name == "cover.mobi":

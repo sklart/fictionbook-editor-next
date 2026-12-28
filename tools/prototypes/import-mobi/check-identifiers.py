@@ -42,6 +42,14 @@ def check(cli, fixtures, output):
         if isbn:
             assert description.xpath("string(fb:publish-info/fb:publisher)", namespaces=FB) == "Тестовое издательство"
             assert description.xpath("string(fb:publish-info/fb:year)", namespaces=FB) == "2024"
+            title = description.find("./fb:title-info", namespaces=FB)
+            assert title.xpath("fb:author/fb:nickname/text()", namespaces=FB) == [
+                "Гарсиа Маркес, Габриэль", "Ursula K. Le Guin",
+            ]
+            assert not title.xpath("fb:author/fb:first-name | fb:author/fb:last-name | fb:translator", namespaces=FB)
+            assert description.xpath("fb:custom-info[@info-type='Source contributor']/text()", namespaces=FB) == [
+                "Редакция & архив",
+            ]
         assert book.xpath("./fb:body//fb:section/fb:p/text()", namespaces=FB) == [paragraph]
         print(f"{name}: PASS")
 

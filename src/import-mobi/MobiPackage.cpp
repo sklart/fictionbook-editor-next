@@ -244,7 +244,8 @@ try {
     if (cancelled && cancelled())
         return {Status::Cancelled};
 
-    const auto format = ProbeFormat(source);
+    BookMetadata metadata;
+    const auto format = ProbeFormat(source, &metadata);
     if (format.status != ProbeStatus::Ok)
         return {Status::FormatRejected, format.status};
     const auto result = [kind = format.kind](Status status) {
@@ -281,8 +282,10 @@ try {
     if (!raw->markup)
         return result(Status::InvalidContent);
     auto emitted = result(EmitEntries(*raw, format.kind, limits, sink, cancelled));
-    if (emitted.status == Status::Ok)
+    if (emitted.status == Status::Ok) {
         emitted.asin = ReadAsin(*book);
+        emitted.title.swap(metadata.title);
+    }
     return emitted;
 } catch (const std::bad_alloc&) {
     return {PackageStatus::OutOfMemory};

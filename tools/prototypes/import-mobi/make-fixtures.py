@@ -105,7 +105,8 @@ def main(folder):
         "kf7-cp1252.azw": pdb([mobi_header(legacy, 7, encoding=1252,
             author="Émile Test".encode("cp1252"), updated_title="Café".encode("cp1252")), legacy]),
         "kf8.azw3": pdb([mobi_header(kf8, 8), kf8]),
-        "publication-identifiers.azw": pdb([mobi_header(kf7, 7, extra_metadata=(
+        "publication-identifiers.azw": pdb([mobi_header(kf7, 7, author="Гарсиа Маркес, Габриэль".encode(), extra_metadata=(
+            (100, b"Ursula K. Le Guin"), (108, "Редакция & архив".encode()),
             (101, "Тестовое издательство".encode()), (104, b"9780306406157"), (106, b"2024-06-02"),
             (113, b"B0TEST4321"), (504, b"B0OTHER123"),
         )), kf7]),

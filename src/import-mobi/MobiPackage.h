@@ -25,6 +25,7 @@ struct PackageResult {
     ProbeStatus probeStatus = ProbeStatus::Ok;
     BookKind kind = BookKind::Unknown;
     std::array<wchar_t, 11> asin{};
+    std::wstring title;
 };
 
 // Entry slices are borrowed only during the call. A failed operation can leave

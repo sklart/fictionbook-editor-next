@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <oleauto.h>
 #include <cstdio>
+#include <cwchar>
 #include "../../src/import-epub/ImportEPUBApi.h"
 
 using Build = decltype(&ImportEPUB_BuildFb2XmlW);
@@ -66,8 +67,19 @@ int wmain(int argc, wchar_t** argv)
     sixth.base.base.base.base.base.cbSize = sizeof(sixth);
     hr = build(argv[2], &sixth.base.base.base.base.base, &output, nullptr, &error);
     const bool v6 = SUCCEEDED(hr) && output != nullptr;
+    SysFreeString(output); SysFreeString(error); output = error = nullptr;
+    ImportEpubOptionsV7 seventh = {}; seventh.base = sixth;
+    auto& header = seventh.base.base.base.base.base.base;
+    header.version = IMPORT_EPUB_API_VERSION_7;
+    header.cbSize = sizeof(sixth);
+    seventh.preserveUnstructuredNames = 1;
+    seventh.sourceTitle = L"Source title v7";
+    const bool truncatedV7 = build(argv[2], &header, &output, nullptr, &error) == E_INVALIDARG && !output && !error;
+    header.cbSize = sizeof(seventh);
+    hr = build(argv[2], &header, &output, nullptr, &error);
+    const bool v7 = SUCCEEDED(hr) && output && std::wcsstr(output, L"<book-title>Source title v7</book-title>");
     SysFreeString(output); SysFreeString(error);
-    std::printf("v1=%d guarded-v1=%d truncated-v2=%d unknown-version=%d v2=%d truncated-v3=%d v3=%d truncated-v4=%d v4=%d truncated-v5=%d v5=%d truncated-v6=%d v6=%d\n", v1, guardedV1, truncated, unknown, v2, truncatedV3, v3, truncatedV4, v4, truncatedV5, v5, truncatedV6, v6);
+    std::printf("v1=%d guarded-v1=%d truncated-v2=%d unknown-version=%d v2=%d truncated-v3=%d v3=%d truncated-v4=%d v4=%d truncated-v5=%d v5=%d truncated-v6=%d v6=%d truncated-v7=%d v7=%d\n", v1, guardedV1, truncated, unknown, v2, truncatedV3, v3, truncatedV4, v4, truncatedV5, v5, truncatedV6, v6, truncatedV7, v7);
     FreeLibrary(dll); CoUninitialize();
-    return v1 && guardedV1 && truncated && unknown && v2 && truncatedV3 && v3 && truncatedV4 && v4 && truncatedV5 && v5 && truncatedV6 && v6 ? 0 : 1;
+    return v1 && guardedV1 && truncated && unknown && v2 && truncatedV3 && v3 && truncatedV4 && v4 && truncatedV5 && v5 && truncatedV6 && v6 && truncatedV7 && v7 ? 0 : 1;
 }

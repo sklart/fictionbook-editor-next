@@ -34,6 +34,8 @@ struct EpubImportOptions
     bool blankAfterImages;
     bool splitSectionsByHeadings;
     EpubSectionMode sectionMode = EpubSectionMode::Automatic;
+    bool preserveUnstructuredNames = false;
+    CStringW sourceTitle;
     bool preserveLinks;
     bool cleanTypography;
     bool importPageBreaks;

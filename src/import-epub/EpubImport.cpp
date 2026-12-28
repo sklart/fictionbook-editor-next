@@ -9255,7 +9255,7 @@ namespace
         return true;
     }
 
-    CStringW BuildDescriptionXml(const EpubPackage& package)
+    CStringW BuildDescriptionXml(const EpubPackage& package, bool preserveUnstructuredNames)
     {
         CStringW xml;
         xml += L"  <description>\r\n";
@@ -9278,8 +9278,13 @@ namespace
         }
         else
         {
-            for (size_t i = 0; i < package.creators.size(); ++i)
-                AppendPersonXml(xml, L"author", package.creators[i]);
+            for (const auto& creator : package.creators)
+            {
+                if (preserveUnstructuredNames)
+                    xml += L"      <author><nickname>" + XmlEscape(creator) + L"</nickname></author>\r\n";
+                else
+                    AppendPersonXml(xml, L"author", creator);
+            }
         }
 
         xml += L"      <book-title>" + XmlEscape(package.title) + L"</book-title>\r\n";
@@ -9310,8 +9315,9 @@ namespace
         if (fb2Lang.IsEmpty())
             fb2Lang = L"und";
         xml += L"      <lang>" + XmlEscape(fb2Lang) + L"</lang>\r\n";
-        for (size_t i = 0; i < package.contributors.size(); ++i)
-            AppendPersonXml(xml, L"translator", package.contributors[i]);
+        if (!preserveUnstructuredNames)
+            for (const auto& contributor : package.contributors)
+                AppendPersonXml(xml, L"translator", contributor);
         const CStringW seriesNumber = NormalizeFb2SeriesNumber(package.seriesNumber);
         if (!package.seriesName.IsEmpty())
         {
@@ -9342,6 +9348,9 @@ namespace
                 xml += L"      <isbn>" + XmlEscape(package.isbn) + L"</isbn>\r\n";
             xml += L"    </publish-info>\r\n";
         }
+        if (preserveUnstructuredNames)
+            for (const auto& contributor : package.contributors)
+                xml += L"    <custom-info info-type=\"Source contributor\">" + XmlEscape(contributor) + L"</custom-info>\r\n";
         if (!package.seriesNumber.IsEmpty() && (seriesNumber != package.seriesNumber || package.seriesName.IsEmpty()))
         {
             xml += L"    <custom-info info-type=\"EPUB series position\">" + XmlEscape(package.seriesNumber) + L"</custom-info>\r\n";
@@ -10680,6 +10689,8 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
         log.SaveIfRequested(epubPath, options.writeLogOnWarnings);
         return false;
     }
+    if (!options.sourceTitle.IsEmpty())
+        package.title = options.sourceTitle;
     log.AddFormat(L"Title: %s", package.title);
     for(const auto& id:package.spine) {
         const auto item=package.manifest.find(std::wstring(id));
@@ -10976,7 +10987,7 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
     CStringW binariesXml = BuildBinariesXml(package, imageOrder, warning,
         static_cast<unsigned long long>(body.GetLength()) + 1024ULL * 1024);
     g_importStage = L"FB2 assembly";
-    const CStringW descriptionXml = BuildDescriptionXml(package);
+    const CStringW descriptionXml = BuildDescriptionXml(package, options.preserveUnstructuredNames);
     warning += g_content.warnings;
     CStringW inventory;
     inventory.Format(L"Notes references: found=%d imported=%d lost=%d; images: references=%d used=%u imported=%d skipped=%d\r\n",
@@ -11150,26 +11161,33 @@ namespace
         result.importLists = source.importLists != 0;
         result.importPoemsEpigraphs = source.importPoemsEpigraphs != 0;
         result.importSubtitles = source.importSubtitles != 0;
-        if ((source.version >= IMPORT_EPUB_API_VERSION_2 && source.version <= IMPORT_EPUB_API_VERSION_6) && source.cbSize >= sizeof(ImportEpubOptionsV2))
+        if (source.version >= IMPORT_EPUB_API_VERSION_2)
             result.separatorSubtitles = reinterpret_cast<const ImportEpubOptionsV2&>(source).separatorSubtitles != 0;
-        if ((source.version >= IMPORT_EPUB_API_VERSION_3 && source.version <= IMPORT_EPUB_API_VERSION_6) && source.cbSize >= sizeof(ImportEpubOptionsV3))
+        if (source.version >= IMPORT_EPUB_API_VERSION_3)
             result.createTitleBlock = reinterpret_cast<const ImportEpubOptionsV3&>(source).createTitleBlock != 0;
-        if ((source.version >= IMPORT_EPUB_API_VERSION_4 && source.version <= IMPORT_EPUB_API_VERSION_6) && source.cbSize >= sizeof(ImportEpubOptionsV4))
+        if (source.version >= IMPORT_EPUB_API_VERSION_4)
         {
             const auto& extended = reinterpret_cast<const ImportEpubOptionsV4&>(source);
             result.unifyImageNames = extended.unifyImageNames != 0;
             result.separateCoverName = extended.separateCoverName != 0;
         }
-        if ((source.version == IMPORT_EPUB_API_VERSION_5 || source.version == IMPORT_EPUB_API_VERSION_6) && source.cbSize >= sizeof(ImportEpubOptionsV5))
+        if (source.version >= IMPORT_EPUB_API_VERSION_5)
             result.unifyNoteNumbers = reinterpret_cast<const ImportEpubOptionsV5&>(source).unifyNoteNumbers != 0;
-        if (source.version == IMPORT_EPUB_API_VERSION_6 && source.cbSize >= sizeof(ImportEpubOptionsV6))
+        if (source.version >= IMPORT_EPUB_API_VERSION_6)
         {
             const auto& extended = reinterpret_cast<const ImportEpubOptionsV6&>(source);
             result.blankBeforeImages = extended.blankBeforeImages != 0;
             result.blankAfterImages = extended.blankAfterImages != 0;
         }
         result.splitSectionsByHeadings = source.splitSectionsByHeadings != 0;
-        if (source.version == IMPORT_EPUB_API_VERSION_6) {
+        if (source.version >= IMPORT_EPUB_API_VERSION_7)
+        {
+            const auto& extended = reinterpret_cast<const ImportEpubOptionsV7&>(source);
+            result.preserveUnstructuredNames = extended.preserveUnstructuredNames != 0;
+            if (extended.sourceTitle)
+                result.sourceTitle = extended.sourceTitle;
+        }
+        if (source.version >= IMPORT_EPUB_API_VERSION_6) {
             if (source.splitSectionsByHeadings == IMPORT_EPUB_SECTIONS_FLAT)
                 result.sectionMode = EpubSectionMode::Flat;
             else if (source.splitSectionsByHeadings == IMPORT_EPUB_SECTIONS_NAVIGATION)
@@ -11205,13 +11223,13 @@ extern "C" HRESULT WINAPI ImportEPUB_BuildFb2XmlW(
         return E_POINTER;
     *apiFb2Xml = nullptr;
     *apiErrorText = nullptr;
-    if (!epubPath || !*epubPath || (apiOptions && (apiOptions->cbSize < sizeof(ImportEpubOptionsV1) ||
-        (apiOptions->version < IMPORT_EPUB_API_VERSION || apiOptions->version > IMPORT_EPUB_API_VERSION_6) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_2 && apiOptions->cbSize < sizeof(ImportEpubOptionsV2)) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_3 && apiOptions->cbSize < sizeof(ImportEpubOptionsV3)) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_4 && apiOptions->cbSize < sizeof(ImportEpubOptionsV4)) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_5 && apiOptions->cbSize < sizeof(ImportEpubOptionsV5)) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_6 && apiOptions->cbSize < sizeof(ImportEpubOptionsV6)))) ||
+    constexpr DWORD optionSizes[] = {sizeof(ImportEpubOptionsV1), sizeof(ImportEpubOptionsV2),
+        sizeof(ImportEpubOptionsV3), sizeof(ImportEpubOptionsV4), sizeof(ImportEpubOptionsV5),
+        sizeof(ImportEpubOptionsV6), sizeof(ImportEpubOptionsV7)};
+    static_assert(_countof(optionSizes) == IMPORT_EPUB_API_VERSION_7);
+    if (!epubPath || !*epubPath || (apiOptions && (apiOptions->cbSize < optionSizes[0] ||
+        apiOptions->version < IMPORT_EPUB_API_VERSION || apiOptions->version > _countof(optionSizes) ||
+        apiOptions->cbSize < optionSizes[apiOptions->version - 1])) ||
         (apiRuntimeStats && apiRuntimeStats->cbSize < sizeof(ImportEpubRuntimeStatsV1)))
         return E_INVALIDARG;
 

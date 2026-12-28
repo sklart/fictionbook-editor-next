@@ -18,26 +18,24 @@ public:
     wchar_t path[MAX_PATH]{};
 };
 
-ImportEpubOptionsV6 EpubOptions(const ImportOptions& import)
+ImportEpubOptionsV7 EpubOptions(const ImportOptions& import)
 {
-    ImportEpubOptionsV6 options{};
-    auto& layout = options.base.base.base;
+    ImportEpubOptionsV7 options{};
+    auto& layout = options.base.base.base.base;
     auto& base = layout.base.base;
-    // Keep the V3 contract for the existing automatic path.
-    base.cbSize = sizeof(layout);
-    base.version = IMPORT_EPUB_API_VERSION_3;
+    base.cbSize = sizeof(options);
+    base.version = IMPORT_EPUB_API_VERSION_7;
     base.importCover = import.cover;
     base.importImages = import.images;
     base.importNotes = import.notes;
     base.useNavigationTitles = base.importTables = base.importLists = TRUE;
     base.importPoemsEpigraphs = base.importSubtitles = base.splitSectionsByHeadings = TRUE;
+    options.base.base.base.unifyImageNames = options.base.base.base.separateCoverName = TRUE;
+    options.base.base.unifyNoteNumbers = TRUE;
+    options.preserveUnstructuredNames = TRUE;
     if (import.sections != SectionMode::Automatic) {
-        base.cbSize = sizeof(options);
-        base.version = IMPORT_EPUB_API_VERSION_6;
         base.splitSectionsByHeadings = import.sections == SectionMode::Flat ?
             IMPORT_EPUB_SECTIONS_FLAT : IMPORT_EPUB_SECTIONS_NAVIGATION;
-        options.base.base.unifyImageNames = options.base.base.separateCoverName = TRUE;
-        options.base.unifyNoteNumbers = TRUE;
     }
     base.preserveLinks = import.links;
     base.importPageBreaks = base.skipHiddenElements = TRUE;
@@ -112,10 +110,12 @@ try {
         return FromPackage(package.status);
     }
 
-    const auto options = EpubOptions(import);
+    auto options = EpubOptions(import);
+    if (!package.title.empty())
+        options.sourceTitle = package.title.c_str();
     if (progress)
         progress(ImportPhase::Converting);
-    const HRESULT hr = convert(temp.path, &options.base.base.base.base.base, fb2, nullptr, details);
+    const HRESULT hr = convert(temp.path, &options.base.base.base.base.base.base, fb2, nullptr, details);
     if (cancelled && cancelled()) {
         ::SysFreeString(*fb2);
         ::SysFreeString(*details);
