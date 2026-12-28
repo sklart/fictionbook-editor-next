@@ -64,7 +64,7 @@ def confirm_kf7(book):
     return {"legacy_target": target.attrib["id"], "table_cells": len(cells), "stanza_lines": stanza_lines}
 
 
-def confirm_kf8(book, fixtures, preserve_links=True):
+def confirm_kf8(book, fixtures, preserve_links=True, svg_mode="png"):
     assert book.xpath("//f:book-title/text()", namespaces=FB) == ["Структурная книга"]
     chapter, = book.xpath("/f:FictionBook/f:body[not(@name)]/f:section", namespaces=FB)
     assert chapter.xpath("./f:title/f:p/text()", namespaces=FB) == ["Глава KF8"]
@@ -93,12 +93,31 @@ def confirm_kf8(book, fixtures, preserve_links=True):
     cover, = book.xpath("//f:coverpage/f:image", namespaces=FB)
     assert resources[cover.attrib[HREF]] == (fixtures / "expected-cover.jpg").read_bytes()
     inline = [node.attrib[HREF] for node in subsection.xpath(".//f:image", namespaces=FB)]
-    assert len(resources) == len(inline) == 2 and inline.count(cover.attrib[HREF]) == 1
-    with Image.open(BytesIO(resources[next(key for key in inline if key != cover.attrib[HREF])])) as image:
-        assert image.format == "PNG" and image.size == (64, 32)
-        assert image.convert("RGB").getpixel((32, 16)) == (50, 98, 150)
+    expected_resources = 1 if svg_mode == "skip" else 2
+    assert len(resources) == len(inline) == expected_resources and inline.count(cover.attrib[HREF]) == 1
+    assert set(inline) == resources.keys()
+    svg_size = None
+    if svg_mode != "skip":
+        image_id, = set(inline) - {cover.attrib[HREF]}
+        svg = resources[image_id]
+        binary, = book.xpath("/f:FictionBook/f:binary[@id=$id]", namespaces=FB, id=image_id[1:])
+        if svg_mode == "keep":
+            assert binary.get("content-type") == "image/svg+xml"
+            element = etree.fromstring(svg, etree.XMLParser(resolve_entities=False, no_network=True))
+            assert element.tag == "{http://www.w3.org/2000/svg}svg"
+            assert (element.get("width"), element.get("height")) == ("64", "32")
+            rect, = element.findall("{http://www.w3.org/2000/svg}rect")
+            assert rect.get("fill") == "#326296"
+        else:
+            assert binary.get("content-type") == f"image/{svg_mode}"
+            with Image.open(BytesIO(svg)) as image:
+                assert image.format == svg_mode.upper() and image.size == (64, 32)
+                tolerance = 0 if svg_mode == "png" else 5
+                assert all(abs(actual - expected) <= tolerance for actual, expected in
+                           zip(image.convert("RGB").getpixel((32, 16)), (50, 98, 150)))
+                svg_size = list(image.size)
     return {"note_references": len(notes), "linked_backlink": preserve_links,
-            "resources": len(resources), "svg_raster_size": [64, 32]}
+            "resources": len(resources), "svg_mode": svg_mode, "svg_raster_size": svg_size}
 
 
 def main(cli, fixtures, output):
@@ -149,6 +168,20 @@ def main(cli, fixtures, output):
                 assert not list(Path(directory).iterdir())
                 reports["flows.azw3 links disabled"] = confirm_kf8(
                     verify_xsd(plain, schema), fixtures, preserve_links=False)
+                for mode in ("keep", "jpeg", "skip"):
+                    destination = output / f"flows-svg-{mode}.fb2"
+                    report_path = output / f"flows-svg-{mode}.json"
+                    result = subprocess.run([cli, "import", source, destination, "--report", report_path,
+                                             "--set", f"import-mobi.SvgMode={mode}"],
+                                            cwd=output, env=environment, capture_output=True, timeout=30)
+                    assert result.returncode == 0, (mode, result.stdout, result.stderr)
+                    job, = json.loads(report_path.read_text(encoding="utf-8-sig"))["jobs"]
+                    assert job["status"] == "success"
+                    assert ("SVG import disabled." in job["message"]) == (mode == "skip")
+                    reports[f"flows.azw3 svg {mode}"] = confirm_kf8(
+                        verify_xsd(destination, schema), fixtures, svg_mode=mode)
+                    assert sha256(source.read_bytes()).hexdigest() == fingerprint
+                    assert not list(Path(directory).iterdir())
     summary = json.dumps(reports, indent=2)
     (output / "observations.json").write_text(summary + "\n", encoding="utf-8")
     print(summary)

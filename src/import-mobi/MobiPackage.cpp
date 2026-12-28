@@ -345,7 +345,7 @@ try {
     BookMetadata metadata;
     const auto format = ProbeFormat(source, &metadata);
     if (format.status != ProbeStatus::Ok)
-        return {Status::FormatRejected, format.status};
+        return {Status::FormatRejected, format.status, format.kind};
     const auto result = [kind = format.kind](Status status) {
         return PackageResult{status, ProbeStatus::Ok, kind};
     };

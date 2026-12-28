@@ -18,13 +18,14 @@ EXPECTED = {
     "kf7.mobi": ["KF7: Ёж и café."],
     "kf7-cp1252.azw": ["CP1252: «Café et œufs»."],
     "kf8.azw3": ["KF8: Їжак и café."],
+    "reflow-layout.azw3": ["KF8: Їжак и café."],
     "hybrid.mobi": ["KF8: Їжак и café."],
     "cover.mobi": ["Illustration."],
 }
 REJECTED = (
     "marker.mobi", "hybrid-marker.mobi", "hybrid-missing-boundary.mobi",
     "record-alias.mobi", "truncated.mobi", "unknown-encoding.mobi", "unknown.prc",
-    "unsupported-resource.mobi",
+    "unsupported-resource.mobi", "fixed-layout.azw3", "hybrid-fixed-layout.mobi", "hybrid-fixed-legacy.mobi",
 )
 
 
@@ -80,7 +81,8 @@ def verify_localized_reports(cli, output, fixtures):
     languages = ("en-US", "ru-RU", "uk-UA", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-PT", "nl-NL", "cs-CZ", "bg-BG")
     protected = (fixtures / "marker.mobi").resolve(strict=True)
     source = (fixtures / "cover.mobi").resolve(strict=True)
-    source_bytes, protected_bytes = source.read_bytes(), protected.read_bytes()
+    fixed_layout = (fixtures / "hybrid-fixed-layout.mobi").resolve(strict=True)
+    originals = {book: book.read_bytes() for book in (protected, source, fixed_layout)}
     broken_images = {fixtures / name: resource for name, resource in (
         ("missing-image.mobi", "resource00001.dat"),
         ("damaged-image.mobi", "resource00000.dat"),
@@ -105,6 +107,8 @@ def verify_localized_reports(cli, output, fixtures):
 
         status, message, target = import_book(protected, "protected")
         assert status == 5 and not target.exists() and strings["fbe.import_mobi.protected"] in message, (locale, message)
+        status, message, target = import_book(fixed_layout, "fixed-layout", "--set", "import-mobi.AllowKf7Fallback=1")
+        assert status == 5 and not target.exists() and strings["fbe.import_mobi.fixed_layout"] in message, (locale, message)
         status, message, target = import_book(source, "invalid-profile", "--set", "import-mobi.SvgMode=invalid")
         assert status == 5 and not target.exists() and strings["fbe.import_mobi.report.invalid_profile"] in message, (locale, message)
         status, message, target = import_book(source, "options", "--set", "import-mobi.ImportCover=0",
@@ -122,7 +126,7 @@ def verify_localized_reports(cli, output, fixtures):
             paragraphs = converted.xpath("/fb:FictionBook/fb:body/fb:section/fb:p/text()", namespaces=FB2)
             assert paragraphs == ["Текст перед иллюстрацией.", "Текст после иллюстрации."]
             assert not converted.xpath("//fb:image | //fb:binary", namespaces=FB2)
-    assert source.read_bytes() == source_bytes and protected.read_bytes() == protected_bytes
+    assert all(book.read_bytes() == original for book, original in originals.items())
     assert all(path.read_bytes() == original for path, original in image_sources.items())
 
 
@@ -227,6 +231,12 @@ def verify(arguments):
     text = etree.parse(fallback).xpath("//fb:body//fb:section/fb:p/text()", namespaces=FB2)
     assert text == EXPECTED["kf7.mobi"] and damaged.read_bytes() == damaged_bytes
     assert "KF8 text could not be decoded. Imported the KF7 part." in fallback_report.read_text(encoding="utf-8-sig")
+
+    fixed_layout = (arguments.fixtures / "hybrid-fixed-layout.mobi").resolve(strict=True)
+    previous = fallback.read_bytes()
+    refused = run("import", fixed_layout, fallback, "--format", "mobi", "--overwrite", "--no-report",
+                  "--set", "import-mobi.AllowKf7Fallback=1")
+    assert refused.returncode == 5 and fallback.read_bytes() == previous
 
     cover = (arguments.fixtures / "cover.mobi").resolve(strict=True)
     original = etree.parse(output / "cover.fb2")

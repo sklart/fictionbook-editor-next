@@ -185,6 +185,16 @@ def main(folder):
         "kf7-cp1252.azw": pdb([mobi_header(legacy, 7, encoding=1252,
             author="Émile Test".encode("cp1252"), updated_title="Café".encode("cp1252")), legacy]),
         "kf8.azw3": pdb([mobi_header(kf8, 8), kf8]),
+        "fixed-layout.azw3": pdb([mobi_header(kf8, 8, extra_metadata=((122, b"true"),)), kf8]),
+        "reflow-layout.azw3": pdb([mobi_header(kf8, 8, extra_metadata=((122, b"false"),)), kf8]),
+        "hybrid-fixed-layout.mobi": pdb([
+            mobi_header(kf7, 7, hybrid=True), kf7, b"BOUNDARY",
+            mobi_header(kf8, 8, extra_metadata=((122, b" TrUe\0"),)), kf8,
+        ]),
+        "hybrid-fixed-legacy.mobi": pdb([
+            mobi_header(kf7, 7, hybrid=True, extra_metadata=((122, b"true"),)), kf7, b"BOUNDARY",
+            mobi_header(kf8, 8), kf8,
+        ]),
         "publication-identifiers.azw": pdb([mobi_header(kf7, 7, author="Гарсиа Маркес, Габриэль".encode(), extra_metadata=(
             (100, b"Ursula K. Le Guin"), (108, "Редакция & архив".encode()),
             (101, "Тестовое издательство".encode()), (104, b"9780306406157"), (106, b"2024-06-02"),

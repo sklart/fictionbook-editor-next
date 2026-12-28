@@ -182,6 +182,11 @@ void ReportFailure(IFBEPluginHost& host, ImportText& text, const FbeMobi::Packag
         error(L"mobi-protected", L"fbe.import_mobi.protected", L"The book is protected.");
         return;
     }
+    if (result.probeStatus == ProbeStatus::FixedLayout) {
+        error(L"mobi-fixed-layout", L"fbe.import_mobi.fixed_layout",
+            L"Fixed-layout books are not supported.");
+        return;
+    }
     if (result.status == PackageStatus::SizeLimit) {
         error(L"mobi-size-limit", L"fbe.import_mobi.report.size_limit", L"The book exceeds the import size limit.");
         return;

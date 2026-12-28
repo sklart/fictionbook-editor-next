@@ -141,6 +141,8 @@ try
             Text(*state, L"fbe.import_mobi.unprotected", L"No DRM detected.") :
             state->probe.status == ProbeStatus::Protected ?
             Text(*state, L"fbe.import_mobi.protected", L"The book is protected.") :
+            state->probe.status == ProbeStatus::FixedLayout ?
+            Text(*state, L"fbe.import_mobi.fixed_layout", L"Fixed-layout books are not supported.") :
             Text(*state, L"fbe.import_mobi.invalid", L"The book is unreadable or has an unsupported format.");
         ::SetDlgItemTextW(dialog, IDC_MOBI_STATUS, status);
         const bool available = state->probe.status == ProbeStatus::Ok;

@@ -18,7 +18,7 @@ namespace {
 using FbeMobi::BookKind;
 using FbeMobi::ProbeStatus;
 
-enum class Action { Confirm, Remember, Cancel, Protected, Hybrid, PalmDoc };
+enum class Action { Confirm, Remember, Cancel, Protected, FixedLayout, Hybrid, PalmDoc };
 Action action;
 bool passed = false;
 unsigned attempts = 0;
@@ -62,11 +62,13 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
         return;
     }
-    if (action == Action::Protected) {
+    if (action == Action::Protected || action == Action::FixedLayout) {
+        const auto expected = action == Action::Protected ?
+            L"Книга защищена." : L"Книги с фиксированной вёрсткой не поддерживаются.";
         passed = !IsWindowEnabled(import) && !IsWindowEnabled(cover) && !IsWindowEnabled(sections) &&
             !IsWindowEnabled(svg) && !IsWindowEnabled(metadata) && !IsWindowEnabled(fallback) &&
             !IsWindowEnabled(log) && !IsWindowEnabled(copy) &&
-            Text(GetDlgItem(dialog, IDC_MOBI_STATUS)) == L"Книга защищена." &&
+            Text(GetDlgItem(dialog, IDC_MOBI_STATUS)) == expected &&
             Text(GetDlgItem(dialog, IDC_MOBI_BOOK_TITLE)).empty() &&
             Text(GetDlgItem(dialog, IDC_MOBI_BOOK_COUNTS)).empty();
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
@@ -144,6 +146,7 @@ bool Exercise(Action next, const std::filesystem::path& fixtures)
     FbeMobi::FormatProbeResult probe{ProbeStatus::IoError};
     FbeMobi::BookMetadata metadata;
     const auto source = action == Action::Protected ? L"hybrid-marker.mobi" :
+        action == Action::FixedLayout ? L"fixed-layout.azw3" :
         action == Action::Hybrid ? L"hybrid-damaged-kf8.mobi" : action == Action::PalmDoc ? L"palm.pdb" : L"kf8.azw3";
     if (!Probe(fixtures / source, probe, metadata))
         return false;
@@ -181,6 +184,9 @@ bool CheckMetadata(const std::filesystem::path& fixtures)
         metadata.title == L"Café" && metadata.authors == L"Émile Test" &&
         Probe(fixtures / L"hybrid.mobi", probe, metadata) && probe.kind == BookKind::Hybrid &&
         metadata.title == L"Ёж KF8" && metadata.textRecords == 1 &&
+        Probe(fixtures / L"fixed-layout.azw3", probe, metadata) && probe.status == ProbeStatus::FixedLayout &&
+        probe.kind == BookKind::Kf8 && metadata.title.empty() && metadata.authors.empty() &&
+        !metadata.textRecords && !metadata.rasterImages &&
         Probe(fixtures / L"hybrid-marker.mobi", probe, metadata) && probe.status == ProbeStatus::Protected &&
         metadata.title.empty() && metadata.authors.empty() && metadata.language.empty() &&
         !metadata.textRecords && !metadata.rasterImages &&
@@ -313,7 +319,8 @@ int wmain(int argc, wchar_t** argv)
     FbeMobi::ImportOptions defaults, reloaded;
     const bool ok = stale.Load(defaults) == S_OK && defaults.images &&
         Exercise(Action::Confirm, fixtures) && Exercise(Action::Cancel, fixtures) && Exercise(Action::PalmDoc, fixtures) &&
-        Exercise(Action::Protected, fixtures) && Exercise(Action::Hybrid, fixtures) && !std::filesystem::exists(saved) &&
+        Exercise(Action::Protected, fixtures) && Exercise(Action::FixedLayout, fixtures) &&
+        Exercise(Action::Hybrid, fixtures) && !std::filesystem::exists(saved) &&
         Exercise(Action::Remember, fixtures) && std::filesystem::exists(saved) &&
         stale.Save(defaults) == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) &&
         FbeMobi::MobiSettings().Load(reloaded) == S_OK && reloaded.cover && !reloaded.images && !reloaded.metadata &&

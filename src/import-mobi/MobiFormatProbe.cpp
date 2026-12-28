@@ -6,6 +6,7 @@
 #include <cstring>
 #include <limits>
 #include <optional>
+#include <string_view>
 
 namespace FbeMobi {
 namespace {
@@ -19,6 +20,7 @@ constexpr uint32_t FirstImageOffset = 92;
 constexpr uint32_t ExthFlagOffset = 112;
 constexpr uint32_t DrmOffset = 148;
 constexpr uint32_t ExthBoundaryTag = 121;
+constexpr uint32_t ExthFixedLayoutTag = 122;
 constexpr uint32_t ExthAuthorTag = 100;
 constexpr uint32_t ExthTitleTag = 503;
 constexpr uint32_t ExthLanguageTag = 524;
@@ -87,6 +89,7 @@ struct Header {
     TextField language;
     std::array<TextField, 8> authors{};
     std::size_t authorCount = 0;
+    bool fixedLayout = false;
 };
 
 ProbeStatus ReadExth(FILE* source, Record record, uint32_t offset, Header& result)
@@ -118,7 +121,18 @@ ProbeStatus ReadExth(FILE* source, Record record, uint32_t offset, Header& resul
                 return ProbeStatus::InvalidHeader;
             result.secondHeader = Read32(value.data());
         } else if (field.size && field.size <= MaximumMetadataBytes) {
-            if (tag == ExthTitleTag && !result.title.size)
+            if (tag == ExthFixedLayoutTag && !result.fixedLayout) {
+                char flag[MaximumMetadataBytes];
+                if (_fseeki64(source, record.first + field.offset, SEEK_SET) != 0 ||
+                    std::fread(flag, 1, field.size, source) != field.size)
+                    return ProbeStatus::IoError;
+                const std::string_view value(flag, field.size);
+                constexpr std::string_view padding(" \t\r\n\0", 5);
+                const auto first = value.find_first_not_of(padding);
+                const auto last = value.find_last_not_of(padding);
+                result.fixedLayout = first != std::string_view::npos && last - first == 3 &&
+                    _strnicmp(value.data() + first, "true", 4) == 0;
+            } else if (tag == ExthTitleTag && !result.title.size)
                 result.title = field;
             else if (tag == ExthLanguageTag && !result.language.size)
                 result.language = field;
@@ -338,11 +352,14 @@ FormatProbeResult Inspect(FILE* source, BookMetadata* metadata)
         return {ProbeStatus::Ok, BookKind::PalmDoc};
     }
     if (!first.secondHeader || *first.secondHeader == Unset) {
+        const auto kind = first.version == 8 ? BookKind::Kf8 : BookKind::Kf7;
+        if (first.fixedLayout)
+            return {ProbeStatus::FixedLayout, kind, first.encoding};
         if (metadata) {
             ReadMetadata(source, *firstRecord, first, *metadata);
             metadata->rasterImages = CountRasterImages(source, *firstRecord, first, count, length);
         }
-        return {ProbeStatus::Ok, first.version == 8 ? BookKind::Kf8 : BookKind::Kf7, first.encoding};
+        return {ProbeStatus::Ok, kind, first.encoding};
     }
 
     const uint32_t second = *first.secondHeader;
@@ -361,6 +378,8 @@ FormatProbeResult Inspect(FILE* source, BookMetadata* metadata)
     if (newer.version != 8 || newer.textRecords >= count - second ||
         (newer.secondHeader && *newer.secondHeader != Unset))
         return {ProbeStatus::InvalidHeader};
+    if (first.fixedLayout || newer.fixedLayout)
+        return {ProbeStatus::FixedLayout, BookKind::Hybrid, newer.encoding};
     if (metadata) {
         ReadMetadata(source, *secondRecord, newer, *metadata);
         BookMetadata legacy;
@@ -410,6 +429,7 @@ const char* ProbeDiagnostic(ProbeStatus status)
     case ProbeStatus::UnsupportedVariant: return "unsupported-variant";
     case ProbeStatus::UnsupportedEncoding: return "unsupported-encoding";
     case ProbeStatus::Protected: return "protected";
+    case ProbeStatus::FixedLayout: return "fixed-layout";
     }
     return "invalid-probe-status";
 }

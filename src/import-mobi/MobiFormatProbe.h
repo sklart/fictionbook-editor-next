@@ -10,7 +10,7 @@ namespace FbeMobi {
 enum class BookKind { Unknown, PalmDoc, Kf7, Kf8, Hybrid };
 enum class ProbeStatus {
     Ok, IoError, ShortHeader, UnsupportedSignature, InvalidRecordTable,
-    InvalidHeader, UnsupportedVariant, UnsupportedEncoding, Protected
+    InvalidHeader, UnsupportedVariant, UnsupportedEncoding, Protected, FixedLayout
 };
 
 struct FormatProbeResult {
