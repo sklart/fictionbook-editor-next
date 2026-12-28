@@ -1,6 +1,8 @@
 #define UNICODE
 #define _UNICODE
 #include <windows.h>
+#include <commctrl.h>
+#include <shlobj.h>
 #include <atlbase.h>
 #include <atlcomcli.h>
 #include <mshtml.h>
@@ -13,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
 #include <filesystem>
 #include <fstream>
@@ -40,15 +43,15 @@ bool ClassIs(HWND window, const wchar_t* expected)
     return GetClassNameW(window, name, _countof(name)) && std::wcscmp(name, expected) == 0;
 }
 
-HWND FindWindowOf(HWND parent, DWORD process, const wchar_t* windowClass)
+HWND FindWindowOf(HWND parent, DWORD process, const wchar_t* windowClass, bool visible = true)
 {
-    struct Search { DWORD process; const wchar_t* windowClass; HWND found = nullptr; };
-    Search search{process, windowClass};
+    struct Search { DWORD process; const wchar_t* windowClass; bool visible; HWND found = nullptr; };
+    Search search{process, windowClass, visible};
     const auto find = [](HWND window, LPARAM data) -> BOOL {
         auto& lookup = *reinterpret_cast<Search*>(data);
         DWORD pid = 0;
         GetWindowThreadProcessId(window, &pid);
-        if (lookup.process != pid || !IsWindowVisible(window) || !ClassIs(window, lookup.windowClass))
+        if (lookup.process != pid || (lookup.visible && !IsWindowVisible(window)) || !ClassIs(window, lookup.windowClass))
             return TRUE;
         lookup.found = window;
         return FALSE;
@@ -441,11 +444,91 @@ bool RunVisual(DWORD process, UINT command, const std::filesystem::path& pdf)
     return redone;
 }
 
+bool DropBatchDocuments(HWND dialog, int count, wchar_t** paths)
+{
+    std::size_t characters = 1;
+    for (int i = 0; i < count; ++i)
+        characters += std::wcslen(paths[i]) + 1;
+    const auto memory = GlobalAlloc(GHND, sizeof(DROPFILES) + characters * sizeof(wchar_t));
+    if (!memory)
+        return false;
+    auto* drop = static_cast<DROPFILES*>(GlobalLock(memory));
+    if (!drop) {
+        GlobalFree(memory);
+        return false;
+    }
+    drop->pFiles = sizeof(DROPFILES);
+    drop->fWide = TRUE;
+    auto* out = reinterpret_cast<wchar_t*>(drop + 1);
+    for (int i = 0; i < count; ++i) {
+        const auto entries = std::wcslen(paths[i]) + 1;
+        std::memcpy(out, paths[i], entries * sizeof(wchar_t));
+        out += entries;
+    }
+    GlobalUnlock(memory);
+    if (PostMessageW(dialog, WM_DROPFILES, reinterpret_cast<WPARAM>(memory), 0))
+        return true;
+    GlobalFree(memory);
+    return false;
+}
+
+bool RunBatch(DWORD process, int count, wchar_t** paths)
+{
+    const auto frame = FindWindowOf(nullptr, process, L"FictionBookEditorFrame", false);
+    if (!frame)
+        return false;
+    struct CloseFrame { HWND frame; ~CloseFrame() { PostMessageW(frame, WM_CLOSE, 0, 0); } } closeFrame{frame};
+    PostMessageW(frame, WM_COMMAND, ID_FILE_BATCH_EXPORT, 0);
+    const auto thread = GetWindowThreadProcessId(frame, nullptr);
+    struct Search { HWND frame; HWND dialog = nullptr; } search{frame};
+    if (!WaitFor([&] {
+        EnumThreadWindows(thread, [](HWND window, LPARAM data) -> BOOL {
+            auto& target = *reinterpret_cast<Search*>(data);
+            if (GetWindow(window, GW_OWNER) != target.frame || !IsWindowVisible(window) ||
+                !GetDlgItem(window, IDC_CONVERT_BOOKS))
+                return TRUE;
+            target.dialog = window;
+            return FALSE;
+        }, reinterpret_cast<LPARAM>(&search));
+        return search.dialog != nullptr;
+    })) {
+        std::puts("batch-dialog=missing");
+        return false;
+    }
+    struct CloseDialog { HWND hwnd; ~CloseDialog() { PostMessageW(hwnd, WM_COMMAND, IDCANCEL, 0); } } closeDialog{search.dialog};
+    const auto books = GetDlgItem(search.dialog, IDC_CONVERT_BOOKS);
+    const auto start = GetDlgItem(search.dialog, IDC_CONVERT_START);
+    if (!DropBatchDocuments(search.dialog, count, paths) ||
+        !WaitFor([&] { return SendMessageW(books, LVM_GETITEMCOUNT, 0, 0) == count && IsWindowEnabled(start); })) {
+        std::puts("batch-inputs=missing");
+        return false;
+    }
+    wchar_t before[256]{}, after[256]{};
+    GetWindowTextW(frame, before, _countof(before));
+    PostMessageW(search.dialog, WM_COMMAND, IDC_CONVERT_START, 0);
+    if (!WaitFor([&] { return IsWindowEnabled(GetDlgItem(search.dialog, IDC_CONVERT_SAVE)); }, 25000)) {
+        std::puts("batch-finish=missing");
+        return false;
+    }
+    GetWindowTextW(frame, after, _countof(after));
+    const auto rows = SendMessageW(books, LVM_GETITEMCOUNT, 0, 0);
+    std::printf("batch-rows=%lld\n", static_cast<long long>(rows));
+    return rows == count && before[0] && std::wcscmp(before, after) == 0;
+}
+
 }
 
 int wmain(int argc, wchar_t** argv)
 {
     FILE* report = nullptr;
+    if (argc >= 5 && std::wcscmp(argv[1], L"--batch") == 0) {
+        if (_wfreopen_s(&report, argv[3], L"wt", stdout))
+            return 2;
+        const auto process = static_cast<DWORD>(std::wcstoul(argv[2], nullptr, 10));
+        const bool passed = RunBatch(process, argc - 4, argv + 4);
+        std::puts(passed ? "result=PASS" : "result=FAIL");
+        return passed ? 0 : 1;
+    }
     if (argc != 6 || _wfreopen_s(&report, argv[4], L"wt", stdout))
         return 2;
     const auto process = static_cast<DWORD>(std::wcstoul(argv[1], nullptr, 10));
