@@ -1254,7 +1254,7 @@ function initStructure() {
   node5=document.createElement("DIV"); //DIV class=item
   node5.className="item";
   node5=node7.appendChild(node5);
-  ptr=savePtr;
+  var ptr=savePtr;
   wasBodyOrSection=false;
   while (ptr!=null) {
 //   MsgBox("while\nptr.outerHTML:"+ptr.outerHTML);
@@ -1267,9 +1267,7 @@ function initStructure() {
     a3++;
     nodeA.setAttribute("a3",a3);
     params["a3_"+a3+"_el"]=ptr;
-    var myptr=ptr;
     Rec(ptr.firstChild,nodeA,ptr,true);
-    ptr=myptr;
 //    MsgBox("Вышли из Rec.\n");
 //    MsgBox("ptr="+ptr.outerHTML);
     createUlIfNeed(!(savePtr.parentNode.nodeName=="DIV" &&
@@ -1410,7 +1408,7 @@ function initStructure() {
    if (lis[i].getAttribute("sclexType")=="text") {
     lis[i].style.display="none";
     flag=true;
-    ptr=lis[i].parentNode.firstChild;
+    var ptr=lis[i].parentNode.firstChild;
     while (flag) {
      if (ptr) {
       if (ptr.nodeName=="LI" && ptr.getAttribute("sclexType")!="text") flag=false
@@ -1659,7 +1657,7 @@ function initStructure() {
  }
 
  function onKeyDown() {
-  if (event.keyCode==27 && !elementUnderEditing) {
+  if (event.keyCode==27 && !window.elementUnderEditing) {
    parent.close();
    event.returnValue=false;
    return;
