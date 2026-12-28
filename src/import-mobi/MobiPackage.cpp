@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 namespace FbeMobi {
 namespace {
@@ -224,6 +225,57 @@ std::string_view Bytes(const MOBIPart& part)
     return {reinterpret_cast<const char*>(part.data), part.size};
 }
 
+bool IsStylesheetLink(std::string_view attributes, std::string_view filename)
+{
+    std::string_view href, rel;
+    for (auto next = attributes.find_first_not_of(MarkupSpace); next != attributes.npos;
+        next = attributes.find_first_not_of(MarkupSpace)) {
+        attributes.remove_prefix(next);
+        if (attributes == "/")
+            break;
+        const auto end = attributes.find_first_of(" \t\r\n=");
+        if (end == attributes.npos || end == 0)
+            return false;
+        const auto name = attributes.substr(0, end);
+        const auto equals = attributes.find_first_not_of(MarkupSpace, end);
+        if (equals == attributes.npos || attributes[equals] != '=')
+            return false;
+        const auto value = attributes.find_first_not_of(MarkupSpace, equals + 1);
+        if (value == attributes.npos || (attributes[value] != '"' && attributes[value] != '\''))
+            return false;
+        const auto closing = attributes.find(attributes[value], value + 1);
+        if (closing == attributes.npos)
+            return false;
+        if (name == "href") href = attributes.substr(value + 1, closing - value - 1);
+        if (name == "rel") rel = attributes.substr(value + 1, closing - value - 1);
+        attributes.remove_prefix(closing + 1);
+    }
+    return href == filename && rel == "stylesheet";
+}
+
+bool HasOnlyStylesheetReferences(const MOBIRawml& raw, std::string_view filename)
+{
+    bool found = false;
+    for (auto markup = raw.markup; markup; markup = markup->next) {
+        const auto chapter = Bytes(*markup);
+        for (auto hit = chapter.find(filename); hit != chapter.npos; hit = chapter.find(filename, hit + filename.size())) {
+            const auto open = chapter.rfind('<', hit);
+            const auto close = chapter.find('>', hit);
+            if (open == chapter.npos || close == chapter.npos || hit - open < 5 ||
+                chapter.substr(open, 5) != "<link" || MarkupSpace.find(chapter[open + 5]) == MarkupSpace.npos ||
+                !IsStylesheetLink(chapter.substr(open + 5, close - open - 5), filename))
+                return false;
+            found = true;
+        }
+    }
+    // A reference from another flow has no explicit HTML stylesheet role.
+    for (auto flow = raw.flow->next; flow; flow = flow->next) {
+        if (flow->data && Bytes(*flow).find(filename) != std::string_view::npos)
+            return false;
+    }
+    return found;
+}
+
 PackageStatus EmitEntries(const MOBIRawml& raw, const PackageLimits& limits,
     const PackageEntrySink& sink, const IsCancelled& cancelled)
 {
@@ -281,12 +333,18 @@ PackageStatus EmitEntries(const MOBIRawml& raw, const PackageLimits& limits,
         if (status != Status::Ok)
             return status;
     }
+    std::vector<std::string> recoveredStylesheets;
     for (auto part = raw.flow ? raw.flow->next : nullptr; part; part = part->next) {
-        if (part->type != T_CSS && part->type != T_SVG)
-            return Status::UnsupportedContent;
         if (!part->data || !ValidUtf8(Bytes(*part)))
             return Status::InvalidContent;
-        status = add(EntryPath("OEBPS/flow", *part), Bytes(*part));
+        const auto path = EntryPath("OEBPS/flow", *part);
+        if (part->type != T_CSS && part->type != T_SVG) {
+            const auto filename = path.substr(sizeof("OEBPS/") - 1);
+            if (part->type != T_UNKNOWN || !HasOnlyStylesheetReferences(raw, filename))
+                return Status::UnsupportedContent;
+            recoveredStylesheets.push_back(filename);
+        }
+        status = add(path, Bytes(*part));
         if (status != Status::Ok)
             return status;
     }
@@ -297,6 +355,25 @@ PackageStatus EmitEntries(const MOBIRawml& raw, const PackageLimits& limits,
         switch (part->type) {
         case T_OPF:
             path = "OEBPS/content.opf";
+            if (!recoveredStylesheets.empty()) {
+                if (part->size > remaining)
+                    return Status::SizeLimit;
+                // libmobi generates these manifest entries from its flow types.
+                std::string opf(Bytes(*part));
+                constexpr std::string_view unknownType = "application/unknown";
+                for (const auto& stylesheet : recoveredStylesheets) {
+                    const auto href = " href=\"" + stylesheet + "\" media-type=\"";
+                    const auto previous = href + std::string(unknownType) + '"';
+                    const auto index = opf.find(previous);
+                    if (index == opf.npos || opf.find(previous, index + previous.size()) != opf.npos)
+                        return Status::InvalidContent;
+                    opf.replace(index + href.size(), unknownType.size(), "text/css");
+                }
+                status = add(path, opf);
+                if (status != Status::Ok)
+                    return status;
+                continue;
+            }
             break;
         case T_NCX: case T_JPG: case T_PNG: case T_GIF: case T_BMP: case T_SVG:
             path = EntryPath("OEBPS/resource", *part);

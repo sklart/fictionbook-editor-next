@@ -151,16 +151,20 @@ def fidelity_books(folder):
     css = b".marked { font-style: italic; }"
     svg = (b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32">'
            b'<rect width="64" height="32" fill="#326296"/></svg>')
-    text = html + css + svg
     image = BytesIO()
     Image.new("RGB", (37, 19), (200, 61, 43)).save(image, format="JPEG")
     jpeg = image.getvalue()
-    header = bytearray(mobi_header(text, 8, cover=True, updated_title="Структурная книга".encode("utf-8")))
-    # KF8 field offsets include the 16-byte PalmDOC record header.
-    pack_into(">II", header, 192, 3, 3)
-    fdst = b"FDST" + pack(">II", 12, 3) + pack(">IIIIII", 0, len(html), len(html), len(html + css),
-                                             len(html + css), len(text))
-    (folder / "flows.azw3").write_bytes(pdb([header, text, jpeg, fdst]))
+    legacy_css = html.replace(b"0001?mime=text/css", b"0001?mime=application/css")
+    unknown_image = html.replace(b"0002?mime=image/svg+xml", b"0002?mime=application/unknown")
+    for name, markup in (("flows.azw3", html), ("flows-legacy-css.azw3", legacy_css),
+                         ("flows-unknown-image.azw3", unknown_image)):
+        text = markup + css + svg
+        header = bytearray(mobi_header(text, 8, cover=True, updated_title="Структурная книга".encode("utf-8")))
+        # KF8 field offsets include the 16-byte PalmDOC record header.
+        pack_into(">II", header, 192, 3, 3)
+        css_end = len(markup) + len(css)
+        fdst = b"FDST" + pack(">II", 12, 3) + pack(">IIIIII", 0, len(markup), len(markup), css_end, css_end, len(text))
+        (folder / name).write_bytes(pdb([header, text, jpeg, fdst]))
     (folder / "expected-cover.jpg").write_bytes(jpeg)
 
 

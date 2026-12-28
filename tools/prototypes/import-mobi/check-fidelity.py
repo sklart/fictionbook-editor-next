@@ -126,25 +126,27 @@ def main(cli, fixtures, output):
     reports = {}
     with TemporaryDirectory(prefix="fbe-mobi-fidelity-") as directory:
         environment = dict(os.environ, TEMP=directory, TMP=directory, FBE_NEXT_UI_LOCALE="en-US")
-        for name in ("compressed.pdb", "short-palmdoc.pdb", "legacy-filepos.prc", "flows.azw3"):
+        for name in ("compressed.pdb", "short-palmdoc.pdb", "legacy-filepos.prc", "flows.azw3",
+                     "flows-legacy-css.azw3", "flows-unknown-image.azw3"):
             source = fixtures / name
             fingerprint = sha256(source.read_bytes()).hexdigest()
             destination = output / (source.stem + ".fb2")
             report_path = output / (source.stem + ".json")
-            damaged = name == "short-palmdoc.pdb"
+            expected_error = {"short-palmdoc.pdb": "text length does not match",
+                              "flows-unknown-image.azw3": "Unsupported or invalid Mobipocket book."}.get(name)
             args = [cli, "import", source, destination, "--report", report_path]
-            if damaged:
+            if expected_error:
                 previous = b"previous destination"
                 destination.write_bytes(previous)
                 args.append("--overwrite")
             result = subprocess.run(args, cwd=output, env=environment, capture_output=True, timeout=30)
-            expected_exit = 5 if damaged else 1 if name == "compressed.pdb" else 0
+            expected_exit = 5 if expected_error else 1 if name == "compressed.pdb" else 0
             assert result.returncode == expected_exit, (name, result.stdout, result.stderr)
             assert sha256(source.read_bytes()).hexdigest() == fingerprint
             assert not list(Path(directory).iterdir())
             job, = json.loads(report_path.read_text(encoding="utf-8-sig"))["jobs"]
-            if damaged:
-                assert job["status"] == "error" and "text length does not match" in job["message"], job
+            if expected_error:
+                assert job["status"] == "error" and expected_error in job["message"], job
                 assert destination.read_bytes() == previous
                 reports[name] = {"diagnostic": job["message"]}
                 continue
@@ -160,6 +162,8 @@ def main(cli, fixtures, output):
             else:
                 assert job["status"] == "success", job
                 reports[name] = confirm_kf8(book, fixtures)
+                if name != "flows.azw3":
+                    continue
                 plain = output / "flows-links-disabled.fb2"
                 result = subprocess.run([cli, "import", source, plain, "--set", "import-mobi.PreserveLinks=0"],
                                         cwd=output, env=environment, capture_output=True, timeout=30)
