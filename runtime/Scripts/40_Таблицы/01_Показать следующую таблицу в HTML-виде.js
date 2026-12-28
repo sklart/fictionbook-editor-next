@@ -219,8 +219,18 @@ function Run() {
     }
 
         function MyMsgWindow(pe) {
+            var reportStyle = "";
+            var dark = document.getElementById("fbe-runtime-dark-scrollbar-theme");
+            var description = document.getElementById("fbw_desc");
+            if (dark && dark.styleSheet && dark.styleSheet.rules.length && description) {
+                var colours = description.currentStyle;
+                var rgb = /^#[0-9a-f]{6}$/i;
+                if (rgb.test(colours.color) && rgb.test(colours.backgroundColor))
+                    reportStyle = "<style>body{color:" + colours.color + ";background-color:" + colours.backgroundColor +
+                        ";} table,th,td,tr{border-color:" + colours.color + ";} a{color:" + colours.color + ";}</style>";
+            }
             var MsgWindow = window.open("HTML/Показать таблицы в HTML-виде.html", null, "status=no,toolbar=no,menubar=no,location=no,scrollbars=yes,resizable=yes");
-            MsgWindow.document.body.innerHTML = pe;
+            MsgWindow.document.body.innerHTML = reportStyle + pe;
         }
 
         function WriteFile() {

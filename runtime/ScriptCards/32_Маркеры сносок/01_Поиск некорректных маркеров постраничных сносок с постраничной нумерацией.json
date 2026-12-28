@@ -20,8 +20,13 @@
   "warnings": [],
   "dependencies": [
     {
+      "path": "HTML/classic-dialog-theme.js",
+      "sha256": "087d4771e88aa05c335ad447502c0518359f8e597e9bc83829aea6dd6f5dc1a7",
+      "optional": false
+    },
+    {
       "path": "HTML/Поиск некорректных маркеров сносок - выбор из вариантов.htm",
-      "sha256": "96578f2fd36acc7e07ac124a157ca343944c6c649fcb1cb62646807646198b10",
+      "sha256": "25b8b1f2326254664da809d4393ef8c76ba3552e4c4fc193f32638114a2f539d",
       "optional": true
     },
     {

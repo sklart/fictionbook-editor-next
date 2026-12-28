@@ -13,6 +13,7 @@
  #vscrollbar {width:14px; float:right; height:100%; padding:0; margin:0; display:none; overflow:hidden;}
 </style>
 <script src="context-menu.js"></script>
+<script type="text/javascript" src="classic-dialog-theme.js"></script>
 <script language=JavaScript type="text/javascript">
 /************************************************************************************************************
 Drag and drop folder tree
@@ -1178,6 +1179,12 @@ Owner of DHTMLgoodies.com
    var leftButtonPressed=false;
    var x1,y1;
 
+ function isContentNode(node) {
+  return node.nodeName=="P" || node.nodeName=="TABLE" ||
+         (node.nodeName=="DIV" && (node.className=="poem" || node.className=="cite" ||
+                                   node.className=="image" || node.className=="table"));
+ }
+
 function initStructure() {
 
  var node2;
@@ -1247,7 +1254,7 @@ function initStructure() {
   node5=document.createElement("DIV"); //DIV class=item
   node5.className="item";
   node5=node7.appendChild(node5);
-  ptr=savePtr;
+  var ptr=savePtr;
   wasBodyOrSection=false;
   while (ptr!=null) {
 //   MsgBox("while\nptr.outerHTML:"+ptr.outerHTML);
@@ -1260,9 +1267,7 @@ function initStructure() {
     a3++;
     nodeA.setAttribute("a3",a3);
     params["a3_"+a3+"_el"]=ptr;
-    var myptr=ptr;
     Rec(ptr.firstChild,nodeA,ptr,true);
-    ptr=myptr;
 //    MsgBox("Вышли из Rec.\n");
 //    MsgBox("ptr="+ptr.outerHTML);
     createUlIfNeed(!(savePtr.parentNode.nodeName=="DIV" &&
@@ -1273,13 +1278,11 @@ function initStructure() {
    }
    if (ptr.nodeName=="DIV" && ptr.className=="title") {
     node6=ptr.cloneNode(true);
-    node5.innerHTML=node6.outerHTML;
+    params["setSectionStructureHtml"](node5,node6.outerHTML);
    }
-   if (ptr.nodeName=="P" ||
-       (ptr.nodeName=="DIV" && (ptr.className=="poem" || ptr.className=="cite" || ptr.className=="image" || ptr.className=="table"))) {
+   if (isContentNode(ptr)) {
     textBeginPtr=ptr;
-    while (ptr && (ptr.nodeName=="P" ||
-       (ptr.nodeName=="DIV" && (ptr.className=="poem" || ptr.className=="cite" || ptr.className=="image" || ptr.className=="table")))) {
+    while (ptr && isContentNode(ptr)) {
      textEndPtr=ptr;
      ptr=ptr.nextSibling;
     }
@@ -1354,7 +1357,7 @@ function initStructure() {
   //alert(structure.outerHTML);
   document.all.for_messages.innerHTML="";
   document.all.for_messages.style.display="none";
-  document.all.empty_div.innerHTML=node1.outerHTML;
+  params["setSectionStructureHtml"](document.all.empty_div,node1.outerHTML);
   //не забыть удалить следующую строку
   //window.clipboardData.setData("text",node1.outerHTML);
   treeObj=new JSDragDropTree();
@@ -1405,7 +1408,7 @@ function initStructure() {
    if (lis[i].getAttribute("sclexType")=="text") {
     lis[i].style.display="none";
     flag=true;
-    ptr=lis[i].parentNode.firstChild;
+    var ptr=lis[i].parentNode.firstChild;
     while (flag) {
      if (ptr) {
       if (ptr.nodeName=="LI" && ptr.getAttribute("sclexType")!="text") flag=false
@@ -1441,8 +1444,7 @@ function initStructure() {
      var flag=true;
      while (flag) {
       if (poi) {
-        if (poi.nodeName=="P" || (poi.nodeName=="DIV" && (poi.className=="poem" ||
-           poi.className=="cite" || poi.className=="image" || poi.className=="section" || poi.className=="table"))) {
+        if (isContentNode(poi) || (poi.nodeName=="DIV" && poi.className=="section")) {
           flag=false;
          } else {
           if (!(poi.nodeName=="DIV" && poi.className=="title")) htmlStr+=poi.outerHTML;
@@ -1462,8 +1464,7 @@ function initStructure() {
      var flag=true;
      while (flag) {
       if (poi) {
-        if (poi.nodeName=="P" || (poi.nodeName=="DIV" && (poi.className=="poem" ||
-            poi.className=="cite" || poi.className=="image" || poi.className=="section" || poi.className=="table"))) {
+        if (isContentNode(poi) || (poi.nodeName=="DIV" && poi.className=="section")) {
           flag=false;
          } else {
           if (!(poi.nodeName=="DIV" && poi.className=="title")) htmlStr+=poi.outerHTML;
@@ -1656,6 +1657,11 @@ function initStructure() {
  }
 
  function onKeyDown() {
+  if (event.keyCode==27 && !window.elementUnderEditing) {
+   parent.close();
+   event.returnValue=false;
+   return;
+  }
   //alert(event.keyCode);
   /*if (event.keyCode==13) {
    return false;
@@ -1873,10 +1879,10 @@ function initStructure() {
  }
   </script>
 </head>
-  <body scroll=no onload="preInit();" onkeydown="onKeyDown();" onresizeend="calculateAndPaintScrollbar(); return true;" onmousewheel="myonmousewheel();">
+  <body scroll=no onload="fbeClassicDialogTheme(parent.dialogArguments.fbw_body.ownerDocument,'tree'); preInit();" onkeydown="onKeyDown();" onresizeend="calculateAndPaintScrollbar(); return true;" onmousewheel="myonmousewheel();">
    <div id=scrolling_div>
     <div id=for_messages class=message></div>
-    <div id=empty_div onmousedown="JSTreeObj.removeHighlight();" onclick="if (event.srcElement.nodeName=='A') return false" ondblclick="if (event.srcElement.nodeName=='A') return false"></div>
+    <div id=empty_div tabindex="0" onmousedown="JSTreeObj.removeHighlight();" onclick="if (event.srcElement.nodeName=='A') return false" ondblclick="if (event.srcElement.nodeName=='A') return false"></div>
   </div>
   <div id=vscrollbar><img src="images/scrollarrowup.png" style="width:14px" onmousedown="clickOnScrollbar(scrollStepInPixels,true);" ondblclick="clickOnScrollbar(scrollStepInPixels,false);"><img src="images/ScrollLine.png" id=ScrollLineTop onmousedown="clickOnScrollbar(document.body.clientHeight,true,'top-line');" ondblclick="clickOnScrollbar(document.body.clientHeight,false,'top-line');" style="width:14px"><img src="images/ScrollRunnerTop.png" style="width:14px" onmousedown="initDragScrollbar();"><img src="images/ScrollRunnerCenter.png" style="width:14px;" id=ScrollRunnerCenter onmousedown="initDragScrollbar();"><img src="images/ScrollRunnerBottom.png" style="width:14px" onmousedown="initDragScrollbar();"><img src="images/ScrollLine.png"  id=ScrollLineBottom onmousedown="clickOnScrollbar(-document.body.clientHeight,true,'bottom-line');" ondblclick="clickOnScrollbar(-document.body.clientHeight,false,'bottom-line');" style="width:14px"><img src="images/scrollarrowdown.png" style="width:14px" onmousedown="clickOnScrollbar(-scrollStepInPixels,true);" ondblclick="clickOnScrollbar(-scrollStepInPixels,false);"></div>
  </body>
