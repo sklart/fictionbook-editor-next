@@ -1178,6 +1178,12 @@ Owner of DHTMLgoodies.com
    var leftButtonPressed=false;
    var x1,y1;
 
+ function isContentNode(node) {
+  return node.nodeName=="P" || node.nodeName=="TABLE" ||
+         (node.nodeName=="DIV" && (node.className=="poem" || node.className=="cite" ||
+                                   node.className=="image" || node.className=="table"));
+ }
+
 function initStructure() {
 
  var node2;
@@ -1275,11 +1281,9 @@ function initStructure() {
     node6=ptr.cloneNode(true);
     node5.innerHTML=node6.outerHTML;
    }
-   if (ptr.nodeName=="P" ||
-       (ptr.nodeName=="DIV" && (ptr.className=="poem" || ptr.className=="cite" || ptr.className=="image" || ptr.className=="table"))) {
+   if (isContentNode(ptr)) {
     textBeginPtr=ptr;
-    while (ptr && (ptr.nodeName=="P" ||
-       (ptr.nodeName=="DIV" && (ptr.className=="poem" || ptr.className=="cite" || ptr.className=="image" || ptr.className=="table")))) {
+    while (ptr && isContentNode(ptr)) {
      textEndPtr=ptr;
      ptr=ptr.nextSibling;
     }
@@ -1441,8 +1445,7 @@ function initStructure() {
      var flag=true;
      while (flag) {
       if (poi) {
-        if (poi.nodeName=="P" || (poi.nodeName=="DIV" && (poi.className=="poem" ||
-           poi.className=="cite" || poi.className=="image" || poi.className=="section" || poi.className=="table"))) {
+        if (isContentNode(poi) || (poi.nodeName=="DIV" && poi.className=="section")) {
           flag=false;
          } else {
           if (!(poi.nodeName=="DIV" && poi.className=="title")) htmlStr+=poi.outerHTML;
@@ -1462,8 +1465,7 @@ function initStructure() {
      var flag=true;
      while (flag) {
       if (poi) {
-        if (poi.nodeName=="P" || (poi.nodeName=="DIV" && (poi.className=="poem" ||
-            poi.className=="cite" || poi.className=="image" || poi.className=="section" || poi.className=="table"))) {
+        if (isContentNode(poi) || (poi.nodeName=="DIV" && poi.className=="section")) {
           flag=false;
          } else {
           if (!(poi.nodeName=="DIV" && poi.className=="title")) htmlStr+=poi.outerHTML;
