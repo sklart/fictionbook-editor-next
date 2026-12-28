@@ -33,7 +33,10 @@ constexpr std::array<PrintNotesMode, 3> NotesModes{PrintNotesMode::SourceOrder,
 constexpr std::array<BreakBefore, 3> ChapterBreaks{BreakBefore::None, BreakBefore::NewPage, BreakBefore::Recto};
 constexpr std::array<PrintImageQuality, 3> ImageQualities{PrintImageQuality::Original, PrintImageQuality::Balanced,
     PrintImageQuality::Print};
+constexpr std::array<FolioPosition, 4> FolioPositions{FolioPosition::BottomCenter, FolioPosition::BottomOuter,
+    FolioPosition::TopCenter, FolioPosition::TopOuter};
 constexpr std::size_t FontFamilyLimit = 128;
+constexpr std::size_t TocTitleLimit = 200;
 
 struct DialogState {
     PrintLayoutWorker worker;
@@ -140,6 +143,35 @@ bool Checked(HWND dialog, int id)
     return IsDlgButtonChecked(dialog, id) == BST_CHECKED;
 }
 
+bool ReadNavigation(HWND dialog, PrintNavigationOptions& navigation)
+{
+    navigation.includeToc = Checked(dialog, IDC_PDF_CONTENTS);
+    navigation.includePageNumbers = Checked(dialog, IDC_PDF_NUMBERS);
+    if (navigation.includeToc) {
+        double depth = 0;
+        if (!ReadNumber(dialog, IDC_PDF_TOC_DEPTH, depth) || depth < 1 || depth > 12 || std::floor(depth) != depth)
+            return false;
+        navigation.tocDepth = static_cast<unsigned>(depth);
+        wchar_t title[TocTitleLimit + 1]{};
+        const auto count = static_cast<int>(GetDlgItemTextW(dialog, IDC_PDF_TOC_TITLE, title, _countof(title)));
+        if (count != GetWindowTextLengthW(GetDlgItem(dialog, IDC_PDF_TOC_TITLE)))
+            return false;
+        navigation.tocTitle.assign(title, static_cast<std::size_t>(count));
+        if (navigation.tocTitle.find_first_not_of(L" \t\r\n") == std::wstring::npos)
+            navigation.tocTitle.clear();
+    }
+    if (navigation.includePageNumbers) {
+        double start = 0;
+        const auto position = SendDlgItemMessageW(dialog, IDC_PDF_FOLIO_POSITION, CB_GETCURSEL, 0, 0);
+        if (!ReadNumber(dialog, IDC_PDF_FOLIO_START, start) || start < 1 || start > 999999 ||
+            std::floor(start) != start || position < 0 || static_cast<std::size_t>(position) >= FolioPositions.size())
+            return false;
+        navigation.pageNumberStart = static_cast<unsigned>(start);
+        navigation.folioPosition = FolioPositions[static_cast<std::size_t>(position)];
+    }
+    return true;
+}
+
 void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& options)
 {
     state.updating = true;
@@ -153,6 +185,12 @@ void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& optio
     SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_SETCURSEL, static_cast<WPARAM>(notes), 0);
     SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_SETCURSEL, static_cast<WPARAM>(chapter), 0);
     SendDlgItemMessageW(dialog, IDC_PDF_IMAGE_QUALITY, CB_SETCURSEL, static_cast<WPARAM>(quality), 0);
+    const auto folio = std::find(FolioPositions.begin(), FolioPositions.end(), options.navigation.folioPosition) -
+        FolioPositions.begin();
+    SendDlgItemMessageW(dialog, IDC_PDF_FOLIO_POSITION, CB_SETCURSEL, static_cast<WPARAM>(folio), 0);
+    SetNumber(dialog, IDC_PDF_FOLIO_START, options.navigation.pageNumberStart);
+    SetNumber(dialog, IDC_PDF_TOC_DEPTH, options.navigation.tocDepth);
+    SetDlgItemTextW(dialog, IDC_PDF_TOC_TITLE, options.navigation.tocTitle.c_str());
     const auto& page = options.page;
     const auto& m = page.margins;
     SetNumber(dialog, IDC_PDF_CUSTOM_WIDTH, page.custom.width);
@@ -220,8 +258,8 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
     page.landscape = Checked(dialog, IDC_PDF_LANDSCAPE);
     m.mirror = Checked(dialog, IDC_PDF_MIRROR);
     options.images.includeCover = Checked(dialog, IDC_PDF_COVER);
-    options.navigation.includeToc = Checked(dialog, IDC_PDF_CONTENTS);
-    options.navigation.includePageNumbers = Checked(dialog, IDC_PDF_NUMBERS);
+    if (!ReadNavigation(dialog, options.navigation))
+        return false;
     options.navigation.includeTitlePage = Checked(dialog, IDC_PDF_TITLE_PAGE);
     options.navigation.includeAnnotation = Checked(dialog, IDC_PDF_ANNOTATION);
     options.navigation.includeSeries = Checked(dialog, IDC_PDF_SERIES);
@@ -254,6 +292,13 @@ void QueueLayout(HWND dialog, DialogState& state, bool debounce)
     const auto title = Checked(dialog, IDC_PDF_TITLE_PAGE);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_SERIES), title);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_PUBLICATION), title);
+    const auto contents = Checked(dialog, IDC_PDF_CONTENTS);
+    for (const int id : {IDC_PDF_TOC_TITLE_LABEL, IDC_PDF_TOC_TITLE, IDC_PDF_TOC_DEPTH_LABEL, IDC_PDF_TOC_DEPTH})
+        EnableWindow(GetDlgItem(dialog, id), contents);
+    const auto numbers = Checked(dialog, IDC_PDF_NUMBERS);
+    for (const int id : {IDC_PDF_FOLIO_START_LABEL, IDC_PDF_FOLIO_START, IDC_PDF_FOLIO_POSITION_LABEL,
+                         IDC_PDF_FOLIO_POSITION})
+        EnableWindow(GetDlgItem(dialog, id), numbers);
     InvalidateRect(state.canvas, nullptr, FALSE);
 }
 
@@ -516,6 +561,10 @@ try {
             {IDC_PDF_COVER, L"fbe.export_pdf.layout_cover", L"Cover"},
             {IDC_PDF_CONTENTS, L"fbe.export_pdf.layout_contents", L"Contents"},
             {IDC_PDF_NUMBERS, L"fbe.export_pdf.layout_numbers", L"Page numbers"},
+            {IDC_PDF_TOC_TITLE_LABEL, L"fbe.export_pdf.layout_toc_title", L"Contents title (optional)"},
+            {IDC_PDF_TOC_DEPTH_LABEL, L"fbe.export_pdf.layout_toc_depth", L"TOC depth"},
+            {IDC_PDF_FOLIO_START_LABEL, L"fbe.export_pdf.layout_folio_start", L"Start at"},
+            {IDC_PDF_FOLIO_POSITION_LABEL, L"fbe.export_pdf.layout_folio_position", L"Number position"},
             {IDC_PDF_NOTES_LABEL, L"fbe.export_pdf.layout_notes", L"Notes"},
             {IDC_PDF_DEFAULTS, L"fbe.export_pdf.layout_defaults", L"Defaults"},
             {IDC_PDF_REMEMBER, L"fbe.export_pdf.layout_remember", L"&Remember print settings"},
@@ -542,6 +591,16 @@ try {
             Text(*state, L"fbe.export_pdf.layout_image_print", L"Print (up to 300 DPI)")};
         for (const auto* label : qualityLabels)
             SendDlgItemMessageW(dialog, IDC_PDF_IMAGE_QUALITY, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        const wchar_t* folioLabels[]{
+            Text(*state, L"fbe.export_pdf.layout_folio_bottom_center", L"Bottom center"),
+            Text(*state, L"fbe.export_pdf.layout_folio_bottom_outer", L"Bottom outer edge"),
+            Text(*state, L"fbe.export_pdf.layout_folio_top_center", L"Top center"),
+            Text(*state, L"fbe.export_pdf.layout_folio_top_outer", L"Top outer edge")};
+        for (const auto* label : folioLabels)
+            SendDlgItemMessageW(dialog, IDC_PDF_FOLIO_POSITION, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        SendDlgItemMessageW(dialog, IDC_PDF_TOC_TITLE, EM_SETLIMITTEXT, TocTitleLimit, 0);
+        SendDlgItemMessageW(dialog, IDC_PDF_TOC_DEPTH, EM_SETLIMITTEXT, 2, 0);
+        SendDlgItemMessageW(dialog, IDC_PDF_FOLIO_START, EM_SETLIMITTEXT, 6, 0);
         const auto font = GetDlgItem(dialog, IDC_PDF_FONT_FAMILY);
         SendMessageW(font, CB_LIMITTEXT, FontFamilyLimit, 0);
         FillFontFamilies(font);
@@ -611,6 +670,7 @@ try {
         QueueLayout(dialog, *state, false);
         return TRUE;
     case IDC_PDF_PAPER: case IDC_PDF_NOTES: case IDC_PDF_CHAPTER_BREAK: case IDC_PDF_IMAGE_QUALITY:
+    case IDC_PDF_FOLIO_POSITION:
         if (HIWORD(wParam) == CBN_SELCHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;
@@ -626,6 +686,7 @@ try {
         return TRUE;
     case IDC_PDF_CUSTOM_WIDTH: case IDC_PDF_CUSTOM_HEIGHT: case IDC_PDF_TOP: case IDC_PDF_BOTTOM:
     case IDC_PDF_INNER: case IDC_PDF_OUTER: case IDC_PDF_GUTTER: case IDC_PDF_BODY_SIZE: case IDC_PDF_LINE_SPACING:
+    case IDC_PDF_TOC_TITLE: case IDC_PDF_TOC_DEPTH: case IDC_PDF_FOLIO_START:
         if (HIWORD(wParam) == EN_CHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;

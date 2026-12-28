@@ -210,6 +210,108 @@ bool Exercise(const FbePrint::PrintNode& book, bool cancel)
         std::abs(plan.pages[0].geometry.paper.height - FbePrint::MillimetersToPoints(105)) < 0.01;
 }
 
+void CALLBACK CheckNavigationDialog(HWND, UINT, UINT_PTR, DWORD)
+{
+    HWND dialog = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), FindPreview, reinterpret_cast<LPARAM>(&dialog));
+    if (++check->ticks > 120) {
+        std::fwprintf(stderr, L"Navigation settings timed out at step %u\n", check->step);
+        if (dialog)
+            EndDialog(dialog, IDCANCEL);
+        else
+            PostQuitMessage(0);
+        return;
+    }
+    if (!dialog)
+        return;
+    const auto enabled = [&](int id) { return IsWindowEnabled(GetDlgItem(dialog, id)) != FALSE; };
+    if (check->step == 0 && enabled(IDOK)) {
+        if (enabled(IDC_PDF_TOC_TITLE) || enabled(IDC_PDF_TOC_DEPTH) || enabled(IDC_PDF_FOLIO_START) ||
+            enabled(IDC_PDF_FOLIO_POSITION)) {
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        for (const int option : {IDC_PDF_CONTENTS, IDC_PDF_NUMBERS}) {
+            CheckDlgButton(dialog, option, BST_CHECKED);
+            SendMessageW(dialog, WM_COMMAND, option, 0);
+        }
+        if (!enabled(IDC_PDF_TOC_TITLE) || !enabled(IDC_PDF_TOC_DEPTH) || !enabled(IDC_PDF_FOLIO_START) ||
+            !enabled(IDC_PDF_FOLIO_POSITION)) {
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        SetDlgItemTextW(dialog, IDC_PDF_TOC_DEPTH, L"13");
+        ++check->step;
+    } else if (check->step == 1) {
+        wchar_t status[120]{};
+        GetDlgItemTextW(dialog, IDC_PDF_STATUS, status, _countof(status));
+        if (std::wcscmp(status, L"Проверьте параметры страницы и текста.") != 0)
+            return;
+        if (enabled(IDOK)) {
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        SetDlgItemTextW(dialog, IDC_PDF_TOC_TITLE, L"Указатель глав");
+        SetDlgItemTextW(dialog, IDC_PDF_TOC_DEPTH, L"1");
+        SetDlgItemTextW(dialog, IDC_PDF_FOLIO_START, L"17");
+        SendDlgItemMessageW(dialog, IDC_PDF_FOLIO_POSITION, CB_SETCURSEL, 3, 0);
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_FOLIO_POSITION, CBN_SELCHANGE), 0);
+        ++check->step;
+    } else if (check->step == 2 && enabled(IDOK)) {
+        CheckDlgButton(dialog, IDC_PDF_REMEMBER, BST_CHECKED);
+        check->passed = true;
+        SendMessageW(dialog, WM_COMMAND, IDOK, 0);
+    }
+}
+
+bool ExerciseNavigation(FbePrint::PrintNode book)
+{
+    using Kind = FbePrint::PrintNodeKind;
+    const auto title = [](const wchar_t* text) -> FbePrint::PrintNode {
+        return {Kind::Title, L"title", {}, {}, {
+            {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, text, {}, {}}}},
+        }};
+    };
+    auto& chapter = book.children[1].children.front();
+    chapter.children.insert(chapter.children.begin(), title(L"Глава"));
+    chapter.children.push_back({Kind::Section, L"section", {}, {}, {
+        title(L"Подраздел"),
+        {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, L"Текст подраздела.", {}, {}}}},
+    }});
+    FbePrint::PrintSettings settings;
+    auto saved = FbePrint::DefaultBookLayout();
+    if (settings.Load(saved) != S_OK)
+        return false;
+    DialogCheck current{};
+    check = &current;
+    const auto timer = SetTimer(nullptr, 0, 50, CheckNavigationDialog);
+    if (!timer)
+        return false;
+    FbePrint::PrintBookPlan plan;
+    const auto result = FbePrint::ShowPrintPreviewDialog(GetModuleHandleW(nullptr), nullptr, book,
+        FbePrint::DefaultBookLayout(), plan, settings);
+    KillTimer(nullptr, timer);
+    if (!current.passed || result != S_OK || plan.pages.size() < 2 || plan.blocks.size() < 2 ||
+        plan.folios.empty() || !plan.folios.front() || !plan.blocks[1].toc)
+        return false;
+    std::size_t contentsRows = 0;
+    for (const auto& block : plan.blocks)
+        contentsRows += block.toc.has_value() ? 1U : 0U;
+    std::string contentsTitle, firstNumber;
+    for (const auto& line : plan.blocks.front().glyphs)
+        for (const auto& run : line)
+            contentsTitle += run.utf8;
+    const auto& folio = *plan.folios.front();
+    for (const auto& run : folio.glyphs)
+        firstNumber += run.utf8;
+    return contentsRows == 1 && contentsTitle == u8"Указатель глав" && firstNumber == "17" &&
+        folio.top < plan.pages.front().geometry.top &&
+        FbePrint::PrintSettings().Load(saved) == S_OK && saved.navigation.includeToc &&
+        saved.navigation.tocDepth == 1 && saved.navigation.tocTitle == L"Указатель глав" &&
+        saved.navigation.includePageNumbers && saved.navigation.pageNumberStart == 17 &&
+        saved.navigation.folioPosition == FbePrint::FolioPosition::TopOuter;
+}
+
 bool CheckInstalledSettings()
 {
     const auto root = DeploymentContext::TestRegistryPath();
@@ -297,7 +399,7 @@ int wmain(int argc, wchar_t** argv)
         reloaded.navigation.includeAnnotation && reloaded.navigation.includeSeries &&
         reloaded.navigation.includePublicationInfo &&
         reloaded.images.quality == FbePrint::PrintImageQuality::Balanced &&
-        reloaded.images.grayscale && reloaded.images.whiteBackground;
+        reloaded.images.grayscale && reloaded.images.whiteBackground && ExerciseNavigation(book);
     SetThreadDesktop(original);
     CloseDesktop(desktop);
     if (!passed)
