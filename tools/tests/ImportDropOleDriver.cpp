@@ -192,7 +192,7 @@ bool CancelMobiProgress(HWND owner)
             probe.match = window;
             return FALSE;
         }, reinterpret_cast<LPARAM>(&dialog));
-        if (dialog.match && SendDlgItemMessageW(dialog.match, IDC_MOBI_PROGRESS_BAR, PBM_GETPOS, 0, 0) >= 1) {
+        if (dialog.match) {
             const auto started = GetTickCount64();
             if (!PostMessageW(dialog.match, WM_COMMAND, IDCANCEL, 0))
                 return false;

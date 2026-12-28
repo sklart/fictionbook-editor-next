@@ -68,3 +68,7 @@ FBEConvertCLI.exe import "Гибрид.mobi" "Гибрид.fb2" --set import-mob
 ```powershell
 FBEConvertCLI.exe import "Книга.mobi" "Книга.fb2" --set import-mobi.WriteImportLog=1 --set import-mobi.SaveFb2Copy=1
 ```
+
+## Интерфейс кандидата 1.1
+
+Настройки импорта разделены на содержимое, преобразование и диагностику. Поле пути доступно для копирования. Параметр резервного KF7 виден у гибридных книг.

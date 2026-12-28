@@ -23996,6 +23996,34 @@
     "valuePath": "/seedStrings/fbe.import_mobi.confirm/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.import_mobi.content_group": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/MobiOptionsDialog.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.content_group/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.conversion_group": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/MobiOptionsDialog.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.conversion_group/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.import_mobi.cover": {
     "catalog": "localization/app-ui/catalog.json",
     "checks": {
@@ -24036,6 +24064,20 @@
     "component": "fbe.core",
     "sourcePath": "src/import-mobi/ImportMOBI.cpp",
     "valuePath": "/seedStrings/fbe.import_mobi.diagnostics_failed/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.diagnostics_group": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/MobiOptionsDialog.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.diagnostics_group/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.import_mobi.diagnostics_saved": {
@@ -24106,6 +24148,20 @@
     "component": "fbe.core",
     "sourcePath": "src/import-mobi/MobiOptionsDialog.cpp",
     "valuePath": "/seedStrings/fbe.import_mobi.hint_svg/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.hybrid_preference": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/MobiOptionsDialog.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.hybrid_preference/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.import_mobi.images": {
@@ -24638,6 +24694,20 @@
     "component": "fbe.core",
     "sourcePath": "src/import-mobi/MobiOptionsDialog.cpp",
     "valuePath": "/seedStrings/fbe.import_mobi.sections_toc/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.source": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/MobiOptionsDialog.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.source/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.import_mobi.text_records": {
