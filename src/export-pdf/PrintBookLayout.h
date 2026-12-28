@@ -62,7 +62,9 @@ struct PrintContentBlock {
     std::vector<PrintAnchor> anchors;
     std::optional<PrintTocRow> toc;
     double textLeft = 0;
+    double continuationIndent = 0;
     double textTop = 0;
+    double TextLeft(std::size_t line) const { return textLeft + (line ? continuationIndent : 0); }
 };
 
 struct PrintBookMetadata {

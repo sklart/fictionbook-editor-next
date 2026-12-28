@@ -321,13 +321,15 @@ HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index
         double y = fragment.top + block.textTop;
         for (std::size_t i = 0; i < fragment.lineCount; ++i) {
             const auto line = fragment.firstLine + i;
+            const auto left = page.geometry.left + block.TextLeft(line);
             for (const auto& run : block.glyphs[line]) {
-                const auto hr = DrawRun(context, run, page.geometry.left + block.textLeft,
+                const auto hr = DrawRun(context, run, left,
                     y + block.lines[line].baseline, fonts);
                 if (FAILED(hr))
                     return hr;
             }
-            const auto link = DrawLinks(context, block.links, line, page.geometry.left, y,
+            const auto linkLeft = block.toc ? page.geometry.left : left;
+            const auto link = DrawLinks(context, block.links, line, linkLeft, y,
                 block.lines[line], plan.linkTargets, outline != nullptr, !block.toc);
             if (FAILED(link))
                 return link;

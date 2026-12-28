@@ -288,8 +288,9 @@ private:
         case Kind::Table: return AddTable(node);
         case Kind::Image: return AddImage(node, false);
         case Kind::Book: return VisitBook(node);
-        case Kind::Body: case Kind::Poem: case Kind::Stanza:
-        case Kind::Cite: case Kind::Epigraph: case Kind::Annotation: return Children(node, sectionLevel);
+        case Kind::Poem: case Kind::Stanza: case Kind::Cite: case Kind::Epigraph:
+            return AddLiteraryBlock(node, sectionLevel);
+        case Kind::Body: case Kind::Annotation: return Children(node, sectionLevel);
         default: return E_NOTIMPL;
         }
     }
@@ -513,6 +514,28 @@ private:
         return S_OK;
     }
 
+    HRESULT AddLiteraryBlock(const PrintNode& node, std::size_t sectionLevel)
+    {
+        const auto previous = literary_;
+        const auto first = blocks.size();
+        if (node.kind != Kind::Stanza) {
+            const double indent = node.kind == Kind::Epigraph ? 30 :
+                node.kind == Kind::Poem ? 18 : 12;
+            literary_.left = (std::min)(literary_.left + indent, width_ * 0.30);
+            literary_.right = (std::min)(literary_.right + 12, width_ * 0.20);
+            literary_.italic = literary_.italic || node.kind == Kind::Cite || node.kind == Kind::Epigraph;
+        }
+        const auto hr = Children(node, sectionLevel);
+        literary_ = previous;
+        if (SUCCEEDED(hr) && first < blocks.size()) {
+            const auto gap = node.kind == Kind::Stanza ? 6.0 : 4.0;
+            blocks[first].box.spaceBefore += gap;
+            if (node.kind == Kind::Stanza && blocks.size() > first + 1)
+                blocks[first].box.keepWithNext = true;
+        }
+        return hr;
+    }
+
     void ApplyBreak(MeasuredBlock& block)
     {
         block.breakBefore = nextBreak_;
@@ -547,7 +570,7 @@ private:
             if (!first && !heading.empty())
                 first = blocks.size() - 1;
         }
-        if (first && !footnoteText_) {
+        if (first && !footnoteText_ && !literary_.left) {
             blocks[*first].heading = std::move(heading);
             blocks[*first].headingLevel = (std::max)(std::size_t{1}, level);
         }
@@ -746,7 +769,8 @@ private:
         std::vector<InlineStyle> styles;
         std::vector<TextLinkRange> links;
         const bool headline = titleLine || node.kind == Kind::Subtitle;
-        auto hr = CollectText(node, {0, 0, headline, false}, text, styles, &links, &notes_);
+        const bool attribution = node.kind == Kind::TextAuthor && literary_.left > 0;
+        auto hr = CollectText(node, {0, 0, headline, literary_.italic || attribution}, text, styles, &links, &notes_);
         if (FAILED(hr))
             return hr;
         if (text.empty())
@@ -760,16 +784,23 @@ private:
         auto typography = TextTypography();
         if (headline)
             typography.fontPoints *= footnoteText_ ? 1.1f : titleLine ? 1.4f : 1.15f;
-        const bool bodyParagraph = !headline && !footnoteText_ && node.kind == Kind::Paragraph;
+        const bool bodyParagraph = !headline && !footnoteText_ && !literary_.left && node.kind == Kind::Paragraph;
         if (bodyParagraph) {
             typography.firstLineIndent = MillimetersToPoints(options_.paragraphIndentMm);
             typography.justify = options_.justifyBody;
         }
         MeasuredParagraph paragraph;
-        hr = MeasureParagraph(factory_, fonts_, text, styles, typography, width_, linesLeft_, paragraph);
+        const auto available = width_ - literary_.left - literary_.right;
+        const auto hanging = node.kind == Kind::Verse ? (std::min)(8.0, available * 0.1) : 0.0;
+        const auto width = available - hanging;
+        hr = MeasureParagraph(factory_, fonts_, text, styles, typography, width, linesLeft_, paragraph);
+        if (SUCCEEDED(hr) && attribution)
+            hr = paragraph.layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
         if (FAILED(hr))
             return hr;
         PrintContentBlock block;
+        block.textLeft = literary_.left;
+        block.continuationIndent = hanging;
         hr = CapturePrintGlyphRuns(paragraph, block.glyphs);
         if (SUCCEEDED(hr))
             hr = CaptureLinks(paragraph, links, block.links);
@@ -810,6 +841,10 @@ private:
     std::size_t linesLeft_;
     const std::function<bool()>& cancelled_;
     BreakBefore nextBreak_ = BreakBefore::None;
+    struct LiteraryTypography {
+        double left = 0, right = 0;
+        bool italic = false;
+    } literary_;
     std::map<std::wstring_view, const PrintNode*> binaries_;
     std::map<std::tuple<std::wstring_view, double, bool>, std::shared_ptr<const PrintImage>> images_;
     std::set<std::wstring_view> warnedImages_;
@@ -945,7 +980,8 @@ HRESULT Composer::ResolveLinks(const std::vector<PlannedPage>& pages, std::vecto
                     line = anchor->line;
                 }
                 const auto entry = placements.try_emplace(anchor->id,
-                    Placement{&*anchor, {i + 1, page.geometry.left + anchor->x, top + anchor->y}});
+                    Placement{&*anchor, {i + 1, page.geometry.left + block.TextLeft(line) + anchor->x,
+                        top + anchor->y}});
                 // Repeated table headers keep the destination of their first occurrence.
                 if (!entry.second && entry.first->second.anchor != &*anchor)
                     entry.first->second.ambiguous = true;
@@ -955,7 +991,7 @@ HRESULT Composer::ResolveLinks(const std::vector<PlannedPage>& pages, std::vecto
             top = fragment.top + block.textTop;
             for (line = fragment.firstLine; line < fragment.firstLine + fragment.lineCount; ++line) {
                 if (!block.links.empty())
-                    rememberSources(block.links[line], i + 1, page.geometry.left, top);
+                    rememberSources(block.links[line], i + 1, page.geometry.left + block.TextLeft(line), top);
                 if (!block.tableRows.empty()) {
                     for (const auto& cell : block.tableRows[line]) {
                         double cellTop = top + cell.top + cell.textTop;
