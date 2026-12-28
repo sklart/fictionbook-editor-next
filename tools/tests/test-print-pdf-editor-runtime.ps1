@@ -69,7 +69,7 @@ try {
     if ($LASTEXITCODE) { throw 'The exported PDF is missing the unsaved source edit.' }
     Copy-Item -LiteralPath $pdf -Destination $evidence
     $passed = $true
-    Write-Host "Editor PDF snapshot, cancellation, source selection and undo/redo passed. Evidence: $evidence"
+    Write-Host "Editor PDF snapshot, preview cancellation, declined replacement, source selection and undo/redo passed. Evidence: $evidence"
 } finally {
     if ($editor -and !$editor.HasExited) { $null = Stop-IsolatedRuntimeProcess $editor }
     try { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed -PreserveContents }

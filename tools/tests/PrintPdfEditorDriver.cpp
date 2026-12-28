@@ -6,9 +6,12 @@
 #include "../../src/fbe/resource.h"
 #include "../../third_party/scintilla/include/Scintilla.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cwchar>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 
@@ -70,6 +73,51 @@ HWND FindExportDialog(HWND frame, bool preview)
     return search.found;
 }
 
+struct ReplacePrompt {
+    HWND window = nullptr;
+    HWND no = nullptr;
+};
+
+ReplacePrompt FindReplacePrompt(HWND save)
+{
+    struct Search { HWND save; ReplacePrompt prompt; } search{save, {}};
+    EnumThreadWindows(GetWindowThreadProcessId(save, nullptr), [](HWND window, LPARAM data) -> BOOL {
+        auto& lookup = *reinterpret_cast<Search*>(data);
+        if (GetWindow(window, GW_OWNER) != lookup.save || !IsWindowVisible(window) || !ClassIs(window, L"#32770"))
+            return TRUE;
+        struct Buttons { HWND yes = nullptr; HWND no = nullptr; } buttons;
+        EnumChildWindows(window, [](HWND child, LPARAM data) -> BOOL {
+            if (!IsWindowVisible(child) || !ClassIs(child, L"Button"))
+                return TRUE;
+            auto& result = *reinterpret_cast<Buttons*>(data);
+            wchar_t caption[64]{};
+            DWORD_PTR length = 0;
+            SendMessageTimeoutW(child, WM_GETTEXT, _countof(caption), reinterpret_cast<LPARAM>(caption),
+                SMTO_ABORTIFHUNG, 1000, &length);
+            std::wstring name(caption);
+            name.erase(std::remove(name.begin(), name.end(), L'&'), name.end());
+            const auto id = GetDlgCtrlID(child);
+            // Windows 11 can expose the native prompt through proxy buttons with ID 0.
+            if (id == IDYES || CompareStringOrdinal(name.c_str(), -1, L"Yes", -1, TRUE) == CSTR_EQUAL || name == L"Да")
+                result.yes = child;
+            if (id == IDNO || CompareStringOrdinal(name.c_str(), -1, L"No", -1, TRUE) == CSTR_EQUAL || name == L"Нет")
+                result.no = child;
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&buttons));
+        if (!buttons.yes || !buttons.no)
+            return TRUE;
+        lookup.prompt = {window, buttons.no};
+        return FALSE;
+    }, reinterpret_cast<LPARAM>(&search));
+    return search.prompt;
+}
+
+std::string FileBytes(const std::filesystem::path& path)
+{
+    std::ifstream input(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+
 LRESULT EditorValue(HWND source, UINT message, WPARAM parameter = 0)
 {
     DWORD_PTR value = 0;
@@ -129,7 +177,9 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
     std::puts("source-edit=PASS");
     std::fflush(stdout);
 
-    for (const bool cancel : {true, false}) {
+    enum class ExportAction { CancelPreview, SaveNew, DeclineReplace };
+    std::string originalPdf;
+    for (const auto action : {ExportAction::CancelPreview, ExportAction::SaveNew, ExportAction::DeclineReplace}) {
         PostMessageW(frame, WM_COMMAND, command, 0);
         HWND preview = nullptr;
         if (!WaitFor([&] {
@@ -137,6 +187,7 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
             return preview && IsWindowEnabled(GetDlgItem(preview, IDOK));
         }))
             return false;
+        const bool cancel = action == ExportAction::CancelPreview;
         std::puts(cancel ? "cancel-preview=opened" : "export-preview=opened");
         std::fflush(stdout);
         PostMessageW(preview, WM_COMMAND, cancel ? IDCANCEL : IDOK, 0);
@@ -153,10 +204,32 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
         }))
             return false;
         PostMessageW(save, WM_COMMAND, IDOK, 0);
+        if (action == ExportAction::DeclineReplace) {
+            ReplacePrompt prompt;
+            if (!WaitFor([&] { return (prompt = FindReplacePrompt(save)).window != nullptr; }))
+                return false;
+            std::puts("replace-prompt=opened");
+            std::fflush(stdout);
+            PostMessageW(prompt.no, BM_CLICK, 0, 0);
+            if (!WaitFor([&] { return !IsWindow(prompt.window) && IsWindowEnabled(save); }) ||
+                FileBytes(pdf) != originalPdf)
+                return false;
+            PostMessageW(save, WM_COMMAND, IDCANCEL, 0);
+        }
         if (!WaitFor([&] {
             return !IsWindow(save) && IsWindowEnabled(frame) && std::filesystem::exists(pdf);
         }) || !unchanged())
             return false;
+        if (action == ExportAction::SaveNew) {
+            originalPdf = FileBytes(pdf);
+            if (originalPdf.rfind("%PDF-", 0) != 0)
+                return false;
+        } else {
+            if (FileBytes(pdf) != originalPdf)
+                return false;
+            std::puts("decline-replace=PASS");
+            std::fflush(stdout);
+        }
     }
     SendMessageW(source, SCI_UNDO, 0, 0);
     if (SourceText(source).size() >= expected.size() || EditorValue(source, SCI_CANREDO) != 1)
