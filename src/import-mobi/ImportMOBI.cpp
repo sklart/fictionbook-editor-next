@@ -414,7 +414,8 @@ try {
             if (file)
                 probe = FbeMobi::ProbeFormat(file.get(), &metadata);
         }
-        hr = FbeMobi::ShowMobiOptions(_AtlBaseModule.GetModuleInstance(), owner, probe, metadata, options, settings, source.c_str());
+        const auto sourceName = source.filename();
+        hr = FbeMobi::ShowMobiOptions(_AtlBaseModule.GetModuleInstance(), owner, probe, metadata, options, settings, sourceName.c_str());
         if (FAILED(hr))
             return hr;
     }

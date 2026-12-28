@@ -77,25 +77,29 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         return;
     }
     if (action == Action::Hybrid) {
-        passed = IsWindowEnabled(fallback) && IsDlgButtonChecked(dialog, IDC_MOBI_KF7_FALLBACK) == BST_UNCHECKED;
+        passed = (GetWindowLongPtrW(fallback, GWL_STYLE) & WS_VISIBLE) && IsWindowEnabled(fallback) && Text(hint).find(L"Сначала используется KF8.") != std::wstring::npos && IsDlgButtonChecked(dialog, IDC_MOBI_KF7_FALLBACK) == BST_UNCHECKED;
+        if (!passed)
+            std::fwprintf(stderr, L"Hybrid control: visible=%d enabled=%d checked=%u hint=%ls\n",
+                IsWindowVisible(fallback), IsWindowEnabled(fallback),
+                IsDlgButtonChecked(dialog, IDC_MOBI_KF7_FALLBACK), Text(hint).c_str());
         SendMessageW(fallback, BM_CLICK, 0, 0);
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
         return;
     }
 
     passed = Text(GetDlgItem(dialog, IDC_MOBI_KIND)) == L"Kindle (KF8)" &&
-        Text(GetDlgItem(dialog, IDC_MOBI_STATUS)) == L"Защита DRM не обнаружена." &&
+        Text(GetDlgItem(dialog, IDC_MOBI_STATUS)) == L"Защита DRM не обнаружена." && Text(GetDlgItem(dialog, IDC_MOBI_SOURCE)) == L"kf8.azw3" &&
         Text(GetDlgItem(dialog, IDC_MOBI_BOOK_TITLE)) == L"Название: FBE Probe" &&
         Text(GetDlgItem(dialog, IDC_MOBI_BOOK_AUTHORS)) == L"Авторы: FBE Test" &&
         Text(GetDlgItem(dialog, IDC_MOBI_BOOK_LANGUAGE)) == L"Язык: ru" &&
         Text(GetDlgItem(dialog, IDC_MOBI_BOOK_COUNTS)) ==
             L"Текстовых записей: 1  ·  Записей с растровыми изображениями: 0" &&
         Text(GetDlgItem(dialog, IDC_MOBI_SECTION_LABEL)) == L"Вложенность разделов" &&
-        IsWindowEnabled(import) && !IsWindowEnabled(fallback) &&
+        IsWindowEnabled(import) && !(GetWindowLongPtrW(fallback, GWL_STYLE) & WS_VISIBLE) && !IsWindowEnabled(fallback) &&
         IsWindowEnabled(log) && IsWindowEnabled(copy) && Text(log) == L"Записать &журнал импорта" &&
         IsDlgButtonChecked(dialog, IDC_MOBI_WRITE_LOG) == BST_UNCHECKED &&
         IsDlgButtonChecked(dialog, IDC_MOBI_SAVE_COPY) == BST_UNCHECKED &&
-        Text(hint) == L"Переход на KF7 доступен для гибридных книг." &&
+        Text(hint).empty() &&
         IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_UNCHECKED &&
         SendMessageW(sections, CB_GETCURSEL, 0, 0) == 1;
     SendMessageW(dialog, WM_COMMAND, IDC_MOBI_DEFAULTS, 0);
@@ -157,7 +161,7 @@ bool Exercise(Action next, const std::filesystem::path& fixtures)
     FbeMobi::MobiSettings settings;
     options.cover = false;
     options.sections = FbeMobi::SectionMode::Flat;
-    const auto result = FbeMobi::ShowMobiOptions(GetModuleHandleW(nullptr), nullptr, probe, metadata, options, settings);
+    const auto result = FbeMobi::ShowMobiOptions(GetModuleHandleW(nullptr), nullptr, probe, metadata, options, settings, source);
     KillTimer(nullptr, timer);
     if (action == Action::Hybrid)
         return passed && result == S_OK && options.allowKf7Fallback;
