@@ -5,7 +5,8 @@ param(
     [string]$CairoSdk,
     [string]$WorkRoot,
     [string]$RestrictedFont,
-    [string]$PrintableFont
+    [string]$PrintableFont,
+    [string]$ReferenceFonts
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,6 +45,11 @@ if ($RestrictedFont -or $PrintableFont) {
     $printable = (Resolve-Path -LiteralPath $PrintableFont).Path
     & $exe --embedding $restricted $printable "$work/embedding.pdf"
     if ($LASTEXITCODE) { throw "Font embedding test failed: $LASTEXITCODE. Work directory: $work" }
+}
+if ($ReferenceFonts) {
+    $fontDirectory = (Resolve-Path -LiteralPath $ReferenceFonts).Path
+    & $exe --reference-fonts $fontDirectory "$work/reference-fonts.pdf"
+    if ($LASTEXITCODE) { throw "Reference font test failed: $LASTEXITCODE. Work directory: $work" }
 }
 
 $installedName = "fr-$([Guid]::NewGuid().ToString('N'))"

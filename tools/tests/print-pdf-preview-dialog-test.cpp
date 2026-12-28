@@ -4,6 +4,7 @@
 #include "../../src/export-pdf/PrintProfile.h"
 #include "../../src/export-pdf/PrintResultDialog.h"
 #include "../../src/export-pdf/PrintSettings.h"
+#include "print-pdf-reference-fonts.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -695,6 +696,14 @@ static bool CheckFontEmbedding(const wchar_t* restricted, const wchar_t* printab
 
 int wmain(int argc, wchar_t** argv)
 {
+    if (argc == 4 && std::wstring_view(argv[1]) == L"--reference-fonts") {
+        if (!CheckReferenceFonts(argv[2], argv[3])) {
+            std::fputs("Print PDF reference fonts check failed\n", stderr);
+            return 1;
+        }
+        std::puts("Private serif, sans and monospaced fonts in print PDF: PASS");
+        return 0;
+    }
     if (argc == 5 && std::wstring_view(argv[1]) == L"--embedding") {
         if (!CheckFontEmbedding(argv[2], argv[3], argv[4])) {
             std::fputs("Print PDF font embedding check failed\n", stderr);
