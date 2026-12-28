@@ -5,6 +5,7 @@
    <meta http-equiv="X-UA-Compatible" content="IE=6">
    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
    <link rel=stylesheet type="text/css" href="css/Управление структурой разделов и их заголовками - фрейм 3.css">
+   <script type="text/javascript" src="classic-dialog-theme.js"></script>
    <script language=JavaScript type="text/javascript">
     function closeButton() {
      window.close();
@@ -31,16 +32,16 @@
     }
    </script>
  </head>
- <body onclick="restoreFocus();" onmousedown="restoreFocus();" ondblclick="restoreFocus();">
+ <body onload="fbeClassicDialogTheme(parent.dialogArguments.fbw_body.ownerDocument,'actions');" onkeydown="if (event.keyCode==27) parent.close();" onclick="restoreFocus();" onmousedown="restoreFocus();" ondblclick="restoreFocus();">
   <div style="text-align:right">
    <center>
    <form>
-    <input type="checkbox" id=textNodesCheckbox value="text nodes" onClick="showHideTextNodes(document.all.textNodesCheckbox.checked); parent.frame1.calculateAndPaintScrollbar();"><SPAN class=menu_text>Текстовые узлы</SPAN> |
-    <a class="menu_href" onClick="parent.frame1.treeObj.expandAll();" style="color:blue" onmouseover="javascript:this.style.color='red'" onmouseout="javascript:this.style.color='blue'">Раскрыть все</a> |
-    <a class="menu_href" onClick="parent.frame1.treeObj.collapseAll();" style="color:blue" onmouseover="javascript:this.style.color='red'" onmouseout="javascript:this.style.color='blue'">Закрыть все</a> |
-    <a class="menu_href" onClick="htmlToClipboard();" style="color:blue" onmouseover="javascript:this.style.color='red'" onmouseout="javascript:this.style.color='blue'">HTML в буфер</a> |
-    <a class="menu_href" onClick="parent.frame1.preSave();" style="color:blue" onmouseover="javascript:this.style.color='red'" onmouseout="javascript:this.style.color='blue'">Сохранить</a> |
-    <a class="menu_href" onClick="closeButton();" style="color:blue" onmouseover="javascript:this.style.color='red'" onmouseout="javascript:this.style.color='blue'">Закрыть</a>&nbsp;
+    <input type="checkbox" id=textNodesCheckbox value="text nodes" onClick="showHideTextNodes(document.all.textNodesCheckbox.checked); parent.frame1.calculateAndPaintScrollbar();"><label class=menu_text for="textNodesCheckbox">Текстовые узлы</label> |
+    <a class="menu_href" href="#" onClick="event.cancelBubble=true; parent.frame1.treeObj.expandAll(); return false;">Раскрыть все</a> |
+    <a class="menu_href" href="#" onClick="event.cancelBubble=true; parent.frame1.treeObj.collapseAll(); return false;">Закрыть все</a> |
+    <a class="menu_href" href="#" onClick="event.cancelBubble=true; htmlToClipboard(); return false;">HTML в буфер</a> |
+    <a class="menu_href" href="#" onClick="event.cancelBubble=true; parent.frame1.preSave(); return false;">Сохранить</a> |
+    <a class="menu_href" href="#" onClick="event.cancelBubble=true; closeButton(); return false;">Закрыть</a>&nbsp;
    </form>
    </center>
   </div>
