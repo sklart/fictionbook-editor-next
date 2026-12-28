@@ -42,6 +42,8 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     const auto images = GetDlgItem(dialog, IDC_MOBI_IMAGES);
     const auto metadata = GetDlgItem(dialog, IDC_MOBI_METADATA);
     const auto fallback = GetDlgItem(dialog, IDC_MOBI_KF7_FALLBACK);
+    const auto log = GetDlgItem(dialog, IDC_MOBI_WRITE_LOG);
+    const auto copy = GetDlgItem(dialog, IDC_MOBI_SAVE_COPY);
     const auto import = GetDlgItem(dialog, IDOK);
     const auto sections = GetDlgItem(dialog, IDC_MOBI_SECTIONS);
     const auto svg = GetDlgItem(dialog, IDC_MOBI_SVG);
@@ -63,6 +65,7 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     if (action == Action::Protected) {
         passed = !IsWindowEnabled(import) && !IsWindowEnabled(cover) && !IsWindowEnabled(sections) &&
             !IsWindowEnabled(svg) && !IsWindowEnabled(metadata) && !IsWindowEnabled(fallback) &&
+            !IsWindowEnabled(log) && !IsWindowEnabled(copy) &&
             Text(GetDlgItem(dialog, IDC_MOBI_STATUS)) == L"Книга защищена." &&
             Text(GetDlgItem(dialog, IDC_MOBI_BOOK_TITLE)).empty() &&
             Text(GetDlgItem(dialog, IDC_MOBI_BOOK_COUNTS)).empty();
@@ -87,6 +90,9 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
             L"Текстовых записей: 1  ·  Записей с растровыми изображениями: 0" &&
         Text(GetDlgItem(dialog, IDC_MOBI_SECTION_LABEL)) == L"Вложенность разделов" &&
         IsWindowEnabled(import) && !IsWindowEnabled(fallback) &&
+        IsWindowEnabled(log) && IsWindowEnabled(copy) && Text(log) == L"Записать &журнал импорта" &&
+        IsDlgButtonChecked(dialog, IDC_MOBI_WRITE_LOG) == BST_UNCHECKED &&
+        IsDlgButtonChecked(dialog, IDC_MOBI_SAVE_COPY) == BST_UNCHECKED &&
         Text(hint) == L"Переход на KF7 доступен для гибридных книг." &&
         IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_UNCHECKED &&
         SendMessageW(sections, CB_GETCURSEL, 0, 0) == 1;
@@ -104,8 +110,11 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         Text(hint).find(L"Настройки SVG доступны при импорте обложки или иллюстраций.") == 0;
     SendMessageW(cover, BM_CLICK, 0, 0);
     passed = passed && IsWindowEnabled(svg);
-    if (action == Action::Remember || action == Action::Cancel)
+    if (action == Action::Remember || action == Action::Cancel) {
         CheckDlgButton(dialog, IDC_MOBI_REMEMBER, BST_CHECKED);
+        SendMessageW(log, BM_CLICK, 0, 0);
+        SendMessageW(copy, BM_CLICK, 0, 0);
+    }
     if (action == Action::Cancel) {
         MONITORINFO monitor{sizeof(monitor)};
         RECT bounds{};
@@ -154,9 +163,10 @@ bool Exercise(Action next, const std::filesystem::path& fixtures)
             options.sections == FbeMobi::SectionMode::Flat && options.svg == FbeMobi::SvgMode::Png;
     if (action == Action::Confirm || action == Action::Remember)
         return passed && result == S_OK && options.cover && !options.images && !options.metadata && options.notes && options.links &&
+            options.writeImportLog == (action == Action::Remember) && options.saveFb2Copy == (action == Action::Remember) &&
             options.sections == FbeMobi::SectionMode::FromToc && options.svg == FbeMobi::SvgMode::Skip;
     return passed && result == HRESULT_FROM_WIN32(ERROR_CANCELLED) && !options.cover &&
-        options.images && options.metadata && options.notes && options.links &&
+        options.images && options.metadata && options.notes && options.links && !options.writeImportLog && !options.saveFb2Copy &&
         options.sections == FbeMobi::SectionMode::Flat && options.svg == FbeMobi::SvgMode::Png;
 }
 
@@ -307,6 +317,7 @@ int wmain(int argc, wchar_t** argv)
         Exercise(Action::Remember, fixtures) && std::filesystem::exists(saved) &&
         stale.Save(defaults) == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) &&
         FbeMobi::MobiSettings().Load(reloaded) == S_OK && reloaded.cover && !reloaded.images && !reloaded.metadata &&
+        !reloaded.writeImportLog && !reloaded.saveFb2Copy &&
         reloaded.sections == FbeMobi::SectionMode::FromToc && reloaded.svg == FbeMobi::SvgMode::Skip &&
         CheckProgress(false) && CheckProgress(true);
     SetThreadDesktop(original);

@@ -11,11 +11,13 @@
   <ItemGroup>
     <ClCompile Include="ImportMOBI.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="MobiConversion.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="MobiDiagnostics.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="MobiFormatProbe.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="MobiOptionsDialog.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="MobiProgressDialog.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="MobiPackage.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClInclude Include="MobiConversion.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="MobiDiagnostics.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="MobiFormatProbe.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="MobiOptionsDialog.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="MobiOptionsResource.h"><Filter>Header Files</Filter></ClInclude>

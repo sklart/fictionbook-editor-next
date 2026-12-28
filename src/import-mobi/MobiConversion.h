@@ -22,6 +22,8 @@ struct ImportOptions {
     SvgMode svg = SvgMode::Png;
     bool metadata = true;
     bool allowKf7Fallback = false;
+    bool writeImportLog = false;
+    bool saveFb2Copy = false;
 };
 
 // Runs in the calling thread's COM apartment. The caller keeps the trusted

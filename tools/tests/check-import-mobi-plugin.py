@@ -27,6 +27,54 @@ REJECTED = (
 )
 
 
+def verify_diagnostic_files(run, output, runtime, fixtures, schema):
+    diagnostics = runtime / "ProfileA" / "Diagnostics" / "ImportMOBI"
+    assert not diagnostics.exists()
+    source = (fixtures / "cover.mobi").resolve(strict=True)
+    original = source.read_bytes()
+    target = output / "diagnostic-source.fb2"
+    settings = ("--set", "import-mobi.WriteImportLog=1", "--set", "import-mobi.SaveFb2Copy=true")
+    report = output / "diagnostic-source.json"
+    run("import", source, target, "--format", "mobi", "--report", report, *settings).check_returncode()
+    log, = diagnostics.glob("*.ImportMOBI.log")
+    copy, = diagnostics.glob("*.imported.fb2")
+    assert report.exists() and log.name in report.read_text(encoding="utf-8-sig")
+    assert copy.read_bytes() == target.read_bytes() and source.read_bytes() == original
+    schema.assertValid(etree.parse(copy))
+    text = log.read_text(encoding="utf-8")
+    for field in ("format=kf7", "probe=ok", "package=ok", "result=0x0", "reading_ms=", "extracting_ms=", "converting_ms="):
+        assert field in text, text
+    assert "FBE Probe" not in text and "Illustration" not in text and str(source) not in text
+
+    protected = (fixtures / "marker.mobi").resolve(strict=True)
+    refused = run("import", protected, target, "--format", "mobi", "--overwrite", "--no-report", *settings)
+    assert refused.returncode == 5
+    failure_log, = set(diagnostics.glob("*.ImportMOBI.log")) - {log}
+    assert "probe=protected" in failure_log.read_text(encoding="utf-8")
+    assert set(diagnostics.iterdir()) == {log, copy, failure_log}
+    assert target.read_bytes() == copy.read_bytes()
+
+    for setting, suffix in (("WriteImportLog", ".ImportMOBI.log"), ("SaveFb2Copy", ".imported.fb2")):
+        before = set(diagnostics.iterdir())
+        run("import", source, target, "--format", "mobi", "--overwrite", "--no-report",
+            "--set", f"import-mobi.{setting}=1").check_returncode()
+        artifact, = set(diagnostics.iterdir()) - before
+        assert artifact.name.endswith(suffix)
+        if setting == "SaveFb2Copy":
+            assert artifact.read_bytes() == target.read_bytes()
+
+    backed_up = diagnostics.with_name("verified-artifacts")
+    diagnostics.rename(backed_up)
+    diagnostics.write_bytes(b"sentinel")
+    unavailable_report = output / "diagnostics-unavailable.json"
+    unavailable = run("import", source, target, "--format", "mobi", "--overwrite",
+                      "--report", unavailable_report, *settings)
+    assert unavailable.returncode == 1, (unavailable.stdout, unavailable.stderr)
+    assert "Could not save the requested import diagnostic files." in unavailable_report.read_text(encoding="utf-8-sig")
+    schema.assertValid(etree.parse(target))
+    assert diagnostics.read_bytes() == b"sentinel" and source.read_bytes() == original
+
+
 def verify(arguments):
     arguments.output.mkdir(parents=True)
     original_cli = arguments.cli.resolve(strict=True)
@@ -88,6 +136,8 @@ def verify(arguments):
             else:
                 assert not destination.exists()
         cases.append({"source": name, "cliExit": result.returncode})
+
+    verify_diagnostic_files(run, output, cli.parent, arguments.fixtures, schema)
 
     cover = (arguments.fixtures / "cover.mobi").resolve(strict=True)
     original = etree.parse(output / "cover.fb2")

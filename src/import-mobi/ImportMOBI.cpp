@@ -12,6 +12,7 @@
 
 #include "FBE.h"
 #include "MobiConversion.h"
+#include "MobiDiagnostics.h"
 #include "MobiOptionsDialog.h"
 #include "MobiProgressDialog.h"
 #include "MobiSettings.h"
@@ -179,6 +180,27 @@ void ReportContentOptions(IFBEPluginHost& host, const FbeMobi::ImportOptions& op
     if (!options.metadata) report(L"mobi-skip-metadata", L"Source metadata import disabled.");
 }
 
+void ReportDiagnosticFiles(IFBEPluginHost& host, BOOL showOptions, HWND owner, HRESULT status,
+    const std::wstring& writtenFiles) noexcept
+try {
+    std::map<std::wstring, ATL::CStringW> strings;
+    FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(_AtlBaseModule.GetModuleInstance(), L"fbe.json", strings);
+    const auto text = [&](const wchar_t* key, const wchar_t* fallback) {
+        const auto found = strings.find(key);
+        return found == strings.end() ? fallback : found->second.GetString();
+    };
+    const bool saved = SUCCEEDED(status);
+    std::wstring message = saved ? text(L"fbe.import_mobi.diagnostics_saved", L"Saved import diagnostic files.") :
+        text(L"fbe.import_mobi.diagnostics_failed", L"Could not save the requested import diagnostic files.");
+    if (saved)
+        message += L"\r\n\r\n" + writtenFiles;
+    host.ReportMessage(saved ? 0 : 1, CComBSTR(saved ? L"mobi-diagnostics-saved" : L"mobi-diagnostics-failed"),
+        CComBSTR(message.c_str()));
+    if (showOptions)
+        ::MessageBoxW(owner, message.c_str(), text(L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"),
+            MB_OK | (saved ? MB_ICONINFORMATION : MB_ICONWARNING));
+} catch (...) { }
+
 bool ReadContentOption(const std::wstring& name, const std::wstring& value, FbeMobi::ImportOptions& options)
 {
     const bool enabled = value == L"1" || value == L"true";
@@ -190,6 +212,8 @@ bool ReadContentOption(const std::wstring& name, const std::wstring& value, FbeM
     else if (name == L"PreserveLinks") options.links = enabled;
     else if (name == L"ImportMetadata") options.metadata = enabled;
     else if (name == L"AllowKf7Fallback") options.allowKf7Fallback = enabled;
+    else if (name == L"WriteImportLog") options.writeImportLog = enabled;
+    else if (name == L"SaveFb2Copy") options.saveFb2Copy = enabled;
     else return name == L"PreferKf8" && enabled;
     return true;
 }
@@ -349,21 +373,30 @@ try {
     if (cancelled())
         return FAILED(cancelStatus) ? cancelStatus : HRESULT_FROM_WIN32(ERROR_CANCELLED);
 
+    FbeMobi::PackageResult result{FbeMobi::PackageStatus::InputError};
+    FbeMobi::ImportPhaseTimes started{};
+    const auto saveDiagnostics = [&](HRESULT importResult, IStream* stream = nullptr) {
+        std::wstring writtenFiles;
+        const auto status = FbeMobi::SaveMobiDiagnostics(options, started, ::GetTickCount64(),
+            result, importResult, stream, cancelled, writtenFiles);
+        if (status != S_FALSE && status != HRESULT_FROM_WIN32(ERROR_CANCELLED))
+            ReportDiagnosticFiles(*host, showOptions, owner, status, writtenFiles);
+        return status == HRESULT_FROM_WIN32(ERROR_CANCELLED) ? status : importResult;
+    };
     const auto importer = LoadEpubImporter();
     const auto convert = ReadEpubApi(importer.get());
     if (!convert) {
         host->ReportMessage(2, CComBSTR(L"mobi-epub-unavailable"),
             CComBSTR(L"Cannot load the installed EPUB conversion component."));
-        return E_NOINTERFACE;
+        return saveDiagnostics(E_NOINTERFACE);
     }
     wchar_t temporary[MAX_PATH]{};
     const DWORD length = ::GetTempPathW(_countof(temporary), temporary);
     if (!length || length >= _countof(temporary))
-        return HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME);
+        return saveDiagnostics(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
     CComPtr<IFBEProgressSink> progress;
     host->GetProgressSink(&progress);
     constexpr FbeMobi::PackageLimits limits{256ULL << 20, 128U << 20, 384U << 20};
-    FbeMobi::PackageResult result{};
     CComBSTR xml, details;
     const auto reportPhase = [&](FbeMobi::ImportPhase phase) {
         if (progress) {
@@ -373,25 +406,35 @@ try {
         }
     };
     const auto job = [&](const FbeMobi::IsCancelled& isCancelled, const FbeMobi::ImportProgress& report) {
+        const auto recordPhase = [&](FbeMobi::ImportPhase phase) {
+            if (options.writeImportLog)
+                started[static_cast<std::size_t>(phase)] = ::GetTickCount64();
+            if (report)
+                report(phase);
+        };
         return FbeMobi::ConvertMobiFile(source.c_str(), temporary, limits, convert, isCancelled,
-            result, &xml, &details, options, report);
+            result, &xml, &details, options, recordPhase);
     };
     hr = showOptions ? FbeMobi::RunMobiImportWithProgress(_AtlBaseModule.GetModuleInstance(), owner,
         job, cancelled, reportPhase) : job(cancelled, reportPhase);
     if (FAILED(cancelStatus))
         return cancelStatus;
     if (FAILED(hr)) {
-        if (hr != HRESULT_FROM_WIN32(ERROR_CANCELLED))
-            ReportFailure(*host, result, details);
-        return hr;
+        if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
+            return hr;
+        ReportFailure(*host, result, details);
+        return saveDiagnostics(hr);
     }
     CComPtr<IStream> stream;
     hr = XmlStream(xml, stream);
     if (FAILED(hr))
-        return hr;
+        return saveDiagnostics(hr);
     CComBSTR name(source.replace_extension(L".fb2").c_str());
     if (!name)
         return E_OUTOFMEMORY;
+    hr = saveDiagnostics(S_OK, stream);
+    if (FAILED(hr))
+        return FAILED(cancelStatus) ? cancelStatus : hr;
     if (details.Length())
         host->ReportMessage(1, CComBSTR(L"mobi-content-warning"), details);
     if (result.usedKf7Fallback) {

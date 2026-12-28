@@ -48,11 +48,13 @@
   <ItemGroup>
     <ClCompile Include="ImportMOBI.cpp" />
     <ClCompile Include="MobiConversion.cpp" />
+    <ClCompile Include="MobiDiagnostics.cpp" />
     <ClCompile Include="MobiFormatProbe.cpp" />
     <ClCompile Include="MobiOptionsDialog.cpp" />
     <ClCompile Include="MobiProgressDialog.cpp" />
     <ClCompile Include="MobiPackage.cpp" />
     <ClInclude Include="MobiConversion.h" />
+    <ClInclude Include="MobiDiagnostics.h" />
     <ClInclude Include="MobiFormatProbe.h" />
     <ClInclude Include="MobiOptionsDialog.h" />
     <ClInclude Include="MobiOptionsResource.h" />
