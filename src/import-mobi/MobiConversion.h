@@ -20,6 +20,7 @@ struct ImportOptions {
     bool links = true;
     SectionMode sections = SectionMode::Automatic;
     SvgMode svg = SvgMode::Png;
+    bool metadata = true;
 };
 
 // Runs in the calling thread's COM apartment. The caller keeps the trusted

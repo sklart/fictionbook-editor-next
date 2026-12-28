@@ -78,8 +78,19 @@ int wmain(int argc, wchar_t** argv)
     header.cbSize = sizeof(seventh);
     hr = build(argv[2], &header, &output, nullptr, &error);
     const bool v7 = SUCCEEDED(hr) && output && std::wcsstr(output, L"<book-title>Source title v7</book-title>");
+    SysFreeString(output); SysFreeString(error); output = error = nullptr;
+    ImportEpubOptionsV8 eighth = {}; eighth.base = seventh;
+    auto& headerV8 = eighth.base.base.base.base.base.base.base;
+    headerV8.version = IMPORT_EPUB_API_VERSION_8;
+    headerV8.cbSize = sizeof(seventh);
+    eighth.omitSourceMetadata = 1;
+    const bool truncatedV8 = build(argv[2], &headerV8, &output, nullptr, &error) == E_INVALIDARG && !output && !error;
+    headerV8.cbSize = sizeof(eighth);
+    hr = build(argv[2], &headerV8, &output, nullptr, &error);
+    const bool v8 = SUCCEEDED(hr) && output && std::wcsstr(output, L"<book-title>Source title v7</book-title>") &&
+        !std::wcsstr(output, L"<publish-info>");
     SysFreeString(output); SysFreeString(error);
-    std::printf("v1=%d guarded-v1=%d truncated-v2=%d unknown-version=%d v2=%d truncated-v3=%d v3=%d truncated-v4=%d v4=%d truncated-v5=%d v5=%d truncated-v6=%d v6=%d truncated-v7=%d v7=%d\n", v1, guardedV1, truncated, unknown, v2, truncatedV3, v3, truncatedV4, v4, truncatedV5, v5, truncatedV6, v6, truncatedV7, v7);
+    std::printf("v1=%d guarded-v1=%d truncated-v2=%d unknown-version=%d v2=%d truncated-v3=%d v3=%d truncated-v4=%d v4=%d truncated-v5=%d v5=%d truncated-v6=%d v6=%d truncated-v7=%d v7=%d truncated-v8=%d v8=%d\n", v1, guardedV1, truncated, unknown, v2, truncatedV3, v3, truncatedV4, v4, truncatedV5, v5, truncatedV6, v6, truncatedV7, v7, truncatedV8, v8);
     FreeLibrary(dll); CoUninitialize();
-    return v1 && guardedV1 && truncated && unknown && v2 && truncatedV3 && v3 && truncatedV4 && v4 && truncatedV5 && v5 && truncatedV6 && v6 && truncatedV7 && v7 ? 0 : 1;
+    return v1 && guardedV1 && truncated && unknown && v2 && truncatedV3 && v3 && truncatedV4 && v4 && truncatedV5 && v5 && truncatedV6 && v6 && truncatedV7 && v7 && truncatedV8 && v8 ? 0 : 1;
 }

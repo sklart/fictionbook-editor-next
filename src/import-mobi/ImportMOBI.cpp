@@ -167,6 +167,7 @@ void ReportContentOptions(IFBEPluginHost& host, const FbeMobi::ImportOptions& op
     if (!options.images) report(L"mobi-skip-images", L"Illustration import disabled.");
     if (!options.notes) report(L"mobi-skip-notes", L"Note import disabled.");
     if (!options.links) report(L"mobi-skip-links", L"Link preservation disabled.");
+    if (!options.metadata) report(L"mobi-skip-metadata", L"Source metadata import disabled.");
     if (options.svg == FbeMobi::SvgMode::Skip) report(L"mobi-skip-svg", L"SVG import disabled.");
 }
 
@@ -179,6 +180,7 @@ bool ReadContentOption(const std::wstring& name, const std::wstring& value, FbeM
     else if (name == L"ImportImages") options.images = enabled;
     else if (name == L"ImportNotes") options.notes = enabled;
     else if (name == L"PreserveLinks") options.links = enabled;
+    else if (name == L"ImportMetadata") options.metadata = enabled;
     else return (name == L"PreferKf8" && enabled) || (name == L"AllowKf7Fallback" && !enabled);
     return true;
 }
@@ -383,7 +385,7 @@ try {
         return E_OUTOFMEMORY;
     if (details.Length())
         host->ReportMessage(1, CComBSTR(L"mobi-content-warning"), details);
-    if (result.asin.front())
+    if (options.metadata && result.asin.front())
         host->ReportMessage(0, CComBSTR(L"mobi-source-asin"),
             CComBSTR((std::wstring(L"ASIN: ") + result.asin.data()).c_str()));
     ReportContentOptions(*host, options);

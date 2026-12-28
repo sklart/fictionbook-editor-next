@@ -1,6 +1,7 @@
 """Verify publication identifiers and Kindle source identifiers through the actual CLI."""
 
 import argparse
+from base64 import b64decode
 import json
 from pathlib import Path
 import subprocess
@@ -10,6 +11,7 @@ from lxml import etree
 
 
 FB = {"fb": "http://www.gribuser.ru/xml/fictionbook/2.0"}
+XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 
 
 def check(cli, fixtures, output):
@@ -52,6 +54,35 @@ def check(cli, fixtures, output):
             ]
         assert book.xpath("./fb:body//fb:section/fb:p/text()", namespaces=FB) == [paragraph]
         print(f"{name}: PASS")
+
+    for name in ("publication-identifiers.azw", "cover.mobi"):
+        source = fixtures / name
+        book_path = output / (source.stem + "-metadata-off.fb2")
+        report_path = output / (source.stem + "-metadata-off.json")
+        subprocess.run([cli, "import", source, book_path, "--report", report_path,
+                        "--set", "import-mobi.ImportMetadata=0"], check=True, timeout=30, cwd=output)
+        row, = json.loads(report_path.read_text(encoding="utf-8-sig"))["jobs"]
+        assert row["status"] == "success" and row["message"] == "Source metadata import disabled.", row
+        book = etree.parse(book_path)
+        schema.assertValid(book)
+        description = book.find("./fb:description", namespaces=FB)
+        title = description.find("./fb:title-info", namespaces=FB)
+        assert title.findtext("./fb:book-title", namespaces=FB) == source.stem
+        assert not title.xpath("fb:author/*/text() | fb:annotation | fb:date | fb:translator | fb:sequence", namespaces=FB)
+        assert not description.xpath("fb:publish-info | fb:custom-info", namespaces=FB)
+        assert UUID(description.findtext("./fb:document-info/fb:id", namespaces=FB)).int != 0
+        assert not book.xpath("./fb:body/fb:title", namespaces=FB)
+        paragraphs = book.xpath("./fb:body//fb:section/fb:p/text()", namespaces=FB)
+        if name == "cover.mobi":
+            assert paragraphs == ["Illustration."]
+            cover, = title.xpath("./fb:coverpage/fb:image", namespaces=FB)
+            illustration, = book.xpath("./fb:body//fb:image", namespaces=FB)
+            binary, = book.xpath("./fb:binary", namespaces=FB)
+            assert cover.attrib[XLINK_HREF] == illustration.attrib[XLINK_HREF] == "#" + binary.attrib["id"]
+            assert b64decode(binary.text) == (fixtures / "expected-picture.png").read_bytes()
+        else:
+            assert paragraphs == [cases[name][2]]
+        print(f"{name} with source metadata disabled: PASS")
 
 
 if __name__ == "__main__":

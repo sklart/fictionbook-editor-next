@@ -2,6 +2,7 @@
 
 #include "../common/epub/EpubZipWriter.h"
 
+#include <filesystem>
 #include <memory>
 #include <share.h>
 
@@ -110,12 +111,24 @@ try {
         return FromPackage(package.status);
     }
 
-    auto options = EpubOptions(import);
-    if (!package.title.empty())
-        options.sourceTitle = package.title.c_str();
+    ImportEpubOptionsV8 options{};
+    options.base = EpubOptions(import);
+    auto& header = options.base.base.base.base.base.base.base;
+    std::wstring fallbackTitle;
+    if (import.metadata) {
+        if (!package.title.empty())
+            options.base.sourceTitle = package.title.c_str();
+    } else {
+        fallbackTitle = std::filesystem::path(source).stem().wstring();
+        options.base.sourceTitle = fallbackTitle.c_str();
+        options.base.base.base.base.base.createTitleBlock = FALSE;
+        header.cbSize = sizeof(options);
+        header.version = IMPORT_EPUB_API_VERSION_8;
+        options.omitSourceMetadata = TRUE;
+    }
     if (progress)
         progress(ImportPhase::Converting);
-    const HRESULT hr = convert(temp.path, &options.base.base.base.base.base.base, fb2, nullptr, details);
+    const HRESULT hr = convert(temp.path, &header, fb2, nullptr, details);
     if (cancelled && cancelled()) {
         ::SysFreeString(*fb2);
         ::SysFreeString(*details);

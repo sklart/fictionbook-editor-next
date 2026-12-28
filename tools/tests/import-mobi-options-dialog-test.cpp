@@ -39,12 +39,13 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         return;
     const auto cover = GetDlgItem(dialog, IDC_MOBI_COVER);
     const auto images = GetDlgItem(dialog, IDC_MOBI_IMAGES);
+    const auto metadata = GetDlgItem(dialog, IDC_MOBI_METADATA);
     const auto import = GetDlgItem(dialog, IDOK);
     const auto sections = GetDlgItem(dialog, IDC_MOBI_SECTIONS);
     const auto svg = GetDlgItem(dialog, IDC_MOBI_SVG);
     if (action == Action::Protected) {
         passed = !IsWindowEnabled(import) && !IsWindowEnabled(cover) && !IsWindowEnabled(sections) &&
-            !IsWindowEnabled(svg) &&
+            !IsWindowEnabled(svg) && !IsWindowEnabled(metadata) &&
             Text(GetDlgItem(dialog, IDC_MOBI_STATUS)) == L"Книга защищена." &&
             Text(GetDlgItem(dialog, IDC_MOBI_BOOK_TITLE)).empty() &&
             Text(GetDlgItem(dialog, IDC_MOBI_BOOK_COUNTS)).empty();
@@ -66,11 +67,13 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         SendMessageW(sections, CB_GETCURSEL, 0, 0) == 1;
     SendMessageW(dialog, WM_COMMAND, IDC_MOBI_DEFAULTS, 0);
     passed = passed && IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_CHECKED &&
+        IsDlgButtonChecked(dialog, IDC_MOBI_METADATA) == BST_CHECKED &&
         SendMessageW(sections, CB_GETCURSEL, 0, 0) == 0 &&
         SendMessageW(svg, CB_GETCURSEL, 0, 0) == 1;
     SendMessageW(sections, CB_SETCURSEL, 2, 0);
     SendMessageW(svg, CB_SETCURSEL, 3, 0);
     SendMessageW(images, BM_CLICK, 0, 0);
+    SendMessageW(metadata, BM_CLICK, 0, 0);
     SendMessageW(cover, BM_CLICK, 0, 0);
     passed = passed && !IsWindowEnabled(svg);
     SendMessageW(cover, BM_CLICK, 0, 0);
@@ -109,10 +112,10 @@ bool Exercise(Action next, const std::filesystem::path& fixtures)
     const auto result = FbeMobi::ShowMobiOptions(GetModuleHandleW(nullptr), nullptr, probe, metadata, options, settings);
     KillTimer(nullptr, timer);
     if (action == Action::Confirm || action == Action::Remember)
-        return passed && result == S_OK && options.cover && !options.images && options.notes && options.links &&
+        return passed && result == S_OK && options.cover && !options.images && !options.metadata && options.notes && options.links &&
             options.sections == FbeMobi::SectionMode::FromToc && options.svg == FbeMobi::SvgMode::Skip;
     return passed && result == HRESULT_FROM_WIN32(ERROR_CANCELLED) && !options.cover &&
-        options.images && options.notes && options.links &&
+        options.images && options.metadata && options.notes && options.links &&
         options.sections == FbeMobi::SectionMode::Flat && options.svg == FbeMobi::SvgMode::Png;
 }
 
@@ -260,7 +263,7 @@ int wmain(int argc, wchar_t** argv)
         Exercise(Action::Protected, fixtures) && !std::filesystem::exists(saved) &&
         Exercise(Action::Remember, fixtures) && std::filesystem::exists(saved) &&
         stale.Save(defaults) == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) &&
-        FbeMobi::MobiSettings().Load(reloaded) == S_OK && reloaded.cover && !reloaded.images &&
+        FbeMobi::MobiSettings().Load(reloaded) == S_OK && reloaded.cover && !reloaded.images && !reloaded.metadata &&
         reloaded.sections == FbeMobi::SectionMode::FromToc && reloaded.svg == FbeMobi::SvgMode::Skip &&
         CheckProgress(false) && CheckProgress(true);
     SetThreadDesktop(original);

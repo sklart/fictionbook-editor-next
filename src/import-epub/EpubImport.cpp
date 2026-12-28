@@ -93,6 +93,20 @@ namespace
         }
     };
 
+    void OmitSourceMetadata(EpubPackage& package)
+    {
+        for (auto* field : {&package.title, &package.titleSort, &package.language, &package.originalLanguage,
+                            &package.description, &package.identifier, &package.isbn, &package.date,
+                            &package.dateEvent, &package.publisher, &package.source, &package.rights,
+                            &package.modifiedDate, &package.accessibilitySummary, &package.seriesName,
+                            &package.seriesNumber})
+            field->Empty();
+        package.datedEvents.clear();
+        package.creators.clear();
+        package.contributors.clear();
+        package.subjects.clear();
+    }
+
     // Per-import bookkeeping; none of these details cross the plug-in ABI.
     struct ContentInventory
     {
@@ -10689,6 +10703,8 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
         log.SaveIfRequested(epubPath, options.writeLogOnWarnings);
         return false;
     }
+    if (options.omitSourceMetadata)
+        OmitSourceMetadata(package);
     if (!options.sourceTitle.IsEmpty())
         package.title = options.sourceTitle;
     log.AddFormat(L"Title: %s", package.title);
@@ -10957,7 +10973,8 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
     if (package.language.IsEmpty() || declaredLanguage == L"und")
     {
         package.language = detectedLanguage.IsEmpty() ? CStringW(L"und") : detectedLanguage;
-        if (detectedLanguage.IsEmpty()) warning += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_LANGUAGE_UNDETERMINED, L"Book language could not be determined from a sufficient body sample.") + L"\r\n";
+        if (detectedLanguage.IsEmpty() && !options.omitSourceMetadata)
+            warning += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_LANGUAGE_UNDETERMINED, L"Book language could not be determined from a sufficient body sample.") + L"\r\n";
     }
     else if (!detectedLanguage.IsEmpty() && (declaredLanguage == L"ru" || declaredLanguage == L"en") && declaredLanguage != detectedLanguage)
     {
@@ -11187,6 +11204,8 @@ namespace
             if (extended.sourceTitle)
                 result.sourceTitle = extended.sourceTitle;
         }
+        if (source.version >= IMPORT_EPUB_API_VERSION_8)
+            result.omitSourceMetadata = reinterpret_cast<const ImportEpubOptionsV8&>(source).omitSourceMetadata != 0;
         if (source.version >= IMPORT_EPUB_API_VERSION_6) {
             if (source.splitSectionsByHeadings == IMPORT_EPUB_SECTIONS_FLAT)
                 result.sectionMode = EpubSectionMode::Flat;
@@ -11225,8 +11244,8 @@ extern "C" HRESULT WINAPI ImportEPUB_BuildFb2XmlW(
     *apiErrorText = nullptr;
     constexpr DWORD optionSizes[] = {sizeof(ImportEpubOptionsV1), sizeof(ImportEpubOptionsV2),
         sizeof(ImportEpubOptionsV3), sizeof(ImportEpubOptionsV4), sizeof(ImportEpubOptionsV5),
-        sizeof(ImportEpubOptionsV6), sizeof(ImportEpubOptionsV7)};
-    static_assert(_countof(optionSizes) == IMPORT_EPUB_API_VERSION_7);
+        sizeof(ImportEpubOptionsV6), sizeof(ImportEpubOptionsV7), sizeof(ImportEpubOptionsV8)};
+    static_assert(_countof(optionSizes) == IMPORT_EPUB_API_VERSION_8);
     if (!epubPath || !*epubPath || (apiOptions && (apiOptions->cbSize < optionSizes[0] ||
         apiOptions->version < IMPORT_EPUB_API_VERSION || apiOptions->version > _countof(optionSizes) ||
         apiOptions->cbSize < optionSizes[apiOptions->version - 1])) ||

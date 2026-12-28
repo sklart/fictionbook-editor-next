@@ -44,6 +44,7 @@ private:
         {L"ImportImages", &ImportOptions::images},
         {L"ImportNotes", &ImportOptions::notes},
         {L"PreserveLinks", &ImportOptions::links},
+        {L"ImportMetadata", &ImportOptions::metadata},
     };
 
     FbePluginSettings::Store store_{L"import-mobi", L"Software\\FBETeam\\FictionBook Editor Next\\ImportMOBI"};

@@ -43,6 +43,7 @@ constexpr Check Checks[] = {
     {IDC_MOBI_IMAGES, &ImportOptions::images, L"fbe.import_mobi.images"},
     {IDC_MOBI_NOTES, &ImportOptions::notes, L"fbe.import_mobi.notes"},
     {IDC_MOBI_LINKS, &ImportOptions::links, L"fbe.import_mobi.links"},
+    {IDC_MOBI_METADATA, &ImportOptions::metadata, L"fbe.import_mobi.metadata"},
 };
 
 const wchar_t* Text(const DialogState& state, const wchar_t* key, const wchar_t* fallback = L"")
