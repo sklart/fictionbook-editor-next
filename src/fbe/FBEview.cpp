@@ -1089,17 +1089,17 @@ BOOL CFBEView::PreTranslateMessage(MSG* pMsg)
 LRESULT CFBEView::ExecCommand(int cmd) {
   if (m_table_logical_selection && (cmd == IDM_UNDO || cmd == IDM_REDO))
     ClearTableSelection();
-  bool sectionStructureUndo = false;
-  const LRESULT result = ExecCommandCore(cmd, sectionStructureUndo);
+  bool nativeBodyUndo = false;
+  const LRESULT result = ExecCommandCore(cmd, nativeBodyUndo);
   if (cmd == IDM_UNDO && m_ownerDocument) {
     m_ownerDocument->RestoreCleanIfBodyMatches();
     if (SUCCEEDED(result)) m_ownerDocument->ReconcileNewTemplateAfterUndo();
-    if (SUCCEEDED(result)) m_ownerDocument->ReconcileDescriptionSavepoint(sectionStructureUndo);
+    if (SUCCEEDED(result)) m_ownerDocument->ReconcileDescriptionSavepoint(nativeBodyUndo);
   }
   return result;
 }
 
-LRESULT CFBEView::ExecCommandCore(int cmd, bool& sectionStructureUndo) {
+LRESULT CFBEView::ExecCommandCore(int cmd, bool& nativeBodyUndo) {
   // Native and MSHTML-owned history may both change binary nodes/expandos.
   struct BinaryHistoryInvalidation {
     FB::Doc* doc;
@@ -1118,8 +1118,12 @@ LRESULT CFBEView::ExecCommandCore(int cmd, bool& sectionStructureUndo) {
       const bool sectionStructure = cmd == IDM_UNDO &&
         manager->GetLastUndoDescription(&description) == S_OK &&
         description && wcscmp(description, L"section structure editing") == 0;
+      const long versionBefore = cmd == IDM_UNDO ? GetVersionNumber() : -1;
       const HRESULT result = ct->Exec(&CGID_MSHTML,cmd,0,NULL,NULL);
-      sectionStructureUndo = result == S_OK && sectionStructure;
+      if (cmd == IDM_UNDO && result == S_OK) {
+        const long versionAfter = GetVersionNumber();
+        nativeBodyUndo = sectionStructure || (versionBefore >= 0 && versionAfter >= 0 && versionAfter != versionBefore);
+      }
       return result;
     }
     const auto savepoints = m_ownerDocument->CaptureUndoSavepoints();
