@@ -13,6 +13,7 @@ struct DialogState {
     const BookMetadata& metadata;
     MobiSettings& settings;
     ImportOptions options;
+    const wchar_t* source;
     std::map<std::wstring, ATL::CStringW> strings;
 };
 
@@ -80,10 +81,10 @@ void UpdateSvgAvailability(HWND dialog, const DialogState& state)
     } else if (available) {
         if (!svg)
             hint = Text(state, L"fbe.import_mobi.hint_svg", L"SVG settings require cover or illustration import.");
-        if (state.probe.kind != BookKind::Hybrid) {
+        if (state.probe.kind == BookKind::Hybrid) {
             if (!hint.empty())
-                hint += L"\r\n";
-            hint += Text(state, L"fbe.import_mobi.hint_kf7", L"KF7 fallback is available for hybrid books.");
+                hint += L" ";
+            hint += Text(state, L"fbe.import_mobi.hybrid_preference", L"KF8 is preferred.");
         }
     }
     ::SetDlgItemTextW(dialog, IDC_MOBI_OPTIONS_HINT, hint.c_str());
@@ -121,10 +122,14 @@ void ShowBookMetadata(HWND dialog, const DialogState& state)
     ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_BOOK_TITLE), !book.title.empty());
     ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_BOOK_AUTHORS), !book.authors.empty());
     field(IDC_MOBI_BOOK_LANGUAGE, L"fbe.import_mobi.book_language", L"Language", book.language);
-    std::wstring counts = Text(state, L"fbe.import_mobi.text_records", L"Text records");
-    counts += L": " + std::to_wstring(book.textRecords);
+    std::wstring counts;
+    if (book.textRecords) {
+        counts = Text(state, L"fbe.import_mobi.text_records", L"Text records");
+        counts += L": " + std::to_wstring(book.textRecords);
+    }
     if (book.rasterImages) {
-        counts += L"  ·  ";
+        if (!counts.empty())
+            counts += L"  ·  ";
         counts += Text(state, L"fbe.import_mobi.raster_images", L"Raster image records");
         counts += L": " + std::to_wstring(*book.rasterImages);
     }
@@ -139,7 +144,18 @@ try
         state = reinterpret_cast<DialogState*>(lParam);
         ::SetWindowLongPtrW(dialog, DWLP_USER, reinterpret_cast<LONG_PTR>(state));
         ::SetWindowTextW(dialog, Text(*state, L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"));
+        ::SetDlgItemTextW(dialog, IDC_MOBI_SOURCE_LABEL, Text(*state, L"fbe.import_mobi.source", L"Source"));
+        ::SetDlgItemTextW(dialog, IDC_MOBI_SOURCE, state->source ? state->source : L"");
+        ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SOURCE), state->source != nullptr);
+        ::SetDlgItemTextW(dialog, IDC_MOBI_CONTENT_GROUP,
+            Text(*state, L"fbe.import_mobi.content_group", L"Contents"));
+        ::SetDlgItemTextW(dialog, IDC_MOBI_CONVERSION_GROUP,
+            Text(*state, L"fbe.import_mobi.conversion_group", L"Structure and conversion"));
+        ::SetDlgItemTextW(dialog, IDC_MOBI_DIAGNOSTICS_GROUP,
+            Text(*state, L"fbe.import_mobi.diagnostics_group", L"Diagnostics"));
         ::SetDlgItemTextW(dialog, IDC_MOBI_KIND, FormatName(state->probe.kind));
+        ::ShowWindow(::GetDlgItem(dialog, IDC_MOBI_KF7_FALLBACK),
+            state->probe.kind == BookKind::Hybrid ? SW_SHOW : SW_HIDE);
         const auto failure = DescribeProbeFailure(state->probe.status);
         const auto status = state->probe.status == ProbeStatus::Ok ?
             Text(*state, L"fbe.import_mobi.unprotected", L"No DRM detected.") :
@@ -241,9 +257,9 @@ try
 }
 
 HRESULT ShowMobiOptions(HINSTANCE instance, HWND owner, FormatProbeResult probe,
-    const BookMetadata& metadata, ImportOptions& options, MobiSettings& settings)
+    const BookMetadata& metadata, ImportOptions& options, MobiSettings& settings, const wchar_t* source)
 {
-    DialogState state{probe, metadata, settings, options, {}};
+    DialogState state{probe, metadata, settings, options, source, {}};
     FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"fbe.json", state.strings);
     std::map<std::wstring, ATL::CStringW> epubStrings;
     FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"import-epub.json", epubStrings);
