@@ -4,6 +4,7 @@
 #include "../../src/export-pdf/PrintProfile.h"
 #include "../../src/export-pdf/PrintResultDialog.h"
 #include "../../src/export-pdf/PrintSettings.h"
+#include "../../src/common/ModernFileDialog.h"
 #include "print-pdf-reference-fonts.h"
 
 #include <algorithm>
@@ -562,6 +563,124 @@ bool ExercisePresets(const FbePrint::PrintNode& book, const std::filesystem::pat
         loaded.page.format == FbePrint::PageFormat::SixByNine && !std::filesystem::exists(remembered);
 }
 
+struct ProfilePickerCheck {
+    std::filesystem::path path;
+    unsigned step = 0;
+    unsigned ticks = 0;
+    bool folderRequested = false;
+};
+
+ProfilePickerCheck* profilePicker = nullptr;
+
+void CALLBACK CheckProfilePicker(HWND, UINT, UINT_PTR, DWORD)
+{
+    auto& test = *profilePicker;
+    const auto chooser = ModernFileDialog::DialogWindowOnThread();
+    HWND dialog = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), FindPreview, reinterpret_cast<LPARAM>(&dialog));
+    if (++test.ticks > 300) {
+        if (test.ticks == 301)
+            std::fwprintf(stderr, L"Print profile picker timed out at step %u: %ls\n", test.step, test.path.c_str());
+        if (chooser)
+            PostMessageW(chooser, WM_COMMAND, IDCANCEL, 0);
+        else if (dialog) {
+            const auto popup = GetLastActivePopup(dialog);
+            if (popup != dialog)
+                PostMessageW(popup, WM_CLOSE, 0, 0);
+            else
+                EndDialog(dialog, IDCANCEL);
+        }
+        return;
+    }
+    if (chooser) {
+        if (test.step != 1 && test.step != 3 && test.step != 5)
+            return;
+        auto* picker = reinterpret_cast<IFileDialog*>(
+            GetPropW(ModernFileDialog::ScopeWindow(), L"FBE.ScopeDialog"));
+        if (!picker)
+            return;
+        if (!test.folderRequested) {
+            ATL::CComPtr<IShellItem> folder;
+            if (SUCCEEDED(ModernFileDialog::CreateShellItemFromPath(test.path.parent_path().c_str(), &folder)))
+                test.folderRequested = SUCCEEDED(picker->SetFolder(folder));
+            return;
+        }
+        ATL::CComPtr<IShellItem> current;
+        ATL::CComHeapPtr<wchar_t> folderPath;
+        if (FAILED(picker->GetFolder(&current)) || FAILED(current->GetDisplayName(SIGDN_FILESYSPATH, &folderPath)) ||
+            std::filesystem::path(static_cast<const wchar_t*>(folderPath)) != test.path.parent_path() ||
+            FAILED(picker->SetFileName(test.path.filename().c_str())))
+            return;
+        const auto button = test.step == 3 ? IDCANCEL : IDOK;
+        test.folderRequested = false;
+        ++test.step;
+        PostMessageW(chooser, WM_COMMAND, button, 0);
+        return;
+    }
+    if (!dialog || ModernFileDialog::IsShowingOnCurrentThread() || !IsWindowEnabled(GetDlgItem(dialog, IDOK)))
+        return;
+    const auto paper = SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_GETCURSEL, 0, 0);
+    switch (test.step) {
+    case 0:
+        SetDlgItemTextW(dialog, IDC_PDF_GUTTER, L"4,25");
+        test.step = 1;
+        PostMessageW(dialog, WM_COMMAND, IDM_PDF_SAVE_PROFILE, 0);
+        break;
+    case 2:
+        if (std::filesystem::exists(test.path)) {
+            test.step = 3;
+            SendMessageW(dialog, WM_COMMAND, IDM_PDF_PRESET_OFFICE_A4, 0);
+            PostMessageW(dialog, WM_COMMAND, IDM_PDF_LOAD_PROFILE, 0);
+        }
+        break;
+    case 4:
+        if (paper == 0) {
+            test.step = 5;
+            PostMessageW(dialog, WM_COMMAND, IDM_PDF_LOAD_PROFILE, 0);
+        }
+        break;
+    case 6:
+        if (paper == 5) {
+            test.step = 7;
+            PostMessageW(dialog, WM_COMMAND, IDOK, 0);
+        }
+        break;
+    }
+}
+
+bool ExerciseProfilePicker(const FbePrint::PrintNode& book, const std::filesystem::path& remembered)
+{
+    const auto initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(initialized))
+        return false;
+    struct Apartment { ~Apartment() { CoUninitialize(); } } apartment;
+    auto options = FbePrint::MakePrintPreset(FbePrint::PrintPreset::BookSixByNine);
+    ProfilePickerCheck test{std::filesystem::absolute(remembered.parent_path().parent_path()) / L"Печатный профиль.json"};
+    std::filesystem::create_directories(test.path.parent_path());
+    profilePicker = &test;
+    const auto timer = SetTimer(nullptr, 0, 50, CheckProfilePicker);
+    if (!timer)
+        return false;
+    FbePrint::PrintSettings settings;
+    FbePrint::PrintBookPlan plan;
+    const auto result = FbePrint::ShowPrintPreviewDialog(GetModuleHandleW(nullptr), nullptr, book,
+        options, plan, settings);
+    KillTimer(nullptr, timer);
+    profilePicker = nullptr;
+    auto saved = FbePrint::DefaultBookLayout();
+    if (result != S_OK || test.step != 7 || plan.pages.empty() || std::filesystem::exists(remembered) ||
+        FbePrint::LoadPrintProfile(test.path, saved) != S_OK || saved.page.format != FbePrint::PageFormat::SixByNine ||
+        saved.page.margins.gutter != 4.25 || !saved.page.margins.mirror)
+        return false;
+    const auto& page = plan.pages.front().geometry;
+    const auto expected = FbePrint::MakePageGeometry(saved.page, 1);
+    if (!expected || page.paper.width != expected->paper.width || page.paper.height != expected->paper.height ||
+        page.left != expected->left || page.right != expected->right)
+        return false;
+    const auto output = test.path.parent_path() / L"profile-picker.pdf";
+    return FbePrint::WritePrintPdf(plan, output.c_str(), false) == S_OK;
+}
+
 bool CheckInstalledSettings()
 {
     const auto root = DeploymentContext::TestRegistryPath();
@@ -746,6 +865,15 @@ int wmain(int argc, wchar_t** argv)
     }};
     const FbePrint::PrintNode book{Kind::Book, L"FictionBook", {}, {}, {std::move(description), std::move(body)}};
     const auto saved = std::filesystem::path(DeploymentContext::SettingsDirectory()) / L"Plugins/export-pdf.json";
+    if (argc == 2 && std::wstring_view(argv[1]) == L"--profile-picker") {
+        const bool passed = ExerciseProfilePicker(book, saved);
+        SetThreadDesktop(original);
+        CloseDesktop(desktop);
+        if (!passed)
+            return 1;
+        std::puts("Native print profile picker save, cancel and reload: PASS");
+        return 0;
+    }
     auto defaults = FbePrint::DefaultBookLayout();
     FbePrint::PrintSettings stale;
     auto reloaded = defaults;

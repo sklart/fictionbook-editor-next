@@ -6,7 +6,8 @@ param(
     [string]$WorkRoot,
     [string]$RestrictedFont,
     [string]$PrintableFont,
-    [string]$ReferenceFonts
+    [string]$ReferenceFonts,
+    [switch]$ProfilePicker
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,6 +38,10 @@ $compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2
     'comctl32.lib', 'dwrite.lib', 'windowscodecs.lib', 'ws2_32.lib', 'shell32.lib', 'advapi32.lib')
 & cl.exe @compilerArgs
 if ($LASTEXITCODE) { throw "Preview test failed to compile: $LASTEXITCODE." }
+if ($ProfilePicker) {
+    & $exe --profile-picker
+    if ($LASTEXITCODE) { throw "Native profile picker test failed: $LASTEXITCODE. Work directory: $work" }
+}
 & $exe
 if ($LASTEXITCODE) { throw "Preview test failed: $LASTEXITCODE. Work directory: $work" }
 if ($RestrictedFont -or $PrintableFont) {
