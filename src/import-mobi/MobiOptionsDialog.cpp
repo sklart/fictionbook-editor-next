@@ -117,6 +117,8 @@ void ShowBookMetadata(HWND dialog, const DialogState& state)
     };
     field(IDC_MOBI_BOOK_TITLE, L"fbe.import_mobi.book_title", L"Title", book.title);
     field(IDC_MOBI_BOOK_AUTHORS, L"fbe.import_mobi.book_authors", L"Authors", book.authors);
+    ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_BOOK_TITLE), !book.title.empty());
+    ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_BOOK_AUTHORS), !book.authors.empty());
     field(IDC_MOBI_BOOK_LANGUAGE, L"fbe.import_mobi.book_language", L"Language", book.language);
     std::wstring counts = Text(state, L"fbe.import_mobi.text_records", L"Text records");
     counts += L": " + std::to_wstring(book.textRecords);

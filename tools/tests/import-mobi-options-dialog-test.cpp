@@ -195,6 +195,123 @@ bool CheckMetadata(const std::filesystem::path& fixtures)
         metadata.textRecords == 1 && metadata.rasterImages == 0u;
 }
 
+bool TextFits(HWND dialog, int id, UINT format, int inset = 0)
+{
+    const auto control = GetDlgItem(dialog, id);
+    const auto text = Text(control);
+    if (text.empty())
+        return false;
+    RECT measured{};
+    if (!GetClientRect(control, &measured))
+        return false;
+    measured.right -= inset;
+    const auto available = measured;
+    const auto dc = GetDC(control);
+    if (!dc)
+        return false;
+    const auto font = reinterpret_cast<HFONT>(SendMessageW(control, WM_GETFONT, 0, 0));
+    const auto oldFont = font ? SelectObject(dc, font) : nullptr;
+    const auto height = DrawTextW(dc, text.c_str(), -1, &measured, format | DT_CALCRECT);
+    if (oldFont)
+        SelectObject(dc, oldFont);
+    ReleaseDC(control, dc);
+    if (!height || height > available.bottom || measured.right > available.right) {
+        std::fwprintf(stderr, L"MOBI control %d clips its label (%ld × %ld of %ld × %ld): %ls\n",
+            id, measured.right, measured.bottom, available.right, available.bottom, text.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool SelectLongMetadata(HWND control)
+{
+    const auto original = Text(control);
+    if (original.size() < 150 || (GetWindowLongPtrW(control, GWL_STYLE) & ES_READONLY) == 0)
+        return false;
+    SetFocus(control);
+    SendMessageW(control, WM_KEYDOWN, VK_END, 0);
+    DWORD first = 0, last = 0;
+    SendMessageW(control, EM_GETSEL, reinterpret_cast<WPARAM>(&first), reinterpret_cast<LPARAM>(&last));
+    if (first != original.size() || last != first)
+        return false;
+    SendMessageW(control, EM_SETSEL, 0, -1);
+    SendMessageW(control, EM_GETSEL, reinterpret_cast<WPARAM>(&first), reinterpret_cast<LPARAM>(&last));
+    SendMessageW(control, WM_CHAR, L'X', 1);
+    return first == 0 && last == original.size() && Text(control) == original;
+}
+
+BOOL CALLBACK FindOptions(HWND window, LPARAM output)
+{
+    if (!GetDlgItem(window, IDC_MOBI_BOOK_COUNTS))
+        return TRUE;
+    *reinterpret_cast<HWND*>(output) = window;
+    return FALSE;
+}
+
+void CALLBACK CheckLocalizedOptions(HWND, UINT, UINT_PTR, DWORD)
+{
+    if (++attempts > 100)
+        std::exit(3);
+    HWND dialog = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), FindOptions, reinterpret_cast<LPARAM>(&dialog));
+    if (!dialog)
+        return;
+    const auto title = GetDlgItem(dialog, IDC_MOBI_BOOK_TITLE);
+    const auto authors = GetDlgItem(dialog, IDC_MOBI_BOOK_AUTHORS);
+    RECT statusBounds{}, titleBounds{};
+    passed = GetWindowRect(GetDlgItem(dialog, IDC_MOBI_STATUS), &statusBounds) &&
+        GetWindowRect(title, &titleBounds) && statusBounds.bottom <= titleBounds.top &&
+        TextFits(dialog, IDC_MOBI_STATUS, DT_WORDBREAK) &&
+        TextFits(dialog, IDCANCEL, DT_SINGLELINE, 8);
+    if (IsWindowEnabled(GetDlgItem(dialog, IDOK))) {
+        for (const int id : {IDOK, IDC_MOBI_DEFAULTS, IDC_MOBI_SECTION_LABEL, IDC_MOBI_SVG_LABEL, IDC_MOBI_BOOK_COUNTS})
+            passed = TextFits(dialog, id, DT_SINGLELINE, 8) && passed;
+        const auto inset = GetSystemMetrics(SM_CXMENUCHECK) + 4;
+        for (const int id : {IDC_MOBI_COVER, IDC_MOBI_IMAGES, IDC_MOBI_NOTES, IDC_MOBI_LINKS,
+             IDC_MOBI_METADATA, IDC_MOBI_KF7_FALLBACK, IDC_MOBI_WRITE_LOG, IDC_MOBI_SAVE_COPY, IDC_MOBI_REMEMBER})
+            passed = TextFits(dialog, id, DT_SINGLELINE, inset) && passed;
+        passed = TextFits(dialog, IDC_MOBI_OPTIONS_HINT, DT_WORDBREAK | DT_NOPREFIX) &&
+            GetNextDlgTabItem(dialog, title, FALSE) == authors &&
+            SelectLongMetadata(title) && SelectLongMetadata(authors) && passed;
+    } else {
+        passed = !IsWindowEnabled(title) && !IsWindowEnabled(authors) && passed;
+    }
+    SendMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+}
+
+bool ExerciseLocalizedOptions()
+{
+    FbeMobi::BookMetadata metadata;
+    metadata.title = std::wstring(180, L'W') + L" final title";
+    metadata.authors = std::wstring(180, L'W') + L" final author";
+    metadata.language = L"en";
+    metadata.textRecords = 65534;
+    metadata.rasterImages = 4096;
+    const FbeMobi::BookMetadata empty;
+    for (const auto* locale : {L"en-US", L"ru-RU", L"uk-UA", L"de-DE", L"fr-FR", L"es-ES",
+         L"it-IT", L"nl-NL", L"pl-PL", L"pt-PT", L"cs-CZ", L"bg-BG"}) {
+        SetEnvironmentVariableW(L"FBE_NEXT_UI_LOCALE", locale);
+        for (const auto status : {ProbeStatus::Ok, ProbeStatus::FixedLayout}) {
+            attempts = 0;
+            passed = false;
+            const auto timer = SetTimer(nullptr, 0, 30, CheckLocalizedOptions);
+            if (!timer)
+                return false;
+            FbeMobi::ImportOptions options;
+            options.cover = options.images = false;
+            FbeMobi::MobiSettings settings;
+            const auto result = FbeMobi::ShowMobiOptions(GetModuleHandleW(nullptr), nullptr,
+                {status, BookKind::Kf8, 65001}, status == ProbeStatus::Ok ? metadata : empty, options, settings);
+            KillTimer(nullptr, timer);
+            if (!passed || result != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+                std::fwprintf(stderr, L"MOBI localized layout failed for %ls (status %d)\n", locale, static_cast<int>(status));
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool CheckInstalledSettings()
 {
     const auto root = DeploymentContext::TestRegistryPath();
@@ -326,7 +443,7 @@ int wmain(int argc, wchar_t** argv)
         FbeMobi::MobiSettings().Load(reloaded) == S_OK && reloaded.cover && !reloaded.images && !reloaded.metadata &&
         !reloaded.writeImportLog && !reloaded.saveFb2Copy &&
         reloaded.sections == FbeMobi::SectionMode::FromToc && reloaded.svg == FbeMobi::SvgMode::Skip &&
-        CheckProgress(false) && CheckProgress(true);
+        CheckProgress(false) && CheckProgress(true) && ExerciseLocalizedOptions();
     SetThreadDesktop(original);
     CloseDesktop(desktop);
     if (!ok) {
@@ -334,5 +451,6 @@ int wmain(int argc, wchar_t** argv)
         return 1;
     }
     std::puts("MOBI metadata, options, portable save, background STA progress and cancellation: PASS");
+    std::puts("Selectable long metadata and option labels in all 12 locales: PASS");
     return 0;
 }
