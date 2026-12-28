@@ -1279,7 +1279,7 @@ function initStructure() {
    }
    if (ptr.nodeName=="DIV" && ptr.className=="title") {
     node6=ptr.cloneNode(true);
-    node5.innerHTML=node6.outerHTML;
+    params["setSectionStructureHtml"](node5,node6.outerHTML);
    }
    if (isContentNode(ptr)) {
     textBeginPtr=ptr;
@@ -1358,7 +1358,7 @@ function initStructure() {
   //alert(structure.outerHTML);
   document.all.for_messages.innerHTML="";
   document.all.for_messages.style.display="none";
-  document.all.empty_div.innerHTML=node1.outerHTML;
+  params["setSectionStructureHtml"](document.all.empty_div,node1.outerHTML);
   //не забыть удалить следующую строку
   //window.clipboardData.setData("text",node1.outerHTML);
   treeObj=new JSDragDropTree();
