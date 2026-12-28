@@ -6,6 +6,8 @@
 
 namespace FbePrint {
 
+inline constexpr HRESULT AnimatedPrintImage = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x703);
+
 enum class PrintImageQuality { Original, Balanced, Print };
 
 struct PrintImageOptions {

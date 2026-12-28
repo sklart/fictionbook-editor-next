@@ -204,7 +204,8 @@ try {
             hr == HRESULT_FROM_WIN32(ERROR_INVALID_DATA) ? L"The book contains an invalid table grid." :
             hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) ? L"An illustration does not reference a unique embedded FB2 image." :
             hr == HRESULT_FROM_WIN32(ERROR_BAD_FORMAT) ? L"An embedded FB2 illustration is damaged or has a different image format." :
-            hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ? L"Only embedded PNG and JPEG illustrations are supported." :
+            hr == FbePrint::AnimatedPrintImage ? L"An animated GIF has multiple frames. Use a static illustration for printing." :
+            hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ? L"Supported embedded illustrations are PNG, JPEG, static GIF and BMP." :
             hr == HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE) ? L"The document exceeds the PDF layout or image size limit." :
             hr == FbePrint::FootnoteUnsupported ? L"A footnote contains a table or image. Select endnotes to print it." :
             hr == FbePrint::FootnoteTooLarge ? L"A footnote and its marker do not fit together. Use a larger page or select endnotes." :

@@ -26,20 +26,22 @@ struct ImageFrame {
     ATL::CComPtr<IWICBitmapFrameDecode> frame;
 };
 
-HRESULT OpenFrame(std::vector<std::uint8_t>& bytes, bool jpeg, IWICImagingFactory& factory, ImageFrame& image)
+HRESULT OpenFrame(std::vector<std::uint8_t>& bytes, REFCLSID codec, IWICImagingFactory& factory, ImageFrame& image)
 {
     auto hr = factory.CreateStream(&image.stream);
     if (SUCCEEDED(hr))
         hr = image.stream->InitializeFromMemory(bytes.data(), static_cast<DWORD>(bytes.size()));
     if (SUCCEEDED(hr))
-        hr = image.decoder.CoCreateInstance(jpeg ? CLSID_WICJpegDecoder : CLSID_WICPngDecoder, nullptr, CLSCTX_INPROC_SERVER);
+        hr = image.decoder.CoCreateInstance(codec, nullptr, CLSCTX_INPROC_SERVER);
     if (SUCCEEDED(hr))
         hr = image.decoder->Initialize(image.stream, WICDecodeMetadataCacheOnDemand);
     UINT frames = 0;
     if (SUCCEEDED(hr))
         hr = image.decoder->GetFrameCount(&frames);
-    if (FAILED(hr) || frames != 1)
+    if (FAILED(hr) || frames == 0)
         return FAILED(hr) ? ImageResult(hr) : HRESULT_FROM_WIN32(ERROR_BAD_FORMAT);
+    if (frames > 1)
+        return codec == CLSID_WICGifDecoder ? AnimatedPrintImage : HRESULT_FROM_WIN32(ERROR_BAD_FORMAT);
     hr = image.decoder->GetFrame(0, &image.frame);
     return FAILED(hr) ? ImageResult(hr) : S_OK;
 }
@@ -78,7 +80,12 @@ HRESULT DecodePrintImage(const PrintNode& binary, std::wstring_view declaredMime
 {
     const auto mime = FbeFb2Binary::NormalizeMimeType(std::wstring(declaredMime));
     const bool jpeg = mime == L"image/jpeg";
-    if (!jpeg && mime != L"image/png")
+    const CLSID* codec = nullptr;
+    if (jpeg) codec = &CLSID_WICJpegDecoder;
+    else if (mime == L"image/png") codec = &CLSID_WICPngDecoder;
+    else if (mime == L"image/gif") codec = &CLSID_WICGifDecoder;
+    else if (mime == L"image/bmp") codec = &CLSID_WICBmpDecoder;
+    else
         return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
     std::wstring encoded;
     for (const auto& text : binary.children) {
@@ -98,7 +105,7 @@ HRESULT DecodePrintImage(const PrintNode& binary, std::wstring_view declaredMime
     if (FAILED(hr))
         return hr;
     ImageFrame decoded;
-    hr = OpenFrame(bytes, jpeg, *factory, decoded);
+    hr = OpenFrame(bytes, *codec, *factory, decoded);
     if (FAILED(hr))
         return hr;
     UINT width = 0, height = 0;

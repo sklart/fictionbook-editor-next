@@ -31,6 +31,8 @@ constexpr std::array<PageFormat, 7> Papers{PageFormat::A4, PageFormat::A5, PageF
 constexpr std::array<PrintNotesMode, 3> NotesModes{PrintNotesMode::SourceOrder,
     PrintNotesMode::Footnotes, PrintNotesMode::Endnotes};
 constexpr std::array<BreakBefore, 3> ChapterBreaks{BreakBefore::None, BreakBefore::NewPage, BreakBefore::Recto};
+constexpr std::array<PrintImageQuality, 3> ImageQualities{PrintImageQuality::Original, PrintImageQuality::Balanced,
+    PrintImageQuality::Print};
 constexpr std::size_t FontFamilyLimit = 128;
 
 struct DialogState {
@@ -145,9 +147,12 @@ void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& optio
     const auto notes = std::find(NotesModes.begin(), NotesModes.end(), options.notes) - NotesModes.begin();
     const auto chapter = std::find(ChapterBreaks.begin(), ChapterBreaks.end(), options.chapterBreak) -
         ChapterBreaks.begin();
+    const auto quality = std::find(ImageQualities.begin(), ImageQualities.end(), options.images.quality) -
+        ImageQualities.begin();
     SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_SETCURSEL, static_cast<WPARAM>(paper), 0);
     SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_SETCURSEL, static_cast<WPARAM>(notes), 0);
     SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_SETCURSEL, static_cast<WPARAM>(chapter), 0);
+    SendDlgItemMessageW(dialog, IDC_PDF_IMAGE_QUALITY, CB_SETCURSEL, static_cast<WPARAM>(quality), 0);
     const auto& page = options.page;
     const auto& m = page.margins;
     SetNumber(dialog, IDC_PDF_CUSTOM_WIDTH, page.custom.width);
@@ -164,7 +169,8 @@ void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& optio
         {IDC_PDF_LANDSCAPE, page.landscape}, {IDC_PDF_MIRROR, m.mirror},
         {IDC_PDF_COVER, options.images.includeCover}, {IDC_PDF_CONTENTS, options.navigation.includeToc},
         {IDC_PDF_NUMBERS, options.navigation.includePageNumbers},
-        {IDC_PDF_TITLE_PAGE, options.navigation.includeTitlePage}};
+        {IDC_PDF_TITLE_PAGE, options.navigation.includeTitlePage},
+        {IDC_PDF_IMAGE_GRAY, options.images.grayscale}, {IDC_PDF_IMAGE_WHITE, options.images.whiteBackground}};
     for (const auto& setting : controls)
         CheckDlgButton(dialog, setting.first, setting.second ? BST_CHECKED : BST_UNCHECKED);
     state.updating = false;
@@ -175,14 +181,19 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
     const auto paper = SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_GETCURSEL, 0, 0);
     const auto notes = SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_GETCURSEL, 0, 0);
     const auto chapter = SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_GETCURSEL, 0, 0);
+    const auto quality = SendDlgItemMessageW(dialog, IDC_PDF_IMAGE_QUALITY, CB_GETCURSEL, 0, 0);
     if (paper < 0 || static_cast<std::size_t>(paper) >= Papers.size() ||
         notes < 0 || static_cast<std::size_t>(notes) >= NotesModes.size() ||
-        chapter < 0 || static_cast<std::size_t>(chapter) >= ChapterBreaks.size())
+        chapter < 0 || static_cast<std::size_t>(chapter) >= ChapterBreaks.size() ||
+        quality < 0 || static_cast<std::size_t>(quality) >= ImageQualities.size())
         return false;
     auto& page = options.page;
     page.format = Papers[static_cast<std::size_t>(paper)];
     options.notes = NotesModes[static_cast<std::size_t>(notes)];
     options.chapterBreak = ChapterBreaks[static_cast<std::size_t>(chapter)];
+    options.images.quality = ImageQualities[static_cast<std::size_t>(quality)];
+    options.images.grayscale = Checked(dialog, IDC_PDF_IMAGE_GRAY);
+    options.images.whiteBackground = Checked(dialog, IDC_PDF_IMAGE_WHITE);
     if (page.format == PageFormat::Custom && (!ReadNumber(dialog, IDC_PDF_CUSTOM_WIDTH, page.custom.width) ||
         !ReadNumber(dialog, IDC_PDF_CUSTOM_HEIGHT, page.custom.height)))
         return false;
@@ -262,6 +273,8 @@ void PollLayout(HWND dialog, DialogState& state)
             if (FAILED(result->status) || result->plan.pages.empty()) {
                 const auto message = result->status == DWRITE_E_NOFONT ?
                     Text(state, L"fbe.export_pdf.layout_font_missing", L"The font or a required glyph is unavailable.") :
+                    result->status == AnimatedPrintImage ?
+                    Text(state, L"fbe.export_pdf.layout_animated_gif", L"Use a static illustration in place of the animated GIF.") :
                     result->status == FootnoteUnsupported ?
                     Text(state, L"fbe.export_pdf.layout_footnote_graphics", L"A footnote contains graphics. Try Endnotes.") :
                     result->status == FootnoteTooLarge ?
@@ -272,7 +285,8 @@ void PollLayout(HWND dialog, DialogState& state)
             }
             state.plan = std::move(result->plan);
             state.selected = (std::min)(state.selected, state.plan.pages.size() - 1);
-            SetDlgItemTextW(dialog, IDC_PDF_STATUS, L"");
+            SetDlgItemTextW(dialog, IDC_PDF_STATUS, state.plan.lowResolutionImages.empty() ? L"" :
+                Text(state, L"fbe.export_pdf.layout_low_dpi", L"Some illustrations have an effective resolution below 150 DPI."));
             QueueRender(dialog, state);
         }
     }
@@ -485,6 +499,9 @@ try {
             {IDC_PDF_LINE_SPACING_LABEL, L"fbe.export_pdf.layout_line_spacing", L"Line spacing"},
             {IDC_PDF_CHAPTER_BREAK_LABEL, L"fbe.export_pdf.layout_chapter_break", L"Chapter start"},
             {IDC_PDF_TITLE_PAGE, L"fbe.export_pdf.layout_title_page", L"Title page"},
+            {IDC_PDF_IMAGE_QUALITY_LABEL, L"fbe.export_pdf.layout_image_quality", L"Image quality"},
+            {IDC_PDF_IMAGE_GRAY, L"fbe.export_pdf.layout_image_gray", L"Grayscale images"},
+            {IDC_PDF_IMAGE_WHITE, L"fbe.export_pdf.layout_image_white", L"White image backgrounds"},
             {IDC_PDF_COVER, L"fbe.export_pdf.layout_cover", L"Cover"},
             {IDC_PDF_CONTENTS, L"fbe.export_pdf.layout_contents", L"Contents"},
             {IDC_PDF_NUMBERS, L"fbe.export_pdf.layout_numbers", L"Page numbers"},
@@ -508,6 +525,12 @@ try {
             Text(*state, L"fbe.export_pdf.layout_chapter_recto", L"Odd-numbered page")};
         for (const auto* label : chapterLabels)
             SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        const wchar_t* qualityLabels[]{
+            Text(*state, L"fbe.export_pdf.layout_image_original", L"Original"),
+            Text(*state, L"fbe.export_pdf.layout_image_balanced", L"Balanced (up to 180 DPI)"),
+            Text(*state, L"fbe.export_pdf.layout_image_print", L"Print (up to 300 DPI)")};
+        for (const auto* label : qualityLabels)
+            SendDlgItemMessageW(dialog, IDC_PDF_IMAGE_QUALITY, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
         const auto font = GetDlgItem(dialog, IDC_PDF_FONT_FAMILY);
         SendMessageW(font, CB_LIMITTEXT, FontFamilyLimit, 0);
         FillFontFamilies(font);
@@ -576,7 +599,7 @@ try {
         SetControls(dialog, *state, state->baseline);
         QueueLayout(dialog, *state, false);
         return TRUE;
-    case IDC_PDF_PAPER: case IDC_PDF_NOTES: case IDC_PDF_CHAPTER_BREAK:
+    case IDC_PDF_PAPER: case IDC_PDF_NOTES: case IDC_PDF_CHAPTER_BREAK: case IDC_PDF_IMAGE_QUALITY:
         if (HIWORD(wParam) == CBN_SELCHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;
@@ -585,7 +608,7 @@ try {
             QueueLayout(dialog, *state, true);
         return TRUE;
     case IDC_PDF_LANDSCAPE: case IDC_PDF_MIRROR: case IDC_PDF_COVER: case IDC_PDF_CONTENTS: case IDC_PDF_NUMBERS:
-    case IDC_PDF_TITLE_PAGE:
+    case IDC_PDF_TITLE_PAGE: case IDC_PDF_IMAGE_GRAY: case IDC_PDF_IMAGE_WHITE:
         if (HIWORD(wParam) == BN_CLICKED)
             QueueLayout(dialog, *state, true);
         return TRUE;

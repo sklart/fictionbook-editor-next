@@ -341,8 +341,13 @@ def verify_images(initial, output, export):
     ImageDraw.Draw(png).rectangle((0, 0, 62, 63), fill=(200, 30, 80, 120))
     jpeg = Image.new("RGB", (2000, 1000), (40, 90, 150))
     ImageDraw.Draw(jpeg).rectangle((200, 200, 1800, 800), fill=(175, 140, 50))
+    gif = Image.new("P", (80, 40))
+    gif.putpalette([0, 0, 0, 20, 200, 60] + [0, 0, 0] * 254)
+    ImageDraw.Draw(gif).rectangle((0, 0, 39, 39), fill=1)
+    gif.info["transparency"] = 0
+    bmp = Image.new("RGB", (64, 48), (35, 155, 210))
     image_bytes = {}
-    for kind, picture in (("png", png), ("jpeg", jpeg)):
+    for kind, picture in (("png", png), ("jpeg", jpeg), ("gif", gif), ("bmp", bmp)):
         encoded = BytesIO()
         picture.save(encoded, format=kind.upper())
         image_bytes[kind] = encoded.getvalue()
@@ -354,7 +359,9 @@ def verify_images(initial, output, export):
     book = initial.replace(b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
     book = book.replace(b"<lang>ru</lang>", b'<coverpage><image l:href="#png"/></coverpage><lang>ru</lang>')
     book = book.replace(b"<poem>", '<image l:href="#png" title="Подпись к PNG"/>'
-                        '<image l:href="#jpeg" title="Подпись к JPEG"/><poem>'.encode())
+                        '<image l:href="#jpeg" title="Подпись к JPEG"/>'
+                        '<image l:href="#gif" title="Подпись к GIF"/>'
+                        '<image l:href="#bmp" title="Подпись к BMP"/><poem>'.encode())
     book = book.replace(b"</FictionBook>", binaries + b"</FictionBook>")
     source = output / "images.fb2"
     source.write_bytes(book)
@@ -373,8 +380,14 @@ def verify_images(initial, output, export):
         found = [(page, item) for page in doc for item in page.get_images(full=True)]
         pngs = [(page, item) for page, item in found if item[2:4] == (128, 64)]
         photos = [(page, item) for page, item in found if item[2:4] == (2000, 1000)]
+        [gif_item] = [item for _, item in found if item[2:4] == (80, 40)]
+        [bmp_item] = [item for _, item in found if item[2:4] == (64, 48)]
         assert len(pngs) == len(photos) == 1
         assert pngs[0][1][1] > 0
+        assert gif_item[1] > 0 and bmp_item[1] == 0
+        assert pymupdf.Pixmap(doc, gif_item[1]).pixel(0, 0) == (255,)
+        assert pymupdf.Pixmap(doc, gif_item[1]).pixel(79, 0) == (0,)
+        assert pymupdf.Pixmap(doc, bmp_item[0]).pixel(0, 0) == (35, 155, 210)
         for (page, item), caption in zip((pngs[0], photos[0]), ("Подпись к PNG", "Подпись к JPEG")):
             [rect] = page.get_image_rects(item[0])
             assert page.rect.contains(rect) and abs(rect.width / rect.height - 2) < 0.01
@@ -431,11 +444,15 @@ def verify_images(initial, output, export):
     previous = original.read_bytes()
     wide = BytesIO()
     Image.new("RGB", (16385, 1)).save(wide, format="PNG")
+    animated = BytesIO()
+    gif.save(animated, format="GIF", save_all=True,
+             append_images=[Image.new("RGB", gif.size, (25, 50, 100))], duration=100)
     for name, old, new, diagnostic in (
         ("bad-mime", b'content-type="image/png"', b'content-type="image/jpeg"', b"damaged"),
         ("remote-image", b'l:href="#jpeg"', b'l:href="https://invalid.invalid/test.jpg"', b"embedded FB2 image"),
         ("invalid-base64", b64encode(image_bytes["png"]), b"bogus!", b"damaged"),
         ("too-wide", b64encode(image_bytes["png"]), b64encode(wide.getvalue()), b"image size limit"),
+        ("animated-gif", b64encode(image_bytes["gif"]), b64encode(animated.getvalue()), b"animated GIF"),
     ):
         changed = output / f"images-{name}.fb2"
         changed.write_bytes(book.replace(old, new, 1))
