@@ -7,6 +7,7 @@
 #include "PrintPdfWriter.h"
 #include "PrintPreviewDialog.h"
 #include "PrintProfile.h"
+#include "PrintSettings.h"
 #include "../common/ModernFileDialog.h"
 #include "../common/conversion/ConversionProfile.h"
 #include "../common/conversion/ExplicitExportTarget.h"
@@ -125,6 +126,10 @@ try {
         return FAILED(cancellation) ? cancellation : HRESULT_FROM_WIN32(ERROR_CANCELLED);
 
     auto options = FbePrint::DefaultBookLayout();
+    FbePrint::PrintSettings settings;
+    hr = settings.Load(options);
+    if (FAILED(hr))
+        return Report(*host, hr, L"export-pdf-settings-read", L"Could not read the saved PDF settings.");
     CComBSTR profile;
     hr = FbeConversion::ReadProfileOverride(host, profile);
     if (FAILED(hr))
@@ -181,7 +186,7 @@ try {
     FbePrint::PrintBookPlan plan;
     if (interactive) {
         hr = FbePrint::ShowPrintPreviewDialog(ATL::_AtlBaseModule.GetModuleInstance(), owner,
-            *parsed.book, options, plan, cancelled);
+            *parsed.book, options, plan, settings, cancelled);
     } else {
         CComPtr<IDWriteFactory> factory;
         hr = ::DWriteCreateFactory(DWRITE_FACTORY_TYPE_ISOLATED, __uuidof(IDWriteFactory),

@@ -449,6 +449,13 @@ def verify(cli, fixture, output):
     output.mkdir(parents=True)
     cli, fixture, output = cli.resolve(), fixture.resolve(), output.resolve()
     initial = fixture.read_bytes()
+    runtime = output / "runtime"
+    shutil.copytree(cli.parent / "Plugins", runtime / "Plugins")
+    shutil.copy2(cli, runtime)
+    for dependency in cli.parent.glob("*.dll"):
+        shutil.copy2(dependency, runtime)
+    (runtime / "portable.ini").write_text("[Portable]\nDataPath=ProfileA\n", encoding="ascii")
+    cli = runtime / cli.name
 
     def run(*arguments, executable=cli):
         return subprocess.run([executable, *arguments], cwd=output, capture_output=True, timeout=30)
@@ -551,6 +558,7 @@ def verify(cli, fixture, output):
     minimal = output / "without-pdf"
     (minimal / "Plugins").mkdir(parents=True)
     shutil.copy2(cli, minimal)
+    shutil.copy2(runtime / "portable.ini", minimal)
     for name in ("plugins.json", "ExportEPUB.dll"):
         shutil.copy2(cli.parent / "Plugins" / name, minimal / "Plugins")
     missing = run("--formats", executable=minimal / cli.name)
@@ -567,6 +575,30 @@ def verify(cli, fixture, output):
     checks.append({"contentsPages": verify_navigation(initial, output, export)})
     checks.append({"endnotes": verify_endnotes(initial, output, export)})
     checks.append({"footnoteContinuationPages": verify_footnotes(initial, output, export)})
+    saved = runtime / "ProfileA" / "Settings" / "Plugins" / "export-pdf.json"
+    assert not saved.exists()
+    saved.parent.mkdir(parents=True)
+    content = json.dumps({"schemaVersion": 1, "values": {
+        "PagePreset": "b5", "Landscape": 1, "GutterMm": "3.125", "LineSpacing": "1.5",
+    }}).encode()
+    saved.write_bytes(content)
+    override = output / "printing-override.json"
+    override.write_text(json.dumps({"schemaVersion": 1, "converters": {
+        "export-pdf": {"PagePreset": "a4"},
+    }}), encoding="utf-8")
+    for label, args, preset in (
+        ("stored", (), "b5"),
+        ("profile", ("--profile", override), "a4"),
+        ("set", ("--profile", override, "--set", "export-pdf.PagePreset=a6"), "a6"),
+    ):
+        target = output / f"precedence-{label}.pdf"
+        export(target, *args).check_returncode()
+        height, width = sizes[preset]
+        with pikepdf.open(target, attempt_recovery=False) as doc:
+            assert abs(float(doc.pages[0].MediaBox[2]) - width * 72 / 25.4) <= 0.1
+            assert abs(float(doc.pages[0].MediaBox[3]) - height * 72 / 25.4) <= 0.1
+        assert saved.read_bytes() == content
+        checks.append({"settingsSource": label, "widthMm": width, "heightMm": height})
     (output / "observations.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
 
 

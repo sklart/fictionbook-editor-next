@@ -13,6 +13,7 @@ $arch = if ($Platform -eq 'Win32') { 'x86' } else { 'x64' }
 . (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $arch -PlatformToolset v143 -VcVarsVersion 14.44
 $work = Join-Path $root "out/tests/pdf-preview-$Platform-$([Guid]::NewGuid().ToString('N').Substring(0,8))"
 New-Item -ItemType Directory -Force $work | Out-Null
+[IO.File]::WriteAllText("$work/portable.ini", "[Portable]`r`nDataPath=ProfileA`r`n")
 & (Join-Path $root 'tools/localization/export-runtime-lang.ps1') -OutputDirectory "$work/Lang"
 Copy-Item -LiteralPath "$sdk/bin/cairo-2.dll" -Destination $work
 $resource = "$work/preview.res"
@@ -23,13 +24,37 @@ if ($LASTEXITCODE) { throw "Preview resources failed to compile: $LASTEXITCODE."
 $pdfSources = @('PrintBookLayout', 'PrintDocument', 'PrintFrontMatter', 'PrintGlyphRuns', 'PrintImage',
     'PrintLayoutWorker', 'PrintLinks', 'PrintNotes', 'PrintPageGeometry', 'PrintPagination', 'PrintPdfWriter',
     'PrintPreviewDialog', 'PrintProfile', 'PrintTextLayout') | ForEach-Object { "$source/$_.cpp" }
-$compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2', '/MD',
+$compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2', '/MD', '/DUNICODE', '/D_UNICODE',
     "/I$sdk/include", "/Fo$work\", "/Fe$exe") + $pdfSources + @(
     (Join-Path $root 'src/common/fb2/Fb2BinaryInspector.cpp'),
     (Join-Path $PSScriptRoot 'print-pdf-preview-dialog-test.cpp'), $resource,
     '/link', "$sdk/lib/cairo.lib", 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'user32.lib', 'gdi32.lib',
-    'comctl32.lib', 'dwrite.lib', 'windowscodecs.lib', 'ws2_32.lib')
+    'comctl32.lib', 'dwrite.lib', 'windowscodecs.lib', 'ws2_32.lib', 'shell32.lib', 'advapi32.lib')
 & cl.exe @compilerArgs
 if ($LASTEXITCODE) { throw "Preview test failed to compile: $LASTEXITCODE." }
 & $exe
 if ($LASTEXITCODE) { throw "Preview test failed: $LASTEXITCODE. Work directory: $work" }
+
+$installedName = "fr-$([Guid]::NewGuid().ToString('N'))"
+$installed = Join-Path $work $installedName
+New-Item -ItemType Directory $installed | Out-Null
+Copy-Item -LiteralPath $exe, "$work/cairo-2.dll" -Destination $installed
+$previousMode = $env:FBE_NEXT_TEST_MODE
+$previousSettings = $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY
+$testKey = "HKCU:\Software\FBE-Next-Test-Runtimes\$installedName"
+try {
+    $env:FBE_NEXT_TEST_MODE = '1'
+    $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY = Join-Path $installed 'Settings'
+    & (Join-Path $installed 'dialog-test.exe') --installed
+    if ($LASTEXITCODE) { throw "Installed PDF settings test failed: $LASTEXITCODE. Work directory: $work" }
+} finally {
+    $env:FBE_NEXT_TEST_MODE = $previousMode
+    $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY = $previousSettings
+    if (Test-Path -LiteralPath $testKey) {
+        $target = Get-Item -LiteralPath $testKey
+        if ($target.Name -ne "HKEY_CURRENT_USER\Software\FBE-Next-Test-Runtimes\$installedName") {
+            throw 'Unexpected isolated registry path.'
+        }
+        Remove-Item -LiteralPath $testKey -Recurse
+    }
+}

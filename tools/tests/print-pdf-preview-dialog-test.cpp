@@ -1,9 +1,12 @@
 #include "../../src/export-pdf/PrintPreviewDialog.h"
 #include "../../src/export-pdf/PreviewResources.h"
+#include "../../src/export-pdf/PrintProfile.h"
+#include "../../src/export-pdf/PrintSettings.h"
 
 #include <cstdio>
 #include <cmath>
 #include <cwchar>
+#include <filesystem>
 #include <string>
 
 namespace {
@@ -41,6 +44,7 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         return;
     if (check->cancel) {
         check->passed = true;
+        CheckDlgButton(dialog, IDC_PDF_REMEMBER, BST_CHECKED);
         SendMessageW(dialog, WM_CLOSE, 0, 0);
         return;
     }
@@ -134,6 +138,7 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     }
     default:
         check->passed = true;
+        CheckDlgButton(dialog, IDC_PDF_REMEMBER, BST_CHECKED);
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
         return;
     }
@@ -148,8 +153,11 @@ bool Exercise(const FbePrint::PrintNode& book, bool cancel)
         return false;
     FbePrint::BookLayoutOptions options{
         {}, {L"Segoe UI", L"ru-RU", 11.0f, 1.25, false}, 40, 1000, FbePrint::BreakBefore::NewPage};
+    options.navigation.tocTitle = L"Содержание книги";
+    options.page.margins.gutter = 3.125;
     FbePrint::PrintBookPlan plan;
-    const auto result = FbePrint::ShowPrintPreviewDialog(GetModuleHandleW(nullptr), nullptr, book, options, plan);
+    FbePrint::PrintSettings settings;
+    const auto result = FbePrint::ShowPrintPreviewDialog(GetModuleHandleW(nullptr), nullptr, book, options, plan, settings);
     KillTimer(nullptr, timer);
     if (cancel)
         return current.passed && result == HRESULT_FROM_WIN32(ERROR_CANCELLED) && plan.pages.empty();
@@ -188,10 +196,54 @@ bool Exercise(const FbePrint::PrintNode& book, bool cancel)
         std::abs(plan.pages[0].geometry.paper.height - FbePrint::MillimetersToPoints(105)) < 0.01;
 }
 
+bool CheckInstalledSettings()
+{
+    const auto root = DeploymentContext::TestRegistryPath();
+    if (root.empty() || !DeploymentContext::RegistryPersistenceAllowed())
+        return false;
+    const auto keyPath = root + L"\\Software\\FBETeam\\FictionBook Editor Next\\ExportPDF";
+    ATL::CRegKey key;
+    if (key.Open(HKEY_CURRENT_USER, root.c_str(), KEY_READ) != ERROR_FILE_NOT_FOUND)
+        return false;
+    FbePrint::PrintSettings settings;
+    auto options = FbePrint::DefaultBookLayout();
+    if (settings.Load(options) != S_OK || options.page.format != FbePrint::PageFormat::A5 ||
+        key.Open(HKEY_CURRENT_USER, keyPath.c_str(), KEY_READ) != ERROR_FILE_NOT_FOUND)
+        return false;
+    options.page.format = FbePrint::PageFormat::Letter;
+    options.text.lineSpacing = 1.375;
+    options.navigation.tocTitle = L"Главы";
+    options.notes = FbePrint::PrintNotesMode::Endnotes;
+    auto read = FbePrint::DefaultBookLayout();
+    if (settings.Save(options) != S_OK || FbePrint::PrintSettings().Load(read) != S_OK ||
+        read.page.format != options.page.format || read.text.lineSpacing != options.text.lineSpacing ||
+        read.navigation.tocTitle != options.navigation.tocTitle || read.notes != options.notes)
+        return false;
+    wchar_t stored[16]{};
+    ULONG length = _countof(stored);
+    if (key.Open(HKEY_CURRENT_USER, keyPath.c_str(), KEY_READ) != ERROR_SUCCESS ||
+        key.QueryStringValue(L"LineSpacing", stored, &length) != ERROR_SUCCESS || std::wcscmp(stored, L"1.375"))
+        return false;
+    key.Close();
+    const auto defaults = FbePrint::DefaultBookLayout();
+    read = defaults;
+    return settings.Save(defaults) == S_OK && FbePrint::PrintSettings().Load(read) == S_OK &&
+        read.navigation.tocTitle.empty() && read.page.format == defaults.page.format &&
+        !std::filesystem::exists(std::filesystem::path(DeploymentContext::SettingsDirectory()) / L"Plugins/export-pdf.json");
 }
 
-int wmain()
+}
+
+int wmain(int argc, wchar_t** argv)
 {
+    if (argc == 2 && std::wstring_view(argv[1]) == L"--installed") {
+        if (!CheckInstalledSettings()) {
+            std::fputs("Isolated installed PDF settings check failed\n", stderr);
+            return 1;
+        }
+        std::puts("PDF settings in isolated installed registry: PASS");
+        return 0;
+    }
     const auto original = GetThreadDesktop(GetCurrentThreadId());
     const auto name = L"FBE PDF preview test " + std::to_wstring(GetCurrentProcessId());
     const auto desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0,
@@ -215,11 +267,23 @@ int wmain()
         }},
     }};
     const FbePrint::PrintNode book{Kind::Book, L"FictionBook", {}, {}, {std::move(description), std::move(body)}};
-    const bool passed = Exercise(book, false) && Exercise(book, true);
+    const auto saved = std::filesystem::path(DeploymentContext::SettingsDirectory()) / L"Plugins/export-pdf.json";
+    auto defaults = FbePrint::DefaultBookLayout();
+    FbePrint::PrintSettings stale;
+    auto reloaded = defaults;
+    const bool passed = stale.Load(defaults) == S_OK && Exercise(book, true) &&
+        !std::filesystem::exists(saved) && Exercise(book, false) && std::filesystem::exists(saved) &&
+        stale.Save(defaults) == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) &&
+        FbePrint::PrintSettings().Load(reloaded) == S_OK &&
+        reloaded.page.format == FbePrint::PageFormat::A6 && reloaded.page.landscape &&
+        reloaded.page.margins.gutter == 3.125 && reloaded.text.family == L"Arial" &&
+        reloaded.text.fontPoints == 10.5f && reloaded.text.lineSpacing == 1.75 &&
+        reloaded.chapterBreak == FbePrint::BreakBefore::Recto && reloaded.navigation.includeTitlePage &&
+        reloaded.navigation.tocTitle == L"Содержание книги";
     SetThreadDesktop(original);
     CloseDesktop(desktop);
     if (!passed)
         return 1;
-    std::puts("Preview navigation, zoom, invalid input, coalesced layout, accepted geometry and cancel: PASS");
+    std::puts("Preview, typography, portable settings roundtrip, cancellation and revision check: PASS");
     return 0;
 }

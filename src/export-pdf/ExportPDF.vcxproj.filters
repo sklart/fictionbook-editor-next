@@ -43,6 +43,7 @@
     <ClInclude Include="PrintPreviewDialog.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PreviewResources.h"><Filter>Resource Files</Filter></ClInclude>
     <ClInclude Include="PrintProfile.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="PrintSettings.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintTextLayout.h"><Filter>Header Files</Filter></ClInclude>
     <ResourceCompile Include="ExportPDF.rc"><Filter>Resource Files</Filter></ResourceCompile>
     <None Include="ExportPDF.def"><Filter>Resource Files</Filter></None>

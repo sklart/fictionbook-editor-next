@@ -1,9 +1,11 @@
 #include "PrintProfile.h"
+#include "PrintSettings.h"
 #include "../common/conversion/ConversionProfile.h"
 
 #include <charconv>
 #include <cmath>
 #include <set>
+#include <type_traits>
 
 namespace FbePrint {
 namespace {
@@ -192,6 +194,103 @@ bool ApplyPrintProfile(const std::wstring& settings, BookLayoutOptions& options)
         return false;
     options = std::move(result);
     return true;
+}
+
+namespace {
+
+template<typename Visit>
+void VisitStoredSettings(const BookLayoutOptions& opt, Visit visit)
+{
+    constexpr const wchar_t* pages[]{L"a4", L"a5", L"a6", L"b5", L"letter", L"6x9", L"custom"};
+    constexpr const wchar_t* breaks[]{L"none", L"page", L"recto"};
+    constexpr const wchar_t* quality[]{L"original", L"balanced", L"print"};
+    constexpr const wchar_t* folios[]{L"bottom-center", L"bottom-outer", L"top-center", L"top-outer"};
+    constexpr const wchar_t* notes[]{L"source", L"endnotes", L"footnotes"};
+    const auto& page = opt.page;
+    visit(L"PagePreset", pages[static_cast<std::size_t>(page.format)]);
+    visit(L"PageWidthMm", page.custom.width);
+    visit(L"PageHeightMm", page.custom.height);
+    visit(L"Landscape", page.landscape);
+    visit(L"MirrorMargins", page.margins.mirror);
+    visit(L"TopMarginMm", page.margins.top);
+    visit(L"BottomMarginMm", page.margins.bottom);
+    visit(L"InnerMarginMm", page.margins.inner);
+    visit(L"OuterMarginMm", page.margins.outer);
+    visit(L"GutterMm", page.margins.gutter);
+    visit(L"BodyFontFamily", opt.text.family.c_str());
+    visit(L"BodyFontPt", static_cast<double>(opt.text.fontPoints));
+    visit(L"LineSpacing", opt.text.lineSpacing);
+    visit(L"ChapterBreak", breaks[static_cast<std::size_t>(opt.chapterBreak)]);
+    visit(L"IncludeCover", opt.images.includeCover);
+    visit(L"ImageQuality", quality[static_cast<std::size_t>(opt.images.quality)]);
+    visit(L"ImageGrayscale", opt.images.grayscale);
+    visit(L"ImageWhiteBackground", opt.images.whiteBackground);
+    visit(L"ExternalLinks", opt.activeExternalLinks ? L"active" : L"text");
+    const auto& navigation = opt.navigation;
+    visit(L"IncludeTitlePage", navigation.includeTitlePage);
+    visit(L"IncludeToc", navigation.includeToc);
+    visit(L"TocDepth", navigation.tocDepth);
+    visit(L"TocTitle", navigation.tocTitle.c_str());
+    visit(L"IncludePageNumbers", navigation.includePageNumbers);
+    visit(L"PageNumberStart", navigation.pageNumberStart);
+    visit(L"PageNumberPosition", folios[static_cast<std::size_t>(navigation.folioPosition)]);
+    visit(L"NotesMode", notes[static_cast<std::size_t>(opt.notes)]);
+}
+
+}
+
+HRESULT PrintSettings::Load(BookLayoutOptions& options)
+{
+    std::wstring profile = L"{\"schemaVersion\":1,\"values\":{";
+    bool first = true;
+    VisitStoredSettings(options, [&](const wchar_t* key, auto sample) {
+        std::wstring value;
+        if constexpr (std::is_integral_v<decltype(sample)>) {
+            DWORD number = 0;
+            if (store_.QueryDWORDValue(key, number) != ERROR_SUCCESS)
+                return;
+            value = std::to_wstring(number);
+        } else {
+            const auto text = FbePluginSettings::ReadString(store_, key);
+            if (text.IsEmpty())
+                return;
+            value = FbeConversion::ProfileString(text.GetString());
+        }
+        if (!first)
+            profile += L',';
+        first = false;
+        profile += FbeConversion::ProfileString(key) + L':' + value;
+    });
+    if (FAILED(store_.Error()))
+        return store_.Error();
+    profile += L"}}";
+    return ApplyPrintProfile(profile, options) ? S_OK : HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+}
+
+HRESULT PrintSettings::Save(const BookLayoutOptions& options)
+{
+    HRESULT status = S_OK;
+    VisitStoredSettings(options, [&](const wchar_t* key, auto value) {
+        if (FAILED(status))
+            return;
+        if constexpr (std::is_integral_v<decltype(value)>) {
+            store_.SetDWORDValue(key, static_cast<DWORD>(value));
+        } else if constexpr (std::is_floating_point_v<decltype(value)>) {
+            char buffer[48];
+            const auto number = std::to_chars(buffer, buffer + sizeof(buffer), value);
+            if (number.ec != std::errc{}) {
+                status = E_INVALIDARG;
+                return;
+            }
+            const std::wstring text(buffer, number.ptr);
+            store_.SetStringValue(key, text.c_str());
+        } else if (*value) {
+            store_.SetStringValue(key, value);
+        } else {
+            store_.DeleteValue(key);
+        }
+    });
+    return FAILED(status) ? status : store_.Commit();
 }
 
 }

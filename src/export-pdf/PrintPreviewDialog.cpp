@@ -2,6 +2,7 @@
 #include "PrintPreview.h"
 #include "PrintLayoutWorker.h"
 #include "PrintProfile.h"
+#include "PrintSettings.h"
 #include "PreviewResources.h"
 #include "../common/RuntimeLocalizationCommon.h"
 #include "../common/win32/WindowDpi.h"
@@ -35,7 +36,9 @@ constexpr std::size_t FontFamilyLimit = 128;
 struct DialogState {
     PrintLayoutWorker worker;
     BookLayoutOptions baseline;
+    PrintSettings& settings;
     const std::function<bool()>& cancelled;
+    std::optional<BookLayoutOptions> submitted;
     PrintBookPlan plan;
     std::uint64_t revision = 0;
     ULONGLONG due = 0;
@@ -217,6 +220,7 @@ void QueueLayout(HWND dialog, DialogState& state, bool debounce)
         return;
     state.worker.Invalidate(++state.revision);
     state.pending = false;
+    state.submitted.reset();
     state.due = GetTickCount64() + (debounce ? LayoutDebounceMs : 0);
     state.plan = {};
     state.rendered = false;
@@ -248,6 +252,7 @@ void PollLayout(HWND dialog, DialogState& state)
                 Text(state, L"fbe.export_pdf.layout_invalid", L"Check the page and text settings."));
             return;
         }
+        state.submitted = options;
         state.worker.Submit(state.revision, std::move(options));
         state.pending = true;
     }
@@ -485,6 +490,7 @@ try {
             {IDC_PDF_NUMBERS, L"fbe.export_pdf.layout_numbers", L"Page numbers"},
             {IDC_PDF_NOTES_LABEL, L"fbe.export_pdf.layout_notes", L"Notes"},
             {IDC_PDF_DEFAULTS, L"fbe.export_pdf.layout_defaults", L"Defaults"},
+            {IDC_PDF_REMEMBER, L"fbe.export_pdf.layout_remember", L"&Remember print settings"},
         };
         for (const auto& label : labels)
             SetDlgItemTextW(dialog, label.id, Text(*state, label.key, label.text));
@@ -555,8 +561,14 @@ try {
         return FALSE;
     switch (LOWORD(wParam)) {
     case IDOK:
-        if (state->rendered)
+        if (state->rendered && state->submitted) {
+            if (Checked(dialog, IDC_PDF_REMEMBER) &&
+                FbePluginSettings::ShowSaveError(dialog, state->settings.Save(*state->submitted),
+                    Text(*state, L"export_epub.settings.save_error", L"Could not save plug-in settings. Try again."),
+                    Text(*state, L"export_epub.settings.conflict", L"Settings changed. Reopen this dialog.")))
+                return TRUE;
             EndDialog(dialog, IDOK);
+        }
         return TRUE;
     case IDCANCEL: EndDialog(dialog, IDCANCEL); return TRUE;
     case IDC_PDF_DEFAULTS:
@@ -612,12 +624,15 @@ try {
 }
 
 HRESULT ShowPrintPreviewDialog(HINSTANCE instance, HWND owner, const PrintNode& book,
-    const BookLayoutOptions& initial, PrintBookPlan& accepted,
+    const BookLayoutOptions& initial, PrintBookPlan& accepted, PrintSettings& settings,
     const std::function<bool()>& cancelled)
 {
     accepted = {};
-    DialogState state{PrintLayoutWorker(book), initial, cancelled};
+    DialogState state{PrintLayoutWorker(book), initial, settings, cancelled};
     FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"fbe.json", state.strings);
+    std::map<std::wstring, ATL::CStringW> settingsStrings;
+    FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"export-epub.json", settingsStrings);
+    state.strings.merge(settingsStrings);
     const auto result = DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_PDF_PREVIEW), owner,
         DialogProc, reinterpret_cast<LPARAM>(&state));
     if (result == IDOK) {
