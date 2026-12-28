@@ -7,6 +7,7 @@ namespace {
 
 struct DialogState {
     FormatProbeResult probe;
+    const BookMetadata& metadata;
     ImportOptions options;
     std::map<std::wstring, ATL::CStringW> strings;
 };
@@ -76,7 +77,31 @@ const wchar_t* FormatName(BookKind kind)
     }
 }
 
+void ShowBookMetadata(HWND dialog, const DialogState& state)
+{
+    const auto& book = state.metadata;
+    const auto field = [&](int id, const wchar_t* key, const wchar_t* fallback, const std::wstring& value) {
+        if (!value.empty()) {
+            std::wstring text = Text(state, key, fallback);
+            text += L": " + value;
+            ::SetDlgItemTextW(dialog, id, text.c_str());
+        }
+    };
+    field(IDC_MOBI_BOOK_TITLE, L"fbe.import_mobi.book_title", L"Title", book.title);
+    field(IDC_MOBI_BOOK_AUTHORS, L"fbe.import_mobi.book_authors", L"Authors", book.authors);
+    field(IDC_MOBI_BOOK_LANGUAGE, L"fbe.import_mobi.book_language", L"Language", book.language);
+    std::wstring counts = Text(state, L"fbe.import_mobi.text_records", L"Text records");
+    counts += L": " + std::to_wstring(book.textRecords);
+    if (book.rasterImages) {
+        counts += L"  ·  ";
+        counts += Text(state, L"fbe.import_mobi.raster_images", L"Raster image records");
+        counts += L": " + std::to_wstring(*book.rasterImages);
+    }
+    ::SetDlgItemTextW(dialog, IDC_MOBI_BOOK_COUNTS, counts.c_str());
+}
+
 INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
+try
 {
     auto* state = reinterpret_cast<DialogState*>(::GetWindowLongPtrW(dialog, DWLP_USER));
     if (message == WM_INITDIALOG) {
@@ -91,6 +116,8 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPa
             Text(*state, L"fbe.import_mobi.invalid", L"The book is unreadable or has an unsupported format.");
         ::SetDlgItemTextW(dialog, IDC_MOBI_STATUS, status);
         const bool available = state->probe.status == ProbeStatus::Ok;
+        if (available)
+            ShowBookMetadata(dialog, *state);
         for (const auto& check : Checks) {
             if (const auto* label = Text(*state, check.key); *label)
                 ::SetDlgItemTextW(dialog, check.id, label);
@@ -156,13 +183,17 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPa
         }
     }
     return FALSE;
+} catch (...) {
+    ::EndDialog(dialog, IDABORT);
+    return TRUE;
 }
 
 }
 
-HRESULT ShowMobiOptions(HINSTANCE instance, HWND owner, FormatProbeResult probe, ImportOptions& options)
+HRESULT ShowMobiOptions(HINSTANCE instance, HWND owner, FormatProbeResult probe,
+    const BookMetadata& metadata, ImportOptions& options)
 {
-    DialogState state{probe, options, {}};
+    DialogState state{probe, metadata, options, {}};
     FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"fbe.json", state.strings);
     std::map<std::wstring, ATL::CStringW> epubStrings;
     FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"import-epub.json", epubStrings);

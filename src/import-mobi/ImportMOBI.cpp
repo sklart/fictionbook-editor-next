@@ -313,13 +313,14 @@ try {
         return hr;
     if (showOptions) {
         FbeMobi::FormatProbeResult probe{FbeMobi::ProbeStatus::IoError};
+        FbeMobi::BookMetadata metadata;
         {
             std::unique_ptr<FILE, decltype(&std::fclose)> file(
                 _wfsopen(source.c_str(), L"rb", _SH_DENYWR), std::fclose);
             if (file)
-                probe = FbeMobi::ProbeFormat(file.get());
+                probe = FbeMobi::ProbeFormat(file.get(), &metadata);
         }
-        hr = FbeMobi::ShowMobiOptions(_AtlBaseModule.GetModuleInstance(), owner, probe, options);
+        hr = FbeMobi::ShowMobiOptions(_AtlBaseModule.GetModuleInstance(), owner, probe, metadata, options);
         if (FAILED(hr))
             return hr;
     }

@@ -1,6 +1,9 @@
 <# Exercises the MOBI options dialog on a private Windows desktop. #>
 [CmdletBinding()]
-param([ValidateSet('Win32', 'x64')][string]$Platform = 'Win32')
+param(
+    [ValidateSet('Win32', 'x64')][string]$Platform = 'Win32',
+    [string]$Python = 'python.exe'
+)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -9,16 +12,18 @@ $arch = if ($Platform -eq 'Win32') { 'x86' } else { 'x64' }
 $work = Join-Path $root "out/tests/mobi-options-$Platform-$([Guid]::NewGuid().ToString('N').Substring(0,8))"
 New-Item -ItemType Directory -Force $work | Out-Null
 & (Join-Path $root 'tools/localization/export-runtime-lang.ps1') -OutputDirectory "$work/Lang"
+& $Python (Join-Path $root 'tools/prototypes/import-mobi/make-fixtures.py') "$work/fixtures"
+if ($LASTEXITCODE) { throw "MOBI test fixtures could not be generated: $LASTEXITCODE." }
 $source = Join-Path $root 'src/import-mobi'
 $resource = "$work/options.res"
 $exe = "$work/dialog-test.exe"
 & rc.exe /nologo /fo $resource "$source/ImportMOBI.rc"
 if ($LASTEXITCODE) { throw "MOBI resources failed to compile: $LASTEXITCODE." }
 $compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2', '/MD',
-    "/Fo$work\", "/Fe$exe", "$source/MobiOptionsDialog.cpp",
+    "/Fo$work\", "/Fe$exe", "$source/MobiOptionsDialog.cpp", "$source/MobiFormatProbe.cpp",
     (Join-Path $PSScriptRoot 'import-mobi-options-dialog-test.cpp'), $resource,
     '/link', 'user32.lib', 'ole32.lib', 'oleaut32.lib', 'shlwapi.lib')
 & cl.exe @compilerArgs
 if ($LASTEXITCODE) { throw "MOBI options test failed to compile: $LASTEXITCODE." }
-& $exe
+& $exe "$work/fixtures"
 if ($LASTEXITCODE) { throw "MOBI options test failed: $LASTEXITCODE. Work directory: $work" }

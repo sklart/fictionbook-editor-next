@@ -4,6 +4,7 @@
 
 namespace FbeMobi {
 
-HRESULT ShowMobiOptions(HINSTANCE instance, HWND owner, FormatProbeResult probe, ImportOptions& options);
+HRESULT ShowMobiOptions(HINSTANCE instance, HWND owner, FormatProbeResult probe,
+    const BookMetadata& metadata, ImportOptions& options);
 
 }

@@ -22,8 +22,11 @@ def text_header(text, protection=0):
     return pack(">HHIHHHH", 1, 0, len(text), 1, 4096, protection, 0)
 
 
-def mobi_header(text, version, hybrid=False, protection=0, encoding=65001, cover=False):
-    entries = [(100, b"FBE Test"), (524, b"ru")]
+def mobi_header(text, version, hybrid=False, protection=0, encoding=65001, cover=False,
+                author=b"FBE Test", updated_title=None):
+    entries = [(100, author), (524, b"ru")]
+    if updated_title:
+        entries.append((503, updated_title))
     if hybrid:
         entries.append((121, pack(">I", 3)))
     if cover:
@@ -67,13 +70,14 @@ def main(folder):
         "palm.pdb": pdb([text_header(palm), palm], b"TEXtREAd"),
         "palm-копия книги.prc": pdb([text_header(palm), palm], b"TEXtREAd"),
         "kf7.mobi": pdb([mobi_header(kf7, 7), kf7]),
-        "kf7-cp1252.azw": pdb([mobi_header(legacy, 7, encoding=1252), legacy]),
+        "kf7-cp1252.azw": pdb([mobi_header(legacy, 7, encoding=1252,
+            author="Émile Test".encode("cp1252"), updated_title="Café".encode("cp1252")), legacy]),
         "kf8.azw3": pdb([mobi_header(kf8, 8), kf8]),
         "cover.mobi": pdb([mobi_header(illustrated, 7, cover=True), illustrated, image]),
         "chapters.mobi": pdb([mobi_header(chapters, 7), chapters]),
         "unsupported-resource.mobi": pdb([mobi_header(kf7, 7), kf7, b"FONT"]),
         "hybrid.mobi": pdb([mobi_header(kf7, 7, hybrid=True), kf7, b"BOUNDARY",
-                            mobi_header(kf8, 8), kf8]),
+                            mobi_header(kf8, 8, updated_title="Ёж KF8".encode()), kf8]),
         "marker.mobi": pdb([mobi_header(b"", 7, protection=1), b"\0"]),
         "hybrid-marker.mobi": pdb([mobi_header(kf7, 7, hybrid=True), kf7, b"BOUNDARY",
                                    mobi_header(b"", 8, protection=2), b"\0"]),

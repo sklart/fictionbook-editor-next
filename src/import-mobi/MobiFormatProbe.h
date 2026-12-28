@@ -2,6 +2,8 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <optional>
+#include <string>
 
 namespace FbeMobi {
 
@@ -17,9 +19,18 @@ struct FormatProbeResult {
     uint32_t encoding = 0;
 };
 
+struct BookMetadata {
+    std::wstring title;
+    std::wstring authors;
+    std::wstring language;
+    uint32_t textRecords = 0;
+    std::optional<uint32_t> rasterImages;
+};
+
 // Reads container metadata only and restores the original position on every path.
 // The caller keeps exclusive ownership of the stream and must use binary mode.
-FormatProbeResult ProbeFormat(FILE* source);
+// On rejection the optional metadata output is empty, including for protected books.
+FormatProbeResult ProbeFormat(FILE* source, BookMetadata* metadata = nullptr);
 const char* ProbeDiagnostic(ProbeStatus status);
 
 }

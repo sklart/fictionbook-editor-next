@@ -1,5 +1,7 @@
 #include "MobiFormatProbe.h"
 
+#include <windows.h>
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <limits>
@@ -12,10 +14,17 @@ constexpr uint32_t DatabaseHeader = 78;
 constexpr uint32_t RecordEntry = 8;
 constexpr uint32_t TextHeader = 16;
 constexpr uint32_t MobiMinimumHeader = 24;
+constexpr uint32_t FullNameOffset = 68;
+constexpr uint32_t FirstImageOffset = 92;
 constexpr uint32_t ExthFlagOffset = 112;
 constexpr uint32_t DrmOffset = 148;
 constexpr uint32_t ExthBoundaryTag = 121;
+constexpr uint32_t ExthAuthorTag = 100;
+constexpr uint32_t ExthTitleTag = 503;
+constexpr uint32_t ExthLanguageTag = 524;
 constexpr uint32_t Unset = (std::numeric_limits<uint32_t>::max)();
+constexpr uint32_t MaximumMetadataBytes = 512;
+constexpr uint32_t MaximumImageProbeRecords = 4096;
 
 uint32_t Read16(const unsigned char* bytes)
 {
@@ -63,11 +72,21 @@ std::optional<Record> RecordAt(FILE* source, uint32_t index, uint32_t count, uin
     return record;
 }
 
+struct TextField {
+    uint32_t offset = 0;
+    uint32_t size = 0;
+};
+
 struct Header {
     uint32_t version = 0;
     uint32_t encoding = 0;
     uint32_t textRecords = 0;
     std::optional<uint32_t> secondHeader;
+    uint32_t mobiLength = 0;
+    TextField title;
+    TextField language;
+    std::array<TextField, 8> authors{};
+    std::size_t authorCount = 0;
 };
 
 ProbeStatus ReadExth(FILE* source, Record record, uint32_t offset, Header& result)
@@ -89,12 +108,22 @@ ProbeStatus ReadExth(FILE* source, Record record, uint32_t offset, Header& resul
         const uint32_t entrySize = Read32(entry.data() + 4);
         if (entrySize < entry.size() || entrySize > end - position)
             return ProbeStatus::InvalidHeader;
-        if (Read32(entry.data()) == ExthBoundaryTag) {
+        const auto tag = Read32(entry.data());
+        const TextField field{position + static_cast<uint32_t>(entry.size()),
+            entrySize - static_cast<uint32_t>(entry.size())};
+        if (tag == ExthBoundaryTag) {
             std::array<unsigned char, 4> value{};
             if (result.secondHeader || entrySize != entry.size() + value.size() ||
                 !ReadRecord(source, record, position + static_cast<uint32_t>(entry.size()), value))
                 return ProbeStatus::InvalidHeader;
             result.secondHeader = Read32(value.data());
+        } else if (field.size && field.size <= MaximumMetadataBytes) {
+            if (tag == ExthTitleTag && !result.title.size)
+                result.title = field;
+            else if (tag == ExthLanguageTag && !result.language.size)
+                result.language = field;
+            else if (tag == ExthAuthorTag && result.authorCount < result.authors.size())
+                result.authors[result.authorCount++] = field;
         }
         position += entrySize;
     }
@@ -121,6 +150,7 @@ ProbeStatus ReadHeader(FILE* source, Record record, bool palm, Header& result)
     if (!ReadRecord(source, record, TextHeader, mobi) || std::memcmp(mobi.data(), "MOBI", 4))
         return ProbeStatus::InvalidHeader;
     const uint32_t length = Read32(mobi.data() + 4);
+    result.mobiLength = length;
     const uint32_t available = record.Size() - TextHeader;
     // Older MOBI headers can leave the length field at zero.
     if ((length == 0 && Read32(mobi.data() + 20) > 3) ||
@@ -154,7 +184,103 @@ ProbeStatus ReadHeader(FILE* source, Record record, bool palm, Header& result)
     return ProbeStatus::Ok;
 }
 
-FormatProbeResult Inspect(FILE* source)
+std::wstring DecodeMetadata(const char* bytes, uint32_t size, uint32_t encoding)
+{
+    const auto end = std::find(bytes, bytes + size, '\0');
+    std::array<wchar_t, MaximumMetadataBytes> value{};
+    const auto length = MultiByteToWideChar(encoding, encoding == CP_UTF8 ? MB_ERR_INVALID_CHARS : 0,
+        bytes, static_cast<int>(end - bytes), value.data(), static_cast<int>(value.size()));
+    if (length <= 0)
+        return {};
+    for (int i = 0; i < length; ++i) {
+        auto& ch = value[static_cast<std::size_t>(i)];
+        if (ch < 32 || (ch >= 0x7f && ch <= 0x9f) || ch == 0x2028 || ch == 0x2029)
+            ch = L' ';
+    }
+    return std::wstring(value.data(), static_cast<std::size_t>(length));
+}
+
+std::wstring ReadTextField(FILE* source, Record record, TextField field, uint32_t encoding)
+{
+    if (!field.size || field.size > MaximumMetadataBytes || field.offset > record.Size() ||
+        field.size > record.Size() - field.offset)
+        return {};
+    char bytes[MaximumMetadataBytes];
+    if (_fseeki64(source, record.first + field.offset, SEEK_SET) != 0 ||
+        std::fread(bytes, 1, field.size, source) != field.size)
+        return {};
+    return DecodeMetadata(bytes, field.size, encoding);
+}
+
+void ReadMetadata(FILE* source, Record record, const Header& header, BookMetadata& metadata)
+{
+    metadata.textRecords = header.textRecords;
+    metadata.title = ReadTextField(source, record, header.title, header.encoding);
+    metadata.language = ReadTextField(source, record, header.language, header.encoding);
+    std::array<unsigned char, 12> fields{};
+    if (header.mobiLength >= FullNameOffset + fields.size() &&
+        ReadRecord(source, record, TextHeader + FullNameOffset, fields)) {
+        if (metadata.title.empty())
+            metadata.title = ReadTextField(source, record,
+                {Read32(fields.data()), Read32(fields.data() + 4)}, header.encoding);
+        if (metadata.language.empty()) {
+            wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
+            const auto locale = Read32(fields.data() + 8);
+            if (locale && locale <= 0xffff && LCIDToLocaleName(locale, name, _countof(name),
+                    LOCALE_ALLOW_NEUTRAL_NAMES) > 0)
+                metadata.language = name;
+        }
+    }
+    for (std::size_t i = 0; i < header.authorCount; ++i) {
+        auto author = ReadTextField(source, record, header.authors[i], header.encoding);
+        if (!author.empty()) {
+            if (!metadata.authors.empty()) metadata.authors += L", ";
+            metadata.authors += author;
+        }
+    }
+}
+
+std::optional<uint32_t> CountRasterImages(FILE* source, Record headerRecord, const Header& header,
+    uint32_t recordCount, uint32_t length)
+{
+    std::array<unsigned char, 4> index{};
+    if (header.mobiLength < FirstImageOffset + index.size() ||
+        !ReadRecord(source, headerRecord, TextHeader + FirstImageOffset, index))
+        return {};
+    auto first = Read32(index.data());
+    if (first == Unset)
+        first = header.textRecords + 1;
+    const auto end = header.secondHeader && *header.secondHeader != Unset ?
+        *header.secondHeader - 1 : recordCount;
+    if (first <= header.textRecords || first > end || end - first > MaximumImageProbeRecords)
+        return {};
+    uint32_t images = 0;
+    for (auto i = first; i < end; ++i) {
+        const auto record = RecordAt(source, i, recordCount, length);
+        if (!record)
+            return {};
+        std::array<unsigned char, 8> prefix{};
+        const auto size = (std::min)(record->Size(), static_cast<uint32_t>(prefix.size()));
+        if (size < 4)
+            continue;
+        if (_fseeki64(source, record->first, SEEK_SET) != 0 ||
+            std::fread(prefix.data(), 1, size, source) != size)
+            return {};
+        if (std::memcmp(prefix.data(), "\xe9\x8e\x0d\x0a", 4) == 0 ||
+            (size == 8 && std::memcmp(prefix.data(), "BOUNDARY", 8) == 0))
+            break;
+        const auto bmpSize = static_cast<uint32_t>(prefix[2]) | (static_cast<uint32_t>(prefix[3]) << 8) |
+            (static_cast<uint32_t>(prefix[4]) << 16) | (static_cast<uint32_t>(prefix[5]) << 24);
+        if (std::memcmp(prefix.data(), "\xff\xd8\xff", 3) == 0 ||
+            std::memcmp(prefix.data(), "GIF8", 4) == 0 ||
+            (size == 8 && std::memcmp(prefix.data(), "\x89PNG\r\n\x1a\n", 8) == 0) ||
+            (size >= 6 && std::memcmp(prefix.data(), "BM", 2) == 0 && bmpSize == record->Size()))
+            ++images;
+    }
+    return images;
+}
+
+FormatProbeResult Inspect(FILE* source, BookMetadata* metadata)
 {
     if (_fseeki64(source, 0, SEEK_END) != 0)
         return {ProbeStatus::IoError};
@@ -203,10 +329,21 @@ FormatProbeResult Inspect(FILE* source)
         return {status};
     if (first.textRecords >= count)
         return {ProbeStatus::InvalidRecordTable};
-    if (palm)
+    if (palm) {
+        if (metadata) {
+            metadata->title = DecodeMetadata(reinterpret_cast<const char*>(header.data()), 32, CP_UTF8);
+            metadata->textRecords = first.textRecords;
+            metadata->rasterImages = 0;
+        }
         return {ProbeStatus::Ok, BookKind::PalmDoc};
-    if (!first.secondHeader || *first.secondHeader == Unset)
+    }
+    if (!first.secondHeader || *first.secondHeader == Unset) {
+        if (metadata) {
+            ReadMetadata(source, *firstRecord, first, *metadata);
+            metadata->rasterImages = CountRasterImages(source, *firstRecord, first, count, length);
+        }
         return {ProbeStatus::Ok, first.version == 8 ? BookKind::Kf8 : BookKind::Kf7, first.encoding};
+    }
 
     const uint32_t second = *first.secondHeader;
     if (first.version == 8 || second <= first.textRecords + 1 || second >= count - 1)
@@ -224,20 +361,40 @@ FormatProbeResult Inspect(FILE* source)
     if (newer.version != 8 || newer.textRecords >= count - second ||
         (newer.secondHeader && *newer.secondHeader != Unset))
         return {ProbeStatus::InvalidHeader};
+    if (metadata) {
+        ReadMetadata(source, *secondRecord, newer, *metadata);
+        BookMetadata legacy;
+        ReadMetadata(source, *firstRecord, first, legacy);
+        if (metadata->title.empty()) metadata->title.swap(legacy.title);
+        if (metadata->authors.empty()) metadata->authors.swap(legacy.authors);
+        if (metadata->language.empty()) metadata->language.swap(legacy.language);
+        metadata->rasterImages = CountRasterImages(source, *firstRecord, first, count, length);
+    }
     return {ProbeStatus::Ok, BookKind::Hybrid, newer.encoding};
 }
 
 }
 
-FormatProbeResult ProbeFormat(FILE* source)
+FormatProbeResult ProbeFormat(FILE* source, BookMetadata* metadata)
 {
+    if (metadata)
+        *metadata = {};
     if (!source)
         return {ProbeStatus::IoError};
     const auto position = _ftelli64(source);
     if (position < 0)
         return {ProbeStatus::IoError};
-    const auto result = Inspect(source);
-    return _fseeki64(source, position, SEEK_SET) == 0 ? result : FormatProbeResult{ProbeStatus::IoError};
+    try {
+        const auto result = Inspect(source, metadata);
+        if (_fseeki64(source, position, SEEK_SET) == 0)
+            return result;
+    } catch (...) {
+        _fseeki64(source, position, SEEK_SET);
+        if (metadata) *metadata = {};
+        throw;
+    }
+    if (metadata) *metadata = {};
+    return {ProbeStatus::IoError};
 }
 
 const char* ProbeDiagnostic(ProbeStatus status)
