@@ -5,6 +5,7 @@
 #include "PrintProfile.h"
 #include "PrintSettings.h"
 #include "PreviewResources.h"
+#include "../common/ModernFileDialog.h"
 #include "../common/RuntimeLocalizationCommon.h"
 #include "../common/win32/WindowDpi.h"
 
@@ -38,6 +39,18 @@ constexpr std::array<FolioPosition, 4> FolioPositions{FolioPosition::BottomCente
     FolioPosition::TopCenter, FolioPosition::TopOuter};
 constexpr std::size_t FontFamilyLimit = 128;
 constexpr std::size_t TocTitleLimit = 200;
+
+constexpr struct PresetMenuItem {
+    UINT command;
+    PrintPreset preset;
+    const wchar_t* key;
+    const wchar_t* label;
+} PresetMenuItems[]{
+    {IDM_PDF_PRESET_BOOK_A5, PrintPreset::BookA5, L"fbe.export_pdf.profile_book_a5", L"A5 book (duplex)"},
+    {IDM_PDF_PRESET_OFFICE_A4, PrintPreset::OfficeA4, L"fbe.export_pdf.profile_office_a4", L"A4 office printing"},
+    {IDM_PDF_PRESET_BOOK_6X9, PrintPreset::BookSixByNine, L"fbe.export_pdf.profile_book_6x9", L"6 × 9 in book"},
+    {IDM_PDF_PRESET_ECONOMY_GRAY, PrintPreset::EconomyGray, L"fbe.export_pdf.profile_economy", L"Economy grayscale"},
+};
 
 struct DialogState {
     PrintLayoutWorker worker;
@@ -441,6 +454,72 @@ void QueueLayout(HWND dialog, DialogState& state, bool debounce)
     InvalidateRect(state.canvas, nullptr, FALSE);
 }
 
+void ShowProfilesMenu(HWND dialog, DialogState& state)
+{
+    const std::unique_ptr<std::remove_pointer_t<HMENU>, decltype(&DestroyMenu)> menu(CreatePopupMenu(), DestroyMenu);
+    if (!menu)
+        return;
+    for (const auto& item : PresetMenuItems)
+        AppendMenuW(menu.get(), MF_STRING, item.command, Text(state, item.key, item.label));
+    AppendMenuW(menu.get(), MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu.get(), MF_STRING, IDM_PDF_LOAD_PROFILE,
+        Text(state, L"fbe.export_pdf.profile_load", L"Load print profile..."));
+    AppendMenuW(menu.get(), MF_STRING, IDM_PDF_SAVE_PROFILE,
+        Text(state, L"fbe.export_pdf.profile_save", L"Save print profile..."));
+    RECT anchor{};
+    if (GetWindowRect(GetDlgItem(dialog, IDC_PDF_PROFILES), &anchor)) {
+        const auto command = TrackPopupMenuEx(menu.get(), TPM_RETURNCMD | TPM_NONOTIFY, anchor.left, anchor.bottom,
+            dialog, nullptr);
+        if (command)
+            SendMessageW(dialog, WM_COMMAND, command, 0);
+    }
+}
+
+void SetDialogProfile(HWND dialog, DialogState& state, BookLayoutOptions options)
+{
+    state.baseline = std::move(options);
+    SetControls(dialog, state, state.baseline);
+    QueueLayout(dialog, state, false);
+}
+
+void TransferPrintProfile(HWND dialog, DialogState& state, bool save)
+{
+    const auto* caption = Text(state, L"fbe.export_pdf.profile_title", L"Print profiles");
+    auto options = state.baseline;
+    if (save && !ReadControls(dialog, options)) {
+        MessageBoxW(dialog, Text(state, L"fbe.export_pdf.layout_invalid", L"Check the page and text settings."),
+            caption, MB_OK | MB_ICONWARNING);
+        return;
+    }
+    const COMDLG_FILTERSPEC filter{Text(state, L"fbe.export_pdf.profile_file_type", L"Conversion profiles"), L"*.json"};
+    ModernFileDialog::Request request;
+    request.save = save;
+    request.pathMustExist = true;
+    request.fileMustExist = !save;
+    request.defaultExtension = L"json";
+    request.filters = &filter;
+    request.filterCount = 1;
+    request.filterIndex = 1;
+    request.title = save ? Text(state, L"fbe.export_pdf.profile_save", L"Save print profile...") :
+        Text(state, L"fbe.export_pdf.profile_load", L"Load print profile...");
+    const auto selected = ModernFileDialog::Show(dialog, request);
+    if (selected.outcome == ModernFileDialog::Outcome::Cancelled)
+        return;
+    auto hr = selected.error;
+    if (selected.outcome == ModernFileDialog::Outcome::Accepted && selected.paths.size() == 1) {
+        hr = save ? SavePrintProfile(selected.paths.front(), options) : LoadPrintProfile(selected.paths.front(), options);
+        if (SUCCEEDED(hr) && !save)
+            SetDialogProfile(dialog, state, std::move(options));
+    }
+    if (FAILED(hr)) {
+        const auto* message = !save ? Text(state, L"fbe.export_pdf.profile_load_failed", L"Could not load a print profile.") :
+            hr == HRESULT_FROM_WIN32(ERROR_FILE_EXISTS) || hr == HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS) ?
+            Text(state, L"fbe.export_pdf.profile_exists", L"A profile already exists at that path. Choose a new name.") :
+            Text(state, L"fbe.export_pdf.profile_save_failed", L"Could not save the print profile.");
+        MessageBoxW(dialog, message, caption, MB_OK | MB_ICONWARNING);
+    }
+}
+
 void PollLayout(HWND dialog, DialogState& state)
 {
     if (state.cancelled && state.cancelled()) {
@@ -696,6 +775,7 @@ try {
             {IDC_PDF_CODE_SIZE_LABEL, L"fbe.export_pdf.layout_code_size", L"Code size (pt, 0 = body)"},
             {IDC_PDF_FONT_STYLES, L"fbe.export_pdf.style_open", L"Text styles..."},
             {IDC_PDF_RUNNING_HEADERS, L"fbe.export_pdf.headers_open", L"Headers..."},
+            {IDC_PDF_PROFILES, L"fbe.export_pdf.profile_open", L"Profiles..."},
             {IDC_PDF_LINE_SPACING_LABEL, L"fbe.export_pdf.layout_line_spacing", L"Line spacing"},
             {IDC_PDF_PARAGRAPH_INDENT_LABEL, L"fbe.export_pdf.layout_paragraph_indent", L"First line indent (mm)"},
             {IDC_PDF_PARAGRAPH_SPACING_LABEL, L"fbe.export_pdf.layout_paragraph_spacing", L"Paragraph spacing (pt)"},
@@ -810,6 +890,12 @@ try {
     }
     if (message != WM_COMMAND)
         return FALSE;
+    for (const auto& item : PresetMenuItems) {
+        if (LOWORD(wParam) == item.command) {
+            SetDialogProfile(dialog, *state, MakePrintPreset(item.preset));
+            return TRUE;
+        }
+    }
     switch (LOWORD(wParam)) {
     case IDOK:
         if (state->rendered && state->submitted) {
@@ -822,6 +908,12 @@ try {
         }
         return TRUE;
     case IDCANCEL: EndDialog(dialog, IDCANCEL); return TRUE;
+    case IDC_PDF_PROFILES:
+        ShowProfilesMenu(dialog, *state);
+        return TRUE;
+    case IDM_PDF_LOAD_PROFILE: case IDM_PDF_SAVE_PROFILE:
+        TransferPrintProfile(dialog, *state, LOWORD(wParam) == IDM_PDF_SAVE_PROFILE);
+        return TRUE;
     case IDC_PDF_FONT_STYLES:
         if (DialogBoxParamW(reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(dialog, GWLP_HINSTANCE)),
             MAKEINTRESOURCEW(IDD_PDF_FONT_STYLES), dialog, FontStylesProc, reinterpret_cast<LPARAM>(state)) == IDOK)
@@ -833,9 +925,7 @@ try {
             QueueLayout(dialog, *state, true);
         return TRUE;
     case IDC_PDF_DEFAULTS:
-        state->baseline = DefaultBookLayout();
-        SetControls(dialog, *state, state->baseline);
-        QueueLayout(dialog, *state, false);
+        SetDialogProfile(dialog, *state, DefaultBookLayout());
         return TRUE;
     case IDC_PDF_PAPER: case IDC_PDF_NOTES: case IDC_PDF_CHAPTER_BREAK: case IDC_PDF_IMAGE_QUALITY:
     case IDC_PDF_FOLIO_POSITION: case IDC_PDF_BODY_ALIGNMENT:

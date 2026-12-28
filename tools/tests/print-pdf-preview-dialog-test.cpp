@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cwchar>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 namespace {
@@ -436,6 +437,73 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
         saved.navigation.headerOnChapterStart;
 }
 
+void CALLBACK CheckPresetDialog(HWND, UINT, UINT_PTR, DWORD)
+{
+    HWND dialog = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), FindPreview, reinterpret_cast<LPARAM>(&dialog));
+    if (++check->ticks > 120) {
+        if (dialog)
+            EndDialog(dialog, IDCANCEL);
+        else
+            PostQuitMessage(0);
+        return;
+    }
+    if (!dialog || !IsWindowEnabled(GetDlgItem(dialog, IDOK)))
+        return;
+    if (check->step++ == 0) {
+        SendMessageW(dialog, WM_COMMAND, IDM_PDF_PRESET_ECONOMY_GRAY, 0);
+        return;
+    }
+    check->passed = SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_GETCURSEL, 0, 0) == 0 &&
+        IsDlgButtonChecked(dialog, IDC_PDF_IMAGE_GRAY) == BST_CHECKED &&
+        IsDlgButtonChecked(dialog, IDC_PDF_IMAGE_WHITE) == BST_CHECKED &&
+        IsDlgButtonChecked(dialog, IDC_PDF_MIRROR) == BST_UNCHECKED &&
+        IsDlgButtonChecked(dialog, IDC_PDF_CONTENTS) == BST_CHECKED &&
+        IsDlgButtonChecked(dialog, IDC_PDF_NUMBERS) == BST_CHECKED;
+    CheckDlgButton(dialog, IDC_PDF_REMEMBER, BST_CHECKED);
+    SendMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+}
+
+bool ExercisePresets(const FbePrint::PrintNode& book, const std::filesystem::path& remembered)
+{
+    FbePrint::PrintSettings settings;
+    DialogCheck current{};
+    check = &current;
+    const auto timer = SetTimer(nullptr, 0, 50, CheckPresetDialog);
+    if (!timer)
+        return false;
+    FbePrint::PrintBookPlan plan;
+    const auto result = FbePrint::ShowPrintPreviewDialog(GetModuleHandleW(nullptr), nullptr, book,
+        FbePrint::DefaultBookLayout(), plan, settings);
+    KillTimer(nullptr, timer);
+    if (result != HRESULT_FROM_WIN32(ERROR_CANCELLED) || !current.passed ||
+        !plan.pages.empty() || std::filesystem::exists(remembered))
+        return false;
+
+    auto options = FbePrint::MakePrintPreset(FbePrint::PrintPreset::BookSixByNine);
+    options.headingFont = {L"Arial", 16.25f};
+    options.navigation.evenPageHeader = L"Л {page}";
+    options.navigation.tocTitle.clear();
+    const auto path = remembered.parent_path().parent_path() / L"print-profile-test.json";
+    std::filesystem::create_directories(path.parent_path());
+    if (FbePrint::SavePrintProfile(path, options) != S_OK ||
+        SUCCEEDED(FbePrint::SavePrintProfile(path, FbePrint::DefaultBookLayout())))
+        return false;
+    auto loaded = FbePrint::DefaultBookLayout();
+    loaded.navigation.tocTitle = L"Старое оглавление";
+    if (FbePrint::LoadPrintProfile(path, loaded) != S_OK || loaded.page.format != FbePrint::PageFormat::SixByNine ||
+        loaded.paragraphIndentMm != 5 || !loaded.navigation.includeToc || !loaded.page.margins.mirror ||
+        !loaded.navigation.tocTitle.empty() || loaded.headingFont.family != L"Arial" ||
+        loaded.headingFont.points != 16.25f || loaded.navigation.evenPageHeader != L"Л {page}")
+        return false;
+    const auto invalid = path.parent_path() / L"wrong-converter-test.json";
+    std::ofstream file(invalid, std::ios::binary);
+    file << R"({"schemaVersion":1,"converters":{"import-mobi":{"ImportImages":1}}})";
+    file.close();
+    return file.good() && FAILED(FbePrint::LoadPrintProfile(invalid, loaded)) &&
+        loaded.page.format == FbePrint::PageFormat::SixByNine && !std::filesystem::exists(remembered);
+}
+
 bool CheckInstalledSettings()
 {
     const auto root = DeploymentContext::TestRegistryPath();
@@ -511,7 +579,7 @@ int wmain(int argc, wchar_t** argv)
     auto defaults = FbePrint::DefaultBookLayout();
     FbePrint::PrintSettings stale;
     auto reloaded = defaults;
-    const bool passed = stale.Load(defaults) == S_OK && Exercise(book, true) &&
+    const bool passed = stale.Load(defaults) == S_OK && ExercisePresets(book, saved) && Exercise(book, true) &&
         !std::filesystem::exists(saved) && Exercise(book, false) && std::filesystem::exists(saved) &&
         stale.Save(defaults) == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) &&
         FbePrint::PrintSettings().Load(reloaded) == S_OK &&

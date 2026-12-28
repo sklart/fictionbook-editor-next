@@ -29,6 +29,27 @@ bool PagePreset(std::wstring_view value, PageFormat& format)
     return false;
 }
 
+bool ReadPrintPreset(const std::wstring& profile, std::size_t object, BookLayoutOptions& options)
+{
+    std::size_t position = 0;
+    if (!JsonFindObjectMember(profile, object, L"PrintPreset", position))
+        return true;
+    std::wstring name;
+    if (!JsonParseString(profile, position, name))
+        return false;
+    constexpr std::pair<std::wstring_view, PrintPreset> presets[]{
+        {L"book-a5", PrintPreset::BookA5}, {L"office-a4", PrintPreset::OfficeA4},
+        {L"book-6x9", PrintPreset::BookSixByNine}, {L"economy-gray", PrintPreset::EconomyGray},
+    };
+    for (const auto& preset : presets) {
+        if (preset.first == name) {
+            options = MakePrintPreset(preset.second);
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Number(std::wstring_view value, double& number)
 {
     if (value.empty() || value.size() > 40 || value.find_first_not_of(L"0123456789.eE+-") != value.npos)
@@ -102,7 +123,7 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
             return true;
         }
         if (name == L"TocTitle") {
-            if (value.empty() || value.size() > 200 || value.find_first_not_of(L" \t\r\n") == value.npos ||
+            if (value.size() > 200 || (!value.empty() && value.find_first_not_of(L" \t\r\n") == value.npos) ||
                 value.find(L'\0') != value.npos)
                 return false;
             options.navigation.tocTitle = std::move(value);
@@ -204,6 +225,34 @@ BookLayoutOptions DefaultBookLayout()
     return {{}, {L"Segoe UI", L"ru-RU", 11.0f, 1.25, false}, 4096, 250000, BreakBefore::None};
 }
 
+BookLayoutOptions MakePrintPreset(PrintPreset preset)
+{
+    auto options = DefaultBookLayout();
+    options.navigation.includeToc = true;
+    options.navigation.includePageNumbers = true;
+    switch (preset) {
+    case PrintPreset::BookA5:
+    case PrintPreset::BookSixByNine:
+        if (preset == PrintPreset::BookSixByNine)
+            options.page.format = PageFormat::SixByNine;
+        options.text.family = L"Times New Roman";
+        options.paragraphIndentMm = 5;
+        options.navigation.folioPosition = FolioPosition::BottomOuter;
+        break;
+    case PrintPreset::OfficeA4:
+    case PrintPreset::EconomyGray:
+        options.page.format = PageFormat::A4;
+        options.page.margins = {18, 18, 18, 18, 0, false};
+        if (preset == PrintPreset::EconomyGray) {
+            options.images.grayscale = true;
+            options.images.whiteBackground = true;
+            options.images.quality = PrintImageQuality::Balanced;
+        }
+        break;
+    }
+    return options;
+}
+
 bool ApplyPrintProfile(const std::wstring& settings, BookLayoutOptions& options)
 {
     std::size_t end = 0, version = 0;
@@ -220,6 +269,8 @@ bool ApplyPrintProfile(const std::wstring& settings, BookLayoutOptions& options)
     if (!JsonFindObjectMember(settings, 0, L"values", pos) || pos >= settings.size() || settings[pos] != L'{')
         return false;
     auto result = options;
+    if (!ReadPrintPreset(settings, pos, result))
+        return false;
     std::set<std::wstring> keys;
     ++pos;
     JsonSkipWhitespace(settings, pos);
@@ -232,7 +283,7 @@ bool ApplyPrintProfile(const std::wstring& settings, BookLayoutOptions& options)
             return false;
         JsonSkipWhitespace(settings, pos);
         const auto start = pos;
-        if (!JsonSkipValue(settings, pos) || !ApplyValue(name, settings, start, pos, result))
+        if (!JsonSkipValue(settings, pos) || (name != L"PrintPreset" && !ApplyValue(name, settings, start, pos, result)))
             return false;
         JsonSkipWhitespace(settings, pos);
         if (pos == settings.size() || settings[pos] == L'}')
@@ -306,6 +357,50 @@ void VisitStoredSettings(const BookLayoutOptions& opt, Visit visit)
     visit(L"NotesMode", notes[static_cast<std::size_t>(opt.notes)]);
 }
 
+}
+
+HRESULT LoadPrintProfile(const std::filesystem::path& path, BookLayoutOptions& options)
+{
+    std::wstring profile, settings;
+    if (!ReadUtf8TextFile(path.c_str(), profile) ||
+        !FbeConversion::ConverterProfile(profile, L"export-pdf", settings) || settings.empty())
+        return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+    auto loaded = DefaultBookLayout();
+    if (!ApplyPrintProfile(settings, loaded))
+        return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+    options = std::move(loaded);
+    return S_OK;
+}
+
+HRESULT SavePrintProfile(const std::filesystem::path& path, const BookLayoutOptions& options)
+{
+    std::wstring profile = L"{\"schemaVersion\":1,\"converters\":{\"export-pdf\":{";
+    bool first = true;
+    HRESULT status = S_OK;
+    VisitStoredSettings(options, [&](const wchar_t* key, auto sample) {
+        if (FAILED(status))
+            return;
+        std::wstring value;
+        if constexpr (std::is_floating_point_v<decltype(sample)>) {
+            char buffer[48];
+            const auto number = std::to_chars(buffer, buffer + sizeof(buffer), sample);
+            if (number.ec != std::errc{}) {
+                status = E_INVALIDARG;
+                return;
+            }
+            value.assign(buffer, number.ptr);
+        } else if constexpr (std::is_integral_v<decltype(sample)>) {
+            value = std::to_wstring(sample);
+        } else {
+            value = FbeConversion::ProfileString(sample);
+        }
+        if (!first)
+            profile += L',';
+        first = false;
+        profile += FbeConversion::ProfileString(key) + L':' + value;
+    });
+    profile += L"}}}\n";
+    return FAILED(status) ? status : FbeConversion::SaveProfile(profile, path);
 }
 
 HRESULT PrintSettings::Load(BookLayoutOptions& options)
