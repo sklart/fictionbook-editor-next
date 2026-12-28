@@ -4,7 +4,7 @@ function Run() {
  var dialogHeight="540px"; // высота диалогового окна
  var params=new Object();
  var rslt;
- body=document.getElementById("fbw_body");
+ var body=document.getElementById("fbw_body");
  params["fbw_body"]=body;
  params["setSectionStructureHtml"]=SetSectionStructureHtml;
  rslt=window.showModalDialog("HTML/Управление структурой разделов и их заголовками - набор фреймов.html",params,

@@ -30,7 +30,7 @@
     },
     {
       "path": "HTML/Управление структурой разделов и их заголовками - фрейм 1.html",
-      "sha256": "93e60b26f1e0de23d8c8822092c09676801da6971275619dc52d0ae513d69cde",
+      "sha256": "fc53ce4ae0e9ed0230367bdf416d42eed9bdfdb70dc94f9f9709185141d9d16e",
       "optional": false
     },
     {
@@ -127,7 +127,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "088614bee9d58b1a95f7e697145465a63b6ec6d600292fed4718b99e7604b9aa",
+    "sha256": "1bb7635b0f9eeab203f1dd5bddd1bee462b7cbaf4b3133eb661a2946c1542f1a",
     "reviewStatus": "generated"
   },
   "tags": [
