@@ -10614,8 +10614,7 @@ EpubImportRuntimeStats GetLastEpubImportRuntimeStats()
     return g_runtimeStats;
 }
 
-static bool BuildFb2XmlFromPackage(const CStringW& epubPath, const EpubImportOptions& options,
-    CStringW& outFb2Xml, CStringW& errorText, bool expanded)
+bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& options, CStringW& outFb2Xml, CStringW& errorText)
 {
     FBE_TRACE_ZONE("EPUB.Import");
     g_importStage = L"initialization";
@@ -10638,7 +10637,7 @@ static bool BuildFb2XmlFromPackage(const CStringW& epubPath, const EpubImportOpt
     log.AddFormatInt(L"Remove service sections: %d", options.removeServiceSections ? 1 : 0);
     log.AddFormatInt(L"Auto log on warnings: %d", options.writeLogOnWarnings ? 1 : 0);
 
-    if (!expanded && !FileExists(epubPath))
+    if (!FileExists(epubPath))
     {
         errorText = LoadImportRuntimeString(IDS_IMPORT_RUNTIME_SELECTED_EPUB_MISSING, L"The selected EPUB file was not found.");
         log.Add(errorText);
@@ -10667,13 +10666,10 @@ static bool BuildFb2XmlFromPackage(const CStringW& epubPath, const EpubImportOpt
         log.SaveIfRequested(epubPath, options.writeLogOnWarnings);
         return false;
     };
+    BookRootScope bookRoot(temp.Path()+L"\\epub");
     CStringW extractDir;
-    g_importStage = expanded ? L"expanded package validation" : L"archive extraction";
-    if (expanded)
-        extractDir = epubPath;
-    const bool ready = expanded ? ValidateExtractedDirectoryTree(extractDir, errorText) :
-        ExpandEpubToDirectory(epubPath, temp.Path(), extractDir, errorText);
-    if (!ready)
+    g_importStage = L"archive extraction";
+    if (!ExpandEpubToDirectory(epubPath, temp.Path(), extractDir, errorText))
     {
         log.Add(errorText);
         if (options.keepTempOnError)
@@ -10681,7 +10677,6 @@ static bool BuildFb2XmlFromPackage(const CStringW& epubPath, const EpubImportOpt
         log.SaveIfRequested(epubPath, options.writeLogOnWarnings);
         return false;
     }
-    BookRootScope bookRoot(extractDir);
     log.AddFormat(L"Temp: %s", extractDir);
 
     CStringW containerWarning;
@@ -11120,12 +11115,6 @@ static bool BuildFb2XmlFromPackage(const CStringW& epubPath, const EpubImportOpt
     return true;
 }
 
-bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& options,
-    CStringW& outFb2Xml, CStringW& errorText)
-{
-    return BuildFb2XmlFromPackage(epubPath, options, outFb2Xml, errorText, false);
-}
-
 namespace
 {
     BSTR AllocateImportEpubApiText(const CStringW& source)
@@ -11242,13 +11231,12 @@ namespace
     }
 }
 
-static HRESULT BuildFb2XmlForApi(
+extern "C" HRESULT WINAPI ImportEPUB_BuildFb2XmlW(
     LPCWSTR epubPath,
     const ImportEpubOptionsV1* apiOptions,
     BSTR* apiFb2Xml,
     ImportEpubRuntimeStatsV1* apiRuntimeStats,
-    BSTR* apiErrorText,
-    bool expanded)
+    BSTR* apiErrorText)
 {
     if (!apiFb2Xml || !apiErrorText)
         return E_POINTER;
@@ -11276,7 +11264,7 @@ static HRESULT BuildFb2XmlForApi(
     try
     {
         const EpubImportOptions options = apiOptions ? ImportEpubOptionsFromApi(*apiOptions) : EpubImportOptions();
-        converted = BuildFb2XmlFromPackage(CStringW(epubPath), options, fb2Xml, errorText, expanded);
+        converted = BuildFb2XmlFromEpub(CStringW(epubPath), options, fb2Xml, errorText);
     }
     catch (const _com_error& error)
     {
@@ -11353,26 +11341,3 @@ static HRESULT BuildFb2XmlForApi(
     }
     return S_OK;
 }
-
-extern "C" HRESULT WINAPI ImportEPUB_BuildFb2XmlW(
-    LPCWSTR epubPath, const ImportEpubOptionsV1* options, BSTR* fb2Xml,
-    ImportEpubRuntimeStatsV1* runtimeStats, BSTR* errorText)
-{
-    return BuildFb2XmlForApi(epubPath, options, fb2Xml, runtimeStats, errorText, false);
-}
-
-#ifdef FBE_EPUB_DIRECTORY_PROTOTYPE
-#ifdef _M_IX86
-#pragma comment(linker, "/EXPORT:ImportEPUB_PrototypeBuildFromDirectoryW=_ImportEPUB_PrototypeBuildFromDirectoryW@20")
-#else
-#pragma comment(linker, "/EXPORT:ImportEPUB_PrototypeBuildFromDirectoryW")
-#endif
-
-// Receives the private staging directory populated by the synthetic MOBI harness.
-extern "C" HRESULT WINAPI ImportEPUB_PrototypeBuildFromDirectoryW(
-    LPCWSTR directory, const ImportEpubOptionsV1* options, BSTR* fb2Xml,
-    ImportEpubRuntimeStatsV1* runtimeStats, BSTR* errorText)
-{
-    return BuildFb2XmlForApi(directory, options, fb2Xml, runtimeStats, errorText, true);
-}
-#endif

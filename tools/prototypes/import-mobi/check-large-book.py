@@ -40,7 +40,10 @@ def convert(cli, source, output, scratch):
         try:
             monitored = psutil.Process(process.pid)
             while process.poll() is None:
-                workers = monitored.children(recursive=True)
+                try:
+                    workers = monitored.children(recursive=True)
+                except psutil.NoSuchProcess:
+                    break
                 sample = 0
                 for member in [monitored, *workers]:
                     try:

@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+from random import Random
 from struct import pack, pack_into
 import zlib
 
@@ -49,15 +50,18 @@ def mobi_header(text, version, hybrid=False, protection=0, encoding=65001, cover
     return text_header(text, protection, record_count, compression) + header + exth + title
 
 
-def make_picture(pixel=b"\x24\x4f\x77"):
+def make_picture(pixel=b"\x24\x4f\x77", width=1, height=1):
     def chunk(tag, data):
         return pack(">I", len(data)) + tag + data + pack(">I", zlib.crc32(tag + data))
 
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)) +
-            chunk(b"IDAT", zlib.compress(b"\0" + pixel)) + chunk(b"IEND", b""))
+    stride = width * 3
+    assert len(pixel) == stride * height
+    scanlines = b"".join(b"\0" + pixel[start:start + stride] for start in range(0, len(pixel), stride))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(scanlines)) + chunk(b"IEND", b""))
 
 
-def large_book(folder):
+def large_book(folder, large_images=False):
     """Make a chapter and resource fixture spanning many Palm database records."""
     folder.mkdir(parents=True, exist_ok=True)
     description = (
@@ -79,7 +83,13 @@ def large_book(folder):
     markup.append("</body></html>")
     text = "".join(markup).encode("utf-8")
     records = [text[offset:offset + 4096] for offset in range(0, len(text), 4096)]
-    images = [make_picture(), make_picture(b"\x77\x4f\x24")]
+    if large_images:
+        width, height = 1200, 900
+        # Fixed high-entropy pixels exercise recompression of an already compressed resource.
+        images = [make_picture(Random(seed).randbytes(width * height * 3), width, height)
+                  for seed in (84, 105)]
+    else:
+        images = [make_picture(), make_picture(b"\x77\x4f\x24")]
     header = mobi_header(text, 7, cover=True, record_count=len(records))
     (folder / "large-book.mobi").write_bytes(pdb([header, *records, *images]))
     (folder / "large-book-expected.json").write_text(json.dumps(expected, ensure_ascii=False), encoding="utf-8")
@@ -145,9 +155,11 @@ def main(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--large", action="store_true", help="Generate the multi-record chapter fixture.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--large", action="store_true", help="Generate the multi-record chapter fixture.")
+    mode.add_argument("--large-images", action="store_true", help="Generate the chapter fixture with two large PNGs.")
     options = parser.parse_args()
-    if options.large:
-        large_book(options.folder)
+    if options.large or options.large_images:
+        large_book(options.folder, large_images=options.large_images)
     else:
         main(options.folder)

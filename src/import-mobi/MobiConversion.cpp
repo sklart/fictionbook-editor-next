@@ -9,48 +9,6 @@
 namespace FbeMobi {
 namespace {
 
-#ifdef FBE_EPUB_DIRECTORY_PROTOTYPE
-class ExpandedPackage {
-public:
-    ~ExpandedPackage()
-    {
-        std::error_code ignored;
-        if (!directory.empty())
-            std::filesystem::remove_all(directory, ignored);
-    }
-
-    bool Open(const wchar_t* scratchDirectory)
-    {
-        GUID id{};
-        wchar_t name[40]{};
-        if (FAILED(::CoCreateGuid(&id)) || !::StringFromGUID2(id, name, static_cast<int>(std::size(name))))
-            return false;
-        auto candidate = std::filesystem::path(scratchDirectory) / name;
-        std::error_code error;
-        if (!std::filesystem::create_directory(candidate, error))
-            return false;
-        directory = std::move(candidate);
-        return true;
-    }
-
-    bool Add(std::string_view name, std::string_view bytes) const
-    {
-        // MobiPackage emits fixed ASCII paths constructed from resource IDs.
-        const auto destination = directory / name;
-        std::error_code error;
-        std::filesystem::create_directories(destination.parent_path(), error);
-        if (error)
-            return false;
-        std::ofstream file(destination, std::ios::binary);
-        file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-        file.close();
-        return file.good();
-    }
-
-    std::filesystem::path directory;
-};
-#endif
-
 class TemporaryEpub {
 public:
     ~TemporaryEpub() { if (path[0]) ::DeleteFileW(path); }
@@ -105,11 +63,7 @@ HRESULT FromPackage(PackageStatus status)
 
 HRESULT ConvertMobiFile(const wchar_t* source, const wchar_t* scratchDirectory,
     const PackageLimits& limits, BuildEpubXml convert, const IsCancelled& cancelled,
-    PackageResult& package, BSTR* fb2, BSTR* details, const ImportOptions& import, const ImportProgress& progress
-#ifdef FBE_EPUB_DIRECTORY_PROTOTYPE
-    , bool expanded
-#endif
-)
+    PackageResult& package, BSTR* fb2, BSTR* details, const ImportOptions& import, const ImportProgress& progress)
 try {
     if (!fb2 || !details || fb2 == details)
         return E_POINTER;
@@ -129,43 +83,31 @@ try {
         return HRESULT_FROM_WIN32(ERROR_OPEN_FAILED);
 
     TemporaryEpub temp;
+    if (!::GetTempFileNameW(scratchDirectory, L"fmo", 0, temp.path)) {
+        temp.path[0] = L'\0';
+        package = {PackageStatus::WriteError};
+        return FromPackage(package.status);
+    }
     FbeEpubPackage::ZipWriter zip;
     std::wstring writeError;
-    const wchar_t* packagePath = temp.path;
-#ifdef FBE_EPUB_DIRECTORY_PROTOTYPE
-    ExpandedPackage folder;
-    if (expanded) {
-        if (!folder.Open(scratchDirectory)) {
-            package = {PackageStatus::WriteError};
-            return FromPackage(package.status);
-        }
-        packagePath = folder.directory.c_str();
-    } else
-#endif
-    {
-        if (!::GetTempFileNameW(scratchDirectory, L"fmo", 0, temp.path)) {
-            temp.path[0] = L'\0';
-            package = {PackageStatus::WriteError};
-            return FromPackage(package.status);
-        }
-        if (!zip.Open(temp.path, &writeError)) {
-            package = {PackageStatus::WriteError};
-            return FromPackage(package.status);
-        }
+    if (!zip.Open(temp.path, &writeError)) {
+        package = {PackageStatus::WriteError};
+        return FromPackage(package.status);
     }
     if (progress)
         progress(ImportPhase::Extracting);
     package = WriteMobiPackage(input.get(), limits,
         [&](std::string_view path, std::string_view bytes) {
-#ifdef FBE_EPUB_DIRECTORY_PROTOTYPE
-            if (expanded)
-                return folder.Add(path, bytes);
-#endif
-            return zip.AddFileView(path, bytes, &writeError, path == "mimetype");
+            const auto dot = path.rfind('.');
+            const auto extension = dot == std::string_view::npos ? std::string_view{} : path.substr(dot);
+            // These raster formats are already compressed.
+            const bool store = path == "mimetype" || extension == ".jpg" || extension == ".jpeg" ||
+                extension == ".png" || extension == ".gif";
+            return zip.AddFileView(path, bytes, &writeError, store);
         }, cancelled, import.allowKf7Fallback);
     if (package.status != PackageStatus::Ok)
         return FromPackage(package.status);
-    if (packagePath == temp.path && !zip.Close(&writeError)) {
+    if (!zip.Close(&writeError)) {
         package.status = PackageStatus::WriteError;
         return FromPackage(package.status);
     }
@@ -191,7 +133,7 @@ try {
     }
     if (progress)
         progress(ImportPhase::Converting);
-    const HRESULT hr = convert(packagePath, &header, fb2, nullptr, details);
+    const HRESULT hr = convert(temp.path, &header, fb2, nullptr, details);
     if (cancelled && cancelled()) {
         ::SysFreeString(*fb2);
         ::SysFreeString(*details);

@@ -30,10 +30,6 @@ struct ImportOptions {
 HRESULT ConvertMobiFile(const wchar_t* source, const wchar_t* scratchDirectory,
     const PackageLimits& limits, BuildEpubXml convert, const IsCancelled& cancelled,
     PackageResult& package, BSTR* fb2, BSTR* details, const ImportOptions& options = {},
-    const ImportProgress& progress = {}
-#ifdef FBE_EPUB_DIRECTORY_PROTOTYPE
-    , bool expanded = false
-#endif
-);
+    const ImportProgress& progress = {});
 
 }
