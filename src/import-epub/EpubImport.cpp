@@ -1857,13 +1857,8 @@ namespace
         if (LocalName(node).CompareNoCase(localName) == 0)
             out.push_back(node);
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
-            CollectElementsByLocalName(MsxmlGetNodeListItem(children, i), localName, out);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            CollectElementsByLocalName(child, localName, out);
     }
 
     bool LocateOpfFile(const CStringW& extractDir, CStringW& opfPath, CStringW& errorText)
@@ -4718,9 +4713,8 @@ namespace
             elements.emplace(identity.p, ordinal);
             identities.push_back(identity.p);
             ++g_content.indexedElements;
-            const auto children = MsxmlGetChildNodes(node);
-            const long count = children ? MsxmlGetNodeListLength(children) : 0;
-            for (long i = 0; i < count; ++i) Index(MsxmlGetNodeListItem(children, i));
+            for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+                Index(child);
         }
     };
 
@@ -5004,10 +4998,8 @@ namespace
         if (!key.IsEmpty() && seenKeys.emplace(key.GetString()).second)
             ids.push_back(raw);
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        long count = children ? MsxmlGetNodeListLength(children) : 0;
-        for (long i = 0; i < count; ++i)
-            CollectRawAnchorIds(MsxmlGetNodeListItem(children, i), ids, seenKeys);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            CollectRawAnchorIds(child, ids, seenKeys);
     }
 
     std::vector<CStringW> CollectRawAnchorIds(const MSXML2::IXMLDOMNodePtr& node)
@@ -7111,13 +7103,8 @@ namespace
         if (!containerIdAttr.IsEmpty())
             out += L"      <p" + containerIdAttr + L"></p>\r\n";
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
-            AppendBlockNode(MsxmlGetNodeListItem(children, i), out, ctx);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            AppendBlockNode(child, out, ctx);
     }
 
     MSXML2::IXMLDOMNodePtr FindFirstElementByLocalName(const MSXML2::IXMLDOMNodePtr& node, LPCWSTR localName)
@@ -7128,14 +7115,11 @@ namespace
         if (LocalName(node).CompareNoCase(localName) == 0)
             return node;
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return nullptr;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
+        // Indexed access to MSXML's live child list repeatedly walks the
+        // preceding siblings, which is expensive on a wide chapter.
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
         {
-            MSXML2::IXMLDOMNodePtr found = FindFirstElementByLocalName(MsxmlGetNodeListItem(children, i), localName);
+            auto found = FindFirstElementByLocalName(child, localName);
             if (found)
                 return found;
         }
@@ -7148,15 +7132,9 @@ namespace
         if (!node)
             return nullptr;
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return nullptr;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
         {
-            MSXML2::IXMLDOMNodePtr child = MsxmlGetNodeListItem(children, i);
-            if (child && MsxmlGetNodeType(child) == MSXML2::NODE_ELEMENT && IsHeadingName(LocalName(child)))
+            if (MsxmlGetNodeType(child) == MSXML2::NODE_ELEMENT && IsHeadingName(LocalName(child)))
                 return child;
         }
         return nullptr;
@@ -7275,13 +7253,8 @@ namespace
             }
         }
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
-            CollectEndnoteElements(MsxmlGetNodeListItem(children, i), out, path, nowInsideNotesContainer);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            CollectEndnoteElements(child, out, path, nowInsideNotesContainer);
     }
 
     bool HasMainContent(const MSXML2::IXMLDOMNodePtr& node, const CStringW& path)
@@ -7295,9 +7268,8 @@ namespace
         if (type == MSXML2::NODE_TEXT || type == MSXML2::NODE_CDATA_SECTION) return !TrimString(NodeText(node)).IsEmpty();
         const CStringW name = LocalName(node);
         if (name == L"img" || name == L"image" || name == L"picture" || name == L"object" || name == L"video") return g_options.importImages;
-        const auto children = MsxmlGetChildNodes(node);
-        const long count = children ? MsxmlGetNodeListLength(children) : 0;
-        for (long i = 0; i < count; ++i) if (HasMainContent(MsxmlGetNodeListItem(children, i), path)) return true;
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            if (HasMainContent(child, path)) return true;
         return false;
     }
 
@@ -7308,9 +7280,8 @@ namespace
         const CStringW raw = RawAnchorId(node);
         if (!raw.IsEmpty() && !nodes.emplace(PathAnchorMapKey(path, raw).GetString(), node).second)
             g_content.warnings += L"Duplicate XHTML anchor: " + path + L"#" + raw + L"\r\n";
-        const auto children = MsxmlGetChildNodes(node);
-        const long count = children ? MsxmlGetNodeListLength(children) : 0;
-        for (long i = 0; i < count; ++i) IndexSourceNodes(MsxmlGetNodeListItem(children, i), path, nodes);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            IndexSourceNodes(child, path, nodes);
     }
 
     bool HasTextBeforeInBlock(const MSXML2::IXMLDOMNodePtr& node, bool ignoreMarkerPunctuation = false)
@@ -8244,12 +8215,8 @@ namespace
         if (!g_options.splitSectionsByHeadings || !body)
             return false;
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(body);
-        long count = children ? MsxmlGetNodeListLength(children) : 0;
-
         bool sawHeading = false;
-        for (long i = 0; i < count && !sawHeading; ++i) {
-            const auto child = MsxmlGetNodeListItem(children, i);
+        for (auto child = MsxmlGetFirstChild(body); child && !sawHeading; child = MsxmlGetNextSibling(child)) {
             sawHeading = ChapterHeadingLevel(child) != 0 && !IsHiddenElement(child);
         }
         if (!sawHeading) return false;
@@ -8267,9 +8234,8 @@ namespace
             CStringW xml;AppendFb2Section(xml, section.title, section.content, section.id);
             if (stack.empty()) outSection += xml;else stack.back().content += xml;
         };
-        for (long i = 0; i < count; ++i)
+        for (auto child = MsxmlGetFirstChild(body); child; child = MsxmlGetNextSibling(child))
         {
-            MSXML2::IXMLDOMNodePtr child = MsxmlGetNodeListItem(children, i);
             const int headingLevel = ChapterHeadingLevel(child);
             if (headingLevel && !IsHiddenElement(child))
             {
@@ -8384,12 +8350,9 @@ namespace
             sectionIdAttr = OptionalIdAttributeFromRaw(FileNameOnly(xhtmlPath), ctx);
         AddDocumentHrefMap(ctx, IdFromAttributeText(sectionIdAttr));
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(body);
-        long count = children ? MsxmlGetNodeListLength(children) : 0;
         bool titleTaken = false;
-        for (long i = 0; i < count; ++i)
+        for (auto child = MsxmlGetFirstChild(body); child; child = MsxmlGetNextSibling(child))
         {
-            MSXML2::IXMLDOMNodePtr child = MsxmlGetNodeListItem(children, i);
             if (!titleTaken && ChapterHeadingLevel(child) && !IsHiddenElement(child))
             {
                 CStringW headingExtraMarkers;
@@ -9645,10 +9608,7 @@ namespace
         CollectElementsByLocalName(body, L"section", sections);
         for (const auto& section : sections) {
             MSXML2::IXMLDOMNodePtr title;
-            const auto children = MsxmlGetChildNodes(section);
-            const long count = children ? MsxmlGetNodeListLength(children) : 0;
-            for (long i = 0; i < count; ++i) {
-                const auto child = MsxmlGetNodeListItem(children, i);
+            for (auto child = MsxmlGetFirstChild(section); child; child = MsxmlGetNextSibling(child)) {
                 if (MsxmlGetNodeType(child) != MSXML2::NODE_ELEMENT) continue;
                 const CStringW name = LocalName(child);
                 if (name == L"title") {
@@ -9871,12 +9831,9 @@ namespace
     void NormalizeSectionChildren(const MSXML2::IXMLDOMDocument2Ptr& dom, const MSXML2::IXMLDOMNodePtr& node, CStringW& warning)
     {
         std::vector<MSXML2::IXMLDOMNodePtr> children;
-        const auto list = MsxmlGetChildNodes(node);
-        const long count = list ? MsxmlGetNodeListLength(list) : 0;
         bool sections = false;
-        for (long i = 0; i < count; ++i)
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
         {
-            const auto child = MsxmlGetNodeListItem(list, i);
             if (MsxmlGetNodeType(child) != MSXML2::NODE_ELEMENT) continue;
             NormalizeSectionChildren(dom, child, warning);
             children.push_back(child);sections = sections || LocalName(child) == L"section";

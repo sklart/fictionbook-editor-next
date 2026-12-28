@@ -126,6 +126,22 @@ inline MSXML2::IXMLDOMNodePtr MsxmlGetNamedNodeMapItem(const MSXML2::IXMLDOMName
     return MSXML2::IXMLDOMNodePtr(raw, false);
 }
 
+inline MSXML2::IXMLDOMNodePtr MsxmlGetFirstChild(const MSXML2::IXMLDOMNodePtr& node)
+{
+    MSXML2::IXMLDOMNode* raw = nullptr;
+    if (!node || FAILED(node->get_firstChild(&raw)))
+        return nullptr;
+    return MSXML2::IXMLDOMNodePtr(raw, false);
+}
+
+inline MSXML2::IXMLDOMNodePtr MsxmlGetNextSibling(const MSXML2::IXMLDOMNodePtr& node)
+{
+    MSXML2::IXMLDOMNode* raw = nullptr;
+    if (!node || FAILED(node->get_nextSibling(&raw)))
+        return nullptr;
+    return MSXML2::IXMLDOMNodePtr(raw, false);
+}
+
 inline MSXML2::IXMLDOMNodeListPtr MsxmlGetChildNodes(const MSXML2::IXMLDOMNodePtr& node)
 {
     if (!node)
