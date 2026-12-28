@@ -53,10 +53,11 @@ table {
 	border-spacing: 0;
 }
 /* конец css-reset-а */
-  body{font-family:Tahoma; font-size:16px;margin:2px;}
+  body{font-family:Tahoma; font-size:16px;margin:2px; color:WindowText; background:Window;}
   select, input {font-size: 15px; font-family:Tahoma;}
  </style>
  <title>Поиск некорректных маркеров сносок</title>
+<script type="text/javascript" src="classic-dialog-theme.js"></script>
 <script>
 function markerFunc() {
  if (document.getElementById("radio1").checked) return "надстрочным текстом";
@@ -81,7 +82,7 @@ window.open("Поиск некорректных маркеров сносок -
 }
 </script>
 </head>
-<body>
+<body onload="if (window.dialogArguments) fbeClassicDialogTheme(window.dialogArguments.mainDocument,'notes');">
 
 <!--Выберите вид нумерации сносок:<br>
 <label for="radio9"><input type="radio" name="ordNumMarker" id="radio9" checked>постраничные с постраничной нумерацией</label><br>
