@@ -40,7 +40,7 @@ ImportEpubOptionsV7 EpubOptions(const ImportOptions& import)
     }
     base.preserveLinks = import.links;
     base.importPageBreaks = base.skipHiddenElements = TRUE;
-    base.validateResult = base.useCssSemanticClasses = base.removeFootnoteBacklinks = TRUE;
+    base.validateResult = base.useCssSemanticClasses = TRUE;
     base.svgConversionMode = static_cast<LONG>(import.svg);
     layout.base.separatorSubtitles = layout.createTitleBlock = TRUE;
     return options;

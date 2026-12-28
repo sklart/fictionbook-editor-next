@@ -118,10 +118,16 @@ def fidelity_books(folder):
         pdb([text_header(plain, compression=2, record_count=2), compressed, palm_literals(literal[:-6])], b"TEXtREAd"))
 
     kf7 = (
-        '<html><body><h1>Старая глава</h1><p><a filepos="AAAAAAAAAA">Переход вперёд</a>.</p>'
-        '<p><b>Жирный</b>, <i>курсив</i>, <s>зачёркнутый</s>, x<sup>2</sup>.</p>'
+        '<html><body><h1>Старая глава</h1><div class="epigraph"><p>Строка эпиграфа.</p>'
+        '<p class="text-author">Автор эпиграфа</p></div><p><a filepos="AAAAAAAAAA">Переход вперёд</a>.</p>'
+        '<p><b>Жирный</b>, <i>курсив</i>, <s>зачёркнутый</s>, x<sup>2</sup> и y<sub>3</sub>.</p>'
         '<h2>Подраздел KF7</h2><p>Точный адрес перехода.</p>'
-        '<table><tr><td>Первая ячейка</td><td>Вторая ячейка</td></tr></table></body></html>'
+        '<table><tr><td rowspan="2">Первая ячейка</td><td>Вторая ячейка</td></tr>'
+        '<tr><td>Третья ячейка</td></tr></table>'
+        '<blockquote><p>Текст цитаты.</p><p class="text-author">Автор цитаты</p></blockquote>'
+        '<ol start="4"><li>Первый пункт<ul><li>Вложенный пункт</li></ul></li><li>Следующий пункт</li></ol>'
+        '<div class="poem"><p class="stanza">Первая строка<br/><em>Вторая строка</em></p>'
+        '<p class="stanza">Третья строка<br/>Четвёртая строка</p></div></body></html>'
     ).encode("utf-8")
     target = kf7.index(b"<h2>")
     kf7 = kf7.replace(b"AAAAAAAAAA", f"{target:010d}".encode("ascii"))

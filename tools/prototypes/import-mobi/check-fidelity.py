@@ -45,27 +45,49 @@ def confirm_kf7(book):
     heading, = book.xpath("//f:section/f:section/f:title/f:p[text()='Подраздел KF7']", namespaces=FB)
     elements = list(book.iter())
     assert elements.index(link) < elements.index(target) <= elements.index(heading)
-    for tag, text in (("strong", "Жирный"), ("emphasis", "курсив"), ("strikethrough", "зачёркнутый"), ("sup", "2")):
-        assert book.xpath(f"//f:{tag}/text()", namespaces=FB) == [text]
-    assert book.xpath("//f:table/f:tr/f:td/text()", namespaces=FB) == ["Первая ячейка", "Вторая ячейка"]
-    return {"legacy_target": target.attrib["id"], "table_cells": 2}
+    for tag, text in (("strong", "Жирный"), ("emphasis", "курсив"), ("strikethrough", "зачёркнутый"),
+                      ("sup", "2"), ("sub", "3")):
+        assert book.xpath(f"//f:p/f:{tag}/text()", namespaces=FB) == [text]
+    cells = book.xpath("//f:table/f:tr/f:td", namespaces=FB)
+    assert [cell.text for cell in cells] == ["Первая ячейка", "Вторая ячейка", "Третья ячейка"]
+    assert cells[0].get("rowspan") == "2"
+    assert book.xpath("//f:epigraph/*/text()", namespaces=FB) == ["Строка эпиграфа.", "Автор эпиграфа"]
+    assert book.xpath("//f:cite/*/text()", namespaces=FB) == ["Текст цитаты.", "Автор цитаты"]
+    subsection = heading.getparent().getparent()
+    assert subsection.xpath("./f:p/text()", namespaces=FB) == [
+        "Точный адрес перехода.", "4. Первый пункт", "• Вложенный пункт", "5. Следующий пункт",
+    ]
+    stanza_lines = [[line.xpath("string()") for line in stanza.xpath("./f:v", namespaces=FB)]
+                    for stanza in subsection.xpath("./f:poem/f:stanza", namespaces=FB)]
+    assert stanza_lines == [["Первая строка", "Вторая строка"], ["Третья строка", "Четвёртая строка"]]
+    assert subsection.xpath(".//f:v/f:emphasis/text()", namespaces=FB) == ["Вторая строка"]
+    return {"legacy_target": target.attrib["id"], "table_cells": len(cells), "stanza_lines": stanza_lines}
 
 
-def confirm_kf8(book, fixtures):
+def confirm_kf8(book, fixtures, preserve_links=True):
     assert book.xpath("//f:book-title/text()", namespaces=FB) == ["Структурная книга"]
     chapter, = book.xpath("/f:FictionBook/f:body[not(@name)]/f:section", namespaces=FB)
     assert chapter.xpath("./f:title/f:p/text()", namespaces=FB) == ["Глава KF8"]
     subsection, = chapter.xpath("./f:section[f:title/f:p='Подраздел KF8']", namespaces=FB)
     assert subsection.xpath(".//f:emphasis/text()", namespaces=FB) == ["Курсив из CSS"]
     assert subsection.xpath(".//f:code/text()", namespaces=FB) == ["<!doctype html>"]
-    jump, = chapter.xpath(".//f:a[text()='К подразделу']", namespaces=FB)
-    assert jump.attrib[HREF] == "#" + subsection.attrib["id"]
     notes = chapter.xpath(".//f:a[@type='note']", namespaces=FB)
     assert len(notes) == 2 and notes[0].attrib[HREF] == notes[1].attrib[HREF]
     note, = book.xpath("//f:body[@name='notes']/f:section", namespaces=FB)
     assert notes[0].attrib[HREF] == "#" + note.attrib["id"]
-    assert note.xpath("./f:p/text()", namespaces=FB) == ["Текст примечания."]
-    assert not note.xpath(".//f:a", namespaces=FB)
+    paragraph, = note.xpath("./f:p", namespaces=FB)
+    assert "".join(paragraph.itertext()) == "Текст примечания. Назад"
+    if preserve_links:
+        jump, = chapter.xpath(".//f:a[text()='К подразделу']", namespaces=FB)
+        assert jump.attrib[HREF] == "#" + subsection.attrib["id"]
+        assert jump.get("type") is None
+        backlink, = paragraph.xpath("./f:a", namespaces=FB)
+        assert backlink.text == "Назад" and backlink.get("type") is None
+        target, = chapter.xpath(".//f:p[@id=$id]", namespaces=FB, id=backlink.attrib[HREF][1:])
+        assert target.xpath("./f:a[@type='note']", namespaces=FB) == notes
+    else:
+        assert not book.xpath("//f:a[not(@type='note')]", namespaces=FB)
+        assert "".join(notes[0].getparent().itertext()).startswith("К подразделу.")
     resources = {"#" + node.attrib["id"]: base64.b64decode(node.text)
                  for node in book.xpath("/f:FictionBook/f:binary", namespaces=FB)}
     cover, = book.xpath("//f:coverpage/f:image", namespaces=FB)
@@ -75,7 +97,8 @@ def confirm_kf8(book, fixtures):
     with Image.open(BytesIO(resources[next(key for key in inline if key != cover.attrib[HREF])])) as image:
         assert image.format == "PNG" and image.size == (64, 32)
         assert image.convert("RGB").getpixel((32, 16)) == (50, 98, 150)
-    return {"note_references": len(notes), "resources": len(resources), "svg_raster_size": [64, 32]}
+    return {"note_references": len(notes), "linked_backlink": preserve_links,
+            "resources": len(resources), "svg_raster_size": [64, 32]}
 
 
 def main(cli, fixtures, output):
@@ -118,6 +141,14 @@ def main(cli, fixtures, output):
             else:
                 assert job["status"] == "success", job
                 reports[name] = confirm_kf8(book, fixtures)
+                plain = output / "flows-links-disabled.fb2"
+                result = subprocess.run([cli, "import", source, plain, "--set", "import-mobi.PreserveLinks=0"],
+                                        cwd=output, env=environment, capture_output=True, timeout=30)
+                assert result.returncode == 0, (result.stdout, result.stderr)
+                assert sha256(source.read_bytes()).hexdigest() == fingerprint
+                assert not list(Path(directory).iterdir())
+                reports["flows.azw3 links disabled"] = confirm_kf8(
+                    verify_xsd(plain, schema), fixtures, preserve_links=False)
     summary = json.dumps(reports, indent=2)
     (output / "observations.json").write_text(summary + "\n", encoding="utf-8")
     print(summary)
