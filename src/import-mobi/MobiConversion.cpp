@@ -64,7 +64,7 @@ HRESULT FromPackage(PackageStatus status)
 
 HRESULT ConvertMobiFile(const wchar_t* source, const wchar_t* scratchDirectory,
     const PackageLimits& limits, BuildEpubXml convert, const IsCancelled& cancelled,
-    PackageResult& package, BSTR* fb2, BSTR* details, const ImportOptions& import)
+    PackageResult& package, BSTR* fb2, BSTR* details, const ImportOptions& import, const ImportProgress& progress)
 try {
     if (!fb2 || !details || fb2 == details)
         return E_POINTER;
@@ -76,6 +76,8 @@ try {
         package = {PackageStatus::Cancelled};
         return FromPackage(package.status);
     }
+    if (progress)
+        progress(ImportPhase::Reading);
     std::unique_ptr<FILE, decltype(&std::fclose)> input(
         _wfsopen(source, L"rb", _SH_DENYWR), std::fclose);
     if (!input)
@@ -93,6 +95,8 @@ try {
         package = {PackageStatus::WriteError};
         return FromPackage(package.status);
     }
+    if (progress)
+        progress(ImportPhase::Extracting);
     package = WriteMobiPackage(input.get(), limits,
         [&](std::string_view path, std::string_view bytes) {
             return zip.AddFileView(path, bytes, &writeError, path == "mimetype");
@@ -109,6 +113,8 @@ try {
     }
 
     const auto options = EpubOptions(import);
+    if (progress)
+        progress(ImportPhase::Converting);
     const HRESULT hr = convert(temp.path, &options.base.base.base.base.base, fb2, nullptr, details);
     if (cancelled && cancelled()) {
         ::SysFreeString(*fb2);

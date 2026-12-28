@@ -13,6 +13,7 @@
 #include "FBE.h"
 #include "MobiConversion.h"
 #include "MobiOptionsDialog.h"
+#include "MobiProgressDialog.h"
 #include "MobiSettings.h"
 #include "../common/ModernFileDialog.h"
 #include "../common/RuntimeLocalizationCommon.h"
@@ -347,14 +348,22 @@ try {
         return HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME);
     CComPtr<IFBEProgressSink> progress;
     host->GetProgressSink(&progress);
-    if (progress)
-        progress->Report(0, 1, CComBSTR(L"MOBI"));
-
     constexpr FbeMobi::PackageLimits limits{256ULL << 20, 128U << 20, 384U << 20};
     FbeMobi::PackageResult result{};
     CComBSTR xml, details;
-    hr = FbeMobi::ConvertMobiFile(source.c_str(), temporary, limits, convert, cancelled,
-        result, &xml, &details, options);
+    const auto reportPhase = [&](FbeMobi::ImportPhase phase) {
+        if (progress) {
+            const wchar_t* stages[]{L"mobi-reading", L"mobi-extracting", L"mobi-converting"};
+            const auto stage = static_cast<ULONG>(phase);
+            progress->Report(stage, _countof(stages), CComBSTR(stages[stage]));
+        }
+    };
+    const auto job = [&](const FbeMobi::IsCancelled& isCancelled, const FbeMobi::ImportProgress& report) {
+        return FbeMobi::ConvertMobiFile(source.c_str(), temporary, limits, convert, isCancelled,
+            result, &xml, &details, options, report);
+    };
+    hr = showOptions ? FbeMobi::RunMobiImportWithProgress(_AtlBaseModule.GetModuleInstance(), owner,
+        job, cancelled, reportPhase) : job(cancelled, reportPhase);
     if (FAILED(cancelStatus))
         return cancelStatus;
     if (FAILED(hr)) {
@@ -374,7 +383,7 @@ try {
             CComBSTR(L"The conversion reported fidelity warnings."));
     ReportContentOptions(*host, options);
     if (progress)
-        progress->Report(1, 1, CComBSTR(L"MOBI"));
+        progress->Report(3, 3, CComBSTR(L"mobi-complete"));
     *suggestedFileName = name.Detach();
     *fb2Xml = stream.Detach();
     return S_OK;

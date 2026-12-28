@@ -1,13 +1,17 @@
 #include "../../src/import-mobi/MobiOptionsDialog.h"
 #include "../../src/import-mobi/MobiOptionsResource.h"
+#include "../../src/import-mobi/MobiProgressDialog.h"
 #include "../../src/import-mobi/MobiSettings.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <share.h>
 #include <string>
+#include <thread>
+#include <vector>
 
 namespace {
 
@@ -159,6 +163,67 @@ bool CheckInstalledSettings()
         std::filesystem::path(DeploymentContext::SettingsDirectory()) / L"Plugins/import-mobi.json");
 }
 
+BOOL CALLBACK FindProgress(HWND window, LPARAM data)
+{
+    if (!GetDlgItem(window, IDC_MOBI_PROGRESS_STATUS))
+        return TRUE;
+    *reinterpret_cast<HWND*>(data) = window;
+    return FALSE;
+}
+
+bool CheckProgress(bool cancel)
+{
+    using FbeMobi::ImportPhase;
+    const auto uiThread = GetCurrentThreadId();
+    bool workerStopped = false;
+    bool dialogCancelled = false;
+    bool onUi = true;
+    std::vector<ImportPhase> reported;
+    const auto result = FbeMobi::RunMobiImportWithProgress(GetModuleHandleW(nullptr), nullptr,
+        [&](const FbeMobi::IsCancelled& stop, const FbeMobi::ImportProgress& report) {
+            if (GetCurrentThreadId() == uiThread)
+                return E_UNEXPECTED;
+            const auto apartment = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            if (SUCCEEDED(apartment))
+                CoUninitialize();
+            if (apartment != RPC_E_CHANGED_MODE)
+                return E_UNEXPECTED;
+            report(ImportPhase::Extracting);
+            report(ImportPhase::Converting);
+            if (!cancel)
+                return S_OK;
+            const auto deadline = GetTickCount64() + 15000;
+            while (!stop() && GetTickCount64() < deadline)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            workerStopped = stop();
+            return workerStopped ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : E_FAIL;
+        },
+        [&] {
+            onUi = onUi && GetCurrentThreadId() == uiThread;
+            return false;
+        },
+        [&](ImportPhase phase) {
+            onUi = onUi && GetCurrentThreadId() == uiThread;
+            reported.push_back(phase);
+            if (cancel && phase == ImportPhase::Converting) {
+                HWND dialog = nullptr;
+                EnumThreadWindows(uiThread, FindProgress, reinterpret_cast<LPARAM>(&dialog));
+                if (dialog) {
+                    SendMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+                    dialogCancelled = !IsWindowEnabled(GetDlgItem(dialog, IDCANCEL)) &&
+                        Text(GetDlgItem(dialog, IDC_MOBI_PROGRESS_STATUS)) == L"Отмена импорта…";
+                }
+            }
+        });
+    const bool ok = cancel ? result == HRESULT_FROM_WIN32(ERROR_CANCELLED) && workerStopped && dialogCancelled && onUi :
+        result == S_OK && onUi && reported == std::vector<ImportPhase>{
+            ImportPhase::Reading, ImportPhase::Extracting, ImportPhase::Converting};
+    if (!ok)
+        std::fprintf(stderr, "MOBI progress: cancel=%d result=%08lX reported=%zu stopped=%d dialog=%d onUi=%d\n",
+            cancel, static_cast<unsigned long>(result), reported.size(), workerStopped, dialogCancelled, onUi);
+    return ok;
+}
+
 }
 
 int wmain(int argc, wchar_t** argv)
@@ -196,13 +261,14 @@ int wmain(int argc, wchar_t** argv)
         Exercise(Action::Remember, fixtures) && std::filesystem::exists(saved) &&
         stale.Save(defaults) == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) &&
         FbeMobi::MobiSettings().Load(reloaded) == S_OK && reloaded.cover && !reloaded.images &&
-        reloaded.sections == FbeMobi::SectionMode::FromToc && reloaded.svg == FbeMobi::SvgMode::Skip;
+        reloaded.sections == FbeMobi::SectionMode::FromToc && reloaded.svg == FbeMobi::SvgMode::Skip &&
+        CheckProgress(false) && CheckProgress(true);
     SetThreadDesktop(original);
     CloseDesktop(desktop);
     if (!ok) {
         std::fprintf(stderr, "MOBI options case failed: %d\n", static_cast<int>(action));
         return 1;
     }
-    std::puts("MOBI metadata, options, defaults, cancellation, portable save and revision check: PASS");
+    std::puts("MOBI metadata, options, portable save, background STA progress and cancellation: PASS");
     return 0;
 }
