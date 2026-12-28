@@ -8,8 +8,14 @@
  <meta http-equiv="MSThemeCompatible" content="yes">
  <title>Создать таблицу маркеров-сносок</title>
  <style>
-  body, input{font-family:Tahoma; font-size:16px;margin:2px;}
+  body { margin: 0.45em; color: WindowText; background: Window;
+         font: 10pt/1.24 "Segoe UI", Tahoma, sans-serif; overflow: auto; }
+  input { font: inherit; margin: 0.05em 0.35em 0.05em 0; vertical-align: middle; }
+  input[type=button] { width: auto !important; min-width: 7em;
+                       max-width: 100%; padding: 0.1em 0.65em; }
+  input:focus { outline: 1px dotted WindowText; outline-offset: 1px; }
  </style>
+ <script type="text/javascript" src="classic-dialog-theme.js"></script>
 </head>
 <script>
 function markerFunc() {
@@ -21,8 +27,21 @@ function markerFunc() {
  if (document.getElementById("radio5").checked) return "вида [~1~]";
  if (document.getElementById("radio6").checked) return "вида {~1~}";
  }
+function markerKeys() {
+ if (event.keyCode==27) {
+  window.returnValue=null;
+  window.close();
+  return false;
+ }
+ if (event.keyCode==13 && event.srcElement.type!="button") {
+  window.returnValue=markerFunc();
+  window.close();
+  return false;
+ }
+ return true;
+}
 </script>
-<body>
+<body onload="if (window.dialogArguments) fbeClassicDialogTheme(window.dialogArguments.mainDocument,'notes');" onkeydown="return markerKeys();">
 <!--Выберите вид нумерации сносок:<br>
 <label for="radio7"><input type="radio" name="ordNumMarker" id="radio7" checked>постраничные с постраничной нумерацией</label><br>
 <label for="radio8"><input type="radio" name="ordNumMarker" id="radio8">постраничные со сквозной нумерацией</label><br>

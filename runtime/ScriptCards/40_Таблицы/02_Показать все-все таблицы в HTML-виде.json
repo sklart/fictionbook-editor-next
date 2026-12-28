@@ -25,14 +25,14 @@
   "dependencies": [
     {
       "path": "HTML/Показать таблицы в HTML-виде.html",
-      "sha256": "6574f2d3824d82289f857b2f570d8ee7150fbbf750043838acb427937c923c27",
+      "sha256": "43b67bb7e2f6270de59e0a78519754e3d3cf59ca9c49d3ad735d2cb281529025",
       "optional": true
     }
   ],
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "123cedfb81211ed5187d2b437bfe024e01023cc9cb111e218bfd4b1f0090541f",
+    "sha256": "ee805b0a57790e43ff3b35a53a3c22a83c78f7a7f811be51ef60a66e07b21b15",
     "reviewStatus": "generated"
   },
   "tags": [

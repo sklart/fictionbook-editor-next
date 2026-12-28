@@ -25,8 +25,13 @@
   ],
   "dependencies": [
     {
+      "path": "HTML/classic-dialog-theme.js",
+      "sha256": "087d4771e88aa05c335ad447502c0518359f8e597e9bc83829aea6dd6f5dc1a7",
+      "optional": false
+    },
+    {
       "path": "HTML/Создать таблицу маркеров-сносок.htm",
-      "sha256": "c2981048f7f71a730521b5ab09960699d4f4b225a655db49fe1175c636af0dc2",
+      "sha256": "58c259a62202acd5bd8666d61abde0cbd9e32ca6b0b256962f9cf311c97e6deb",
       "optional": true
     }
   ],
