@@ -14,7 +14,9 @@
 #include <set>
 #include <algorithm>
 #include <cwctype>
+#include <initializer_list>
 #include <new>
+#include <string_view>
 #include <zlib.h>
 #include <shlwapi.h>
 #include <gdiplus.h>
@@ -872,22 +874,62 @@ namespace
         return xml;
     }
 
-    // Drop orphan a/div closers, close a legacy font at its immediate parent
-    // boundary, and match the case of closing Word Smart Tags. Require the
-    // rest of the document to balance.
-    bool RepairLegacyHtmlTagNesting(const CStringW& input, CStringW& output, bool& removedOrphan)
+    bool HtmlNameIs(const CStringW& name, std::initializer_list<LPCWSTR> allowed)
     {
-        std::vector<CStringW> stack;
+        return std::any_of(allowed.begin(), allowed.end(),
+            [&](LPCWSTR item) { return name.CompareNoCase(item) == 0; });
+    }
+
+    bool HasHtmlDefaultNamespace(std::wstring_view attributes)
+    {
+        constexpr std::wstring_view space = L" \t\r\n";
+        for (auto pos = attributes.find(L"xmlns"); pos != attributes.npos;
+             pos = attributes.find(L"xmlns", pos + 5))
+        {
+            if (pos == 0 || space.find(attributes[pos - 1]) == space.npos) continue;
+            const auto equals = attributes.find_first_not_of(space, pos + 5);
+            if (equals == attributes.npos || attributes[equals] != L'=') continue;
+            const auto first = attributes.find_first_not_of(space, equals + 1);
+            if (first == attributes.npos || (attributes[first] != L'\'' && attributes[first] != L'"'))
+                return false;
+            const auto last = attributes.find(attributes[first], first + 1);
+            if (last == attributes.npos) return false;
+            const auto uri = attributes.substr(first + 1, last - first - 1);
+            return uri.empty() || uri == L"http://www.w3.org/1999/xhtml";
+        }
+        return true;
+    }
+
+    // Keep the original recovery as the first pass. The HTML pass additionally
+    // recognizes optional paragraph/list ends and a short list of legacy tag
+    // cases. Every edit must still leave a balanced document.
+    bool RepairLegacyHtmlTagNesting(const CStringW& input, CStringW& output, bool& removedOrphan,
+        bool optionalHtmlEnds = false)
+    {
+        struct OpenTag
+        {
+            CStringW name;
+            bool html;
+        };
+        std::vector<OpenTag> stack;
         struct Edit
         {
             int start, end;
             CStringW replacement;
         };
         std::vector<Edit> edits;
+        const std::size_t maxEdits = optionalHtmlEnds ? 16384 : 1024;
         std::size_t orphanCount = 0;
+        bool inferredParagraphEnd = false;
+        const auto closeTop = [&](int position) {
+            edits.push_back({position, position, CStringW(L"</") + stack.back().name + L">"});
+            inferredParagraphEnd = inferredParagraphEnd || HtmlNameIs(stack.back().name, {L"p"});
+            stack.pop_back();
+        };
         int pos = 0;
         while (pos < input.GetLength())
         {
+            if (edits.size() > maxEdits) return false;
             const int start = input.Find(L'<', pos);
             if (start < 0) break;
             if (input.Mid(start, 4) == L"<!--" || input.Mid(start, 9) == L"<![CDATA[")
@@ -923,48 +965,103 @@ namespace
             }
             if (nameEnd == nameStart) return false;
             const CStringW name = input.Mid(nameStart, nameEnd - nameStart);
+            const bool htmlParent = optionalHtmlEnds && !stack.empty() && stack.back().html;
             if (closing)
             {
                 for (int i = nameEnd; i < end; ++i) if (!iswspace(input[i])) return false;
-                if (!stack.empty() && stack.back() == name) stack.pop_back();
+                if (!stack.empty() && stack.back().name == name) stack.pop_back();
                 else
                 {
-                    if (edits.size() >= 1024) return false;
                     if ((name == L"p" || name == L"span") && stack.size() >= 2 &&
-                        stack.back() == L"font" && stack[stack.size() - 2] == name)
+                        stack.back().name == L"font" && stack[stack.size() - 2].name == name)
                     {
                         stack.pop_back();
                         stack.pop_back();
                         edits.push_back({start, start, L"</font>"});
                     }
                     else if (name.Left(4) == L"st1:" && !stack.empty() &&
-                        stack.back().Left(4) == L"st1:" && stack.back().CompareNoCase(name) == 0)
+                        stack.back().name.Left(4) == L"st1:" && stack.back().name.CompareNoCase(name) == 0)
                     {
-                        edits.push_back({nameStart, nameEnd, stack.back()});
+                        edits.push_back({nameStart, nameEnd, stack.back().name});
+                        stack.pop_back();
+                    }
+                    else if (htmlParent && stack.back().name.CompareNoCase(name) == 0 &&
+                        HtmlNameIs(name, {L"a", L"b", L"big", L"blockquote", L"center", L"div", L"em",
+                            L"font", L"h1", L"h2", L"h3", L"h4", L"h5", L"h6", L"i", L"li", L"p", L"pre",
+                            L"small", L"span", L"strong", L"sub", L"sup", L"u"}))
+                    {
+                        edits.push_back({nameStart, nameEnd, stack.back().name});
                         stack.pop_back();
                     }
                     else
                     {
-                        if ((name != L"a" && name != L"div") || orphanCount == 32 ||
-                            std::find(stack.begin(), stack.end(), name) != stack.end()) return false;
-                        edits.push_back({start, end + 1, CStringW()});
-                        ++orphanCount;
+                        if (htmlParent && HtmlNameIs(name, {L"body"}))
+                        {
+                            // At the end of body there is no following content
+                            // over which a still-open legacy style could extend.
+                            while (!stack.empty() && stack.back().html &&
+                                HtmlNameIs(stack.back().name, {L"blockquote", L"font", L"p"}))
+                                closeTop(start);
+                        }
+                        if (htmlParent && stack.size() >= 2 && stack[stack.size() - 2].name == name &&
+                            ((HtmlNameIs(stack.back().name, {L"p"}) &&
+                              HtmlNameIs(name, {L"blockquote", L"body", L"div", L"li", L"td", L"th"})) ||
+                             (HtmlNameIs(stack.back().name, {L"li"}) && HtmlNameIs(name, {L"ol", L"ul"}))))
+                            closeTop(start);
+                        if (!stack.empty() && stack.back().name == name)
+                            stack.pop_back();
+                        else
+                        {
+                            const bool redundantParagraph = htmlParent && inferredParagraphEnd && HtmlNameIs(name, {L"p"});
+                            if ((!redundantParagraph && name != L"a" && name != L"div") || orphanCount == 32 ||
+                                std::any_of(stack.begin(), stack.end(), [&](const OpenTag& item) {
+                                    return redundantParagraph ? HtmlNameIs(item.name, {L"p"}) : item.name == name;
+                                })) return false;
+                            edits.push_back({start, end + 1, CStringW()});
+                            ++orphanCount;
+                        }
                     }
                 }
             }
             else
             {
+                const std::wstring_view attributes(input.GetString() + nameEnd, end - nameEnd);
+                const bool html = optionalHtmlEnds && (htmlParent || (stack.empty() && HtmlNameIs(name, {L"html"}))) &&
+                    !HtmlNameIs(name, {L"math", L"svg"}) && name.Find(L':') < 0 && HasHtmlDefaultNamespace(attributes);
+                if (html && HtmlNameIs(name, {L"blockquote", L"center", L"div", L"dl", L"form", L"h1", L"h2",
+                    L"h3", L"h4", L"h5", L"h6", L"hr", L"li", L"ol", L"p", L"pre", L"section", L"table", L"ul"}))
+                {
+                    if (stack.size() >= 2 && HtmlNameIs(name, {L"p"}) && HtmlNameIs(stack.back().name, {L"font"}) &&
+                        stack[stack.size() - 2].html && HtmlNameIs(stack[stack.size() - 2].name, {L"p"}))
+                    {
+                        // The next paragraph starts its own formatting or a
+                        // block. Keep the previous font inside its paragraph.
+                        std::wstring_view following(input.GetString() + end + 1, input.GetLength() - end - 1);
+                        const auto next = following.find_first_not_of(L" \t\r\n");
+                        if (next != following.npos && following[next] == L'<')
+                        {
+                            following.remove_prefix(next + 1);
+                            const auto boundary = following.find_first_of(L" \t\r\n>/");
+                            if (boundary <= std::wstring_view(L"blockquote").size() && HtmlNameIs(CStringW(following.data(),
+                                static_cast<int>(boundary)), {L"font", L"blockquote", L"div"}))
+                                closeTop(start);
+                        }
+                    }
+                    if (!stack.empty() && HtmlNameIs(stack.back().name, {L"p"})) closeTop(start);
+                    if (stack.size() >= 2 && HtmlNameIs(name, {L"li"}) && HtmlNameIs(stack.back().name, {L"li"}) &&
+                        HtmlNameIs(stack[stack.size() - 2].name, {L"ol", L"ul"})) closeTop(start);
+                }
                 int last = end - 1;
                 while (last > nameEnd && iswspace(input[last])) --last;
                 if (input[last] != L'/')
                 {
                     if (stack.size() >= 1024) return false;
-                    stack.push_back(name);
+                    stack.push_back({name, html});
                 }
             }
             pos = end + 1;
         }
-        if (!stack.empty() || edits.empty()) return false;
+        if (!stack.empty() || edits.empty() || edits.size() > maxEdits) return false;
         output.Empty(); output.Preallocate(input.GetLength());
         pos = 0;
         for (const auto& edit : edits)
@@ -999,7 +1096,8 @@ namespace
         {
             CStringW repaired;
             bool removedOrphan = false;
-            if (RepairLegacyHtmlTagNesting(xml, repaired, removedOrphan))
+            if (RepairLegacyHtmlTagNesting(xml, repaired, removedOrphan) ||
+                RepairLegacyHtmlTagNesting(xml, repaired, removedOrphan, true))
             {
                 CComBSTR repairedText(static_cast<LPCWSTR>(repaired));
                 loaded = VARIANT_FALSE;

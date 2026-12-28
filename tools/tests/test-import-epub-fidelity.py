@@ -3078,6 +3078,39 @@ Write-Output 'Independent FB2 XSD validation: PASS'
                      '<st1:PersonName>Example name</st1:place> stays.</p>', navigation=False, fail=True)
         self.assertIn('html fallback:', self.diagnostics.lower())
 
+    def test_legacy_html_recovers_optional_ends_and_mixed_case_closers(self):
+        root = self.convert(
+            '<h2>Section heading</H2>'
+            '<div><p>First paragraph<p><b>Second paragraph</B> <a href="#target">Jump</A></div>'
+            '<ul><li>First item<li id="target">Second item</ul>'
+            '<p><i>After list</I></P>', navigation=False)
+        paragraphs = [''.join(p.itertext()) for p in root.findall('.//f:body//f:p', NS)]
+        text = self.text(root)
+        markers = ['Section heading', 'First paragraph', 'Second paragraph',
+                   'First item', 'Second item', 'After list']
+        self.assertEqual([text.count(marker) for marker in markers], [1] * len(markers))
+        self.assertEqual([text.index(marker) for marker in markers],
+                         sorted(text.index(marker) for marker in markers))
+        self.assertIn('First paragraph', paragraphs)
+        self.assertIn('Second paragraph Jump', paragraphs)
+        self.assertEqual([link.get(HREF) for link in root.findall('.//f:a', NS)], ['#target'])
+        self.assertIn('Recovered malformed XHTML', self.diagnostics)
+
+    def test_legacy_html_finishes_font_scopes_at_paragraph_and_body_boundaries(self):
+        root = self.convert(
+            '<p>Before block</p><blockquote><p><font size="+1">First font paragraph'
+            '<p><font size="+2">Second font paragraph', navigation=False)
+        paragraphs = [''.join(p.itertext()) for p in root.findall('.//f:body//f:p', NS)]
+        self.assertIn('Before block', paragraphs)
+        self.assertIn('First font paragraph', paragraphs)
+        self.assertIn('Second font paragraph', paragraphs)
+        self.assertIn('Recovered malformed XHTML', self.diagnostics)
+
+    def test_legacy_html_does_not_match_case_in_foreign_xml_namespace(self):
+        self.convert('<div xmlns="urn:example:custom"><p>Foreign markup</P></div>',
+                     navigation=False, fail=True)
+        self.assertIn('html fallback:', self.diagnostics.lower())
+
     def test_dedication_paragraph_preserves_inline_font_and_normal_neighbors(self):
         root = self.convert('<p>Before dedication.</p>'
                             '<p class="dedication"><em>Entire italic dedication</em> '
