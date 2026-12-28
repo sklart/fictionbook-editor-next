@@ -82,7 +82,12 @@ def export_book(cli, source, output, timeout):
         try:
             monitored = psutil.Process(process.pid)
             while process.poll() is None:
-                workers = monitored.children(recursive=True)
+                try:
+                    workers = monitored.children(recursive=True)
+                except psutil.NoSuchProcess:
+                    if process.poll() is None:
+                        raise
+                    break
                 sample = 0
                 for member in [monitored, *workers]:
                     try:
