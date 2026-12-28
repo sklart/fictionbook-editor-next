@@ -1483,6 +1483,22 @@ Write-Output 'Independent FB2 XSD validation: PASS'
             self.assertIsNone(paragraph.find('.//f:strong', NS))
             self.assertIsNone(paragraph.find('.//f:emphasis', NS))
 
+    def test_inline_style_discovery_is_scoped_to_each_spine_document(self):
+        extra = {
+            'Text/styled.xhtml': ('styled', 'application/xhtml+xml',
+                                 '<div style="font-style: italic"><p>Inherited in chapter '
+                                 '<span style="font-style: normal">Explicit reset</span></p></div>'),
+            'Text/plain.xhtml': ('plain', 'application/xhtml+xml', '<p>Plain in last chapter.</p>'),
+        }
+        root = self.convert('<p><em>Semantic emphasis</em> in first chapter.</p>', extra=extra,
+                            spine=['chapter', 'styled', 'plain'], navigation=False)
+        emphasis = ' '.join(self.text(node) for node in root.findall('.//f:body//f:emphasis', NS))
+        self.assertIn('Semantic emphasis', emphasis)
+        self.assertIn('Inherited in chapter', emphasis)
+        self.assertNotIn('Explicit reset', emphasis)
+        self.assertNotIn('Plain in last chapter', emphasis)
+        self.assert_once(root, 'Explicit reset', 'Plain in last chapter.')
+
     def test_css_inherit_initial_and_unset_use_parent_values(self):
         root = self.convert('<div style="font-style: italic; font-weight: bold"><p>'
                             '<span class="reset" style="font-style: inherit; font-weight: unset">Inherited</span> '

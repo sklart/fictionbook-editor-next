@@ -3408,6 +3408,12 @@ namespace
     thread_local const std::vector<CssFontRule>* g_cssFontRules = nullptr;
     thread_local bool g_cssHasVerticalRules = false;
     thread_local bool g_cssHasUnsupportedRules = false;
+    thread_local bool g_cssHasInlineStyles = true;
+
+    CStringW InlineStyle(const MSXML2::IXMLDOMNodePtr& node)
+    {
+        return g_cssHasInlineStyles ? Attr(node, L"style") : CStringW();
+    }
     CStringW SupportedCssFontDeclarations(CStringW declarations, CStringW& warning, bool* hasFont = nullptr);
 
     bool ParseCssNumericWeight(const CStringW& value, int& weight)
@@ -3638,7 +3644,7 @@ namespace
         CStringW name = LocalName(node);
         if (name.CompareNoCase(L"em") == 0 || name.CompareNoCase(L"i") == 0) font.italic = true;
         if (name.CompareNoCase(L"strong") == 0 || name.CompareNoCase(L"b") == 0) font.bold = true;
-        const CStringW inlineStyle = Attr(node, L"style");
+        const CStringW inlineStyle = InlineStyle(node);
         CStringW supported;
         if (!inlineStyle.IsEmpty())
         {
@@ -3682,7 +3688,7 @@ namespace
     {
         int vertical = 0;
         bool specified = false;
-        const CStringW inlineStyle = Attr(node, L"style");
+        const CStringW inlineStyle = InlineStyle(node);
         if (!g_cssHasVerticalRules && inlineStyle.IsEmpty())
         {
             if (hasValue) *hasValue = false;
@@ -4058,11 +4064,13 @@ namespace
         const std::vector<CssFontRule>* previous_;
         bool previousHasVertical_;
         bool previousHasUnsupported_;
+        bool previousHasInlineStyles_;
         std::vector<CssFontRule> rules_;
     public:
         ScopedCssFontRules(const MSXML2::IXMLDOMDocument2Ptr& doc, const CStringW& path,
             const ConvertContext& ctx, CStringW& warning, bool reportDeclarations = true)
-            : previous_(g_cssFontRules), previousHasVertical_(g_cssHasVerticalRules), previousHasUnsupported_(g_cssHasUnsupportedRules)
+            : previous_(g_cssFontRules), previousHasVertical_(g_cssHasVerticalRules),
+              previousHasUnsupported_(g_cssHasUnsupportedRules), previousHasInlineStyles_(g_cssHasInlineStyles)
         {
             const auto head = FindFirstElementByLocalName(MsxmlGetDocumentElement(doc), L"head");
             const auto children = MsxmlGetChildNodes(head);
@@ -4104,17 +4112,28 @@ namespace
             std::stable_sort(rules_.begin(), rules_.end(), [](const CssFontRule& a, const CssFontRule& b) {
                 return a.classSpecificity != b.classSpecificity ? a.classSpecificity < b.classSpecificity : a.elementSpecificity < b.elementSpecificity;
             });
+            // Source DOMs are read-only in this scope. Avoid repeatedly
+            // looking up a missing style attribute on a wide ancestor.
+            CComPtr<IXMLDOMNode> style;
+            const HRESULT styleSearch = doc->selectSingleNode(CComBSTR(L"//*[@style]"), &style);
             g_cssFontRules = &rules_;
             g_cssHasVerticalRules = std::any_of(rules_.begin(), rules_.end(), [](const CssFontRule& rule) { return rule.hasVertical; });
             g_cssHasUnsupportedRules = std::any_of(rules_.begin(), rules_.end(), [](const CssFontRule& rule) { return rule.unsupportedFont; });
+            g_cssHasInlineStyles = FAILED(styleSearch) || style;
         }
-        ~ScopedCssFontRules() { g_cssFontRules = previous_; g_cssHasVerticalRules = previousHasVertical_; g_cssHasUnsupportedRules = previousHasUnsupported_; }
+        ~ScopedCssFontRules()
+        {
+            g_cssFontRules = previous_;
+            g_cssHasVerticalRules = previousHasVertical_;
+            g_cssHasUnsupportedRules = previousHasUnsupported_;
+            g_cssHasInlineStyles = previousHasInlineStyles_;
+        }
     };
 
     bool CssComputedHidden(const MSXML2::IXMLDOMNodePtr& node)
     {
         bool displayHidden = false, visibilityHidden = false;
-        const CStringW inlineStyle = Attr(node, L"style");
+        const CStringW inlineStyle = InlineStyle(node);
         for (int priority = 0; priority != 2; ++priority)
         {
             if (g_cssFontRules) for (const auto& rule : *g_cssFontRules)
@@ -4131,7 +4150,7 @@ namespace
     {
         bool inlineSet = false, inlineImportant = false;
         CStringW inlineHref;
-        ParseCssBackground(Attr(node, L"style"), inlineSet, inlineImportant, inlineHref);
+        ParseCssBackground(InlineStyle(node), inlineSet, inlineImportant, inlineHref);
         href.Empty(); directory.Empty();
         for (int priority = 0; priority != 2; ++priority)
         {
@@ -4165,7 +4184,7 @@ namespace
         for (auto it = ancestors.rbegin(); it != ancestors.rend(); ++it)
         {
             CssListImage inlineImage;
-            ParseCssListImage(Attr(*it, L"style"), inlineImage);
+            ParseCssListImage(InlineStyle(*it), inlineImage);
             inlineImage.directory = ctx.currentXhtmlDir;
             CssListImage local;
             for (int priority = 0; priority != 2; ++priority)
@@ -4273,7 +4292,7 @@ namespace
     CStringW InlineToFb2Impl(const MSXML2::IXMLDOMNodePtr& node, const ConvertContext& ctx, InlineFontState font, bool applyVertical);
     void RecordUnsupportedInlineStyle(const MSXML2::IXMLDOMNodePtr& node, const ConvertContext& ctx)
     {
-        const CStringW style = Attr(node, L"style");
+        const CStringW style = InlineStyle(node);
         CStringW warning;
         if (!style.IsEmpty()) SupportedCssFontDeclarations(style, warning);
         if (warning.IsEmpty() && g_cssHasUnsupportedRules && g_cssFontRules)
@@ -5506,7 +5525,7 @@ namespace
                 for (const auto& rule : *g_cssFontRules)
                     if (!rule.verseDeclarations.IsEmpty() && MatchesCssRule(node, rule))
                         read(rule.verseDeclarations, important);
-            read(Attr(node, L"style"), important);
+            read(InlineStyle(node), important);
         }
         return result;
     }
@@ -6163,7 +6182,7 @@ namespace
         const bool ordered = name.CompareNoCase(L"ol") == 0;
         int number = ordered ? ParsePositiveInt(Attr(node, L"start"), 1) : 1;
         CStringW listType = Attr(node, L"type");
-        CStringW listStyle = Attr(node, L"style");
+        CStringW listStyle = InlineStyle(node);
         const CStringW listId = OptionalIdAttribute(node, ctx);
         if (!listId.IsEmpty()) out += L"      <p" + listId + L"></p>\r\n";
 
@@ -7136,7 +7155,7 @@ namespace
             {
                 const auto child = MsxmlGetNodeListItem(lineChildren, i);
                 if (MsxmlGetNodeType(child) != MSXML2::NODE_ELEMENT) continue;
-                if (LocalName(child) != L"span" || !Attr(child, L"class").IsEmpty() || !Attr(child, L"style").IsEmpty())
+                if (LocalName(child) != L"span" || !Attr(child, L"class").IsEmpty() || !InlineStyle(child).IsEmpty())
                 { blank = false; break; }
                 const auto nested = MsxmlGetChildNodes(child);
                 const long nestedCount = nested ? MsxmlGetNodeListLength(nested) : 0;
