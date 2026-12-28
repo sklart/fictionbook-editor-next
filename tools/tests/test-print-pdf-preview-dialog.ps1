@@ -1,0 +1,30 @@
+<# Exercises the real print preview controls on a private Windows desktop. #>
+[CmdletBinding()]
+param(
+    [ValidateSet('Win32', 'x64')][string]$Platform = 'Win32',
+    [string]$CairoSdk
+)
+
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+if (!$CairoSdk) { $CairoSdk = Join-Path $root "build/cairo/install/$Platform/Release" }
+$sdk = (Resolve-Path -LiteralPath $CairoSdk).Path
+$arch = if ($Platform -eq 'Win32') { 'x86' } else { 'x64' }
+. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $arch -PlatformToolset v143 -VcVarsVersion 14.44
+$work = Join-Path $root "out/tests/pdf-preview-$Platform-$([Guid]::NewGuid().ToString('N').Substring(0,8))"
+New-Item -ItemType Directory -Force $work | Out-Null
+& (Join-Path $root 'tools/localization/export-runtime-lang.ps1') -OutputDirectory "$work/Lang"
+Copy-Item -LiteralPath "$sdk/bin/cairo-2.dll" -Destination $work
+$resource = "$work/preview.res"
+$exe = "$work/dialog-test.exe"
+$source = Join-Path $root 'src/export-pdf'
+& rc.exe /nologo /fo $resource "$source/ExportPDF.rc"
+if ($LASTEXITCODE) { throw "Preview resources failed to compile: $LASTEXITCODE." }
+$compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2', '/MD',
+    "/I$sdk/include", "/Fo$work\", "/Fe$exe", "$source/PrintPreviewDialog.cpp", "$source/PrintPdfWriter.cpp",
+    (Join-Path $PSScriptRoot 'print-pdf-preview-dialog-test.cpp'), $resource,
+    '/link', "$sdk/lib/cairo.lib", 'ole32.lib', 'user32.lib', 'gdi32.lib', 'comctl32.lib')
+& cl.exe @compilerArgs
+if ($LASTEXITCODE) { throw "Preview test failed to compile: $LASTEXITCODE." }
+& $exe
+if ($LASTEXITCODE) { throw "Preview test failed: $LASTEXITCODE. Work directory: $work" }

@@ -57,6 +57,7 @@
     <ClCompile Include="PrintPageGeometry.cpp" />
     <ClCompile Include="PrintPagination.cpp" />
     <ClCompile Include="PrintPdfWriter.cpp" />
+    <ClCompile Include="PrintPreviewDialog.cpp" />
     <ClCompile Include="PrintProfile.cpp" />
     <ClCompile Include="PrintTextLayout.cpp" />
     <ClCompile Include="..\common\fb2\Fb2BinaryInspector.cpp" />
@@ -71,6 +72,8 @@
     <ClInclude Include="PrintPagination.h" />
     <ClInclude Include="PrintPdfWriter.h" />
     <ClInclude Include="PrintPreview.h" />
+    <ClInclude Include="PrintPreviewDialog.h" />
+    <ClInclude Include="PreviewResources.h" />
     <ClInclude Include="PrintProfile.h" />
     <ClInclude Include="PrintTextLayout.h" />
     <None Include="ExportPDF.def" />

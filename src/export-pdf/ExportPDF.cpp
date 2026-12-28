@@ -5,6 +5,7 @@
 
 #include "FBE.h"
 #include "PrintPdfWriter.h"
+#include "PrintPreviewDialog.h"
 #include "PrintProfile.h"
 #include "../common/ModernFileDialog.h"
 #include "../common/conversion/ConversionProfile.h"
@@ -20,21 +21,8 @@ namespace fs = std::filesystem;
 class ExportPDFModule final : public CAtlDllModuleT<ExportPDFModule> {};
 ExportPDFModule module;
 
-HRESULT SelectDestination(IFBEPluginHost& host, BSTR source, fs::path& destination)
+HRESULT SelectDestination(HWND owner, BSTR source, fs::path& destination)
 {
-    CComBSTR supplied;
-    const auto hr = FbeConversion::ReadExportTarget(&host, supplied);
-    if (FAILED(hr))
-        return hr;
-    if (hr == S_OK) {
-        destination = supplied.m_str;
-        return S_OK;
-    }
-
-    LONGLONG owner = 0;
-    const auto window = host.GetOwnerWindow(&owner);
-    if (FAILED(window))
-        return window;
     const COMDLG_FILTERSPEC filters[] = {{L"PDF (*.pdf)", L"*.pdf"}};
     ModernFileDialog::Request request;
     request.save = request.pathMustExist = request.overwritePrompt = true;
@@ -47,7 +35,7 @@ HRESULT SelectDestination(IFBEPluginHost& host, BSTR source, fs::path& destinati
         request.initialFolder = path.parent_path().wstring();
         request.initialFileName = path.filename().replace_extension(L".pdf").wstring();
     }
-    const auto result = ModernFileDialog::Show(reinterpret_cast<HWND>(static_cast<INT_PTR>(owner)), request);
+    const auto result = ModernFileDialog::Show(owner, request);
     if (result.outcome == ModernFileDialog::Outcome::Cancelled)
         return HRESULT_FROM_WIN32(ERROR_CANCELLED);
     if (result.outcome == ModernFileDialog::Outcome::Failed)
@@ -145,16 +133,31 @@ try {
         !FbePrint::ApplyPrintProfile(std::wstring(profile.m_str, profile.Length()), options)))
         return Report(*host, E_INVALIDARG, L"export-pdf-profile", L"Invalid or unsupported PDF settings.");
 
-    fs::path destination;
-    hr = SelectDestination(*host, sourceFileName, destination);
+    CComBSTR target;
+    hr = FbeConversion::ReadExportTarget(host, target);
     if (FAILED(hr))
         return hr;
+    const bool interactive = hr != S_OK;
+    HWND owner = nullptr;
+    fs::path destination;
+    if (interactive) {
+        LONGLONG handle = 0;
+        hr = host->GetOwnerWindow(&handle);
+        if (FAILED(hr))
+            return hr;
+        owner = reinterpret_cast<HWND>(static_cast<INT_PTR>(handle));
+    } else {
+        destination = target.m_str;
+    }
     CComBSTR snapshotPath;
     hr = snapshot->GetSourceFilePath(&snapshotPath);
     if (FAILED(hr))
         return hr;
-    if (::CompareStringOrdinal(destination.extension().c_str(), -1, L".pdf", -1, TRUE) != CSTR_EQUAL ||
-        SameFile(sourceFileName, destination) || SameFile(snapshotPath, destination))
+    const auto validTarget = [&] {
+        return ::CompareStringOrdinal(destination.extension().c_str(), -1, L".pdf", -1, TRUE) == CSTR_EQUAL &&
+            !SameFile(sourceFileName, destination) && !SameFile(snapshotPath, destination);
+    };
+    if (!interactive && !validTarget())
         return Report(*host, E_INVALIDARG, L"export-pdf-target", L"Select a separate PDF destination.");
 
     CComPtr<IFBEProgressSink> progress;
@@ -198,6 +201,18 @@ try {
             hr == HRESULT_FROM_WIN32(ERROR_INVALID_PARAMETER) ? L"The selected margin is too small for the PDF page number." :
             hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) ? L"A table row or another block does not fit the printable area." :
             L"Could not lay out the document for printing.");
+    if (interactive) {
+        hr = FbePrint::ShowPrintPreviewDialog(ATL::_AtlBaseModule.GetModuleInstance(), owner, plan, cancelled);
+        if (FAILED(cancellation))
+            return cancellation;
+        if (FAILED(hr))
+            return Report(*host, hr, L"export-pdf-preview", L"Could not show the print preview.");
+        hr = SelectDestination(owner, sourceFileName, destination);
+        if (FAILED(hr))
+            return hr;
+        if (!validTarget())
+            return Report(*host, E_INVALIDARG, L"export-pdf-target", L"Select a separate PDF destination.");
+    }
     if (progress)
         progress->Report(2, 3, CComBSTR(L"PDF"));
     hr = FbePrint::WritePrintPdf(plan, destination.c_str(), true, cancelled);

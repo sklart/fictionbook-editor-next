@@ -1,0 +1,11 @@
+#pragma once
+
+#define IDD_PDF_PREVIEW 210
+#define IDC_PDF_CANVAS 211
+#define IDC_PDF_PREV 212
+#define IDC_PDF_NEXT 213
+#define IDC_PDF_PAGENUM 214
+#define IDC_PDF_SPREAD 215
+#define IDC_PDF_MARGINS 216
+#define IDC_PDF_ZOOM 217
+#define IDC_PDF_ZOOM_LABEL 218

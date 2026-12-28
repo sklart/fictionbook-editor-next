@@ -23,6 +23,7 @@
     <ClCompile Include="PrintPageGeometry.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="PrintPagination.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="PrintPdfWriter.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="PrintPreviewDialog.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="PrintProfile.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="PrintTextLayout.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="..\common\fb2\Fb2BinaryInspector.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -37,6 +38,8 @@
     <ClInclude Include="PrintPagination.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintPdfWriter.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintPreview.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="PrintPreviewDialog.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="PreviewResources.h"><Filter>Resource Files</Filter></ClInclude>
     <ClInclude Include="PrintProfile.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintTextLayout.h"><Filter>Header Files</Filter></ClInclude>
     <ResourceCompile Include="ExportPDF.rc"><Filter>Resource Files</Filter></ResourceCompile>
