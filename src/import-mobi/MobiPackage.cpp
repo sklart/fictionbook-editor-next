@@ -5,6 +5,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <array>
 #include <climits>
 #include <cstring>
 #include <memory>
@@ -29,7 +30,21 @@ constexpr std::string_view PalmOpf =
 
 constexpr std::string_view MarkupSpace = " \t\r\n";
 constexpr std::string_view HtmlRoot = "<html";
-constexpr std::string_view MbpNamespace = R"( xmlns:mbp="http://www.kreutzfeldt.de/mmc/mbp")";
+struct LegacyNamespace
+{
+    std::string_view elementPrefix;
+    std::string_view attributeUse;
+    std::string_view attribute;
+    std::string_view declaration;
+};
+
+constexpr std::array LegacyNamespaces{
+    LegacyNamespace{"<mbp:", {}, "xmlns:mbp", R"( xmlns:mbp="http://www.kreutzfeldt.de/mmc/mbp")"},
+    LegacyNamespace{"<o:", {}, "xmlns:o", R"( xmlns:o="urn:schemas-microsoft-com:office:office")"},
+    LegacyNamespace{"<w:", "w:st", "xmlns:w", R"( xmlns:w="urn:schemas-microsoft-com:office:word")"},
+    LegacyNamespace{"<st1:", {}, "xmlns:st1", R"( xmlns:st1="urn:schemas-microsoft-com:office:smarttags")"},
+    LegacyNamespace{{}, "v:shapes", "xmlns:v", R"( xmlns:v="urn:schemas-microsoft-com:vml")"},
+};
 
 bool ValidUtf8(std::string_view text)
 {
@@ -87,48 +102,77 @@ std::string_view FindSimpleHtmlDoctype(std::string_view text)
     return text.substr(0, closing + 1);
 }
 
-// Some KF7 books rely on an implicit mbp prefix. The EPUB reader parses
-// these chapters as XML and needs the namespace bound on the XHTML root.
-bool NeedsMbpNamespace(std::string_view root)
+bool StartsWithOpenTag(std::string_view text, std::string_view name)
+{
+    return text.size() > name.size() && StartsWithAsciiNoCase(text, name) &&
+        (text[name.size()] == '>' || MarkupSpace.find(text[name.size()]) != text.npos);
+}
+
+bool UsesLegacyAttribute(std::string_view root, std::string_view attribute)
+{
+    if (attribute.empty())
+        return false;
+    for (auto offset = root.find(attribute); offset != root.npos; offset = root.find(attribute, offset + attribute.size())) {
+        const auto equals = root.find_first_not_of(MarkupSpace, offset + attribute.size());
+        if (offset > 0 && MarkupSpace.find(root[offset - 1]) != root.npos && equals != root.npos && root[equals] == '=')
+            return true;
+    }
+    return false;
+}
+
+// Legacy Kindle and Word markup may rely on implicit prefixes. Bind known
+// prefixes for recognized elements and attributes, keeping existing bindings.
+std::string MissingLegacyNamespaceDeclarations(std::string_view root, bool kf8)
 {
     constexpr std::string_view nameEnd = " \t\r\n=/>";
-    if (!StartsWithAsciiNoCase(root, HtmlRoot) || root.size() <= HtmlRoot.size() ||
-        root.find("<mbp:") == root.npos)
-        return false;
-    if (MarkupSpace.find(root[HtmlRoot.size()]) == root.npos)
-        return root[HtmlRoot.size()] == '>';
+    if (!StartsWithOpenTag(root, HtmlRoot))
+        return {};
+    std::array<bool, LegacyNamespaces.size()> missing{};
+    bool anyUsed = false;
+    for (std::size_t i = 0; i < (kf8 ? 1 : missing.size()); ++i) {
+        const auto& binding = LegacyNamespaces[i];
+        if (binding.attribute == "xmlns:v" && root.find("<v:") != root.npos)
+            continue; // An image annotation does not imply support for VML elements.
+        missing[i] = (!binding.elementPrefix.empty() && root.find(binding.elementPrefix) != root.npos) ||
+            UsesLegacyAttribute(root, binding.attributeUse);
+        anyUsed = anyUsed || missing[i];
+    }
+    if (!anyUsed)
+        return {};
 
     auto next = root.find_first_not_of(MarkupSpace, HtmlRoot.size());
     while (next != root.npos && root[next] != '>' && root[next] != '/') {
         const auto end = root.find_first_of(nameEnd, next);
         if (end == next || end == root.npos)
-            return false;
+            return {};
         const auto equals = root.find_first_not_of(MarkupSpace, end);
         if (equals == root.npos)
-            return false;
+            return {};
         if (root[equals] != '=') {
             next = equals;
             continue;
         }
-        if (root.substr(next, end - next) == "xmlns:mbp")
-            return false;
+        const auto attribute = root.substr(next, end - next);
+        for (std::size_t i = 0; i < missing.size(); ++i)
+            if (attribute == LegacyNamespaces[i].attribute)
+                missing[i] = false;
         const auto value = root.find_first_not_of(MarkupSpace, equals + 1);
         if (value == root.npos)
-            return false;
+            return {};
         const auto quote = root[value];
         const bool quoted = quote == '\'' || quote == '"';
         const auto valueEnd = quoted ? root.find(quote, value + 1) : root.find_first_of(" \t\r\n>", value);
         if (valueEnd == root.npos)
-            return false;
+            return {};
         next = root.find_first_not_of(MarkupSpace, valueEnd + (quoted ? 1 : 0));
     }
-    return next != root.npos && root[next] == '>';
-}
-
-bool StartsWithOpenTag(std::string_view text, std::string_view name)
-{
-    return text.size() > name.size() && StartsWithAsciiNoCase(text, name) &&
-        (text[name.size()] == '>' || MarkupSpace.find(text[name.size()]) != text.npos);
+    if (next == root.npos || root[next] != '>')
+        return {};
+    std::string declarations;
+    for (std::size_t i = 0; i < missing.size(); ++i)
+        if (missing[i])
+            declarations += LegacyNamespaces[i].declaration;
+    return declarations;
 }
 
 std::size_t AfterTag(std::string_view text)
@@ -410,13 +454,13 @@ PackageStatus EmitEntries(const MOBIRawml& raw, bool kf8, const PackageLimits& l
         const auto afterProlog = SkipMarkupProlog(bytes);
         const auto declaration = FindSimpleHtmlDoctype(afterProlog);
         const auto root = SkipMarkupProlog(afterProlog.substr(declaration.size()));
-        const bool bindMbp = NeedsMbpNamespace(root);
+        const auto namespaces = MissingLegacyNamespaceDeclarations(root, kf8);
         const auto front = kf8 ? FrontFileposAnchors{} : FindFrontFileposAnchors(root);
-        if (declaration.empty() && !bindMbp && front.anchors.empty()) {
+        if (declaration.empty() && namespaces.empty() && front.anchors.empty()) {
             status = add(path, bytes);
         } else {
             const auto bodySize = bytes.size() - declaration.size();
-            if (bodySize > remaining || (bindMbp && MbpNamespace.size() > remaining - bodySize))
+            if (bodySize > remaining || namespaces.size() > remaining - bodySize)
                 return Status::SizeLimit;
             const auto first = static_cast<std::size_t>(afterProlog.data() - bytes.data());
             std::string xhtml(bytes.substr(0, first));
@@ -428,8 +472,8 @@ PackageStatus EmitEntries(const MOBIRawml& raw, bool kf8, const PackageLimits& l
                     front.anchors.size());
                 xhtml.insert(rootOffset + front.afterBody - front.anchors.size(), front.anchors);
             }
-            if (bindMbp) {
-                xhtml.insert(rootOffset + HtmlRoot.size(), MbpNamespace);
+            if (!namespaces.empty()) {
+                xhtml.insert(rootOffset + HtmlRoot.size(), namespaces);
             }
             status = add(path, xhtml);
         }

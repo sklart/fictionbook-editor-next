@@ -164,6 +164,10 @@ def main(cli, fixtures, output):
                 link, = book.xpath("//f:a[text()='В начало книги']", namespaces=FB)
                 target, = book.xpath("//*[@id=$target]", target=link.attrib[HREF][1:])
                 first, = book.xpath("//f:p[text()='Первый абзац.']", namespaces=FB)
+                assert book.xpath("//f:p[text()='Абзац из Word.']", namespaces=FB)
+                illustration, = book.xpath("//f:body//f:image", namespaces=FB)
+                binary, = book.xpath("//f:binary[@id=$id]", namespaces=FB, id=illustration.attrib[HREF][1:])
+                assert base64.b64decode(binary.text) == (fixtures / "legacy-illustration.png").read_bytes()
                 elements = list(book.iter())
                 assert elements.index(target) < elements.index(first) < elements.index(link)
                 reports[name] = {"start_target": target.attrib["id"]}

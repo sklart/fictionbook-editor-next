@@ -667,7 +667,68 @@ namespace
         return -1;
     }
 
-    CStringW SelfCloseHtmlVoidTagsForXml(const CStringW& html)
+    void QuoteHtmlAttributeValues(CStringW& tag, int offset)
+    {
+        const auto isSpace = [](wchar_t ch) {
+            return ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n' || ch == L'\f';
+        };
+        const int end = tag.GetLength() - 1;
+        CStringW quoted;
+        int copied = 0;
+        while (offset < end)
+        {
+            if (!isSpace(tag[offset]))
+                break;
+            while (offset < end && isSpace(tag[offset])) ++offset;
+            const int nameStart = offset;
+            while (offset < end && (iswalnum(tag[offset]) ||
+                tag[offset] == L':' || tag[offset] == L'_' || tag[offset] == L'-' || tag[offset] == L'.'))
+                ++offset;
+            if (offset == nameStart)
+                break;
+
+            const int nameEnd = offset;
+            while (offset < end && isSpace(tag[offset])) ++offset;
+            if (offset == end || tag[offset] != L'=')
+            {
+                offset = nameEnd;
+                continue;
+            }
+            ++offset;
+            while (offset < end && isSpace(tag[offset])) ++offset;
+            if (offset == end)
+                break;
+            if (tag[offset] == L'\'' || tag[offset] == L'"')
+            {
+                const int closing = tag.Find(tag[offset], offset + 1);
+                if (closing < 0 || closing >= end)
+                    return;
+                offset = closing + 1;
+                continue;
+            }
+
+            const int valueStart = offset;
+            while (offset < end && !isSpace(tag[offset]))
+            {
+                const wchar_t ch = tag[offset];
+                if (ch == L'<' || ch == L'=' || ch == L'\'' || ch == L'"' || ch == L'`')
+                    return;
+                ++offset;
+            }
+            quoted.Append(tag.GetString() + copied, valueStart - copied);
+            quoted += L'"';
+            quoted.Append(tag.GetString() + valueStart, offset - valueStart);
+            quoted += L'"';
+            copied = offset;
+        }
+        if (copied)
+        {
+            quoted.Append(tag.GetString() + copied, tag.GetLength() - copied);
+            tag = quoted;
+        }
+    }
+
+    CStringW NormalizeHtmlTagsForXml(const CStringW& html)
     {
         CStringW out;
         out.Preallocate(html.GetLength() + 64);
@@ -693,7 +754,24 @@ namespace
             wchar_t next = html[tagStart + 1];
             if (next == L'/' || next == L'!' || next == L'?')
             {
-                int tagEnd = FindHtmlTagEnd(html, tagStart);
+                int tagEnd = -1;
+                if (html.Mid(tagStart, 4) == L"<!--")
+                {
+                    const int end = html.Find(L"-->", tagStart + 4);
+                    if (end >= 0) tagEnd = end + 2;
+                }
+                else if (html.Mid(tagStart, 9) == L"<![CDATA[")
+                {
+                    const int end = html.Find(L"]]>", tagStart + 9);
+                    if (end >= 0) tagEnd = end + 2;
+                }
+                else if (next == L'?')
+                {
+                    const int end = html.Find(L"?>", tagStart + 2);
+                    if (end >= 0) tagEnd = end + 1;
+                }
+                else
+                    tagEnd = FindHtmlTagEnd(html, tagStart);
                 if (tagEnd < 0)
                 {
                     out += html.Mid(tagStart);
@@ -735,6 +813,8 @@ namespace
             }
 
             CStringW tag = html.Mid(tagStart, tagEnd - tagStart + 1);
+            if (nameEnd > nameStart)
+                QuoteHtmlAttributeValues(tag, nameEnd - tagStart);
             if (IsHtmlVoidElementName(name))
             {
                 int last = tag.GetLength() - 2;
@@ -788,16 +868,23 @@ namespace
         xml = ReplaceKnownHtmlEntities(xml);
         xml = EscapeUnsupportedAmpersands(xml);
         if (htmlMode)
-            xml = SelfCloseHtmlVoidTagsForXml(xml);
+            xml = NormalizeHtmlTagsForXml(xml);
         return xml;
     }
 
-    // Repair only unmatched closing a/div tags when every other tag is
-    // properly nested. Do not infer missing open tags or restructure content.
-    bool RemoveOrphanHtmlClosingTags(const CStringW& input, CStringW& output)
+    // Drop orphan a/div closers, close a legacy font at its immediate parent
+    // boundary, and match the case of closing Word Smart Tags. Require the
+    // rest of the document to balance.
+    bool RepairLegacyHtmlTagNesting(const CStringW& input, CStringW& output, bool& removedOrphan)
     {
         std::vector<CStringW> stack;
-        std::vector<std::pair<int, int>> removals;
+        struct Edit
+        {
+            int start, end;
+            CStringW replacement;
+        };
+        std::vector<Edit> edits;
+        std::size_t orphanCount = 0;
         int pos = 0;
         while (pos < input.GetLength())
         {
@@ -842,9 +929,27 @@ namespace
                 if (!stack.empty() && stack.back() == name) stack.pop_back();
                 else
                 {
-                    if (name != L"a" && name != L"div") return false;
-                    if (std::find(stack.begin(), stack.end(), name) != stack.end() || removals.size() >= 32) return false;
-                    removals.emplace_back(start, end + 1);
+                    if (edits.size() >= 1024) return false;
+                    if ((name == L"p" || name == L"span") && stack.size() >= 2 &&
+                        stack.back() == L"font" && stack[stack.size() - 2] == name)
+                    {
+                        stack.pop_back();
+                        stack.pop_back();
+                        edits.push_back({start, start, L"</font>"});
+                    }
+                    else if (name.Left(4) == L"st1:" && !stack.empty() &&
+                        stack.back().Left(4) == L"st1:" && stack.back().CompareNoCase(name) == 0)
+                    {
+                        edits.push_back({nameStart, nameEnd, stack.back()});
+                        stack.pop_back();
+                    }
+                    else
+                    {
+                        if ((name != L"a" && name != L"div") || orphanCount == 32 ||
+                            std::find(stack.begin(), stack.end(), name) != stack.end()) return false;
+                        edits.push_back({start, end + 1, CStringW()});
+                        ++orphanCount;
+                    }
                 }
             }
             else
@@ -859,11 +964,17 @@ namespace
             }
             pos = end + 1;
         }
-        if (!stack.empty() || removals.empty()) return false;
+        if (!stack.empty() || edits.empty()) return false;
         output.Empty(); output.Preallocate(input.GetLength());
         pos = 0;
-        for (const auto& range : removals) { output += input.Mid(pos, range.first - pos); pos = range.second; }
+        for (const auto& edit : edits)
+        {
+            output += input.Mid(pos, edit.start - pos);
+            output += edit.replacement;
+            pos = edit.end;
+        }
         output += input.Mid(pos);
+        removedOrphan = orphanCount != 0;
         return true;
     }
 
@@ -887,12 +998,13 @@ namespace
         if ((FAILED(loadHr) || loaded != VARIANT_TRUE) && htmlMode)
         {
             CStringW repaired;
-            if (RemoveOrphanHtmlClosingTags(xml, repaired))
+            bool removedOrphan = false;
+            if (RepairLegacyHtmlTagNesting(xml, repaired, removedOrphan))
             {
                 CComBSTR repairedText(static_cast<LPCWSTR>(repaired));
                 loaded = VARIANT_FALSE;
                 loadHr = dom->loadXML(repairedText, &loaded);
-                if (SUCCEEDED(loadHr) && loaded == VARIANT_TRUE &&
+                if (SUCCEEDED(loadHr) && loaded == VARIANT_TRUE && removedOrphan &&
                     g_content.warnedOrphanClosingTags.emplace(path.GetString()).second)
                     g_content.warnings += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_UNMATCHED_HTML_TAG,
                         L"Ignored unmatched closing HTML tag in:") + L" " + path + L"\r\n";

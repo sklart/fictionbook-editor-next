@@ -134,13 +134,17 @@ def fidelity_books(folder):
     (folder / "legacy-filepos.prc").write_bytes(pdb([mobi_header(kf7, 7), kf7]))
 
     start_link = (
-        '<html><head><title>Пример KF7</title><!-- </head><a id="0123456789"></a><body> --></head>'
-        '<body data-example=">"><p>Первый абзац.</p>'
+        '<html xmlns:st1="urn:schemas-microsoft-com:office:smarttags"><head><title>Пример KF7</title>'
+        '<!-- </head><a id="0123456789"></a><body> --></head>'
+        '<body data-example=">"><p>Первый <st1:PersonName w:st="on">абзац</st1:PersonName>.</p>'
+        '<o:p>Абзац из Word.</o:p><img recindex="00001" v:shapes="syntheticShape"/>'
         '<p><a filepos="AAAAAAAAAA">В начало книги</a></p></body></html>'
     ).encode("utf-8")
     start = start_link.index(b"<body data-example")
     start_link = start_link.replace(b"AAAAAAAAAA", f"{start:010d}".encode("ascii"))
-    (folder / "legacy-start-filepos.prc").write_bytes(pdb([mobi_header(start_link, 7), start_link]))
+    illustration = make_picture()
+    (folder / "legacy-start-filepos.prc").write_bytes(pdb([mobi_header(start_link, 7, cover=True), start_link, illustration]))
+    (folder / "legacy-illustration.png").write_bytes(illustration)
 
     html = (
         '<!-- Synthetic KF8 prolog -->\n<!doctype\tHTML >\n'
