@@ -44,8 +44,9 @@ def run(arguments):
         source_hash = sha256(source.read_bytes()).hexdigest()
         start = perf_counter()
         fb2 = arguments.output / (source.stem + ".fb2")
+        flags = ["--expanded"] if arguments.expanded else []
         result = subprocess.run(
-            [arguments.driver, arguments.importer, source, scratch, fb2],
+            [arguments.driver, arguments.importer, source, scratch, fb2, *flags],
             capture_output=True, timeout=30,
         )
         assert not any(scratch.iterdir())
@@ -64,7 +65,7 @@ def run(arguments):
             assert ("hybrid=1" if name == "hybrid.mobi" else "hybrid=0") in sample["diagnostic"]
             metrics = dict(pair.split("=", 1) for pair in sample["diagnostic"].splitlines()[-1].split())
             sample.update({key: float(metrics[key]) for key in
-                           ("source_and_staging_ms", "decode_and_zip_ms", "epub_to_fb2_ms")})
+                           ("source_and_staging_ms", "decode_and_stage_ms", "package_to_fb2_ms")})
             sample["peak_working_set_bytes"] = int(metrics["peak_working_set_bytes"])
             assert sample["peak_working_set_bytes"] > 0
             book = etree.parse(fb2)
@@ -95,6 +96,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("driver", "importer", "schema", "fixtures", "output"):
         parser.add_argument(f"--{option}", type=Path, required=True)
+    parser.add_argument("--expanded", action="store_true")
     options = parser.parse_args()
     report = run(options)
     (options.output / "observations.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

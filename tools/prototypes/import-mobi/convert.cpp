@@ -34,7 +34,12 @@ bool WriteUtf8(const wchar_t* path, BSTR text)
 
 int wmain(int argc, wchar_t** argv)
 {
+#ifdef FBE_EPUB_DIRECTORY_PROTOTYPE
+    const bool expanded = argc == 6 && std::wcscmp(argv[5], L"--expanded") == 0;
+    if (argc != 5 && !expanded)
+#else
     if (argc != 5)
+#endif
         return 2;
     const auto init = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(init))
@@ -45,7 +50,12 @@ int wmain(int argc, wchar_t** argv)
         ::FreeLibrary);
     if (!module)
         return 3;
-    const auto proc = ::GetProcAddress(module.get(), "ImportEPUB_BuildFb2XmlW");
+    const char* entry = "ImportEPUB_BuildFb2XmlW";
+#ifdef FBE_EPUB_DIRECTORY_PROTOTYPE
+    if (expanded)
+        entry = "ImportEPUB_PrototypeBuildFromDirectoryW";
+#endif
+    const auto proc = ::GetProcAddress(module.get(), entry);
     if (!proc)
         return 3;
     FbeMobi::BuildEpubXml convert = nullptr;
@@ -66,7 +76,11 @@ int wmain(int argc, wchar_t** argv)
             converting = Clock::now();
     };
     const auto hr = FbeMobi::ConvertMobiFile(argv[2], argv[3], limits, convert, {}, result, &fb2, &details,
-        {}, progress);
+        {}, progress
+#ifdef FBE_EPUB_DIRECTORY_PROTOTYPE
+        , expanded
+#endif
+    );
     const auto finish = Clock::now();
     const std::unique_ptr<OLECHAR, decltype(&::SysFreeString)> book(fb2, ::SysFreeString);
     const std::unique_ptr<OLECHAR, decltype(&::SysFreeString)> warnings(details, ::SysFreeString);
@@ -90,7 +104,7 @@ int wmain(int argc, wchar_t** argv)
         return 6;
     std::fprintf(stderr, "hybrid=%d warning=%d\n",
         result.kind == FbeMobi::BookKind::Hybrid, ::SysStringLen(details) != 0);
-    std::fprintf(stderr, "source_and_staging_ms=%.3f decode_and_zip_ms=%.3f epub_to_fb2_ms=%.3f peak_working_set_bytes=%zu\n",
+    std::fprintf(stderr, "source_and_staging_ms=%.3f decode_and_stage_ms=%.3f package_to_fb2_ms=%.3f peak_working_set_bytes=%zu\n",
         milliseconds(extracting - start), milliseconds(converting - extracting),
         milliseconds(finish - converting), static_cast<std::size_t>(memory.PeakWorkingSetSize));
     return 0;

@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$ImportEpubDll,
     [Parameter(Mandatory)][string]$Python,
     [string]$ZlibSource,
-    [ValidateSet('Win32', 'x64')][string]$Platform = 'Win32'
+    [ValidateSet('Win32', 'x64')][string]$Platform = 'Win32',
+    [switch]$CompareExpanded
 )
 
 $ErrorActionPreference = 'Stop'
@@ -63,9 +64,13 @@ $compiler = (Get-Command cl.exe).Source
 $driver = Join-Path $dll 'mobi-convert-smoke.exe'
 $buildArguments = @('/nologo', '/std:c++17', '/utf-8', '/EHsc', '/W4', '/WX', '/O2', '/MD',
     "/I$dll", "/Fo$run\")
+$driverDefinitions = @()
+if ($CompareExpanded) {
+    $driverDefinitions += '/DFBE_EPUB_DIRECTORY_PROTOTYPE'
+}
 $sourceFiles = @((Join-Path $root 'src/import-mobi/MobiFormatProbe.cpp'),
     (Join-Path $root 'src/import-mobi/MobiPackage.cpp'))
-Invoke-Checked $compiler ($buildArguments + @("/I$zlib", "/Fe$driver") + $sourceFiles + @(
+Invoke-Checked $compiler ($buildArguments + $driverDefinitions + @("/I$zlib", "/Fe$driver") + $sourceFiles + @(
     (Join-Path $root 'src/import-mobi/MobiConversion.cpp'), (Join-Path $PSScriptRoot 'convert.cpp'),
     '/link', '/SUBSYSTEM:CONSOLE,6.01', (Join-Path $dll 'mobi.lib'),
     (Join-Path $zlibBuild 'Release/libzs.lib'), 'ole32.lib', 'oleaut32.lib'))
@@ -79,3 +84,9 @@ Invoke-Checked $pythonPath @((Join-Path $PSScriptRoot 'check-bridge.py'),
     '--driver', $driver, '--importer', $importer, '--fixtures', "$run/fixtures",
     '--schema', (Join-Path $root 'runtime/FictionBook.xsd'), '--output', "$run/result")
 Write-Host "Smoke report saved in $run/result/observations.json"
+if ($CompareExpanded) {
+    Invoke-Checked $pythonPath @((Join-Path $PSScriptRoot 'check-bridge.py'),
+        '--driver', $driver, '--importer', $importer, '--fixtures', "$run/fixtures",
+        '--schema', (Join-Path $root 'runtime/FictionBook.xsd'), '--output', "$run/expanded", '--expanded')
+    Write-Host "Expanded package smoke report saved in $run/expanded/observations.json"
+}
