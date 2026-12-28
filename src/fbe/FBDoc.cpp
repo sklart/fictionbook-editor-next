@@ -4549,7 +4549,7 @@ public:
 	}
 };*/
 
-bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
+HRESULT Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
 {
     FBE_TRACE_ZONE("XML.ParseSource");
 	const FictionBookFileType fileType = m_file_type;
@@ -4578,20 +4578,18 @@ bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
     }
     StartupTrace::Event(L"xml", L"SX101", L"operation=source SAX validation complete");
 
-	bstr_t msg(static_cast<LPCWSTR>(eh->m_msg));
     if (FAILED(hr))
-	{
-      if (!eh->m_msg.IsEmpty())
-	  {
-		::MessageBeep(MB_ICONERROR);
-		::SendMessage(m_frame,AU::WM_SETSTATUSTEXT,0,
-		(LPARAM)(const TCHAR *)eh->m_msg);
-      }
-	  else
-	  {
-		U::ReportError(hr);
-	  }
-      return false;
+    {
+        if (eh->m_msg.IsEmpty())
+        {
+            // An engine failure has no XML diagnostic for the fallback parser.
+            U::ReportError(hr);
+            return hr;
+        }
+        ::MessageBeep(MB_ICONERROR);
+        ::SendMessage(m_frame, AU::WM_SETSTATUSTEXT, 0,
+            reinterpret_cast<LPARAM>(static_cast<const TCHAR*>(eh->m_msg)));
+        return S_FALSE;
     }
 
 	StartupTrace::Event(L"xml", L"SX110", L"operation=source DOM parse");
@@ -4605,14 +4603,17 @@ bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
 	{
 		const CString reason(static_cast<const wchar_t*>(_bstr_t(error->reason)));
 		::SendMessage(m_frame, AU::WM_SETSTATUSTEXT, 0, reinterpret_cast<LPARAM>(reason.GetString()));
-		return false;
+		return S_FALSE;
 	}
 
 	if (fileType == FictionBookFileType::Fbd)
 	{
 		CString structuralError;
 		if (!ValidateFbdDocumentStructure(*xml, &structuralError))
-			return ReportFbdStructureValidationFailure(m_frame, structuralError);
+		{
+			ReportFbdStructureValidationFailure(m_frame, structuralError);
+			return S_FALSE;
+		}
 	}
 
     // ok, it seems valid, put it into document then
@@ -4624,7 +4625,7 @@ bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
     nsprop+=L"'";
 	(*xml)->setProperty(L"SelectionNamespaces",(const TCHAR *)nsprop);
 
-	return true;
+	return S_OK;
 }
 
 MSHTML::IHTMLDOMNodePtr Doc::MoveNode(MSHTML::IHTMLDOMNodePtr from, MSHTML::IHTMLDOMNodePtr to, MSHTML::IHTMLDOMNodePtr insertBefore)

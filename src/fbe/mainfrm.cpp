@@ -2061,6 +2061,7 @@ CMainFrame::FILE_OP_STATUS CMainFrame::SaveFile(bool askname) {
 
 void CMainFrame::CommitSuccessfulSave(bool nativeCheckpointEstablished)
 {
+    m_need_title_update = true;
     // The file was committed, but a later edit must remain dirty and retain recovery.
     if (m_doc->ConsumePostSaveChanges()) {
         const CString warning = FbeLoadRuntimeStringByKey(L"fbe.status.saved.newer_changes",
