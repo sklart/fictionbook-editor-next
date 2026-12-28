@@ -462,6 +462,42 @@ def verify_images(initial, output, export):
     return count
 
 
+def verify_metadata(initial, output, export):
+    head, tail = initial.split(b"<title-info>", 1)
+    _, body = tail.split(b"</title-info>", 1)
+    title_info = (
+        "<title-info><genre>nonf_publicism</genre>"
+        "<author><first-name> Лев </first-name><middle-name>Николаевич</middle-name>"
+        "<last-name>Толстой</last-name><nickname>Unused nickname</nickname></author>"
+        "<author><nickname>Émile</nickname></author>"
+        "<book-title>Тестовая книга — café</book-title>"
+        "<annotation><p>Первый <emphasis>абзац</emphasis>.</p>"
+        "<p>Второй <strikethrough>абзац</strikethrough>.</p></annotation>"
+        "<keywords>книга, поиск, 😀</keywords><lang>ru</lang></title-info>"
+    )
+    source = output / "metadata.fb2"
+    source.write_bytes(head + title_info.encode("utf-8") + body)
+    expected = {
+        "/Title": "Тестовая книга — café",
+        "/Author": "Лев Николаевич Толстой, Émile",
+        "/Subject": "Первый абзац. Второй абзац.",
+        "/Keywords": "книга, поиск, 😀",
+    }
+    for include_title in (False, True):
+        destination = output / f"metadata-title-{int(include_title)}.pdf"
+        result = export(destination, "--set", f"export-pdf.IncludeTitlePage={int(include_title)}", source=source)
+        if result.returncode:
+            raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+        with pikepdf.open(destination, attempt_recovery=False) as doc:
+            assert not doc.check_pdf_syntax()
+            assert {key: str(doc.docinfo[key]) for key in expected} == expected
+        with pymupdf.open(destination) as doc:
+            text = " ".join(doc[0].get_text().split())
+            assert (expected["/Title"] in text and expected["/Author"] in text) == include_title
+            assert expected["/Subject"] not in text
+    return list(expected)
+
+
 def verify(cli, fixture, output):
     output.mkdir(parents=True)
     cli, fixture, output = cli.resolve(), fixture.resolve(), output.resolve()
@@ -592,6 +628,7 @@ def verify(cli, fixture, output):
     checks.append({"contentsPages": verify_navigation(initial, output, export)})
     checks.append({"endnotes": verify_endnotes(initial, output, export)})
     checks.append({"footnoteContinuationPages": verify_footnotes(initial, output, export)})
+    checks.append({"metadataFields": verify_metadata(initial, output, export)})
     saved = runtime / "ProfileA" / "Settings" / "Plugins" / "export-pdf.json"
     assert not saved.exists()
     saved.parent.mkdir(parents=True)

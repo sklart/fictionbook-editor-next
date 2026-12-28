@@ -359,11 +359,18 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
     if (cairo_surface_status(pdf.get()) != CAIRO_STATUS_SUCCESS)
         return E_FAIL;
     cairo_pdf_surface_restrict_to_version(pdf.get(), CAIRO_PDF_VERSION_1_7);
-    const auto title = Utf8(plan.title);
-    if (!plan.title.empty() && title.empty())
-        return E_INVALIDARG;
-    if (!title.empty())
-        cairo_pdf_surface_set_metadata(pdf.get(), CAIRO_PDF_METADATA_TITLE, title.c_str());
+    const auto& metadata = plan.metadata;
+    const std::pair<cairo_pdf_metadata_t, std::wstring_view> fields[]{
+        {CAIRO_PDF_METADATA_TITLE, metadata.title}, {CAIRO_PDF_METADATA_AUTHOR, metadata.author},
+        {CAIRO_PDF_METADATA_SUBJECT, metadata.subject}, {CAIRO_PDF_METADATA_KEYWORDS, metadata.keywords}};
+    for (const auto& field : fields) {
+        if (field.second.empty())
+            continue;
+        const auto value = Utf8(field.second);
+        if (value.empty() || value.find('\0') != value.npos)
+            return E_INVALIDARG;
+        cairo_pdf_surface_set_metadata(pdf.get(), field.first, value.c_str());
+    }
     std::unique_ptr<cairo_t, decltype(&cairo_destroy)> context(cairo_create(pdf.get()), cairo_destroy);
     std::unordered_map<IDWriteFontFace*, Face> fonts;
     std::unordered_map<const PrintImage*, Surface> images;

@@ -65,8 +65,15 @@ struct PrintContentBlock {
     double textTop = 0;
 };
 
-struct PrintBookPlan {
+struct PrintBookMetadata {
     std::wstring title;
+    std::wstring author;
+    std::wstring subject;
+    std::wstring keywords;
+};
+
+struct PrintBookPlan {
+    PrintBookMetadata metadata;
     std::vector<PrintContentBlock> blocks;
     std::vector<PlannedPage> pages;
     std::vector<std::wstring> lowResolutionImages;

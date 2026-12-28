@@ -23,6 +23,50 @@ const PrintNode* FindChild(const PrintNode& parent, std::wstring_view name)
     return it == parent.children.end() ? nullptr : &*it;
 }
 
+void AppendMetadataText(const PrintNode& node, std::wstring& text, bool& separator)
+{
+    if (node.kind == Kind::Image || node.kind == Kind::Binary || node.kind == Kind::Stylesheet)
+        return;
+    if (node.kind == Kind::Text) {
+        for (const auto ch : node.text) {
+            if (ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n') {
+                separator = true;
+                continue;
+            }
+            if (separator && !text.empty())
+                text += L' ';
+            text += ch;
+            separator = false;
+        }
+        return;
+    }
+    const bool block = node.kind == Kind::Paragraph || node.kind == Kind::Verse ||
+        node.kind == Kind::Subtitle || node.kind == Kind::TextAuthor || node.kind == Kind::BlankLine ||
+        node.kind == Kind::Cell || node.kind == Kind::HeaderCell;
+    separator = separator || block;
+    for (const auto& child : node.children)
+        AppendMetadataText(child, text, separator);
+    separator = separator || block;
+}
+
+std::wstring MetadataText(const PrintNode& parent, std::wstring_view name)
+{
+    std::wstring text;
+    bool separator = false;
+    if (const auto* node = FindChild(parent, name))
+        AppendMetadataText(*node, text, separator);
+    return text;
+}
+
+void AppendMetadataValue(std::wstring& destination, std::wstring_view value, std::wstring_view separator)
+{
+    if (!value.empty()) {
+        if (!destination.empty())
+            destination.append(separator);
+        destination.append(value);
+    }
+}
+
 std::wstring_view Attribute(const PrintNode& node, std::wstring_view name, std::wstring_view nameSpace = {})
 {
     const auto it = std::find_if(node.attributes.begin(), node.attributes.end(), [&](const PrintAttribute& attr) {
@@ -181,7 +225,7 @@ public:
         return hr;
     }
 
-    std::wstring title;
+    PrintBookMetadata metadata;
     std::vector<PrintContentBlock> blocks;
     std::vector<std::wstring> lowResolutionImages;
 
@@ -190,7 +234,7 @@ public:
 
     HRESULT AddFrontMatter(const PageGeometry& geometry, std::size_t& unnumberedPages)
     {
-        return AddPrintFrontMatter(factory_, fonts_, options_, geometry, title, author_, language_,
+        return AddPrintFrontMatter(factory_, fonts_, options_, geometry, metadata.title, metadata.author, language_,
             coverBlocks_, unnumberedPages, linesLeft_, blocks, cancelled_);
     }
 
@@ -348,48 +392,31 @@ private:
     HRESULT ReadMetadata(const PrintNode& description)
     {
         const auto* info = FindChild(description, L"title-info");
-        const auto* name = info ? FindChild(*info, L"book-title") : nullptr;
-        std::vector<InlineStyle> unused;
-        auto hr = name ? CollectText(*name, false, false, title, unused) : S_OK;
-        if (FAILED(hr) || !info)
-            return hr;
-        if (options_.navigation.includeToc || options_.notes != PrintNotesMode::SourceOrder) {
-            if (const auto* language = FindChild(*info, L"lang")) {
-                hr = CollectText(*language, false, false, language_, unused);
-                if (FAILED(hr))
-                    return hr;
-            }
+        if (!info)
+            return S_OK;
+        metadata.title = MetadataText(*info, L"book-title");
+        metadata.subject = MetadataText(*info, L"annotation");
+        metadata.keywords = MetadataText(*info, L"keywords");
+        language_ = MetadataText(*info, L"lang");
+        for (const auto& entry : info->children) {
+            if (entry.name != L"author")
+                continue;
+            if (cancelled_ && cancelled_())
+                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            std::wstring name;
+            for (const auto* field : {L"first-name", L"middle-name", L"last-name"})
+                AppendMetadataValue(name, MetadataText(entry, field), L" ");
+            if (name.empty())
+                name = MetadataText(entry, L"nickname");
+            AppendMetadataValue(metadata.author, name, L", ");
         }
-        if (options_.navigation.includeTitlePage) {
-            for (const auto& entry : info->children) {
-                if (entry.name != L"author")
-                    continue;
-                std::wstring nameParts;
-                for (const auto* field : {L"first-name", L"middle-name", L"last-name", L"nickname"}) {
-                    if (field == std::wstring_view(L"nickname") && !nameParts.empty())
-                        break;
-                    if (const auto* part = FindChild(entry, field)) {
-                        if (!nameParts.empty())
-                            nameParts += L' ';
-                        hr = CollectText(*part, false, false, nameParts, unused);
-                        if (FAILED(hr))
-                            return hr;
-                    }
-                }
-                if (!nameParts.empty()) {
-                    if (!author_.empty())
-                        author_ += L", ";
-                    author_ += nameParts;
-                }
-            }
-        }
-        const auto* cover = info && options_.images.includeCover ? FindChild(*info, L"coverpage") : nullptr;
-        if (FAILED(hr) || !cover)
-            return hr;
+        const auto* cover = options_.images.includeCover ? FindChild(*info, L"coverpage") : nullptr;
+        if (!cover)
+            return S_OK;
         for (const auto& child : cover->children) {
             if (child.kind != Kind::Image)
                 return HRESULT_FROM_WIN32(ERROR_BAD_FORMAT);
-            hr = AddImage(child, true);
+            const auto hr = AddImage(child, true);
             if (FAILED(hr))
                 return hr;
             AddAnchor(child, blocks.back());
@@ -707,7 +734,7 @@ private:
     std::vector<std::wstring_view> addresses_;
     std::size_t imageMemoryLeft_ = 128U << 20;
     std::size_t coverBlocks_ = 0;
-    std::wstring author_, language_;
+    std::wstring language_;
     PrintNotes notes_;
     bool footnoteText_ = false;
 };
@@ -925,7 +952,7 @@ try {
     const auto resolved = compose.ResolveLinks(plan.pages, links, invalidLinks);
     if (FAILED(resolved))
         return resolved;
-    PrintBookPlan bookPlan{std::move(compose.title), std::move(compose.blocks), std::move(plan.pages),
+    PrintBookPlan bookPlan{std::move(compose.metadata), std::move(compose.blocks), std::move(plan.pages),
         std::move(compose.lowResolutionImages), std::move(links), invalidLinks};
     hr = FinishPrintNavigation(factory, fonts, options, unnumberedPages, bookPlan, cancelled);
     if (FAILED(hr))

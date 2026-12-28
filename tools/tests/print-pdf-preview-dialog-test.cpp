@@ -197,7 +197,7 @@ bool Exercise(const FbePrint::PrintNode& book, bool cancel)
     return SUCCEEDED(measure) && reference.lines.size() == 1 && std::wcscmp(familyName, L"Arial") == 0 &&
         std::abs(run.points - 10.5) < 0.01 &&
         std::abs(body.lines.front().height - 1.75 * reference.lines.front().height) < 0.01 &&
-        plan.title == L"Тестовая книга" && plan.pages[1].blank && plan.pages[3].blank &&
+        plan.metadata.title == L"Тестовая книга" && plan.pages[1].blank && plan.pages[3].blank &&
         std::abs(plan.pages[0].geometry.paper.width - FbePrint::MillimetersToPoints(148)) < 0.01 &&
         std::abs(plan.pages[0].geometry.paper.height - FbePrint::MillimetersToPoints(105)) < 0.01;
 }
