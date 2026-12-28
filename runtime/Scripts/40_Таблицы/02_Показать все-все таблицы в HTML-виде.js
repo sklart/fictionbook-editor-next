@@ -18,37 +18,71 @@ function Run() {
     var name = "Показать все-все таблицы в HTML-виде";
     var ver = "1.3";
     var fbwBody = document.getElementById("fbw_body");
-    var str = fbwBody.innerHTML;
+    function formatLegacyTables(str) {
 
-    // удаляем все бесполезные для нашей задачи,
-    // но глючащие id-ы и fbstyle:
-    str = str.replace(/(<(?:P|DIV)) id=["]?[\w]+["]?( class)/gi, "$1$2");
-    str = str.replace(/(<[^>]+?) fbstyle=[\"]?\w+[\"]?([^>]*?>)/gi, "$1$2");
-    // оставляем только таблицы:
-    var str = str.replace(new RegExp("^(?!<(DIV class=(table|tr)|P class=t[hd])[^>]*>).*?(\\\r\\\n|$)", "gm"), "");
-    // определяем количество таблиц для инфостроки:
-    var countTable = (str.match(/<DIV class=table>/g) || []).length;
-    // добавляем строки Табл.:
-    var str = str.replace(new RegExp("<DIV class=table[^>]*>", "g"), "<P>Табл.</P>\r\n$&");
-    // неразр. пр.:
-    str = str.replace(/&nbsp;|[□▫◦]/g, " ");
-    //убираем префиксы fb:
-    str = str.replace(/fb((?:valign|align|colspan|rowspan)=)(?=[^>]*?>)/ig, "$1"); // !!!
-    // Преобразуем:
-    //ячейки:
-    str = str.replace(/<P class=(td[^>]*?)>([\s\S]*?)<\/P>/ig, "<$1>$2</td>");
-    // ячейки-заголовоки:
-    str = str.replace(/<P class=(th[^>]*?)>(.*?)<\/P>/ig, "<$1>$2</th>");
-    // строки:
-    str = str.replace(/<DIV class=(tr[^>]*)>([\s\S]+?)<\/DIV>/igm, "<$1>$2</tr>");
-    //таблицу:
-    str = str.replace(/<DIV class=table>([\s\S]+?)<\/DIV>/igm, "<table>$1</table>");
-    // инфострока Табл.:
-    for (var i = 1; i <= countTable; i++) {
-        str = str.replace(new RegExp("<P>Табл.</P>", ""), "<P>Табл. " + i + " из " + countTable + "</P>");
+        // удаляем все бесполезные для нашей задачи,
+        // но глючащие id-ы и fbstyle:
+        str = str.replace(/(<(?:P|DIV)) id=["]?[\w]+["]?( class)/gi, "$1$2");
+        str = str.replace(/(<[^>]+?) fbstyle=[\"]?\w+[\"]?([^>]*?>)/gi, "$1$2");
+        // оставляем только таблицы:
+        var str = str.replace(new RegExp("^(?!<(DIV class=(table|tr)|P class=t[hd])[^>]*>).*?(\\\r\\\n|$)", "gm"), "");
+        // определяем количество таблиц для инфостроки:
+        var countTable = (str.match(/<DIV class=table>/g) || []).length;
+        // добавляем строки Табл.:
+        var str = str.replace(new RegExp("<DIV class=table[^>]*>", "g"), "<P>Табл.</P>\r\n$&");
+        // неразр. пр.:
+        str = str.replace(/&nbsp;|[□▫◦]/g, " ");
+        //убираем префиксы fb:
+        str = str.replace(/fb((?:valign|align|colspan|rowspan)=)(?=[^>]*?>)/ig, "$1"); // !!!
+        // Преобразуем:
+        //ячейки:
+        str = str.replace(/<P class=(td[^>]*?)>([\s\S]*?)<\/P>/ig, "<$1>$2</td>");
+        // ячейки-заголовоки:
+        str = str.replace(/<P class=(th[^>]*?)>(.*?)<\/P>/ig, "<$1>$2</th>");
+        // строки:
+        str = str.replace(/<DIV class=(tr[^>]*)>([\s\S]+?)<\/DIV>/igm, "<$1>$2</tr>");
+        //таблицу:
+        str = str.replace(/<DIV class=table>([\s\S]+?)<\/DIV>/igm, "<table>$1</table>");
+        // инфострока Табл.:
+        for (var i = 1; i <= countTable; i++) {
+            str = str.replace(new RegExp("<P>Табл.</P>", ""), "<P>Табл. " + i + " из " + countTable + "</P>");
+        }
+        // интервал между таблицами:
+        str = str.replace(/<\/table>/ig, "$&<BR><BR><BR><BR>");
+
+        return str;
     }
-    // интервал между таблицами:
-    str = str.replace(/<\/table>/ig, "$&<BR><BR><BR><BR>");
+
+    var str = fbwBody.innerHTML;
+    var tables = [];
+    var nativeTables = fbwBody.getElementsByTagName("TABLE");
+    for (var n = 0; n < nativeTables.length; n++) {
+        var nativeTable = nativeTables[n];
+        if ((" " + nativeTable.className + " ").indexOf(" table ") != -1) {
+            tables.push({ index: nativeTable.sourceIndex, html: nativeTable.outerHTML + "<BR><BR><BR><BR>" });
+        }
+    }
+
+    if (tables.length) {
+        var divisions = fbwBody.getElementsByTagName("DIV");
+        for (n = 0; n < divisions.length; n++) {
+            var division = divisions[n];
+            if (division.className == "table") {
+                var legacyHtml = formatLegacyTables(division.outerHTML);
+                if (/<\/table>/i.test(legacyHtml)) {
+                    legacyHtml = legacyHtml.replace(/^<P>Табл\. 1 из 1<\/P>\r?\n?/, "");
+                    tables.push({ index: division.sourceIndex, html: legacyHtml });
+                }
+            }
+        }
+        tables.sort(function (first, second) { return first.index - second.index; });
+        str = "";
+        for (n = 0; n < tables.length; n++) {
+            str += "<P>Табл. " + (n + 1) + " из " + tables.length + "</P>" + tables[n].html;
+        }
+    } else {
+        str = formatLegacyTables(str);
+    }
 
     if (!str) {
         alert("В документе таблиц не найдено!\n\nСкрипт '" + name + "' v." + ver + ".");

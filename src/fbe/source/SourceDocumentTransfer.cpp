@@ -8,6 +8,7 @@
 #include "../StartupTrace.h"
 #include "../XmlDeclaration.h"
 #include <algorithm>
+#include <memory>
 #include <mlang.h>
 #include "BodySourceSelectionTransfer.h"
 #include "../binary/BinaryMemoryAttribution.h"
@@ -134,7 +135,9 @@ SourceDocumentApplyResult SourceDocumentTransfer::ApplySourceDocument(FB::Doc& d
 	if(!sourceText) return result;
 	FbeSourceDiagnostics::TraceLargeTextMemory(L"SM100");
 	MSXML2::IXMLDOMDocument2Ptr candidate;
-	if(!document.TextToXML(sourceText, (MSXML2::IXMLDOMDocument2Ptr*)(&candidate)))
+	const HRESULT validation = document.TextToXML(sourceText, std::addressof(candidate));
+	if (FAILED(validation)) return result;
+	if (validation == S_FALSE)
 	{
 		// FBD's structural check is authoritative.  Do not pass a rejected FBD
 		// through the generic script parser.
