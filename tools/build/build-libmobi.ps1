@@ -8,18 +8,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$expected = '78826d161c02ce93ff1cd62838b4d749df754f52185474b82e4093badf4689c1'
+$pin = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'libmobi-source.json') -Raw | ConvertFrom-Json
+$expected = $pin.sha256
 if (!$SourceArchive) {
     $cache = Join-Path $root 'build/libmobi/downloads'
-    $SourceArchive = Join-Path $cache 'libmobi-v0.12.tar.gz'
+    $SourceArchive = Join-Path $cache $pin.archive
     if (!(Test-Path -LiteralPath $SourceArchive -PathType Leaf)) {
         New-Item -ItemType Directory -Force $cache | Out-Null
         $download = Join-Path $cache ("download-" + [Guid]::NewGuid().ToString('N'))
         try {
-            $uri = 'https://codeload.github.com/bfabiszewski/libmobi/tar.gz/refs/tags/v0.12'
-            Invoke-WebRequest -Uri $uri -OutFile $download -TimeoutSec 120
+            Invoke-WebRequest -Uri $pin.url -OutFile $download -TimeoutSec 120
             if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $expected) {
-                throw 'The downloaded source does not match the pinned libmobi 0.12 archive.'
+                throw "The downloaded source does not match the pinned libmobi $($pin.version) archive."
             }
             [IO.File]::Move($download, $SourceArchive, $true)
         }
@@ -32,7 +32,7 @@ if (!$SourceArchive) {
 }
 $archive = (Resolve-Path -LiteralPath $SourceArchive).Path
 if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
-    throw 'The archive does not match the pinned libmobi 0.12 source.'
+    throw "The archive does not match the pinned libmobi $($pin.version) source."
 }
 $zlib = if ($ZlibSource) {
     (Resolve-Path -LiteralPath $ZlibSource).Path
@@ -61,7 +61,7 @@ $install = Join-Path $root "build/libmobi/install/$Platform/Release"
 $source = Join-Path $build 'source'
 New-Item -ItemType Directory -Force $source, "$install/include", "$install/lib", "$install/bin" | Out-Null
 Invoke-Checked tar.exe @('-xzf', $archive, '-C', $source)
-$upstream = Join-Path $source 'libmobi-0.12'
+$upstream = Join-Path $source "libmobi-$($pin.version)"
 $zlibBuild = Join-Path $build 'zlib'
 $mobiBuild = Join-Path $build 'mobi'
 $generator = @('-G', $vs.Generator, '-A', $Platform, '-T', $vs.GeneratorToolset,
