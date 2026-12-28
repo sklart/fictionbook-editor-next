@@ -7,6 +7,7 @@
 #include "PrintSettings.h"
 #include "PreviewResources.h"
 #include "../common/ModernFileDialog.h"
+#include "../common/PluginWindowPlacement.h"
 #include "../common/RuntimeLocalizationCommon.h"
 #include "../common/win32/WindowDpi.h"
 
@@ -18,6 +19,7 @@
 #include <charconv>
 #include <cmath>
 #include <new>
+#include <initializer_list>
 
 namespace FbePrint {
 namespace {
@@ -76,11 +78,164 @@ struct DialogState {
     bool scheduled = false;
     bool resetScroll = false;
     HRESULT error = S_OK;
+    unsigned group = 0;
+    int parameterScroll = 0;
+    bool placementReady = false;
     SIZE extent{};
     std::array<std::optional<std::size_t>, 2> pages;
     std::array<PrintPreviewBitmap, 2> tiles;
     std::array<POINT, 2> tileOrigins{};
 };
+
+
+struct ParameterControl { int id; int x; int y; };
+const std::initializer_list<ParameterControl> ParameterGroups[]{
+    {
+        {IDC_PDF_PAPER_LABEL, 8, 41},
+        {IDC_PDF_PAPER, 8, 53},
+        {IDC_PDF_CUSTOM_LABEL, 8, 71},
+        {IDC_PDF_CUSTOM_WIDTH, 8, 83},
+        {IDC_PDF_CUSTOM_HEIGHT, 83, 83},
+        {IDC_PDF_LANDSCAPE, 8, 102},
+        {IDC_PDF_MIRROR, 8, 118},
+        {IDC_PDF_MARGINS_LABEL, 8, 135},
+        {IDC_PDF_TOP, 8, 147},
+        {IDC_PDF_BOTTOM, 83, 147},
+        {IDC_PDF_EDGES_LABEL, 8, 165},
+        {IDC_PDF_INNER, 8, 177},
+        {IDC_PDF_OUTER, 83, 177},
+        {IDC_PDF_GUTTER_LABEL, 8, 197},
+        {IDC_PDF_GUTTER, 108, 195},
+    },
+    {
+        {IDC_PDF_FONT_FAMILY_LABEL, 8, 41},
+        {IDC_PDF_FONT_FAMILY, 8, 53},
+        {IDC_PDF_BODY_SIZE_LABEL, 8, 73},
+        {IDC_PDF_BODY_SIZE, 108, 71},
+        {IDC_PDF_LINE_SPACING_LABEL, 8, 91},
+        {IDC_PDF_LINE_SPACING, 108, 89},
+        {IDC_PDF_PARAGRAPH_INDENT_LABEL, 8, 109},
+        {IDC_PDF_PARAGRAPH_INDENT, 108, 107},
+        {IDC_PDF_PARAGRAPH_SPACING_LABEL, 8, 127},
+        {IDC_PDF_PARAGRAPH_SPACING, 108, 125},
+        {IDC_PDF_BODY_ALIGNMENT_LABEL, 8, 145},
+        {IDC_PDF_BODY_ALIGNMENT, 8, 157},
+        {IDC_PDF_CODE_FONT_LABEL, 8, 176},
+        {IDC_PDF_CODE_FONT, 8, 188},
+        {IDC_PDF_CODE_SIZE_LABEL, 8, 208},
+        {IDC_PDF_CODE_SIZE, 108, 206},
+        {IDC_PDF_FONT_STYLES, 8, 224},
+    },
+    {
+        {IDC_PDF_COVER, 8, 41},
+        {IDC_PDF_TITLE_PAGE, 8, 56},
+        {IDC_PDF_SERIES, 8, 71},
+        {IDC_PDF_PUBLICATION, 8, 86},
+        {IDC_PDF_ANNOTATION, 8, 101},
+        {IDC_PDF_CONTENTS, 8, 116},
+        {IDC_PDF_TOC_TITLE_LABEL, 8, 133},
+        {IDC_PDF_TOC_TITLE, 8, 145},
+        {IDC_PDF_TOC_DEPTH_LABEL, 8, 164},
+        {IDC_PDF_TOC_DEPTH, 108, 162},
+        {IDC_PDF_CHAPTER_BREAK_LABEL, 8, 182},
+        {IDC_PDF_CHAPTER_BREAK, 8, 194},
+        {IDC_PDF_CHAPTER_LEVEL_LABEL, 113, 182},
+        {IDC_PDF_CHAPTER_LEVEL, 113, 194},
+        {IDC_PDF_NOTES_LABEL, 8, 213},
+        {IDC_PDF_NOTES, 8, 225},
+    },
+    {
+        {IDC_PDF_NUMBERS, 8, 41},
+        {IDC_PDF_FOLIO_START_LABEL, 8, 61},
+        {IDC_PDF_FOLIO_START, 108, 59},
+        {IDC_PDF_FOLIO_POSITION_LABEL, 8, 79},
+        {IDC_PDF_FOLIO_POSITION, 8, 91},
+        {IDC_PDF_RUNNING_HEADERS, 8, 110},
+    },
+    {
+        {IDC_PDF_IMAGE_QUALITY_LABEL, 8, 41},
+        {IDC_PDF_IMAGE_QUALITY, 8, 53},
+        {IDC_PDF_IMAGE_GRAY, 8, 76},
+        {IDC_PDF_IMAGE_WHITE, 8, 93},
+    },
+    {
+        {IDC_PDF_ADVANCED, 8, 41},
+    },
+};
+
+RECT DialogUnits(HWND window, int x, int y, int width, int height)
+{
+    RECT rect{x, y, x + width, y + height};
+    MapDialogRect(window, &rect);
+    return rect;
+}
+
+void Place(HWND dialog, int id, int x, int y, int width, int height)
+{
+    const auto rect = DialogUnits(dialog, x, y, width, height);
+    SetWindowPos(GetDlgItem(dialog, id), nullptr, rect.left, rect.top,
+        rect.right - rect.left, rect.bottom - rect.top,
+        SWP_NOZORDER | SWP_NOACTIVATE | (width > 0 && height > 0 ? 0 : SWP_NOSIZE));
+}
+
+void Arrange(HWND dialog, DialogState& state)
+{
+    RECT client{};
+    GetClientRect(dialog, &client);
+    const auto base = DialogUnits(dialog, 0, 0, 4, 8);
+    if (!base.right || !base.bottom)
+        return;
+    const int width = MulDiv(client.right, 4, base.right);
+    const int height = MulDiv(client.bottom, 8, base.bottom);
+    constexpr int panelTop = 41;
+    const int panelBottom = (std::max)(panelTop + 16, height - 58);
+    const int pageHeight = panelBottom - panelTop;
+    const auto& group = ParameterGroups[state.group];
+    const int content = (group.end() - 1)->y + 22 - panelTop;
+    state.parameterScroll = std::clamp(state.parameterScroll, 0, (std::max)(0, content - pageHeight));
+    const auto bar = GetDlgItem(dialog, IDC_PDF_PARAMETERS_SCROLL);
+    Place(dialog, IDC_PDF_PARAMETERS_SCROLL, 157, panelTop, 10, pageHeight);
+    SCROLLINFO scroll{sizeof(scroll), SIF_RANGE | SIF_PAGE | SIF_POS, 0, content - 1,
+        static_cast<UINT>(pageHeight), state.parameterScroll, 0};
+    SetScrollInfo(bar, SB_CTL, &scroll, TRUE);
+    ShowWindow(bar, content > pageHeight ? SW_SHOWNA : SW_HIDE);
+    for (unsigned index = 0; index < std::size(ParameterGroups); ++index) {
+        for (const auto& item : ParameterGroups[index]) {
+            const int y = item.y - state.parameterScroll;
+            const auto control = GetDlgItem(dialog, item.id);
+            const bool show = index == state.group && y >= panelTop && y + 15 <= panelBottom;
+            if (show)
+                Place(dialog, item.id, item.x, y, 0, 0);
+            ShowWindow(control, show ? SW_SHOWNA : SW_HIDE);
+        }
+    }
+
+    constexpr int previewLeft = 173;
+    const int previewWidth = (std::max)(80, width - previewLeft - 8);
+    const bool compact = previewWidth < 338;
+    const bool narrow = previewWidth < 224;
+    const int viewRow = compact ? 25 : 7;
+    const int zoomRow = narrow ? 43 : viewRow;
+    const int previewTop = (std::max)(viewRow, zoomRow) + 19;
+    const int toggleX = compact ? previewLeft : previewLeft + 133;
+    const int zoomX = narrow ? previewLeft : previewLeft + previewWidth - 94;
+
+    Place(dialog, IDC_PDF_PREV, previewLeft, 7, 42, 14);
+    Place(dialog, IDC_PDF_NEXT, previewLeft + 46, 7, 42, 14);
+    Place(dialog, IDC_PDF_PAGENUM, previewLeft + 93, 9, 38, 12);
+    Place(dialog, IDC_PDF_SPREAD, toggleX, viewRow, 69, 14);
+    Place(dialog, IDC_PDF_MARGINS, toggleX + 70, viewRow, 57, 14);
+    Place(dialog, IDC_PDF_ZOOM_LABEL, zoomX, zoomRow + 2, 39, 12);
+    Place(dialog, IDC_PDF_ZOOM, zoomX + 40, zoomRow, 54, 105);
+    Place(dialog, IDC_PDF_CANVAS, previewLeft, previewTop, previewWidth,
+        (std::max)(18, panelBottom - previewTop));
+
+    Place(dialog, IDC_PDF_STATUS, 8, height - 51, (std::max)(105, width - 126), 25);
+    Place(dialog, IDC_PDF_LAYOUT_ACTION, width - 115, height - 53, 107, 15);
+    Place(dialog, IDC_PDF_REMEMBER, 8, height - 23, (std::max)(90, width - 168), 14);
+    Place(dialog, IDOK, width - 155, height - 24, 77, 16);
+    Place(dialog, IDCANCEL, width - 73, height - 24, 65, 16);
+}
 
 LPCWSTR Text(const DialogState& state, const wchar_t* key, const wchar_t* fallback)
 {
@@ -748,7 +903,7 @@ LRESULT CALLBACK CanvasProc(HWND canvas, UINT message, WPARAM wParam, LPARAM lPa
     case WM_HSCROLL: scroll(SB_HORZ, LOWORD(wParam)); return 0;
     case WM_VSCROLL: scroll(SB_VERT, LOWORD(wParam)); return 0;
     case WM_MOUSEWHEEL: scroll(SB_VERT, -1, GET_WHEEL_DELTA_WPARAM(wParam)); return 0;
-    case WM_SIZE: QueueRender(GetParent(canvas), state, true); break;
+    case WM_SIZE: QueueRender(GetParent(canvas), state); break;
     case WM_GETDLGCODE: return DLGC_WANTARROWS;
     case WM_LBUTTONDOWN: SetFocus(canvas); return 0;
     case WM_KEYDOWN:
@@ -851,6 +1006,17 @@ try {
         SetDlgItemTextW(dialog, IDC_PDF_ZOOM_LABEL, Text(*state, L"fbe.export_pdf.preview_zoom", L"&Zoom"));
         SetDlgItemTextW(dialog, IDOK, Text(*state, L"fbe.export_pdf.preview_export", L"&Export PDF"));
         SetDlgItemTextW(dialog, IDCANCEL, Text(*state, L"fbe.messagebox.cancel", L"Cancel"));
+        const wchar_t* groups[]{
+            Text(*state, L"fbe.export_pdf.group_page", L"Page"),
+            Text(*state, L"fbe.export_pdf.group_text", L"Text"),
+            Text(*state, L"fbe.export_pdf.group_structure", L"Structure"),
+            Text(*state, L"fbe.export_pdf.group_numbering", L"Page numbers and headers"),
+            Text(*state, L"fbe.export_pdf.group_images", L"Images"),
+            Text(*state, L"fbe.export_pdf.group_advanced", L"Advanced")
+        };
+        for (const auto* group : groups)
+            SendDlgItemMessageW(dialog, IDC_PDF_GROUP, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(group));
+        SendDlgItemMessageW(dialog, IDC_PDF_GROUP, CB_SETCURSEL, 0, 0);
         const auto combo = GetDlgItem(dialog, IDC_PDF_ZOOM);
         for (const int zoom : ZoomLevels) {
             const std::wstring name = zoom ? std::to_wstring(zoom) + L"%" :
@@ -953,6 +1119,10 @@ try {
             EndDialog(dialog, -2);
             return TRUE;
         }
+        FbePluginUi::ReportWindowPlacement(dialog, L"ExportPDF", false,
+            Text(*state, L"import_epub.settings.window_error", L"Could not restore or remember the window position."), true);
+        state->placementReady = true;
+        Arrange(dialog, *state);
         QueueLayout(dialog, *state, false);
         return TRUE;
     }
@@ -976,8 +1146,46 @@ try {
         PollLayout(dialog, *state);
         return TRUE;
     }
+    if (message == WM_GETMINMAXINFO) {
+        const auto client = DialogUnits(dialog, 0, 0, 348, 148);
+        RECT frame = client;
+        AdjustWindowRectEx(&frame, static_cast<DWORD>(GetWindowLongPtrW(dialog, GWL_STYLE)), FALSE,
+            static_cast<DWORD>(GetWindowLongPtrW(dialog, GWL_EXSTYLE)));
+        auto& limits = *reinterpret_cast<MINMAXINFO*>(lParam);
+        MONITORINFO monitor{sizeof(monitor)};
+        const auto screen = MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST);
+        if (GetMonitorInfoW(screen, &monitor)) {
+            limits.ptMinTrackSize.x = (std::min)(frame.right - frame.left, monitor.rcWork.right - monitor.rcWork.left);
+            limits.ptMinTrackSize.y = (std::min)(frame.bottom - frame.top, monitor.rcWork.bottom - monitor.rcWork.top);
+        }
+        return TRUE;
+    }
+    if (message == WM_SIZE && wParam != SIZE_MINIMIZED && state->placementReady) {
+        Arrange(dialog, *state);
+        return TRUE;
+    }
+    if (message == WM_VSCROLL && reinterpret_cast<HWND>(lParam) == GetDlgItem(dialog, IDC_PDF_PARAMETERS_SCROLL)) {
+        const auto bar = reinterpret_cast<HWND>(lParam);
+        SCROLLINFO scroll{sizeof(scroll), SIF_ALL, 0, 0, 0, 0, 0};
+        GetScrollInfo(bar, SB_CTL, &scroll);
+        switch (LOWORD(wParam)) {
+        case SB_LINEUP: state->parameterScroll -= 12; break;
+        case SB_LINEDOWN: state->parameterScroll += 12; break;
+        case SB_PAGEUP: state->parameterScroll -= static_cast<int>(scroll.nPage); break;
+        case SB_PAGEDOWN: state->parameterScroll += static_cast<int>(scroll.nPage); break;
+        case SB_THUMBTRACK: case SB_THUMBPOSITION: state->parameterScroll = scroll.nTrackPos; break;
+        case SB_TOP: state->parameterScroll = scroll.nMin; break;
+        case SB_BOTTOM: state->parameterScroll = scroll.nMax; break;
+        default: return TRUE;
+        }
+        Arrange(dialog, *state);
+        return TRUE;
+    }
     if (message == WM_DESTROY) {
         KillTimer(dialog, LayoutTimer);
+        if (state->placementReady)
+            FbePluginUi::ReportWindowPlacement(dialog, L"ExportPDF", true,
+                Text(*state, L"import_epub.settings.window_error", L"Could not restore or remember the window position."), true);
         return FALSE;
     }
     if (message == WM_CLOSE) {
@@ -1011,6 +1219,16 @@ try {
         }
         return TRUE;
     case IDCANCEL: EndDialog(dialog, IDCANCEL); return TRUE;
+    case IDC_PDF_GROUP:
+        if (HIWORD(wParam) == CBN_SELCHANGE) {
+            const auto index = SendDlgItemMessageW(dialog, IDC_PDF_GROUP, CB_GETCURSEL, 0, 0);
+            if (index >= 0 && static_cast<std::size_t>(index) < std::size(ParameterGroups)) {
+                state->group = static_cast<unsigned>(index);
+                state->parameterScroll = 0;
+                Arrange(dialog, *state);
+            }
+        }
+        return TRUE;
     case IDC_PDF_LAYOUT_ACTION:
         if (HIWORD(wParam) == BN_CLICKED)
             ToggleLayout(dialog, *state);
