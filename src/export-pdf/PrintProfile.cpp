@@ -1,4 +1,5 @@
 #include "PrintProfile.h"
+#include "PrintFrontMatter.h"
 #include "PrintSettings.h"
 #include "../common/conversion/ConversionProfile.h"
 
@@ -73,12 +74,20 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     }
     if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"CodeFontFamily" || name == L"ChapterBreak" ||
         name == L"ImageQuality" || name == L"ExternalLinks" || name == L"TocTitle" ||
-        name == L"PageNumberPosition" || name == L"NotesMode" || name == L"BodyAlignment") {
+        name == L"PageNumberPosition" || name == L"NotesMode" || name == L"BodyAlignment" ||
+        name == L"EvenPageHeader" || name == L"OddPageHeader") {
         std::wstring value;
         if (!JsonParseString(source, first, value) || first != last)
             return false;
         if (name == L"PagePreset")
             return PagePreset(value, options.page.format);
+        if (name == L"EvenPageHeader" || name == L"OddPageHeader") {
+            if (!IsPrintHeaderTemplate(value))
+                return false;
+            (name == L"EvenPageHeader" ? options.navigation.evenPageHeader : options.navigation.oddPageHeader) =
+                std::move(value);
+            return true;
+        }
         if (name == L"BodyAlignment") {
             if (value != L"left" && value != L"justify")
                 return false;
@@ -150,6 +159,7 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     if (name == L"IncludePublicationInfo") return Boolean(raw, options.navigation.includePublicationInfo);
     if (name == L"IncludeToc") return Boolean(raw, options.navigation.includeToc);
     if (name == L"IncludePageNumbers") return Boolean(raw, options.navigation.includePageNumbers);
+    if (name == L"HeaderOnChapterStart") return Boolean(raw, options.navigation.headerOnChapterStart);
 
     double value = 0;
     if (!Number(raw, value) || value < 0)
@@ -288,6 +298,9 @@ void VisitStoredSettings(const BookLayoutOptions& opt, Visit visit)
     visit(L"TocDepth", navigation.tocDepth);
     visit(L"TocTitle", navigation.tocTitle.c_str());
     visit(L"IncludePageNumbers", navigation.includePageNumbers);
+    visit(L"EvenPageHeader", navigation.evenPageHeader.c_str());
+    visit(L"OddPageHeader", navigation.oddPageHeader.c_str());
+    visit(L"HeaderOnChapterStart", navigation.headerOnChapterStart);
     visit(L"PageNumberStart", navigation.pageNumberStart);
     visit(L"PageNumberPosition", folios[static_cast<std::size_t>(navigation.folioPosition)]);
     visit(L"NotesMode", notes[static_cast<std::size_t>(opt.notes)]);

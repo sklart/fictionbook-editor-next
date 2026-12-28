@@ -1,6 +1,7 @@
 #include "PrintPreviewDialog.h"
 #include "PrintPreview.h"
 #include "PrintLayoutWorker.h"
+#include "PrintFrontMatter.h"
 #include "PrintProfile.h"
 #include "PrintSettings.h"
 #include "PreviewResources.h"
@@ -223,6 +224,58 @@ try {
     return TRUE;
 }
 
+INT_PTR CALLBACK RunningHeadersProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
+try {
+    auto* state = reinterpret_cast<DialogState*>(GetWindowLongPtrW(dialog, DWLP_USER));
+    if (message == WM_INITDIALOG) {
+        state = reinterpret_cast<DialogState*>(lParam);
+        SetWindowLongPtrW(dialog, DWLP_USER, reinterpret_cast<LONG_PTR>(state));
+        SetWindowTextW(dialog, Text(*state, L"fbe.export_pdf.headers_title", L"Running headers"));
+        SetDlgItemTextW(dialog, IDC_PDF_HEADER_EVEN_LABEL, Text(*state, L"fbe.export_pdf.headers_left", L"Left pages"));
+        SetDlgItemTextW(dialog, IDC_PDF_HEADER_ODD_LABEL, Text(*state, L"fbe.export_pdf.headers_right", L"Right pages"));
+        SetDlgItemTextW(dialog, IDC_PDF_HEADER_CHAPTER_START,
+            Text(*state, L"fbe.export_pdf.headers_opening", L"Show on chapter openings"));
+        SetDlgItemTextW(dialog, IDC_PDF_HEADER_HINT, Text(*state, L"fbe.export_pdf.headers_hint",
+            L"Fields {author}, {title}, {chapter}, {page}. Leave empty to hide."));
+        SetDlgItemTextW(dialog, IDOK, Text(*state, L"fbe.messagebox.ok", L"OK"));
+        SetDlgItemTextW(dialog, IDCANCEL, Text(*state, L"fbe.messagebox.cancel", L"Cancel"));
+        for (const int id : {IDC_PDF_HEADER_EVEN, IDC_PDF_HEADER_ODD})
+            SendDlgItemMessageW(dialog, id, EM_SETLIMITTEXT, PrintHeaderTemplateLimit, 0);
+        const auto& navigation = state->baseline.navigation;
+        SetDlgItemTextW(dialog, IDC_PDF_HEADER_EVEN, navigation.evenPageHeader.c_str());
+        SetDlgItemTextW(dialog, IDC_PDF_HEADER_ODD, navigation.oddPageHeader.c_str());
+        CheckDlgButton(dialog, IDC_PDF_HEADER_CHAPTER_START, navigation.headerOnChapterStart ? BST_CHECKED : BST_UNCHECKED);
+        return TRUE;
+    }
+    if (message == WM_CLOSE || (message == WM_COMMAND && LOWORD(wParam) == IDCANCEL)) {
+        EndDialog(dialog, IDCANCEL);
+        return TRUE;
+    }
+    if (message != WM_COMMAND || LOWORD(wParam) != IDOK || !state)
+        return FALSE;
+    const auto read = [&](int id) {
+        wchar_t value[PrintHeaderTemplateLimit + 1]{};
+        const auto length = GetDlgItemTextW(dialog, id, value, _countof(value));
+        return std::wstring(value, length);
+    };
+    auto even = read(IDC_PDF_HEADER_EVEN);
+    auto odd = read(IDC_PDF_HEADER_ODD);
+    if (!IsPrintHeaderTemplate(even) || !IsPrintHeaderTemplate(odd)) {
+        SetDlgItemTextW(dialog, IDC_PDF_HEADER_HINT, Text(*state, L"fbe.export_pdf.headers_invalid",
+            L"Use only {author}, {title}, {chapter} or {page} as fields."));
+        return TRUE;
+    }
+    auto& navigation = state->baseline.navigation;
+    navigation.evenPageHeader = std::move(even);
+    navigation.oddPageHeader = std::move(odd);
+    navigation.headerOnChapterStart = Checked(dialog, IDC_PDF_HEADER_CHAPTER_START);
+    EndDialog(dialog, IDOK);
+    return TRUE;
+} catch (...) {
+    EndDialog(dialog, -2);
+    return TRUE;
+}
+
 bool ReadNavigation(HWND dialog, PrintNavigationOptions& navigation)
 {
     navigation.includeToc = Checked(dialog, IDC_PDF_CONTENTS);
@@ -420,6 +473,8 @@ void PollLayout(HWND dialog, DialogState& state)
                     Text(state, L"fbe.export_pdf.layout_footnote_graphics", L"A footnote contains graphics. Try Endnotes.") :
                     result->status == FootnoteTooLarge ?
                     Text(state, L"fbe.export_pdf.layout_footnote_fit", L"The footnote does not fit. Try a larger page or Endnotes.") :
+                    result->status == PrintHeaderDoesNotFit ?
+                    Text(state, L"fbe.export_pdf.headers_margin", L"Increase the top margin for the running header.") :
                     Text(state, L"fbe.export_pdf.layout_failed", L"Cannot lay out the book with these settings.");
                 SetDlgItemTextW(dialog, IDC_PDF_STATUS, message);
                 return;
@@ -640,6 +695,7 @@ try {
             {IDC_PDF_CODE_FONT_LABEL, L"fbe.export_pdf.layout_code_font", L"Code font"},
             {IDC_PDF_CODE_SIZE_LABEL, L"fbe.export_pdf.layout_code_size", L"Code size (pt, 0 = body)"},
             {IDC_PDF_FONT_STYLES, L"fbe.export_pdf.style_open", L"Text styles..."},
+            {IDC_PDF_RUNNING_HEADERS, L"fbe.export_pdf.headers_open", L"Headers..."},
             {IDC_PDF_LINE_SPACING_LABEL, L"fbe.export_pdf.layout_line_spacing", L"Line spacing"},
             {IDC_PDF_PARAGRAPH_INDENT_LABEL, L"fbe.export_pdf.layout_paragraph_indent", L"First line indent (mm)"},
             {IDC_PDF_PARAGRAPH_SPACING_LABEL, L"fbe.export_pdf.layout_paragraph_spacing", L"Paragraph spacing (pt)"},
@@ -769,6 +825,11 @@ try {
     case IDC_PDF_FONT_STYLES:
         if (DialogBoxParamW(reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(dialog, GWLP_HINSTANCE)),
             MAKEINTRESOURCEW(IDD_PDF_FONT_STYLES), dialog, FontStylesProc, reinterpret_cast<LPARAM>(state)) == IDOK)
+            QueueLayout(dialog, *state, true);
+        return TRUE;
+    case IDC_PDF_RUNNING_HEADERS:
+        if (DialogBoxParamW(reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(dialog, GWLP_HINSTANCE)),
+            MAKEINTRESOURCEW(IDD_PDF_RUNNING_HEADERS), dialog, RunningHeadersProc, reinterpret_cast<LPARAM>(state)) == IDOK)
             QueueLayout(dialog, *state, true);
         return TRUE;
     case IDC_PDF_DEFAULTS:

@@ -66,6 +66,7 @@ struct PrintContentBlock {
     double textLeft = 0;
     double continuationIndent = 0;
     double textTop = 0;
+    bool frontMatter = false;
     double TextLeft(std::size_t line) const { return textLeft + (line ? continuationIndent : 0); }
 };
 
@@ -87,9 +88,11 @@ struct PrintBookPlan {
     std::vector<PrintLinkTarget> linkTargets;
     std::size_t invalidLinkTargets = 0;
     std::vector<std::optional<PrintFolio>> folios;
+    std::vector<std::optional<PrintFolio>> runningHeaders;
 };
 
 enum class FolioPosition { BottomCenter, BottomOuter, TopCenter, TopOuter };
+inline constexpr HRESULT PrintHeaderDoesNotFit = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x705);
 
 struct PrintNavigationOptions {
     bool includeTitlePage = false;
@@ -102,6 +105,9 @@ struct PrintNavigationOptions {
     bool includeAnnotation = false;
     bool includeSeries = false;
     bool includePublicationInfo = false;
+    std::wstring evenPageHeader;
+    std::wstring oddPageHeader;
+    bool headerOnChapterStart = false;
 };
 
 struct PrintFontStyle {

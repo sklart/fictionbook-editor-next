@@ -378,10 +378,12 @@ HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index
     }
     if (cancelled && cancelled())
         return HRESULT_FROM_WIN32(ERROR_CANCELLED);
-    if (!plan.folios.empty() && plan.folios[index]) {
-        const auto& folio = *plan.folios[index];
-        for (const auto& run : folio.glyphs) {
-            const auto hr = DrawRun(context, run, page.geometry.left, folio.top + folio.line.baseline, fonts);
+    for (const auto* labels : {&plan.runningHeaders, &plan.folios}) {
+        if (labels->empty() || !(*labels)[index])
+            continue;
+        const auto& label = *(*labels)[index];
+        for (const auto& run : label.glyphs) {
+            const auto hr = DrawRun(context, run, page.geometry.left, label.top + label.line.baseline, fonts);
             if (FAILED(hr))
                 return hr;
         }
@@ -391,7 +393,8 @@ HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index
 
 HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool()>& cancelled)
 {
-    if (!plan.folios.empty() && plan.folios.size() != plan.pages.size())
+    if ((!plan.folios.empty() && plan.folios.size() != plan.pages.size()) ||
+        (!plan.runningHeaders.empty() && plan.runningHeaders.size() != plan.pages.size()))
         return E_INVALIDARG;
     const auto paper = plan.pages.front().geometry.paper;
     std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> pdf(

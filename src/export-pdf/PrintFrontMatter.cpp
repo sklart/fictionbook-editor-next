@@ -1,6 +1,8 @@
 #include "PrintFrontMatter.h"
 
 #include <algorithm>
+#include <array>
+#include <cwctype>
 #include <iterator>
 #include <numeric>
 
@@ -10,6 +12,52 @@ namespace {
 constexpr double TocColumnGap = 9;
 constexpr double DotGap = 3;
 constexpr double MarginClearance = 4;
+constexpr std::array<std::wstring_view, 4> HeaderFields{L"author", L"title", L"chapter", L"page"};
+
+bool ParseHeader(std::wstring_view text, const std::array<std::wstring_view, HeaderFields.size()>& values,
+    std::wstring* result)
+{
+    if (text.size() > PrintHeaderTemplateLimit || text.find(L'\0') != text.npos)
+        return false;
+    constexpr std::size_t limit = 4096;
+    const auto append = [&](std::wstring_view part) {
+        if (!result)
+            return;
+        for (const wchar_t unit : part) {
+            if (result->size() == limit)
+                break;
+            if (std::iswspace(unit)) {
+                if (!result->empty() && result->back() != L' ')
+                    result->push_back(L' ');
+            } else {
+                result->push_back(unit);
+            }
+        }
+    };
+    while (!text.empty()) {
+        const auto first = text.find_first_of(L"{}\r\n");
+        append(text.substr(0, first));
+        if (first == text.npos)
+            break;
+        if (text[first] != L'{')
+            return false;
+        const auto end = text.find(L'}', first + 1);
+        if (end == text.npos)
+            return false;
+        const auto field = text.substr(first + 1, end - first - 1);
+        const auto found = std::find(HeaderFields.begin(), HeaderFields.end(), field);
+        if (found == HeaderFields.end())
+            return false;
+        append(values[static_cast<std::size_t>(found - HeaderFields.begin())]);
+        text.remove_prefix(end + 1);
+    }
+    if (result && !result->empty()) {
+        const wchar_t last = result->back();
+        if (last == L' ' || (last >= 0xD800 && last <= 0xDBFF))
+            result->pop_back();
+    }
+    return true;
+}
 
 struct FrontMatterLabels { std::wstring_view code, contents, annotation; };
 
@@ -237,6 +285,125 @@ HRESULT BuildFolios(IDWriteFactory& factory, IDWriteFontCollection* fonts, const
     return S_OK;
 }
 
+HRESULT MeasureHeader(IDWriteFactory& factory, IDWriteFontCollection* fonts, std::wstring_view text,
+    const ParagraphTypography& typography, double width, MeasuredParagraph& label)
+{
+    const auto measure = [&](std::wstring_view candidate, MeasuredParagraph& output, bool& fits) -> HRESULT {
+        const auto hr = MeasureParagraph(factory, fonts, candidate, {}, typography, width, candidate.size() + 1, output);
+        if (FAILED(hr))
+            return hr;
+        DWRITE_TEXT_METRICS metrics{};
+        const auto bounds = output.layout->GetMetrics(&metrics);
+        fits = output.lines.size() == 1 && metrics.width <= width;
+        return bounds;
+    };
+    bool fits = false;
+    auto hr = measure(text, label, fits);
+    if (FAILED(hr) || fits)
+        return hr;
+    std::vector<DWRITE_CLUSTER_METRICS> clusters(text.size());
+    UINT32 count = 0;
+    hr = label.layout->GetClusterMetrics(clusters.data(), static_cast<UINT32>(clusters.size()), &count);
+    if (FAILED(hr))
+        return hr;
+    std::vector<std::size_t> ends{0};
+    for (UINT32 i = 0; i < count; ++i) {
+        const auto next = ends.back() + clusters[i].length;
+        if (next > label.lines.front().length)
+            break;
+        ends.push_back(next);
+    }
+    hr = measure(L"…", label, fits);
+    if (FAILED(hr) || !fits)
+        return FAILED(hr) ? hr : HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
+    // Measure the ellipsis with the retained glyphs. Cutting at a DirectWrite
+    // cluster boundary preserves surrogate pairs and combining marks.
+    for (std::size_t low = 1, high = ends.size(); low < high;) {
+        const auto middle = low + (high - low) / 2;
+        std::wstring candidate(text.substr(0, ends[middle]));
+        while (!candidate.empty() && candidate.back() == L' ')
+            candidate.pop_back();
+        candidate += L'…';
+        MeasuredParagraph shortened;
+        hr = measure(candidate, shortened, fits);
+        if (FAILED(hr))
+            return hr;
+        if (fits) {
+            label = std::move(shortened);
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return S_OK;
+}
+
+HRESULT BuildRunningHeaders(IDWriteFactory& factory, IDWriteFontCollection* fonts, const BookLayoutOptions& options,
+    std::size_t frontPages, PrintBookPlan& plan, const std::function<bool()>& cancelled)
+{
+    const auto& navigation = options.navigation;
+    const bool topFolio = navigation.folioPosition == FolioPosition::TopCenter ||
+        navigation.folioPosition == FolioPosition::TopOuter;
+    auto typography = options.text;
+    typography.fontPoints = (std::clamp)(typography.fontPoints * 0.8f, 7.0f, 12.0f);
+    plan.runningHeaders.resize(plan.pages.size());
+    std::wstring_view chapter;
+    for (std::size_t i = frontPages; i < plan.pages.size(); ++i) {
+        if (cancelled && cancelled())
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        const auto& page = plan.pages[i];
+        if (page.blank)
+            continue;
+        bool body = false;
+        std::wstring_view opening;
+        for (const auto& fragment : page.fragments) {
+            const auto& block = plan.blocks[fragment.block];
+            if (block.frontMatter)
+                continue;
+            body = true;
+            if (!fragment.firstLine && block.headingLevel == 1 && !block.heading.empty()) {
+                if (opening.empty())
+                    opening = block.heading;
+                chapter = block.heading;
+            }
+        }
+        if (!body || (!opening.empty() && !navigation.headerOnChapterStart))
+            continue;
+        const auto& pattern = i % 2 == 0 ? navigation.oddPageHeader : navigation.evenPageHeader;
+        const auto pageNumber = PageNumber(i, frontPages, navigation);
+        std::wstring text;
+        if (!ParseHeader(pattern, {plan.metadata.author, plan.metadata.title,
+            opening.empty() ? chapter : opening, pageNumber}, &text))
+            return E_INVALIDARG;
+        if (text.empty())
+            continue;
+        const auto& box = page.geometry;
+        MeasuredParagraph label;
+        auto hr = MeasureHeader(factory, fonts, text, typography, box.ContentWidth(), label);
+        if (SUCCEEDED(hr))
+            hr = label.layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        PrintGlyphLines glyphs;
+        if (SUCCEEDED(hr))
+            hr = CapturePrintGlyphRuns(label, glyphs);
+        if (FAILED(hr))
+            return hr;
+        const auto& line = label.lines.front();
+        auto* folio = topFolio && !plan.folios.empty() && plan.folios[i] ? &*plan.folios[i] : nullptr;
+        const auto band = folio ? box.top / 2 : box.top;
+        if (line.height + MarginClearance > band || (folio && folio->line.height + MarginClearance > band))
+            return PrintHeaderDoesNotFit;
+        if (folio)
+            folio->top = band + (band - folio->line.height) / 2;
+        plan.runningHeaders[i] = PrintFolio{(band - line.height) / 2, line, std::move(glyphs.front())};
+    }
+    return S_OK;
+}
+
+}
+
+bool IsPrintHeaderTemplate(std::wstring_view text)
+{
+    return ParseHeader(text, {}, nullptr);
 }
 
 std::wstring_view PrintAnnotationTitle(std::wstring_view language)
@@ -293,6 +460,8 @@ HRESULT AddPrintFrontMatter(IDWriteFactory& factory, IDWriteFontCollection* font
         }
     }
     if (!front.empty()) {
+        for (auto& block : front)
+            block.frontMatter = true;
         if (coverBlocks < blocks.size())
             blocks[coverBlocks].box.breakBefore = !hasAnnotation && options.chapterBreak == BreakBefore::Recto ?
                 BreakBefore::Recto : BreakBefore::NewPage;
@@ -328,8 +497,14 @@ HRESULT FinishPrintNavigation(IDWriteFactory& factory, IDWriteFontCollection* fo
                 return hr;
         }
     }
-    return options.navigation.includePageNumbers ?
-        BuildFolios(factory, fonts, options, unnumberedPages, plan, cancelled) : S_OK;
+    if (options.navigation.includePageNumbers) {
+        const auto hr = BuildFolios(factory, fonts, options, unnumberedPages, plan, cancelled);
+        if (FAILED(hr))
+            return hr;
+    }
+    if (!options.navigation.evenPageHeader.empty() || !options.navigation.oddPageHeader.empty())
+        return BuildRunningHeaders(factory, fonts, options, unnumberedPages, plan, cancelled);
+    return S_OK;
 }
 
 }

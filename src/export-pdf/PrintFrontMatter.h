@@ -4,6 +4,9 @@
 
 namespace FbePrint {
 
+inline constexpr std::size_t PrintHeaderTemplateLimit = 200;
+bool IsPrintHeaderTemplate(std::wstring_view text);
+
 std::wstring_view PrintAnnotationTitle(std::wstring_view language);
 HRESULT AddPrintFrontMatter(IDWriteFactory& factory, IDWriteFontCollection* fonts, const BookLayoutOptions& options,
     const PageGeometry& geometry, const PrintBookMetadata& metadata, bool hasAnnotation,

@@ -504,6 +504,7 @@ private:
         const PrintNode heading{Kind::Paragraph, L"p", {}, {}, {
             {Kind::Text, {}, std::wstring(PrintAnnotationTitle(metadata.language)), {}, {}},
         }};
+        const auto first = blocks.size();
         nextBreak_ = BreakBefore::NewPage;
         auto hr = AddParagraph(heading, true);
         if (FAILED(hr))
@@ -512,6 +513,8 @@ private:
         hr = Visit(annotation);
         if (FAILED(hr))
             return hr;
+        for (auto block = blocks.begin() + static_cast<std::ptrdiff_t>(first); block != blocks.end(); ++block)
+            block->frontMatter = true;
         hasAnnotation_ = true;
         nextBreak_ = options_.chapterBreak == BreakBefore::Recto ? BreakBefore::Recto : BreakBefore::NewPage;
         return S_OK;
