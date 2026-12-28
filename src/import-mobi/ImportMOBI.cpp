@@ -6,12 +6,15 @@
 #include <filesystem>
 #include <memory>
 #include <set>
+#include <share.h>
 #include <type_traits>
 #include <utility>
 
 #include "FBE.h"
 #include "MobiConversion.h"
+#include "MobiOptionsDialog.h"
 #include "../common/ModernFileDialog.h"
+#include "../common/RuntimeLocalizationCommon.h"
 #include "../common/conversion/ConversionProfile.h"
 #include "../common/conversion/ExplicitImportSource.h"
 #include "../version.h"
@@ -24,13 +27,21 @@ namespace {
 class ImportMOBIModule final : public CAtlDllModuleT<ImportMOBIModule> {};
 ImportMOBIModule module;
 
-HRESULT SelectSource(IFBEPluginHost& host, std::filesystem::path& source)
+HRESULT SelectSource(IFBEPluginHost& host, std::filesystem::path& source, BOOL& showOptions, HWND& owner)
 {
     CComBSTR supplied;
-    BOOL showOptions = FALSE;
     const auto hr = FbeConversion::ReadImportSource(&host, supplied, showOptions);
     if (FAILED(hr))
         return hr;
+    if (hr == S_FALSE)
+        showOptions = TRUE;
+    if (showOptions) {
+        LONGLONG window = 0;
+        const auto status = host.GetOwnerWindow(&window);
+        if (FAILED(status))
+            return status;
+        owner = reinterpret_cast<HWND>(static_cast<INT_PTR>(window));
+    }
     if (hr == S_OK) {
         if (!supplied.Length())
             return E_INVALIDARG;
@@ -38,12 +49,19 @@ HRESULT SelectSource(IFBEPluginHost& host, std::filesystem::path& source)
         return S_OK;
     }
 
-    LONGLONG owner = 0;
-    const auto window = host.GetOwnerWindow(&owner);
-    if (FAILED(window))
-        return window;
+    std::map<std::wstring, ATL::CStringW> strings;
+    FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(
+        _AtlBaseModule.GetModuleInstance(), L"fbe.json", strings);
+    const auto label = [&](const wchar_t* key, const wchar_t* fallback) {
+        const auto found = strings.find(key);
+        return found == strings.end() ? fallback : found->second.GetString();
+    };
     const COMDLG_FILTERSPEC filters[] = {
-        {L"Mobipocket, Kindle, PalmDOC", L"*.mobi;*.azw;*.azw3;*.prc;*.pdb"},
+        {label(L"fbe.import_mobi.books", L"Mobipocket, Kindle, PalmDOC"), L"*.mobi;*.azw;*.azw3;*.prc;*.pdb"},
+        {L"Mobipocket (*.mobi)", L"*.mobi"},
+        {L"Kindle (*.azw, *.azw3)", L"*.azw;*.azw3"},
+        {L"Palm (*.prc, *.pdb)", L"*.prc;*.pdb"},
+        {label(L"fbe.import_mobi.all_files", L"All files"), L"*.*"},
     };
     ModernFileDialog::Request request;
     request.filters = filters;
@@ -51,7 +69,7 @@ HRESULT SelectSource(IFBEPluginHost& host, std::filesystem::path& source)
     request.filterIndex = 1;
     request.fileMustExist = true;
     request.pathMustExist = true;
-    auto result = ModernFileDialog::Show(reinterpret_cast<HWND>(static_cast<INT_PTR>(owner)), request);
+    auto result = ModernFileDialog::Show(owner, request);
     if (result.outcome == ModernFileDialog::Outcome::Cancelled)
         return HRESULT_FROM_WIN32(ERROR_CANCELLED);
     if (result.outcome == ModernFileDialog::Outcome::Failed)
@@ -249,9 +267,25 @@ try {
         return E_INVALIDARG;
     }
     std::filesystem::path source;
-    hr = SelectSource(*host, source);
+    BOOL showOptions = FALSE;
+    HWND owner = nullptr;
+    hr = SelectSource(*host, source, showOptions, owner);
     if (FAILED(hr))
         return hr;
+    if (showOptions) {
+        FbeMobi::FormatProbeResult probe{FbeMobi::ProbeStatus::IoError};
+        {
+            std::unique_ptr<FILE, decltype(&std::fclose)> file(
+                _wfsopen(source.c_str(), L"rb", _SH_DENYWR), std::fclose);
+            if (file)
+                probe = FbeMobi::ProbeFormat(file.get());
+        }
+        hr = FbeMobi::ShowMobiOptions(_AtlBaseModule.GetModuleInstance(), owner, probe, options);
+        if (FAILED(hr))
+            return hr;
+    }
+    if (cancelled())
+        return FAILED(cancelStatus) ? cancelStatus : HRESULT_FROM_WIN32(ERROR_CANCELLED);
 
     const auto importer = LoadEpubImporter();
     const auto convert = ReadEpubApi(importer.get());

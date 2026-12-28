@@ -49,11 +49,15 @@
     <ClCompile Include="ImportMOBI.cpp" />
     <ClCompile Include="MobiConversion.cpp" />
     <ClCompile Include="MobiFormatProbe.cpp" />
+    <ClCompile Include="MobiOptionsDialog.cpp" />
     <ClCompile Include="MobiPackage.cpp" />
     <ClInclude Include="MobiConversion.h" />
     <ClInclude Include="MobiFormatProbe.h" />
+    <ClInclude Include="MobiOptionsDialog.h" />
+    <ClInclude Include="MobiOptionsResource.h" />
     <ClInclude Include="MobiPackage.h" />
     <None Include="ImportMOBI.def" />
+    <ResourceCompile Include="ImportMOBI.rc" />
     <ProjectReference Include="..\contracts\FBEContracts.vcxproj">
       <Project>{A6F27D46-6116-4A85-A1E5-8C68E79E5B4D}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>

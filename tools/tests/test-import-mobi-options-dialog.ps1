@@ -1,0 +1,24 @@
+<# Exercises the MOBI options dialog on a private Windows desktop. #>
+[CmdletBinding()]
+param([ValidateSet('Win32', 'x64')][string]$Platform = 'Win32')
+
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$arch = if ($Platform -eq 'Win32') { 'x86' } else { 'x64' }
+. (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch $arch -PlatformToolset v143 -VcVarsVersion 14.44
+$work = Join-Path $root "out/tests/mobi-options-$Platform-$([Guid]::NewGuid().ToString('N').Substring(0,8))"
+New-Item -ItemType Directory -Force $work | Out-Null
+& (Join-Path $root 'tools/localization/export-runtime-lang.ps1') -OutputDirectory "$work/Lang"
+$source = Join-Path $root 'src/import-mobi'
+$resource = "$work/options.res"
+$exe = "$work/dialog-test.exe"
+& rc.exe /nologo /fo $resource "$source/ImportMOBI.rc"
+if ($LASTEXITCODE) { throw "MOBI resources failed to compile: $LASTEXITCODE." }
+$compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2', '/MD',
+    "/Fo$work\", "/Fe$exe", "$source/MobiOptionsDialog.cpp",
+    (Join-Path $PSScriptRoot 'import-mobi-options-dialog-test.cpp'), $resource,
+    '/link', 'user32.lib', 'ole32.lib', 'oleaut32.lib', 'shlwapi.lib')
+& cl.exe @compilerArgs
+if ($LASTEXITCODE) { throw "MOBI options test failed to compile: $LASTEXITCODE." }
+& $exe
+if ($LASTEXITCODE) { throw "MOBI options test failed: $LASTEXITCODE. Work directory: $work" }
