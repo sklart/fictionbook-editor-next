@@ -629,7 +629,9 @@ bool ShowNativeMainMenuPopup(HWND commandBar, int item)
 	if(!::SendMessage(commandBar, TB_GETITEMRECT, item, reinterpret_cast<LPARAM>(&itemRect))) return false;
 	POINT point = { itemRect.left, itemRect.bottom };
 	::ClientToScreen(commandBar, &point);
-	const HWND owner = ::GetParent(commandBar);
+	// The command bar is hosted in a rebar. Route menu notifications to the
+	// frame so its WTL update map refreshes the source before palette drawing.
+	const HWND owner = ::GetAncestor(commandBar, GA_ROOT);
 	// This popup uses the native renderer. Do not prepare WTL owner-draw data
 	// outside its TrackPopupMenu lifecycle. Native bitmaps are scoped to this
 	// call so the next light-theme WTL popup sees ordinary string items.

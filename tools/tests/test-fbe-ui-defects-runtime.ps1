@@ -5,7 +5,7 @@ param([string]$FbeExe=(Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
     [string]$ArtifactDirectory,
     [switch]$RequirePaletteMenuGutter,
     [switch]$ScaledMenuThemesOnly,
-    [ValidateSet('All','Menu','Settings')][string]$Part='All',
+    [ValidateSet('All','Menu','ViewMenu','Settings')][string]$Part='All',
     [ValidateRange(1,100)][int]$MenuCycles=20,
     [ValidateRange(1,600)][int]$TimeoutSeconds=300)
 $ErrorActionPreference='Stop'
@@ -70,7 +70,7 @@ try {
     if(Test-Path $caret){Write-Host (Get-Content $caret -Raw)}
     Write-Host $text
     if($code -ne 0 -or $text -notmatch 'result=PASS'){throw "UI defects runtime failed: $Theme/$Locale (exit=$code)"}
-    if($Part -ne 'Settings' -and !$ScaledMenuThemesOnly -and $env:FBE_NEXT_TEST_PALETTE_MENU_RENDER -and $env:FBE_NEXT_TEST_PALETTE_MENU_MATRIX -and
+    if($Part -in @('All','Menu') -and !$ScaledMenuThemesOnly -and $env:FBE_NEXT_TEST_PALETTE_MENU_RENDER -and $env:FBE_NEXT_TEST_PALETTE_MENU_MATRIX -and
        $text -notmatch '(?m)^palette_switch_resources_gdi_\d+_\d+_user_\d+_\d+=1\r?$') {
         throw 'Palette matrix did not verify resources after repeated theme switches.'
     }

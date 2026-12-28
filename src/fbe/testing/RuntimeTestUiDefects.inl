@@ -840,7 +840,6 @@ if (IsFbeTestScenario(L"ui-defects-runtime")) {
     }
     toolsMenu();check("refresh_without_book",!(::GetMenuState(tools,ID_TOOLS_REFRESH_SCRIPTS,MF_BYCOMMAND)&MF_GRAYED));
     PluginOptionsProbe::dialog=m_hWnd;showTools(tools,L"closed");
-    route(5,L"closed-commandbar");::RemovePropW(m_hWnd,L"FBE.MenuRoute");::RemoveWindowSubclass(m_hWnd,MenuRouteProbe::Commands,0x4d525450);
-    ::RemoveWindowSubclass(m_MenuBar,MenuRouteProbe::MenuLoop,0x4d524c50);::RemoveWindowSubclass(m_MenuBar.GetParent(),MenuRouteProbe::MenuLoop,0x4d524c50);
+    route(5,L"closed-commandbar");stopMenuProbe();
     return finish();
 }
