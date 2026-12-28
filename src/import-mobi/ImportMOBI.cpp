@@ -153,6 +153,31 @@ void ReportFailure(IFBEPluginHost& host, const FbeMobi::PackageResult& result)
     host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), CComBSTR(L"Could not convert the book to FB2."));
 }
 
+void ReportContentOptions(IFBEPluginHost& host, const FbeMobi::ImportOptions& options)
+{
+    const auto report = [&](const wchar_t* code, const wchar_t* message) {
+        host.ReportMessage(0, CComBSTR(code), CComBSTR(message));
+    };
+    if (!options.cover) report(L"mobi-skip-cover", L"Cover import disabled.");
+    if (!options.images) report(L"mobi-skip-images", L"Illustration import disabled.");
+    if (!options.notes) report(L"mobi-skip-notes", L"Note import disabled.");
+    if (!options.links) report(L"mobi-skip-links", L"Link preservation disabled.");
+    if (options.svg == FbeMobi::SvgMode::Skip) report(L"mobi-skip-svg", L"SVG import disabled.");
+}
+
+bool ReadContentOption(const std::wstring& name, const std::wstring& value, FbeMobi::ImportOptions& options)
+{
+    const bool enabled = value == L"1" || value == L"true";
+    if (!enabled && value != L"0" && value != L"false")
+        return false;
+    if (name == L"ImportCover") options.cover = enabled;
+    else if (name == L"ImportImages") options.images = enabled;
+    else if (name == L"ImportNotes") options.notes = enabled;
+    else if (name == L"PreserveLinks") options.links = enabled;
+    else return (name == L"PreferKf8" && enabled) || (name == L"AllowKf7Fallback" && !enabled);
+    return true;
+}
+
 bool ReadMobiOptions(const std::wstring& settings, FbeMobi::ImportOptions& options)
 {
     using namespace FbeRuntimeLocalization;
@@ -181,18 +206,32 @@ bool ReadMobiOptions(const std::wstring& settings, FbeMobi::ImportOptions& optio
         const auto start = pos;
         if (!JsonSkipValue(settings, pos))
             return false;
-        std::wstring value = settings.substr(start, pos - start);
-        if (value == L"\"true\"" || value == L"\"false\"")
-            value = value.substr(1, value.size() - 2);
-        const bool enabled = value == L"1" || value == L"true";
-        if (!enabled && value != L"0" && value != L"false")
+        std::wstring value;
+        const bool stringValue = settings[start] == L'"';
+        if (stringValue) {
+            std::size_t cursor = start;
+            if (!JsonParseString(settings, cursor, value) || cursor != pos)
+                return false;
+        } else {
+            value = settings.substr(start, pos - start);
+        }
+        if (name == L"SectionMode") {
+            if (!stringValue) return false;
+            if (value == L"auto") options.sections = FbeMobi::SectionMode::Automatic;
+            else if (value == L"flat") options.sections = FbeMobi::SectionMode::Flat;
+            else if (value == L"toc") options.sections = FbeMobi::SectionMode::FromToc;
+            else return false;
+        } else if (name == L"SvgMode") {
+            if (!stringValue) return false;
+            if (value == L"keep") options.svg = FbeMobi::SvgMode::Keep;
+            else if (value == L"png") options.svg = FbeMobi::SvgMode::Png;
+            else if (value == L"jpeg") options.svg = FbeMobi::SvgMode::Jpeg;
+            else if (value == L"skip") options.svg = FbeMobi::SvgMode::Skip;
+            else return false;
+        } else if ((stringValue && value != L"true" && value != L"false") ||
+            !ReadContentOption(name, value, options)) {
             return false;
-        if (name == L"ImportCover") options.cover = enabled;
-        else if (name == L"ImportImages") options.images = enabled;
-        else if (name == L"ImportNotes") options.notes = enabled;
-        else if (name == L"PreserveLinks") options.links = enabled;
-        else if (!(name == L"PreferKf8" && enabled) && !(name == L"AllowKf7Fallback" && !enabled))
-            return false;
+        }
         JsonSkipWhitespace(settings, pos);
         if (pos == settings.size() || settings[pos] == L'}')
             break;
@@ -325,6 +364,7 @@ try {
     if (details.Length())
         host->ReportMessage(1, CComBSTR(L"mobi-content-warning"),
             CComBSTR(L"The conversion reported fidelity warnings."));
+    ReportContentOptions(*host, options);
     if (progress)
         progress->Report(1, 1, CComBSTR(L"MOBI"));
     *suggestedFileName = name.Detach();

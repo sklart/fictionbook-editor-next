@@ -32,8 +32,11 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     const auto cover = GetDlgItem(dialog, IDC_MOBI_COVER);
     const auto images = GetDlgItem(dialog, IDC_MOBI_IMAGES);
     const auto import = GetDlgItem(dialog, IDOK);
+    const auto sections = GetDlgItem(dialog, IDC_MOBI_SECTIONS);
+    const auto svg = GetDlgItem(dialog, IDC_MOBI_SVG);
     if (action == Action::Protected) {
-        passed = !IsWindowEnabled(import) && !IsWindowEnabled(cover) &&
+        passed = !IsWindowEnabled(import) && !IsWindowEnabled(cover) && !IsWindowEnabled(sections) &&
+            !IsWindowEnabled(svg) &&
             Text(GetDlgItem(dialog, IDC_MOBI_STATUS)) == L"Книга защищена.";
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
         passed = passed && IsWindow(dialog);
@@ -43,10 +46,20 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
 
     passed = Text(GetDlgItem(dialog, IDC_MOBI_KIND)) == L"Kindle (KF8)" &&
         Text(GetDlgItem(dialog, IDC_MOBI_STATUS)) == L"Защита DRM не обнаружена." &&
-        IsWindowEnabled(import) && IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_UNCHECKED;
+        Text(GetDlgItem(dialog, IDC_MOBI_SECTION_LABEL)) == L"Вложенность разделов" &&
+        IsWindowEnabled(import) && IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_UNCHECKED &&
+        SendMessageW(sections, CB_GETCURSEL, 0, 0) == 1;
     SendMessageW(dialog, WM_COMMAND, IDC_MOBI_DEFAULTS, 0);
-    passed = passed && IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_CHECKED;
+    passed = passed && IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_CHECKED &&
+        SendMessageW(sections, CB_GETCURSEL, 0, 0) == 0 &&
+        SendMessageW(svg, CB_GETCURSEL, 0, 0) == 1;
+    SendMessageW(sections, CB_SETCURSEL, 2, 0);
+    SendMessageW(svg, CB_SETCURSEL, 3, 0);
     SendMessageW(images, BM_CLICK, 0, 0);
+    SendMessageW(cover, BM_CLICK, 0, 0);
+    passed = passed && !IsWindowEnabled(svg);
+    SendMessageW(cover, BM_CLICK, 0, 0);
+    passed = passed && IsWindowEnabled(svg);
     SendMessageW(dialog, WM_COMMAND, action == Action::Confirm ? IDOK : IDCANCEL, 0);
 }
 
@@ -61,13 +74,16 @@ bool Exercise(Action next)
     const bool protectedBook = action == Action::Protected;
     FbeMobi::ImportOptions options;
     options.cover = false;
+    options.sections = FbeMobi::SectionMode::Flat;
     const auto result = FbeMobi::ShowMobiOptions(GetModuleHandleW(nullptr), nullptr,
         {protectedBook ? ProbeStatus::Protected : ProbeStatus::Ok, BookKind::Kf8}, options);
     KillTimer(nullptr, timer);
     if (action == Action::Confirm)
-        return passed && result == S_OK && options.cover && !options.images && options.notes && options.links;
+        return passed && result == S_OK && options.cover && !options.images && options.notes && options.links &&
+            options.sections == FbeMobi::SectionMode::FromToc && options.svg == FbeMobi::SvgMode::Skip;
     return passed && result == HRESULT_FROM_WIN32(ERROR_CANCELLED) && !options.cover &&
-        options.images && options.notes && options.links;
+        options.images && options.notes && options.links &&
+        options.sections == FbeMobi::SectionMode::Flat && options.svg == FbeMobi::SvgMode::Png;
 }
 
 }

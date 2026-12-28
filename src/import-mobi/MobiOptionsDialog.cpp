@@ -17,6 +17,24 @@ struct Check {
     const wchar_t* key;
 };
 
+struct Choice {
+    const wchar_t* key;
+    const wchar_t* fallback;
+};
+
+constexpr Choice Sections[] = {
+    {L"import_epub.option.sections_auto", L"Automatic"},
+    {L"import_epub.option.sections_flat", L"Flat"},
+    {L"fbe.import_mobi.sections_toc", L"Follow table of contents"},
+};
+
+constexpr Choice SvgModes[] = {
+    {L"import_epub.options.svg_keep", L"Keep SVG as is"},
+    {L"import_epub.options.svg_png", L"Convert SVG to PNG"},
+    {L"import_epub.options.svg_jpeg", L"Convert SVG to JPEG"},
+    {L"import_epub.options.svg_skip", L"Skip SVG"},
+};
+
 constexpr Check Checks[] = {
     {IDC_MOBI_COVER, &ImportOptions::cover, L"fbe.import_mobi.cover"},
     {IDC_MOBI_IMAGES, &ImportOptions::images, L"fbe.import_mobi.images"},
@@ -34,6 +52,17 @@ void ApplyOptions(HWND dialog, const ImportOptions& options)
 {
     for (const auto& check : Checks)
         ::CheckDlgButton(dialog, check.id, options.*check.field ? BST_CHECKED : BST_UNCHECKED);
+    ::SendDlgItemMessageW(dialog, IDC_MOBI_SECTIONS, CB_SETCURSEL, static_cast<WPARAM>(options.sections), 0);
+    ::SendDlgItemMessageW(dialog, IDC_MOBI_SVG, CB_SETCURSEL, static_cast<WPARAM>(options.svg), 0);
+}
+
+void UpdateSvgAvailability(HWND dialog, const DialogState& state)
+{
+    const bool available = state.probe.status == ProbeStatus::Ok && state.probe.kind != BookKind::PalmDoc &&
+        (::IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_CHECKED ||
+            ::IsDlgButtonChecked(dialog, IDC_MOBI_IMAGES) == BST_CHECKED);
+    ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SVG), available);
+    ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SVG_LABEL), available);
 }
 
 const wchar_t* FormatName(BookKind kind)
@@ -67,6 +96,17 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPa
                 ::SetDlgItemTextW(dialog, check.id, label);
             ::EnableWindow(::GetDlgItem(dialog, check.id), available);
         }
+        ::SetDlgItemTextW(dialog, IDC_MOBI_SECTION_LABEL,
+            Text(*state, L"import_epub.option.split_headings", L"Section nesting"));
+        ::SetDlgItemTextW(dialog, IDC_MOBI_SVG_LABEL,
+            Text(*state, L"import_epub.options.svg_label", L"SVG images"));
+        for (const auto& choice : Sections)
+            ::SendDlgItemMessageW(dialog, IDC_MOBI_SECTIONS, CB_ADDSTRING, 0,
+                reinterpret_cast<LPARAM>(Text(*state, choice.key, choice.fallback)));
+        for (const auto& choice : SvgModes)
+            ::SendDlgItemMessageW(dialog, IDC_MOBI_SVG, CB_ADDSTRING, 0,
+                reinterpret_cast<LPARAM>(Text(*state, choice.key, choice.fallback)));
+        ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_SECTIONS), available);
         if (const auto* label = Text(*state, L"fbe.import_mobi.defaults"); *label)
             ::SetDlgItemTextW(dialog, IDC_MOBI_DEFAULTS, label);
         if (const auto* label = Text(*state, L"fbe.import_mobi.confirm"); *label)
@@ -76,6 +116,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPa
         ::EnableWindow(::GetDlgItem(dialog, IDOK), available);
         ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_DEFAULTS), available);
         ApplyOptions(dialog, state->options);
+        UpdateSvgAvailability(dialog, *state);
         if (!available) {
             ::SendMessageW(dialog, DM_SETDEFID, IDCANCEL, 0);
             ::SetFocus(::GetDlgItem(dialog, IDCANCEL));
@@ -85,18 +126,32 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPa
     }
     if (message == WM_COMMAND && state) {
         switch (LOWORD(wParam)) {
-        case IDOK:
+        case IDOK: {
             if (state->probe.status != ProbeStatus::Ok)
                 return TRUE;
+            const auto sections = ::SendDlgItemMessageW(dialog, IDC_MOBI_SECTIONS, CB_GETCURSEL, 0, 0);
+            const auto svg = ::SendDlgItemMessageW(dialog, IDC_MOBI_SVG, CB_GETCURSEL, 0, 0);
+            if (sections == CB_ERR || svg == CB_ERR) {
+                ::EndDialog(dialog, IDABORT);
+                return TRUE;
+            }
             for (const auto& check : Checks)
                 state->options.*check.field = ::IsDlgButtonChecked(dialog, check.id) == BST_CHECKED;
+            state->options.sections = static_cast<SectionMode>(sections);
+            state->options.svg = static_cast<SvgMode>(svg);
             ::EndDialog(dialog, IDOK);
             return TRUE;
+        }
         case IDCANCEL:
             ::EndDialog(dialog, IDCANCEL);
             return TRUE;
         case IDC_MOBI_DEFAULTS:
             ApplyOptions(dialog, {});
+            UpdateSvgAvailability(dialog, *state);
+            return TRUE;
+        case IDC_MOBI_COVER:
+        case IDC_MOBI_IMAGES:
+            UpdateSvgAvailability(dialog, *state);
             return TRUE;
         }
     }
@@ -109,6 +164,9 @@ HRESULT ShowMobiOptions(HINSTANCE instance, HWND owner, FormatProbeResult probe,
 {
     DialogState state{probe, options, {}};
     FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"fbe.json", state.strings);
+    std::map<std::wstring, ATL::CStringW> epubStrings;
+    FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"import-epub.json", epubStrings);
+    state.strings.merge(epubStrings);
     const auto result = ::DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_MOBI_OPTIONS), owner,
         DialogProc, reinterpret_cast<LPARAM>(&state));
     if (result == IDOK) {
@@ -117,6 +175,8 @@ HRESULT ShowMobiOptions(HINSTANCE instance, HWND owner, FormatProbeResult probe,
     }
     if (result == IDCANCEL)
         return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    if (result == IDABORT)
+        return E_FAIL;
     const auto error = ::GetLastError();
     return error ? HRESULT_FROM_WIN32(error) : E_FAIL;
 }

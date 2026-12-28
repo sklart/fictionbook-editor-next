@@ -70,15 +70,45 @@ def verify(arguments):
     original = etree.parse(output / "cover.fb2")
     assert original.xpath("//fb:image", namespaces=FB2)
     text_only = output / "text-only.fb2"
-    result = run("import", cover, text_only, "--format", "mobi", "--no-report",
+    report = output / "text-only.json"
+    result = run("import", cover, text_only, "--format", "mobi", "--report", report,
                  "--set", "import-mobi.ImportImages=0", "--set", "import-mobi.ImportCover=false")
     if result.returncode:
         raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
     book = etree.parse(text_only)
     schema.assertValid(book)
     assert not book.xpath("//fb:image | //fb:binary", namespaces=FB2)
+    report_text = report.read_text(encoding="utf-8-sig")
+    assert "Cover import disabled." in report_text and "Illustration import disabled." in report_text
+
+    chapters = (arguments.fixtures / "chapters.mobi").resolve(strict=True)
+    profile = output / "structure.json"
+    profile.write_text(json.dumps({"schemaVersion": 1, "converters": {
+        "import-mobi": {"SectionMode": "toc", "SvgMode": "skip"},
+    }}), encoding="utf-8")
+    for mode, nested in (("auto", True), ("flat", False), ("toc", False)):
+        destination = output / f"chapters-{mode}.fb2"
+        override = ("--set", f"import-mobi.SectionMode={mode}") if mode != "toc" else ()
+        result = run("import", chapters, destination, "--format", "mobi", "--no-report", "--profile", profile,
+                     *override)
+        result.check_returncode()
+        book = etree.parse(destination)
+        schema.assertValid(book)
+        assert bool(book.xpath("//fb:body//fb:section/fb:section", namespaces=FB2)) == nested
+        assert book.xpath("//fb:body//fb:section/fb:p/text()", namespaces=FB2) == [
+            "Chapter text.", "Subsection text.", "Other text.",
+        ]
+    for mode in ("keep", "png", "jpeg", "skip"):
+        destination = output / f"svg-mode-{mode}.fb2"
+        result = run("import", cover, destination, "--format", "mobi", "--no-report",
+                     "--set", f"import-mobi.SvgMode={mode}")
+        result.check_returncode()
+        book = etree.parse(destination)
+        schema.assertValid(book)
+        assert book.xpath("//fb:image", namespaces=FB2)
+
     previous = text_only.read_bytes()
-    for setting in ("AllowKf7Fallback=1", "Unknown=0"):
+    for setting in ("AllowKf7Fallback=1", "Unknown=0", "SectionMode=1", "SectionMode=guess", "SvgMode=gif"):
         result = run("import", cover, text_only, "--format", "mobi", "--no-report",
                      "--overwrite", "--set", f"import-mobi.{setting}")
         assert result.returncode != 0

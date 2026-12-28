@@ -7,11 +7,16 @@ namespace FbeMobi {
 
 using BuildEpubXml = decltype(&ImportEPUB_BuildFb2XmlW);
 
+enum class SectionMode { Automatic, Flat, FromToc };
+enum class SvgMode { Keep, Png, Jpeg, Skip };
+
 struct ImportOptions {
     bool cover = true;
     bool images = true;
     bool notes = true;
     bool links = true;
+    SectionMode sections = SectionMode::Automatic;
+    SvgMode svg = SvgMode::Png;
 };
 
 // Runs in the calling thread's COM apartment. The caller keeps the trusted

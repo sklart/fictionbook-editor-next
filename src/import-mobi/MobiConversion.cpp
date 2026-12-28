@@ -18,22 +18,32 @@ public:
     wchar_t path[MAX_PATH]{};
 };
 
-ImportEpubOptionsV3 EpubOptions(const ImportOptions& import)
+ImportEpubOptionsV6 EpubOptions(const ImportOptions& import)
 {
-    ImportEpubOptionsV3 options{};
-    auto& base = options.base.base;
-    base.cbSize = sizeof(options);
+    ImportEpubOptionsV6 options{};
+    auto& layout = options.base.base.base;
+    auto& base = layout.base.base;
+    // Keep the V3 contract for the existing automatic path.
+    base.cbSize = sizeof(layout);
     base.version = IMPORT_EPUB_API_VERSION_3;
     base.importCover = import.cover;
     base.importImages = import.images;
     base.importNotes = import.notes;
     base.useNavigationTitles = base.importTables = base.importLists = TRUE;
     base.importPoemsEpigraphs = base.importSubtitles = base.splitSectionsByHeadings = TRUE;
+    if (import.sections != SectionMode::Automatic) {
+        base.cbSize = sizeof(options);
+        base.version = IMPORT_EPUB_API_VERSION_6;
+        base.splitSectionsByHeadings = import.sections == SectionMode::Flat ?
+            IMPORT_EPUB_SECTIONS_FLAT : IMPORT_EPUB_SECTIONS_NAVIGATION;
+        options.base.base.unifyImageNames = options.base.base.separateCoverName = TRUE;
+        options.base.unifyNoteNumbers = TRUE;
+    }
     base.preserveLinks = import.links;
     base.importPageBreaks = base.skipHiddenElements = TRUE;
     base.validateResult = base.useCssSemanticClasses = base.removeFootnoteBacklinks = TRUE;
-    base.svgConversionMode = 1; // Existing ImportEPUB PNG rasterization mode.
-    options.base.separatorSubtitles = options.createTitleBlock = TRUE;
+    base.svgConversionMode = static_cast<LONG>(import.svg);
+    layout.base.separatorSubtitles = layout.createTitleBlock = TRUE;
     return options;
 }
 
@@ -99,7 +109,7 @@ try {
     }
 
     const auto options = EpubOptions(import);
-    const HRESULT hr = convert(temp.path, &options.base.base, fb2, nullptr, details);
+    const HRESULT hr = convert(temp.path, &options.base.base.base.base.base, fb2, nullptr, details);
     if (cancelled && cancelled()) {
         ::SysFreeString(*fb2);
         ::SysFreeString(*details);

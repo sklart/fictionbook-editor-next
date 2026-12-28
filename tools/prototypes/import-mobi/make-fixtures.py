@@ -60,6 +60,9 @@ def main(folder):
     palm = b"PalmDOC: first paragraph.\n\nSecond paragraph."
     image = make_picture()
     illustrated = b'<html><body><p>Illustration.</p><img recindex="00001"/></body></html>'
+    chapters = (b'<html><body><h1>First chapter</h1><p>Chapter text.</p>'
+                b'<h2>First subsection</h2><p>Subsection text.</p>'
+                b'<h1>Second chapter</h1><p>Other text.</p></body></html>')
     fixtures = {
         "palm.pdb": pdb([text_header(palm), palm], b"TEXtREAd"),
         "palm-копия книги.prc": pdb([text_header(palm), palm], b"TEXtREAd"),
@@ -67,6 +70,7 @@ def main(folder):
         "kf7-cp1252.azw": pdb([mobi_header(legacy, 7, encoding=1252), legacy]),
         "kf8.azw3": pdb([mobi_header(kf8, 8), kf8]),
         "cover.mobi": pdb([mobi_header(illustrated, 7, cover=True), illustrated, image]),
+        "chapters.mobi": pdb([mobi_header(chapters, 7), chapters]),
         "unsupported-resource.mobi": pdb([mobi_header(kf7, 7), kf7, b"FONT"]),
         "hybrid.mobi": pdb([mobi_header(kf7, 7, hybrid=True), kf7, b"BOUNDARY",
                             mobi_header(kf8, 8), kf8]),
