@@ -6,9 +6,11 @@
 #include <cairo-pdf.h>
 
 #include <charconv>
+#include <cerrno>
 #include <climits>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <new>
 #include <unordered_map>
@@ -314,10 +316,36 @@ std::string Utf8(std::wstring_view text)
         result.data(), bytes, nullptr, nullptr) == bytes ? result : std::string{};
 }
 
-cairo_status_t WriteBytes(void* file, const unsigned char* bytes, unsigned int size)
+void ClearPdfIoError()
 {
-    return std::fwrite(bytes, 1, size, static_cast<FILE*>(file)) == size ?
-        CAIRO_STATUS_SUCCESS : CAIRO_STATUS_WRITE_ERROR;
+    _set_doserrno(0);
+    errno = 0;
+}
+
+HRESULT PdfIoError(int error)
+{
+    unsigned long system = 0;
+    _get_doserrno(&system);
+    if (system)
+        return HRESULT_FROM_WIN32(system);
+    return error == ENOSPC ? HRESULT_FROM_WIN32(ERROR_DISK_FULL) : STG_E_WRITEFAULT;
+}
+
+struct PdfStream {
+    FILE* file;
+    HRESULT error = S_OK;
+};
+
+cairo_status_t WriteBytes(void* closure, const unsigned char* bytes, unsigned int size)
+{
+    auto& output = *static_cast<PdfStream*>(closure);
+    if (SUCCEEDED(output.error)) {
+        ClearPdfIoError();
+        if (::fwrite(bytes, 1, size, output.file) == size)
+            return CAIRO_STATUS_SUCCESS;
+        output.error = PdfIoError(errno);
+    }
+    return CAIRO_STATUS_WRITE_ERROR;
 }
 
 using Outline = std::vector<std::pair<std::size_t, int>>;
@@ -416,14 +444,14 @@ HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index
     return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
 }
 
-HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool()>& cancelled)
+HRESULT Render(PdfStream& output, const PrintBookPlan& plan, const std::function<bool()>& cancelled)
 {
     if ((!plan.folios.empty() && plan.folios.size() != plan.pages.size()) ||
         (!plan.runningHeaders.empty() && plan.runningHeaders.size() != plan.pages.size()))
         return E_INVALIDARG;
     const auto paper = plan.pages.front().geometry.paper;
     std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> pdf(
-        cairo_pdf_surface_create_for_stream(WriteBytes, output, paper.width, paper.height),
+        cairo_pdf_surface_create_for_stream(WriteBytes, &output, paper.width, paper.height),
         cairo_surface_destroy);
     if (cairo_surface_status(pdf.get()) != CAIRO_STATUS_SUCCESS)
         return E_FAIL;
@@ -538,14 +566,22 @@ try {
     if (FAILED(hr))
         return hr;
     FILE* file = nullptr;
-    if (_wfopen_s(&file, staged.c_str(), L"wb") != 0)
-        return STG_E_WRITEFAULT;
-    std::unique_ptr<FILE, decltype(&std::fclose)> output(file, std::fclose);
-    hr = Render(output.get(), plan, cancelled);
+    ClearPdfIoError();
+    const auto opened = _wfopen_s(&file, staged.c_str(), L"wb");
+    if (opened)
+        return PdfIoError(opened);
+    std::unique_ptr<FILE, decltype(&::fclose)> output(file, ::fclose);
+    PdfStream stream{output.get()};
+    hr = Render(stream, plan, cancelled);
+    if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
+        return hr;
+    if (FAILED(stream.error))
+        return stream.error;
     if (FAILED(hr))
         return hr;
-    if (std::fclose(output.release()) != 0)
-        return STG_E_WRITEFAULT;
+    ClearPdfIoError();
+    if (::fclose(output.release()) != 0)
+        return PdfIoError(errno);
     if (cancelled && cancelled())
         return HRESULT_FROM_WIN32(ERROR_CANCELLED);
     return transaction.Commit(overwrite);
