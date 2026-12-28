@@ -44,17 +44,38 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         SendMessageW(dialog, WM_CLOSE, 0, 0);
         return;
     }
-    if (check->step == 5) {
+    if (check->step == 5 || check->step == 6) {
         wchar_t status[120]{};
         GetDlgItemTextW(dialog, IDC_PDF_STATUS, status, _countof(status));
-        if (std::wcscmp(status, L"Проверьте размер страницы, поля и кегль.") != 0)
+        const auto expected = check->step == 5 ? L"Проверьте параметры страницы и текста." :
+            L"Шрифт или нужный символ недоступен.";
+        if (std::wcscmp(status, expected) != 0)
             return;
         if (IsWindowEnabled(GetDlgItem(dialog, IDOK))) {
             EndDialog(dialog, IDCANCEL);
             return;
         }
-        ++check->step;
-        SetDlgItemTextW(dialog, IDC_PDF_BODY_SIZE, L"10,5");
+        if (check->step++ == 5) {
+            SetDlgItemTextW(dialog, IDC_PDF_BODY_SIZE, L"10,5");
+            SetDlgItemTextW(dialog, IDC_PDF_FONT_FAMILY, L"FBE Nonexistent Test Family");
+            SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_FONT_FAMILY, CBN_EDITCHANGE), 0);
+            return;
+        }
+        const auto font = GetDlgItem(dialog, IDC_PDF_FONT_FAMILY);
+        const auto arial = SendMessageW(font, CB_FINDSTRINGEXACT, static_cast<WPARAM>(-1),
+            reinterpret_cast<LPARAM>(L"Arial"));
+        if (arial == CB_ERR) {
+            std::fwprintf(stderr, L"Arial missing from the preview font list\n");
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        SendMessageW(font, CB_SETCURSEL, static_cast<WPARAM>(arial), 0);
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_FONT_FAMILY, CBN_SELCHANGE), 0);
+        SetDlgItemTextW(dialog, IDC_PDF_LINE_SPACING, L"1,75");
+        SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_SETCURSEL, 2, 0);
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_CHAPTER_BREAK, CBN_SELCHANGE), 0);
+        CheckDlgButton(dialog, IDC_PDF_TITLE_PAGE, BST_CHECKED);
+        SendMessageW(dialog, WM_COMMAND, IDC_PDF_TITLE_PAGE, 0);
         return;
     }
     if (!IsWindowEnabled(GetDlgItem(dialog, IDOK)))
@@ -63,7 +84,7 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     wchar_t page[32]{};
     GetWindowTextW(dialog, caption, _countof(caption));
     GetDlgItemTextW(dialog, IDC_PDF_PAGENUM, page, _countof(page));
-    const wchar_t* expected[]{L"1 / 4", L"2 / 4", L"2–3 / 4", L"1 / 4", L"1 / 4", L"", L"1 / 4"};
+    const wchar_t* expected[]{L"1 / 4", L"2 / 4", L"2–3 / 4", L"1 / 4", L"1 / 4", L"", L"", L"1 / 9"};
     if (std::wcscmp(caption, L"Предпросмотр печати") != 0 ||
         std::wcscmp(page, expected[check->step]) != 0) {
         std::fwprintf(stderr, L"Unexpected preview state at step %u: %ls, %ls\n", check->step, caption, page);
@@ -132,7 +153,37 @@ bool Exercise(const FbePrint::PrintNode& book, bool cancel)
     KillTimer(nullptr, timer);
     if (cancel)
         return current.passed && result == HRESULT_FROM_WIN32(ERROR_CANCELLED) && plan.pages.empty();
-    return current.passed && SUCCEEDED(result) && plan.pages.size() == 4 &&
+    if (!current.passed || FAILED(result) || plan.pages.size() != 9 || plan.blocks.size() != 5)
+        return false;
+    ATL::CComPtr<IDWriteFactory> factory;
+    ATL::CComPtr<IDWriteFontCollection> collection;
+    ATL::CComPtr<IDWriteFont> font;
+    ATL::CComPtr<IDWriteFontFamily> family;
+    ATL::CComPtr<IDWriteLocalizedStrings> names;
+    const auto& body = plan.blocks[1];
+    if (body.glyphs.empty() || body.glyphs.front().empty() || body.lines.empty())
+        return false;
+    const auto& run = body.glyphs.front().front();
+    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+            reinterpret_cast<IUnknown**>(&factory.p))) ||
+        FAILED(factory->GetSystemFontCollection(&collection)) ||
+        FAILED(collection->GetFontFromFontFace(run.font, &font)) ||
+        FAILED(font->GetFontFamily(&family)) || FAILED(family->GetFamilyNames(&names)))
+        return false;
+    wchar_t familyName[128]{};
+    UINT32 index = 0;
+    BOOL found = FALSE;
+    if (FAILED(names->FindLocaleName(L"en-US", &index, &found)) || !found ||
+        FAILED(names->GetString(index, familyName, _countof(familyName))))
+        return false;
+    FbePrint::MeasuredParagraph reference;
+    const auto measure = FbePrint::MeasureParagraph(*factory, collection, L"Текст для печати.", {},
+        {L"Arial", L"ru-RU", 10.5f, 1, false}, plan.pages[2].geometry.ContentWidth(),
+        100, reference);
+    return SUCCEEDED(measure) && reference.lines.size() == 1 && std::wcscmp(familyName, L"Arial") == 0 &&
+        std::abs(run.points - 10.5) < 0.01 &&
+        std::abs(body.lines.front().height - 1.75 * reference.lines.front().height) < 0.01 &&
+        plan.title == L"Тестовая книга" && plan.pages[1].blank && plan.pages[3].blank &&
         std::abs(plan.pages[0].geometry.paper.width - FbePrint::MillimetersToPoints(148)) < 0.01 &&
         std::abs(plan.pages[0].geometry.paper.height - FbePrint::MillimetersToPoints(105)) < 0.01;
 }
@@ -158,7 +209,12 @@ int wmain()
         body.children.push_back({Kind::Section, L"section", {}, {}, {
             {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, L"Текст для печати.", {}, {}}}},
         }});
-    const FbePrint::PrintNode book{Kind::Book, L"FictionBook", {}, {}, {std::move(body)}};
+    FbePrint::PrintNode description{Kind::Description, L"description", {}, {}, {
+        {Kind::Metadata, L"title-info", {}, {}, {
+            {Kind::Metadata, L"book-title", {}, {}, {{Kind::Text, {}, L"Тестовая книга", {}, {}}}},
+        }},
+    }};
+    const FbePrint::PrintNode book{Kind::Book, L"FictionBook", {}, {}, {std::move(description), std::move(body)}};
     const bool passed = Exercise(book, false) && Exercise(book, true);
     SetThreadDesktop(original);
     CloseDesktop(desktop);

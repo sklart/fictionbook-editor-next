@@ -29,6 +29,8 @@ constexpr std::array<PageFormat, 7> Papers{PageFormat::A4, PageFormat::A5, PageF
     PageFormat::B5Iso, PageFormat::Letter, PageFormat::SixByNine, PageFormat::Custom};
 constexpr std::array<PrintNotesMode, 3> NotesModes{PrintNotesMode::SourceOrder,
     PrintNotesMode::Footnotes, PrintNotesMode::Endnotes};
+constexpr std::array<BreakBefore, 3> ChapterBreaks{BreakBefore::None, BreakBefore::NewPage, BreakBefore::Recto};
+constexpr std::size_t FontFamilyLimit = 128;
 
 struct DialogState {
     PrintLayoutWorker worker;
@@ -60,6 +62,33 @@ LPCWSTR Text(const DialogState& state, const wchar_t* key, const wchar_t* fallba
 {
     const auto value = state.strings.find(key);
     return value == state.strings.end() ? fallback : value->second.GetString();
+}
+
+void FillFontFamilies(HWND combo)
+{
+    ATL::CComPtr<IDWriteFactory> factory;
+    ATL::CComPtr<IDWriteFontCollection> collection;
+    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+            reinterpret_cast<IUnknown**>(&factory.p))) ||
+        FAILED(factory->GetSystemFontCollection(&collection)))
+        return;
+    const auto locale = FbeRuntimeLocalization::GetPreferredRuntimeLocaleName();
+    const auto count = collection->GetFontFamilyCount();
+    for (UINT32 i = 0; i < count; ++i) {
+        ATL::CComPtr<IDWriteFontFamily> family;
+        ATL::CComPtr<IDWriteLocalizedStrings> names;
+        if (FAILED(collection->GetFontFamily(i, &family)) || FAILED(family->GetFamilyNames(&names)))
+            continue;
+        UINT32 index = 0;
+        BOOL found = FALSE;
+        if (FAILED(names->FindLocaleName(locale.GetString(), &index, &found)) || !found) {
+            if (FAILED(names->FindLocaleName(L"en-US", &index, &found)) || !found)
+                index = 0;
+        }
+        wchar_t name[FontFamilyLimit + 1]{};
+        if (SUCCEEDED(names->GetString(index, name, _countof(name))))
+            SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name));
+    }
 }
 
 void QueueRender(HWND dialog, DialogState& state)
@@ -111,8 +140,11 @@ void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& optio
     state.updating = true;
     const auto paper = std::find(Papers.begin(), Papers.end(), options.page.format) - Papers.begin();
     const auto notes = std::find(NotesModes.begin(), NotesModes.end(), options.notes) - NotesModes.begin();
+    const auto chapter = std::find(ChapterBreaks.begin(), ChapterBreaks.end(), options.chapterBreak) -
+        ChapterBreaks.begin();
     SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_SETCURSEL, static_cast<WPARAM>(paper), 0);
     SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_SETCURSEL, static_cast<WPARAM>(notes), 0);
+    SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_SETCURSEL, static_cast<WPARAM>(chapter), 0);
     const auto& page = options.page;
     const auto& m = page.margins;
     SetNumber(dialog, IDC_PDF_CUSTOM_WIDTH, page.custom.width);
@@ -123,10 +155,13 @@ void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& optio
     SetNumber(dialog, IDC_PDF_OUTER, m.outer);
     SetNumber(dialog, IDC_PDF_GUTTER, m.gutter);
     SetNumber(dialog, IDC_PDF_BODY_SIZE, options.text.fontPoints);
+    SetNumber(dialog, IDC_PDF_LINE_SPACING, options.text.lineSpacing);
+    SetDlgItemTextW(dialog, IDC_PDF_FONT_FAMILY, options.text.family.c_str());
     const std::pair<int, bool> controls[]{
         {IDC_PDF_LANDSCAPE, page.landscape}, {IDC_PDF_MIRROR, m.mirror},
         {IDC_PDF_COVER, options.images.includeCover}, {IDC_PDF_CONTENTS, options.navigation.includeToc},
-        {IDC_PDF_NUMBERS, options.navigation.includePageNumbers}};
+        {IDC_PDF_NUMBERS, options.navigation.includePageNumbers},
+        {IDC_PDF_TITLE_PAGE, options.navigation.includeTitlePage}};
     for (const auto& setting : controls)
         CheckDlgButton(dialog, setting.first, setting.second ? BST_CHECKED : BST_UNCHECKED);
     state.updating = false;
@@ -136,12 +171,15 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
 {
     const auto paper = SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_GETCURSEL, 0, 0);
     const auto notes = SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_GETCURSEL, 0, 0);
+    const auto chapter = SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_GETCURSEL, 0, 0);
     if (paper < 0 || static_cast<std::size_t>(paper) >= Papers.size() ||
-        notes < 0 || static_cast<std::size_t>(notes) >= NotesModes.size())
+        notes < 0 || static_cast<std::size_t>(notes) >= NotesModes.size() ||
+        chapter < 0 || static_cast<std::size_t>(chapter) >= ChapterBreaks.size())
         return false;
     auto& page = options.page;
     page.format = Papers[static_cast<std::size_t>(paper)];
     options.notes = NotesModes[static_cast<std::size_t>(notes)];
+    options.chapterBreak = ChapterBreaks[static_cast<std::size_t>(chapter)];
     if (page.format == PageFormat::Custom && (!ReadNumber(dialog, IDC_PDF_CUSTOM_WIDTH, page.custom.width) ||
         !ReadNumber(dialog, IDC_PDF_CUSTOM_HEIGHT, page.custom.height)))
         return false;
@@ -150,14 +188,25 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
     if (!ReadNumber(dialog, IDC_PDF_TOP, m.top) || !ReadNumber(dialog, IDC_PDF_BOTTOM, m.bottom) ||
         !ReadNumber(dialog, IDC_PDF_INNER, m.inner) || !ReadNumber(dialog, IDC_PDF_OUTER, m.outer) ||
         !ReadNumber(dialog, IDC_PDF_GUTTER, m.gutter) || !ReadNumber(dialog, IDC_PDF_BODY_SIZE, size) ||
-        size < 4 || size > 144)
+        size < 4 || size > 144 || !ReadNumber(dialog, IDC_PDF_LINE_SPACING, options.text.lineSpacing) ||
+        options.text.lineSpacing < 1 || options.text.lineSpacing > 3)
         return false;
+    const auto font = GetDlgItem(dialog, IDC_PDF_FONT_FAMILY);
+    const auto length = GetWindowTextLengthW(font);
+    if (length <= 0 || static_cast<std::size_t>(length) > FontFamilyLimit)
+        return false;
+    wchar_t family[FontFamilyLimit + 1]{};
+    const auto read = GetWindowTextW(font, family, _countof(family));
+    if (read != length)
+        return false;
+    options.text.family.assign(family, static_cast<std::size_t>(read));
     options.text.fontPoints = static_cast<float>(size);
     page.landscape = Checked(dialog, IDC_PDF_LANDSCAPE);
     m.mirror = Checked(dialog, IDC_PDF_MIRROR);
     options.images.includeCover = Checked(dialog, IDC_PDF_COVER);
     options.navigation.includeToc = Checked(dialog, IDC_PDF_CONTENTS);
     options.navigation.includePageNumbers = Checked(dialog, IDC_PDF_NUMBERS);
+    options.navigation.includeTitlePage = Checked(dialog, IDC_PDF_TITLE_PAGE);
     const auto geometry = MakePageGeometry(page, 1);
     return geometry && MakePageGeometry(page, 2) && geometry->paper.width <= 14400 && geometry->paper.height <= 14400;
 }
@@ -196,7 +245,7 @@ void PollLayout(HWND dialog, DialogState& state)
         auto options = state.baseline;
         if (!ReadControls(dialog, options)) {
             SetDlgItemTextW(dialog, IDC_PDF_STATUS,
-                Text(state, L"fbe.export_pdf.layout_invalid", L"Check the page dimensions, margins and font size."));
+                Text(state, L"fbe.export_pdf.layout_invalid", L"Check the page and text settings."));
             return;
         }
         state.worker.Submit(state.revision, std::move(options));
@@ -206,7 +255,9 @@ void PollLayout(HWND dialog, DialogState& state)
         if (auto result = state.worker.Take(state.revision)) {
             state.pending = false;
             if (FAILED(result->status) || result->plan.pages.empty()) {
-                const auto message = result->status == FootnoteUnsupported ?
+                const auto message = result->status == DWRITE_E_NOFONT ?
+                    Text(state, L"fbe.export_pdf.layout_font_missing", L"The font or a required glyph is unavailable.") :
+                    result->status == FootnoteUnsupported ?
                     Text(state, L"fbe.export_pdf.layout_footnote_graphics", L"A footnote contains graphics. Try Endnotes.") :
                     result->status == FootnoteTooLarge ?
                     Text(state, L"fbe.export_pdf.layout_footnote_fit", L"The footnote does not fit. Try a larger page or Endnotes.") :
@@ -425,6 +476,10 @@ try {
             {IDC_PDF_EDGES_LABEL, L"fbe.export_pdf.layout_edges", L"Inner / outer (mm)"},
             {IDC_PDF_GUTTER_LABEL, L"fbe.export_pdf.layout_gutter", L"Gutter (mm)"},
             {IDC_PDF_BODY_SIZE_LABEL, L"fbe.export_pdf.layout_font_size", L"Body size (pt)"},
+            {IDC_PDF_FONT_FAMILY_LABEL, L"fbe.export_pdf.layout_font_family", L"Body font"},
+            {IDC_PDF_LINE_SPACING_LABEL, L"fbe.export_pdf.layout_line_spacing", L"Line spacing"},
+            {IDC_PDF_CHAPTER_BREAK_LABEL, L"fbe.export_pdf.layout_chapter_break", L"Chapter start"},
+            {IDC_PDF_TITLE_PAGE, L"fbe.export_pdf.layout_title_page", L"Title page"},
             {IDC_PDF_COVER, L"fbe.export_pdf.layout_cover", L"Cover"},
             {IDC_PDF_CONTENTS, L"fbe.export_pdf.layout_contents", L"Contents"},
             {IDC_PDF_NUMBERS, L"fbe.export_pdf.layout_numbers", L"Page numbers"},
@@ -442,8 +497,16 @@ try {
             Text(*state, L"fbe.export_pdf.layout_endnotes", L"Endnotes")};
         for (const auto* label : noteLabels)
             SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        const wchar_t* chapterLabels[]{Text(*state, L"fbe.export_pdf.layout_chapter_flow", L"Continue on the same page"),
+            Text(*state, L"fbe.export_pdf.layout_chapter_next", L"New page"),
+            Text(*state, L"fbe.export_pdf.layout_chapter_recto", L"Odd-numbered page")};
+        for (const auto* label : chapterLabels)
+            SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        const auto font = GetDlgItem(dialog, IDC_PDF_FONT_FAMILY);
+        SendMessageW(font, CB_LIMITTEXT, FontFamilyLimit, 0);
+        FillFontFamilies(font);
         for (const int field : {IDC_PDF_CUSTOM_WIDTH, IDC_PDF_CUSTOM_HEIGHT, IDC_PDF_TOP, IDC_PDF_BOTTOM,
-            IDC_PDF_INNER, IDC_PDF_OUTER, IDC_PDF_GUTTER, IDC_PDF_BODY_SIZE})
+            IDC_PDF_INNER, IDC_PDF_OUTER, IDC_PDF_GUTTER, IDC_PDF_BODY_SIZE, IDC_PDF_LINE_SPACING})
             SendDlgItemMessageW(dialog, field, EM_SETLIMITTEXT, 30, 0);
         SetControls(dialog, *state, state->baseline);
         if (!SetTimer(dialog, LayoutTimer, 50, nullptr)) {
@@ -501,16 +564,21 @@ try {
         SetControls(dialog, *state, state->baseline);
         QueueLayout(dialog, *state, false);
         return TRUE;
-    case IDC_PDF_PAPER: case IDC_PDF_NOTES:
+    case IDC_PDF_PAPER: case IDC_PDF_NOTES: case IDC_PDF_CHAPTER_BREAK:
         if (HIWORD(wParam) == CBN_SELCHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;
+    case IDC_PDF_FONT_FAMILY:
+        if (HIWORD(wParam) == CBN_SELCHANGE || HIWORD(wParam) == CBN_EDITCHANGE)
+            QueueLayout(dialog, *state, true);
+        return TRUE;
     case IDC_PDF_LANDSCAPE: case IDC_PDF_MIRROR: case IDC_PDF_COVER: case IDC_PDF_CONTENTS: case IDC_PDF_NUMBERS:
+    case IDC_PDF_TITLE_PAGE:
         if (HIWORD(wParam) == BN_CLICKED)
             QueueLayout(dialog, *state, true);
         return TRUE;
     case IDC_PDF_CUSTOM_WIDTH: case IDC_PDF_CUSTOM_HEIGHT: case IDC_PDF_TOP: case IDC_PDF_BOTTOM:
-    case IDC_PDF_INNER: case IDC_PDF_OUTER: case IDC_PDF_GUTTER: case IDC_PDF_BODY_SIZE:
+    case IDC_PDF_INNER: case IDC_PDF_OUTER: case IDC_PDF_GUTTER: case IDC_PDF_BODY_SIZE: case IDC_PDF_LINE_SPACING:
         if (HIWORD(wParam) == EN_CHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;
