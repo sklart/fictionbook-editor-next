@@ -175,6 +175,41 @@ bool ConfirmMobiOptions(HWND owner, bool fallback)
     return false;
 }
 
+bool CancelMobiProgress(HWND owner)
+{
+    const DWORD thread = GetWindowThreadProcessId(owner, nullptr);
+    const auto deadline = GetTickCount64() + 10000;
+    do {
+        struct Dialog {
+            HWND owner;
+            HWND match = nullptr;
+        } dialog{owner};
+        EnumThreadWindows(thread, [](HWND window, LPARAM parameter) -> BOOL {
+            auto& probe = *reinterpret_cast<Dialog*>(parameter);
+            if (GetWindow(window, GW_OWNER) != probe.owner || !IsWindowVisible(window) ||
+                !GetDlgItem(window, IDC_MOBI_PROGRESS_BAR) || !IsWindowEnabled(GetDlgItem(window, IDCANCEL)))
+                return TRUE;
+            probe.match = window;
+            return FALSE;
+        }, reinterpret_cast<LPARAM>(&dialog));
+        if (dialog.match && SendDlgItemMessageW(dialog.match, IDC_MOBI_PROGRESS_BAR, PBM_GETPOS, 0, 0) >= 1) {
+            const auto started = GetTickCount64();
+            if (!PostMessageW(dialog.match, WM_COMMAND, IDCANCEL, 0))
+                return false;
+            do {
+                if (!IsWindow(dialog.match)) {
+                    wprintf(L"mobi-progress-cancel-ms=%llu\n", GetTickCount64() - started);
+                    return true;
+                }
+                Sleep(25);
+            } while (GetTickCount64() - started < 15000);
+            return false;
+        }
+        Sleep(25);
+    } while (GetTickCount64() < deadline);
+    return false;
+}
+
 enum class MobiNotice { Diagnostics, Kf7Fallback, MissingImage };
 
 bool ConfirmMobiNotice(HWND owner, MobiNotice kind)
@@ -284,6 +319,9 @@ int Run(int count, wchar_t** arguments)
     wchar_t runBatch[2]{};
     const bool batch = GetEnvironmentVariableW(L"FBE_NEXT_TEST_RUN_BATCH", runBatch, _countof(runBatch)) == 1 &&
         runBatch[0] == L'1';
+    wchar_t accept[2]{};
+    const bool confirmMobi = GetEnvironmentVariableW(L"FBE_NEXT_TEST_CONFIRM_MOBI", accept, _countof(accept)) == 1;
+    const bool cancelMobi = confirmMobi && accept[0] == L'4';
     Target frame{process, L"FictionBookEditorFrame", nullptr, batch};
     Target target{process, arguments[2]};
     const auto readyDeadline = GetTickCount64() + 12000;
@@ -301,10 +339,10 @@ int Run(int count, wchar_t** arguments)
         wprintf(L"editor-frame=missing\n");
         return 3;
     }
-    struct CloseBatchEditor {
+    struct CloseEditor {
         HWND owner;
-        ~CloseBatchEditor() { if (owner) PostMessageW(owner, WM_CLOSE, 0, 0); }
-    } close{batch ? frame.window : nullptr};
+        ~CloseEditor() { if (owner) PostMessageW(owner, WM_CLOSE, 0, 0); }
+    } close{batch || cancelMobi ? frame.window : nullptr};
     if (batch) {
         wchar_t before[256]{}, after[256]{};
         GetWindowTextW(frame.window, before, _countof(before));
@@ -336,19 +374,28 @@ int Run(int count, wchar_t** arguments)
         return 6;
     }
     DWORD effect{};
+    wchar_t before[256]{};
+    if (cancelMobi)
+        GetWindowTextW(frame.window, before, _countof(before));
     const HRESULT result = Drop(files, target.window, point, effect);
     wprintf(L"target=%ls\nresult=0x%08lX\neffect=%lu\n", target.windowClass,
         static_cast<unsigned long>(result), effect);
     if (result != DRAGDROP_S_DROP || effect != DROPEFFECT_COPY)
         return 7;
-    wchar_t accept[2]{};
-    if (GetEnvironmentVariableW(L"FBE_NEXT_TEST_CONFIRM_MOBI", accept, _countof(accept)) == 1 &&
-        (accept[0] == L'1' || accept[0] == L'2' || accept[0] == L'3')) {
+    if (confirmMobi && (accept[0] == L'1' || accept[0] == L'2' || accept[0] == L'3' || cancelMobi)) {
         const bool fallback = accept[0] == L'2';
         const bool confirmed = ConfirmMobiOptions(frame.window, fallback);
         wprintf(L"mobi-options=%ls\n", confirmed ? L"confirmed" : L"missing");
         if (!confirmed)
             return 8;
+        if (cancelMobi) {
+            const bool cancelled = CancelMobiProgress(frame.window);
+            wchar_t after[256]{};
+            GetWindowTextW(frame.window, after, _countof(after));
+            const bool unchanged = before[0] && wcscmp(before, after) == 0;
+            wprintf(L"mobi-progress-cancelled=%d\nmobi-document-unchanged=%d\n", cancelled, unchanged);
+            return cancelled && unchanged ? 0 : 13;
+        }
         if (fallback) {
             const bool diagnostics = ConfirmMobiNotice(frame.window, MobiNotice::Diagnostics);
             wprintf(L"mobi-diagnostic-notice=%ls\n", diagnostics ? L"confirmed" : L"missing");

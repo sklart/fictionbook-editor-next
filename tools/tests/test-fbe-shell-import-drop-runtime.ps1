@@ -5,7 +5,7 @@ param(
     [ValidateSet('portable', 'installed')][string[]]$Mode = @('portable', 'installed'),
     [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source', 'fb2-body', 'archive-body',
                  'mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-mixed-source', 'mobi-folder',
-                 'mobi-hybrid-fallback', 'mobi-missing-image', 'mobi-run-batch')]
+                 'mobi-hybrid-fallback', 'mobi-missing-image', 'mobi-run-batch', 'mobi-cancel-large')]
     [string[]]$Case = @('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source'),
     [string]$DriverExe,
     [string]$MobiFixtureDirectory,
@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
 if (!$DriverPlatform) { $DriverPlatform = $Platform }
 $mobiSingles = @('mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-hybrid-fallback', 'mobi-missing-image')
-$mobiCases = $mobiSingles + @('mobi-mixed-source', 'mobi-folder', 'mobi-run-batch')
+$mobiCases = $mobiSingles + @('mobi-mixed-source', 'mobi-folder', 'mobi-run-batch', 'mobi-cancel-large')
 $runMobi = @($Case | Where-Object { $_ -in $mobiCases }).Count -gt 0
 if ($runMobi) {
     if (!$MobiFixtureDirectory) { throw 'MobiFixtureDirectory is required for MOBI drop scenarios.' }
@@ -146,6 +146,14 @@ foreach ($deployment in $Mode) {
                 $missingImage = Join-Path $inputDirectory 'missing-image.mobi'
                 Copy-Item -LiteralPath (Join-Path $mobiFixtures 'missing-image.mobi') -Destination $missingImage
             }
+            if ('mobi-cancel-large' -in $Case) {
+                $largeMobi = Join-Path $inputDirectory 'large-book.mobi'
+                Copy-Item -LiteralPath (Join-Path $mobiFixtures 'large-book.mobi') -Destination $largeMobi
+                $largeMobiHash = (Get-FileHash -LiteralPath $largeMobi).Hash
+                $currentFb2Hash = (Get-FileHash -LiteralPath $fixture).Hash
+                $cancelTemp = Join-Path $isolation.Root 'mobi-cancel-temp'
+                New-Item -ItemType Directory -Path $cancelTemp | Out-Null
+            }
             if ('mobi-run-batch' -in $Case) {
                 $batchNames = [ordered]@{
                     '01-reference.epub' = $epub
@@ -168,8 +176,12 @@ foreach ($deployment in $Mode) {
             New-Item -ItemType Directory -Path $mobiFolder | Out-Null
             Copy-Item -LiteralPath $mobi, $azw, $azw3, $prc, $pdb -Destination $mobiFolder
         }
-        $settings = New-IsolatedFbeSettingsSeed $isolation
-        $seed = [IO.File]::ReadAllText($settings).Replace('</Settings>', '<CheckScriptsOnStartup>false</CheckScriptsOnStartup></Settings>')
+        $settings = if ('mobi-cancel-large' -in $Case) {
+            New-IsolatedFbeSettingsSeed $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'CancelTestScripts')
+        } else { New-IsolatedFbeSettingsSeed $isolation }
+        $seed = [IO.File]::ReadAllText($settings)
+        if ('mobi-cancel-large' -in $Case) { $seed = $seed.Replace('<CheckScriptsOnStartup>true', '<CheckScriptsOnStartup>false') }
+        else { $seed = $seed.Replace('</Settings>', '<CheckScriptsOnStartup>false</CheckScriptsOnStartup></Settings>') }
         if ('mobi-hybrid-fallback' -in $Case -or 'mobi-missing-image' -in $Case) {
             $russian = [int]0xFBE002
             $seed = $seed.Replace('</Settings>', "<IntefaceLangID>$russian</IntefaceLangID></Settings>")
@@ -205,6 +217,7 @@ foreach ($deployment in $Mode) {
                 'mobi-mixed-source' { $fb2; $epub; $mobi; $azw; $azw3; $prc; $pdb }
                 'mobi-folder' { $mobiFolder }
                 'mobi-run-batch' { $batchPaths }
+                'mobi-cancel-large' { $largeMobi }
                 default { $epub }
             })
             $batch = $paths.Count -gt 1 -or $name -in 'folder-frame', 'mobi-folder'
@@ -226,18 +239,23 @@ foreach ($deployment in $Mode) {
                 FBE_NEXT_TEST_SHELL_DROP_ROWS = if ($batch) { $paths -join '|' } else { '' }
             }
             $runQueue = $name -eq 'mobi-run-batch'
+            $cancelMobi = $name -eq 'mobi-cancel-large'
             $launch = [string[]]@("--$deployment", '-b', $report, $fixture)
-            if ($runQueue) {
+            if ($runQueue -or $cancelMobi) {
                 $testEnvironment.Remove('FBE_NEXT_TEST_SCENARIO')
                 $testEnvironment['FBE_NEXT_TEST_STARTUP_BREADCRUMB'] = "$report.stage.txt"
                 $launch = [string[]]@("--$deployment", $fixture)
             }
+            if ($cancelMobi) {
+                $testEnvironment['TEMP'] = $cancelTemp
+                $testEnvironment['TMP'] = $cancelTemp
+            }
             $editor = $desktop.Start($isolation.Exe, $isolation.Runtime, $launch, $testEnvironment)
             $null = $editor.Handle
-            $end = [DateTime]::UtcNow.AddSeconds(35)
+            $end = [DateTime]::UtcNow.AddSeconds($(if ($cancelMobi) { 60 } else { 35 }))
             $ready = $false
             while (!$ready -and !$editor.HasExited -and [DateTime]::UtcNow -lt $end) {
-                $ready = if ($runQueue) {
+                $ready = if ($runQueue -or $cancelMobi) {
                     (Test-Path -LiteralPath "$report.stage.txt") -and
                         (Get-Content -LiteralPath "$report.stage.txt" -Raw) -match '(?m)^run-message-loop-start\s*$'
                 } else { Test-Path -LiteralPath "$report.ready" }
@@ -249,18 +267,19 @@ foreach ($deployment in $Mode) {
             $driverEnvironment = if ($name -eq 'mobi-hybrid-fallback') { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '2' } }
                 elseif ($name -eq 'mobi-missing-image') { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '3' } }
                 elseif ($runQueue) { @{ FBE_NEXT_TEST_RUN_BATCH = '1' } }
+                elseif ($cancelMobi) { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '4' } }
                 elseif ($confirmMobi) { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '1' } } else { @{} }
             $driver = $desktop.Start($DriverExe, $evidence, $arguments, $driverEnvironment)
             $null = $driver.Handle
-            $driverTimeout = if ($runQueue) { 35000 } elseif ($name -eq 'mobi-hybrid-fallback') { 25000 } else { 15000 }
+            $driverTimeout = if ($runQueue -or $cancelMobi) { 35000 } elseif ($name -eq 'mobi-hybrid-fallback') { 25000 } else { 15000 }
             if (!$driver.WaitForExit($driverTimeout)) {
                 $driver.Kill()
                 $driver.WaitForExit()
                 throw "Shell drop driver timed out in $deployment/$name."
             }
-            if ($runQueue -and $driver.ExitCode -ne 0) {
+            if (($runQueue -or $cancelMobi) -and $driver.ExitCode -ne 0) {
                 if (!$editor.WaitForExit(2000)) { $null = Stop-IsolatedRuntimeProcess $editor }
-                throw "Batch driver exited with code $($driver.ExitCode): $(Get-Content -LiteralPath $transport -Raw)"
+                throw "Shell drop driver exited with code $($driver.ExitCode): $(Get-Content -LiteralPath $transport -Raw)"
             }
             $code = Wait-IsolatedFbeProcess -Process $editor -Isolation $isolation -Scenario $name -Report $report -TimeoutSeconds 18
             $passed = $driver.ExitCode -eq 0 -and $code -eq 0
@@ -269,6 +288,12 @@ foreach ($deployment in $Mode) {
                 if ($passed) {
                     Test-MobiBatchParity $isolation $paths $batchHashes (Join-Path $evidence "$deployment-batch")
                 }
+            } elseif ($passed -and $cancelMobi) {
+                $passed = (Get-Content -LiteralPath $transport -Raw) -match '(?m)^mobi-progress-cancelled=1\s*$' -and
+                    !(Test-Path -LiteralPath ([IO.Path]::ChangeExtension($largeMobi, '.fb2'))) -and
+                    (Get-FileHash -LiteralPath $largeMobi).Hash -eq $largeMobiHash -and
+                    (Get-FileHash -LiteralPath $fixture).Hash -eq $currentFb2Hash -and
+                    @(Get-ChildItem -LiteralPath $cancelTemp -Force).Count -eq 0
             } elseif ($passed) {
                 $passed = (Get-Content -LiteralPath $report -Raw) -match '(?m)^result=PASS$'
             }
