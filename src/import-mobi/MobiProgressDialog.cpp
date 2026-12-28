@@ -83,7 +83,6 @@ void UpdateProgress(HWND dialog, DialogState& state)
     const auto first = state.reported ? static_cast<int>(*state.reported) + 1 : 0;
     state.reported = phase;
     ::SetDlgItemTextW(dialog, IDC_MOBI_PROGRESS_STATUS, caption);
-    ::SendDlgItemMessageW(dialog, IDC_MOBI_PROGRESS_BAR, PBM_SETPOS, static_cast<WPARAM>(phase), 0);
     if (state.report) {
         for (auto stage = first; stage <= static_cast<int>(phase); ++stage)
             state.report(static_cast<ImportPhase>(stage));
@@ -98,7 +97,7 @@ try {
         ::SetWindowLongPtrW(dialog, DWLP_USER, reinterpret_cast<LONG_PTR>(state));
         ::SetWindowTextW(dialog, Text(*state, L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"));
         ::SetDlgItemTextW(dialog, IDCANCEL, Text(*state, L"fbe.import_mobi.cancel", L"Cancel"));
-        ::SendDlgItemMessageW(dialog, IDC_MOBI_PROGRESS_BAR, PBM_SETRANGE32, 0, 3);
+        ::SendDlgItemMessageW(dialog, IDC_MOBI_PROGRESS_BAR, PBM_SETMARQUEE, TRUE, 40);
         UpdateProgress(dialog, *state);
         if (!::SetTimer(dialog, ProgressTimer, 50, nullptr)) {
             ::EndDialog(dialog, IDABORT);
