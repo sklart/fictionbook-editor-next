@@ -39,7 +39,7 @@
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>$(FbeMobiSdk)lib\mobi.lib;$(FbeMobiSdk)lib\libzs.lib;ole32.lib;oleaut32.lib;comdlg32.lib;comctl32.lib;uuid.lib;shell32.lib;shlwapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(FbeMobiSdk)lib\mobi.lib;$(FbeMobiSdk)lib\libzs.lib;ole32.lib;oleaut32.lib;comdlg32.lib;comctl32.lib;uuid.lib;shell32.lib;shlwapi.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ModuleDefinitionFile>ImportMOBI.def</ModuleDefinitionFile>
       <RegisterOutput>false</RegisterOutput>
       <SubSystem>Windows</SubSystem>
@@ -56,6 +56,7 @@
     <ClInclude Include="MobiOptionsDialog.h" />
     <ClInclude Include="MobiOptionsResource.h" />
     <ClInclude Include="MobiPackage.h" />
+    <ClInclude Include="MobiSettings.h" />
     <None Include="ImportMOBI.def" />
     <ResourceCompile Include="ImportMOBI.rc" />
     <ProjectReference Include="..\contracts\FBEContracts.vcxproj">

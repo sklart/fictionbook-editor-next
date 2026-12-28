@@ -19,6 +19,7 @@
     <ClInclude Include="MobiOptionsDialog.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="MobiOptionsResource.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="MobiPackage.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="MobiSettings.h"><Filter>Header Files</Filter></ClInclude>
     <None Include="ImportMOBI.def"><Filter>Source Files</Filter></None>
     <ResourceCompile Include="ImportMOBI.rc" />
   </ItemGroup>

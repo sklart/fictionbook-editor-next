@@ -29,9 +29,29 @@ REJECTED = (
 
 def verify(arguments):
     arguments.output.mkdir(parents=True)
-    cli = arguments.cli.resolve(strict=True)
+    original_cli = arguments.cli.resolve(strict=True)
     output = arguments.output.resolve()
     schema = etree.XMLSchema(etree.parse(arguments.schema))
+
+    def isolated_runtime(name, modules=None):
+        directory = output / name
+        plugins = directory / "Plugins"
+        plugins.mkdir(parents=True)
+        shutil.copy2(original_cli, directory)
+        (directory / "portable.ini").write_text("[Portable]\nDataPath=ProfileA\n", encoding="ascii")
+        for dependency in original_cli.parent.iterdir():
+            if dependency.is_file() and dependency.suffix.lower() in (".dll", ".xsd"):
+                shutil.copy2(dependency, directory)
+        originals = original_cli.parent / "Plugins"
+        if modules is None:
+            shutil.copytree(originals, plugins, dirs_exist_ok=True)
+        else:
+            shutil.copy2(originals / "plugins.json", plugins)
+            for module in modules:
+                shutil.copy2(originals / module, plugins)
+        return directory / original_cli.name
+
+    cli = isolated_runtime("runtime")
 
     def run(*args, executable=cli):
         return subprocess.run([executable, *args], cwd=output, capture_output=True, timeout=30)
@@ -115,16 +135,27 @@ def verify(arguments):
         assert b"Invalid or unsupported MOBI settings." in result.stdout + result.stderr
         assert text_only.read_bytes() == previous
 
-    def isolated_runtime(name, modules):
-        directory = output / name
-        plugins = directory / "Plugins"
-        plugins.mkdir(parents=True)
-        shutil.copy2(cli, directory)
-        manifest = cli.parent / "Plugins" / "plugins.json"
-        shutil.copy2(manifest, plugins)
-        for module in modules:
-            shutil.copy2(manifest.parent / module, plugins)
-        return directory / cli.name
+    settings = cli.parent / "ProfileA" / "Settings" / "Plugins" / "import-mobi.json"
+    assert not settings.exists()
+    settings.parent.mkdir(parents=True)
+    saved_settings = json.dumps({"schemaVersion": 1, "values": {"ImportImages": 0, "ImportCover": 0}}).encode()
+    settings.write_bytes(saved_settings)
+    overrides = output / "image-profile.json"
+    overrides.write_text(json.dumps({"schemaVersion": 1, "converters": {
+        "import-mobi": {"ImportImages": 1},
+    }}), encoding="utf-8")
+    for label, args, image in (
+        ("stored", (), False),
+        ("profile", ("--profile", overrides), True),
+        ("set", ("--profile", overrides, "--set", "import-mobi.ImportImages=0"), False),
+    ):
+        destination = output / f"precedence-{label}.fb2"
+        run("import", cover, destination, "--format", "mobi", "--no-report", *args).check_returncode()
+        book = etree.parse(destination)
+        schema.assertValid(book)
+        assert bool(book.xpath("//fb:body//fb:image", namespaces=FB2)) == image
+        assert not book.xpath("//fb:coverpage/fb:image", namespaces=FB2)
+        assert settings.read_bytes() == saved_settings
 
     without_mobi = isolated_runtime("without-mobi", ["ImportEPUB.dll"])
     discovery = run("--formats", executable=without_mobi)

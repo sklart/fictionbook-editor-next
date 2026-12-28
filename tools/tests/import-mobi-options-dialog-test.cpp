@@ -1,5 +1,6 @@
 #include "../../src/import-mobi/MobiOptionsDialog.h"
 #include "../../src/import-mobi/MobiOptionsResource.h"
+#include "../../src/import-mobi/MobiSettings.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -13,7 +14,7 @@ namespace {
 using FbeMobi::BookKind;
 using FbeMobi::ProbeStatus;
 
-enum class Action { Confirm, Cancel, Protected };
+enum class Action { Confirm, Remember, Cancel, Protected };
 Action action;
 bool passed = false;
 unsigned attempts = 0;
@@ -70,7 +71,9 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     passed = passed && !IsWindowEnabled(svg);
     SendMessageW(cover, BM_CLICK, 0, 0);
     passed = passed && IsWindowEnabled(svg);
-    SendMessageW(dialog, WM_COMMAND, action == Action::Confirm ? IDOK : IDCANCEL, 0);
+    if (action == Action::Remember || action == Action::Cancel)
+        CheckDlgButton(dialog, IDC_MOBI_REMEMBER, BST_CHECKED);
+    SendMessageW(dialog, WM_COMMAND, action == Action::Cancel ? IDCANCEL : IDOK, 0);
 }
 
 bool Probe(const std::filesystem::path& path, FbeMobi::FormatProbeResult& probe, FbeMobi::BookMetadata& metadata)
@@ -96,11 +99,12 @@ bool Exercise(Action next, const std::filesystem::path& fixtures)
     if (!timer)
         return false;
     FbeMobi::ImportOptions options;
+    FbeMobi::MobiSettings settings;
     options.cover = false;
     options.sections = FbeMobi::SectionMode::Flat;
-    const auto result = FbeMobi::ShowMobiOptions(GetModuleHandleW(nullptr), nullptr, probe, metadata, options);
+    const auto result = FbeMobi::ShowMobiOptions(GetModuleHandleW(nullptr), nullptr, probe, metadata, options, settings);
     KillTimer(nullptr, timer);
-    if (action == Action::Confirm)
+    if (action == Action::Confirm || action == Action::Remember)
         return passed && result == S_OK && options.cover && !options.images && options.notes && options.links &&
             options.sections == FbeMobi::SectionMode::FromToc && options.svg == FbeMobi::SvgMode::Skip;
     return passed && result == HRESULT_FROM_WIN32(ERROR_CANCELLED) && !options.cover &&
@@ -127,10 +131,46 @@ bool CheckMetadata(const std::filesystem::path& fixtures)
         metadata.textRecords == 1 && metadata.rasterImages == 0u;
 }
 
+bool CheckInstalledSettings()
+{
+    const auto root = DeploymentContext::TestRegistryPath();
+    if (root.empty() || !DeploymentContext::RegistryPersistenceAllowed())
+        return false;
+    const auto path = root + L"\\Software\\FBETeam\\FictionBook Editor Next\\ImportMOBI";
+    ATL::CRegKey key;
+    if (key.Open(HKEY_CURRENT_USER, root.c_str(), KEY_READ) != ERROR_FILE_NOT_FOUND)
+        return false;
+    FbeMobi::ImportOptions options;
+    FbeMobi::MobiSettings settings;
+    if (settings.Load(options) != S_OK || !options.cover ||
+        key.Open(HKEY_CURRENT_USER, path.c_str(), KEY_READ) != ERROR_FILE_NOT_FOUND)
+        return false;
+    options.cover = false;
+    options.sections = FbeMobi::SectionMode::Flat;
+    options.svg = FbeMobi::SvgMode::Jpeg;
+    FbeMobi::ImportOptions reloaded;
+    const bool saved = settings.Save(options) == S_OK && FbeMobi::MobiSettings().Load(reloaded) == S_OK &&
+        !reloaded.cover && reloaded.sections == options.sections && reloaded.svg == options.svg;
+    DWORD cover = 1;
+    const bool registry = key.Open(HKEY_CURRENT_USER, path.c_str(), KEY_READ) == ERROR_SUCCESS &&
+        key.QueryDWORDValue(L"ImportCover", cover) == ERROR_SUCCESS && cover == 0;
+    key.Close();
+    return saved && registry && !std::filesystem::exists(
+        std::filesystem::path(DeploymentContext::SettingsDirectory()) / L"Plugins/import-mobi.json");
+}
+
 }
 
 int wmain(int argc, wchar_t** argv)
 {
+    if (argc == 2 && std::wstring_view(argv[1]) == L"--installed") {
+        if (!CheckInstalledSettings()) {
+            std::fputs("Isolated installed MOBI settings check failed\n", stderr);
+            return 1;
+        }
+        std::puts("MOBI settings in isolated installed registry: PASS");
+        return 0;
+    }
     if (argc != 2 || !CheckMetadata(argv[1])) {
         std::fputs("MOBI metadata probe failed\n", stderr);
         return 1;
@@ -147,14 +187,22 @@ int wmain(int argc, wchar_t** argv)
     }
     SetEnvironmentVariableW(L"FBE_NEXT_UI_LOCALE", L"ru-RU");
     const std::filesystem::path fixtures(argv[1]);
-    const bool ok = Exercise(Action::Confirm, fixtures) && Exercise(Action::Cancel, fixtures) &&
-        Exercise(Action::Protected, fixtures);
+    const auto saved = std::filesystem::path(DeploymentContext::SettingsDirectory()) / L"Plugins/import-mobi.json";
+    FbeMobi::MobiSettings stale;
+    FbeMobi::ImportOptions defaults, reloaded;
+    const bool ok = stale.Load(defaults) == S_OK && defaults.images &&
+        Exercise(Action::Confirm, fixtures) && Exercise(Action::Cancel, fixtures) &&
+        Exercise(Action::Protected, fixtures) && !std::filesystem::exists(saved) &&
+        Exercise(Action::Remember, fixtures) && std::filesystem::exists(saved) &&
+        stale.Save(defaults) == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) &&
+        FbeMobi::MobiSettings().Load(reloaded) == S_OK && reloaded.cover && !reloaded.images &&
+        reloaded.sections == FbeMobi::SectionMode::FromToc && reloaded.svg == FbeMobi::SvgMode::Skip;
     SetThreadDesktop(original);
     CloseDesktop(desktop);
     if (!ok) {
         std::fprintf(stderr, "MOBI options case failed: %d\n", static_cast<int>(action));
         return 1;
     }
-    std::puts("MOBI metadata, options, defaults, cancellation and DRM refusal: PASS");
+    std::puts("MOBI metadata, options, defaults, cancellation, portable save and revision check: PASS");
     return 0;
 }

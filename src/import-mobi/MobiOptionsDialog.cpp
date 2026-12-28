@@ -1,5 +1,6 @@
 #include "MobiOptionsDialog.h"
 #include "MobiOptionsResource.h"
+#include "MobiSettings.h"
 #include "../common/RuntimeLocalizationCommon.h"
 
 namespace FbeMobi {
@@ -8,6 +9,7 @@ namespace {
 struct DialogState {
     FormatProbeResult probe;
     const BookMetadata& metadata;
+    MobiSettings& settings;
     ImportOptions options;
     std::map<std::wstring, ATL::CStringW> strings;
 };
@@ -140,7 +142,10 @@ try
             ::SetDlgItemTextW(dialog, IDOK, label);
         if (const auto* label = Text(*state, L"fbe.import_mobi.cancel"); *label)
             ::SetDlgItemTextW(dialog, IDCANCEL, label);
+        ::SetDlgItemTextW(dialog, IDC_MOBI_REMEMBER,
+            Text(*state, L"fbe.import_mobi.remember", L"&Remember import settings"));
         ::EnableWindow(::GetDlgItem(dialog, IDOK), available);
+        ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_REMEMBER), available);
         ::EnableWindow(::GetDlgItem(dialog, IDC_MOBI_DEFAULTS), available);
         ApplyOptions(dialog, state->options);
         UpdateSvgAvailability(dialog, *state);
@@ -166,6 +171,11 @@ try
                 state->options.*check.field = ::IsDlgButtonChecked(dialog, check.id) == BST_CHECKED;
             state->options.sections = static_cast<SectionMode>(sections);
             state->options.svg = static_cast<SvgMode>(svg);
+            if (::IsDlgButtonChecked(dialog, IDC_MOBI_REMEMBER) == BST_CHECKED &&
+                FbePluginSettings::ShowSaveError(dialog, state->settings.Save(state->options),
+                    Text(*state, L"import_epub.settings.save_error", L"Could not save plug-in settings. Try again."),
+                    Text(*state, L"import_epub.settings.conflict", L"Settings changed. Reopen this dialog.")))
+                return TRUE;
             ::EndDialog(dialog, IDOK);
             return TRUE;
         }
@@ -191,9 +201,9 @@ try
 }
 
 HRESULT ShowMobiOptions(HINSTANCE instance, HWND owner, FormatProbeResult probe,
-    const BookMetadata& metadata, ImportOptions& options)
+    const BookMetadata& metadata, ImportOptions& options, MobiSettings& settings)
 {
-    DialogState state{probe, metadata, options, {}};
+    DialogState state{probe, metadata, settings, options, {}};
     FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"fbe.json", state.strings);
     std::map<std::wstring, ATL::CStringW> epubStrings;
     FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"import-epub.json", epubStrings);

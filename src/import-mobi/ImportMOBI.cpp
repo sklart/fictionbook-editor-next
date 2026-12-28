@@ -13,6 +13,7 @@
 #include "FBE.h"
 #include "MobiConversion.h"
 #include "MobiOptionsDialog.h"
+#include "MobiSettings.h"
 #include "../common/ModernFileDialog.h"
 #include "../common/RuntimeLocalizationCommon.h"
 #include "../common/conversion/ConversionProfile.h"
@@ -296,6 +297,12 @@ try {
     if (cancelled())
         return FAILED(cancelStatus) ? cancelStatus : HRESULT_FROM_WIN32(ERROR_CANCELLED);
     FbeMobi::ImportOptions options;
+    FbeMobi::MobiSettings settings;
+    hr = settings.Load(options);
+    if (FAILED(hr)) {
+        host->ReportMessage(2, CComBSTR(L"mobi-settings-read"), CComBSTR(L"Could not read the saved MOBI settings."));
+        return hr;
+    }
     CComBSTR profile;
     hr = FbeConversion::ReadProfileOverride(host, profile);
     if (FAILED(hr))
@@ -320,7 +327,7 @@ try {
             if (file)
                 probe = FbeMobi::ProbeFormat(file.get(), &metadata);
         }
-        hr = FbeMobi::ShowMobiOptions(_AtlBaseModule.GetModuleInstance(), owner, probe, metadata, options);
+        hr = FbeMobi::ShowMobiOptions(_AtlBaseModule.GetModuleInstance(), owner, probe, metadata, options, settings);
         if (FAILED(hr))
             return hr;
     }
