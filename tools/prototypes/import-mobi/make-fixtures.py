@@ -19,12 +19,12 @@ def pdb(records, signature=b"BOOKMOBI"):
     return bytes(header) + b"\0\0" + b"".join(records)
 
 
-def text_header(text, protection=0, record_count=1):
-    return pack(">HHIHHHH", 1, 0, len(text), record_count, 4096, protection, 0)
+def text_header(text, protection=0, record_count=1, compression=1):
+    return pack(">HHIHHHH", compression, 0, len(text), record_count, 4096, protection, 0)
 
 
 def mobi_header(text, version, hybrid=False, protection=0, encoding=65001, cover=False,
-                author=b"FBE Test", updated_title=None, record_count=1, extra_metadata=()):
+                author=b"FBE Test", updated_title=None, record_count=1, extra_metadata=(), compression=1):
     entries = [(100, author), (524, b"ru")]
     entries.extend(extra_metadata)
     if updated_title:
@@ -46,7 +46,7 @@ def mobi_header(text, version, hybrid=False, protection=0, encoding=65001, cover
     pack_into(">I", header, 148, 0xFFFFFFFF)
     pack_into(">III", header, 152, 0, 0, 0)
     pack_into(">I", header, 224, 0)
-    return text_header(text, protection, record_count) + header + exth + title
+    return text_header(text, protection, record_count, compression) + header + exth + title
 
 
 def make_picture(pixel=b"\x24\x4f\x77"):
@@ -115,6 +115,12 @@ def main(folder):
         "hybrid-identifiers.mobi": pdb([
             mobi_header(kf7, 7, hybrid=True, extra_metadata=((113, b"B0OUTER123"),)), kf7, b"BOUNDARY",
             mobi_header(kf8, 8, extra_metadata=((113, b"B0INNER123"),)), kf8,
+        ]),
+        "hybrid-damaged-kf8.mobi": pdb([
+            mobi_header(kf7, 7, hybrid=True, updated_title="Запасной KF7".encode(),
+                        extra_metadata=((113, b"B0OUTER123"),)), kf7, b"BOUNDARY",
+            mobi_header(kf8, 8, updated_title="Повреждённый KF8".encode(), compression=2,
+                        extra_metadata=((113, b"B0INNER123"),)), b"\x80",
         ]),
         "cover.mobi": pdb([mobi_header(illustrated, 7, cover=True), illustrated, image]),
         "chapters.mobi": pdb([mobi_header(chapters, 7), chapters]),

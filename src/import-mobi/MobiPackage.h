@@ -26,6 +26,7 @@ struct PackageResult {
     BookKind kind = BookKind::Unknown;
     std::array<wchar_t, 11> asin{};
     std::wstring title;
+    bool usedKf7Fallback = false;
 };
 
 // Entry slices are borrowed only during the call. A failed operation can leave
@@ -34,7 +35,7 @@ struct PackageResult {
 using PackageEntrySink = std::function<bool(std::string_view path, std::string_view data)>;
 using IsCancelled = std::function<bool()>;
 PackageResult WriteMobiPackage(FILE* source, const PackageLimits& limits,
-    const PackageEntrySink& sink, const IsCancelled& cancelled = {});
+    const PackageEntrySink& sink, const IsCancelled& cancelled = {}, bool allowKf7Fallback = false);
 
 const char* PackageDiagnostic(PackageStatus status);
 

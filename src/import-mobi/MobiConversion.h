@@ -21,6 +21,7 @@ struct ImportOptions {
     SectionMode sections = SectionMode::Automatic;
     SvgMode svg = SvgMode::Png;
     bool metadata = true;
+    bool allowKf7Fallback = false;
 };
 
 // Runs in the calling thread's COM apartment. The caller keeps the trusted

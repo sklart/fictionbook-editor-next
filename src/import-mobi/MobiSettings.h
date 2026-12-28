@@ -45,6 +45,7 @@ private:
         {L"ImportNotes", &ImportOptions::notes},
         {L"PreserveLinks", &ImportOptions::links},
         {L"ImportMetadata", &ImportOptions::metadata},
+        {L"AllowKf7Fallback", &ImportOptions::allowKf7Fallback},
     };
 
     FbePluginSettings::Store store_{L"import-mobi", L"Software\\FBETeam\\FictionBook Editor Next\\ImportMOBI"};

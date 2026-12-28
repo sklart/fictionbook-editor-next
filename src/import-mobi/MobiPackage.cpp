@@ -228,7 +228,7 @@ std::array<wchar_t, 11> ReadAsin(const MOBIData& book)
 }
 
 PackageResult WriteMobiPackage(FILE* source, const PackageLimits& limits,
-    const PackageEntrySink& sink, const IsCancelled& cancelled)
+    const PackageEntrySink& sink, const IsCancelled& cancelled, bool allowKf7Fallback)
 try {
     using Status = PackageStatus;
     if (!source || _ftelli64(source) != 0 || !sink)
@@ -256,35 +256,61 @@ try {
     std::unique_ptr<MOBIData, decltype(&mobi_free)> book(mobi_init(), mobi_free);
     if (!book)
         return result(Status::OutOfMemory);
-    const auto load = mobi_load_file(book.get(), source);
-    if (load != MOBI_SUCCESS)
-        return result(LibraryFailure(load));
-    if (!book->rh || !MatchesFormat(*book, format.kind))
-        return result(Status::InvalidContent);
-    if (book->rh->encryption_type != 0 || (book->next &&
-        (!book->next->rh || book->next->rh->encryption_type != 0)))
-        return {Status::FormatRejected, ProbeStatus::Protected};
-    if (mobi_is_dictionary(book.get()) || mobi_is_replica(book.get()) || HasUnprocessedMedia(*book))
-        return result(Status::UnsupportedContent);
-    const auto textBound = mobi_get_text_maxsize(book.get());
-    if (textBound == MOBI_NOTSET || textBound > limits.decodedTextBytes)
-        return result(Status::SizeLimit);
-    if (cancelled && cancelled())
-        return result(Status::Cancelled);
+    const auto loadChecked = [&](bool legacy) -> PackageResult {
+        const auto load = mobi_load_file(book.get(), source);
+        if (load != MOBI_SUCCESS)
+            return result(LibraryFailure(load));
+        if (!book->rh || (legacy ? !mobi_is_hybrid(book.get()) || mobi_is_kf8(book.get()) :
+            !MatchesFormat(*book, format.kind)))
+            return result(Status::InvalidContent);
+        if (book->rh->encryption_type != 0 || (book->next &&
+            (!book->next->rh || book->next->rh->encryption_type != 0)))
+            return {Status::FormatRejected, ProbeStatus::Protected};
+        if (mobi_is_dictionary(book.get()) || mobi_is_replica(book.get()) || HasUnprocessedMedia(*book))
+            return result(Status::UnsupportedContent);
+        const auto textBound = mobi_get_text_maxsize(book.get());
+        if (textBound == MOBI_NOTSET || textBound > limits.decodedTextBytes)
+            return result(Status::SizeLimit);
+        return result(cancelled && cancelled() ? Status::Cancelled : Status::Ok);
+    };
+    auto loaded = loadChecked(false);
+    if (loaded.status != Status::Ok)
+        return loaded;
 
-    std::unique_ptr<MOBIRawml, decltype(&mobi_free_rawml)> raw(
-        mobi_init_rawml(book.get()), mobi_free_rawml);
-    if (!raw)
-        return result(Status::OutOfMemory);
-    const auto parse = mobi_parse_rawml_opt(raw.get(), book.get(), true, false, true);
+    std::unique_ptr<MOBIRawml, decltype(&mobi_free_rawml)> raw(nullptr, mobi_free_rawml);
+    const auto parsePart = [&] {
+        raw.reset(mobi_init_rawml(book.get()));
+        if (!raw)
+            return MOBI_MALLOC_FAILED;
+        const auto parsed = mobi_parse_rawml_opt(raw.get(), book.get(), true, false, true);
+        return parsed == MOBI_SUCCESS && !raw->markup ? MOBI_DATA_CORRUPT : parsed;
+    };
+    auto parse = parsePart();
+    const bool fallback = allowKf7Fallback && format.kind == BookKind::Hybrid &&
+        (parse == MOBI_DATA_CORRUPT || parse == MOBI_BUFFER_END);
+    if (fallback) {
+        if (cancelled && cancelled())
+            return result(Status::Cancelled);
+        if (_fseeki64(source, 0, SEEK_SET) != 0)
+            return result(Status::InputError);
+        raw.reset();
+        book.reset(mobi_init());
+        if (!book)
+            return result(Status::OutOfMemory);
+        if (mobi_parse_kf7(book.get()) != MOBI_SUCCESS)
+            return result(Status::InvalidContent);
+        loaded = loadChecked(true);
+        if (loaded.status != Status::Ok)
+            return loaded;
+        parse = parsePart();
+    }
     if (parse != MOBI_SUCCESS)
         return result(LibraryFailure(parse));
-    if (!raw->markup)
-        return result(Status::InvalidContent);
     auto emitted = result(EmitEntries(*raw, format.kind, limits, sink, cancelled));
     if (emitted.status == Status::Ok) {
         emitted.asin = ReadAsin(*book);
-        emitted.title.swap(metadata.title);
+        emitted.title.swap(fallback ? metadata.kf7Title : metadata.title);
+        emitted.usedKf7Fallback = fallback;
     }
     return emitted;
 } catch (const std::bad_alloc&) {

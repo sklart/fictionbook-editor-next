@@ -18,7 +18,7 @@ namespace {
 using FbeMobi::BookKind;
 using FbeMobi::ProbeStatus;
 
-enum class Action { Confirm, Remember, Cancel, Protected };
+enum class Action { Confirm, Remember, Cancel, Protected, Hybrid };
 Action action;
 bool passed = false;
 unsigned attempts = 0;
@@ -40,18 +40,25 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     const auto cover = GetDlgItem(dialog, IDC_MOBI_COVER);
     const auto images = GetDlgItem(dialog, IDC_MOBI_IMAGES);
     const auto metadata = GetDlgItem(dialog, IDC_MOBI_METADATA);
+    const auto fallback = GetDlgItem(dialog, IDC_MOBI_KF7_FALLBACK);
     const auto import = GetDlgItem(dialog, IDOK);
     const auto sections = GetDlgItem(dialog, IDC_MOBI_SECTIONS);
     const auto svg = GetDlgItem(dialog, IDC_MOBI_SVG);
     if (action == Action::Protected) {
         passed = !IsWindowEnabled(import) && !IsWindowEnabled(cover) && !IsWindowEnabled(sections) &&
-            !IsWindowEnabled(svg) && !IsWindowEnabled(metadata) &&
+            !IsWindowEnabled(svg) && !IsWindowEnabled(metadata) && !IsWindowEnabled(fallback) &&
             Text(GetDlgItem(dialog, IDC_MOBI_STATUS)) == L"Книга защищена." &&
             Text(GetDlgItem(dialog, IDC_MOBI_BOOK_TITLE)).empty() &&
             Text(GetDlgItem(dialog, IDC_MOBI_BOOK_COUNTS)).empty();
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
         passed = passed && IsWindow(dialog);
         SendMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+        return;
+    }
+    if (action == Action::Hybrid) {
+        passed = IsWindowEnabled(fallback) && IsDlgButtonChecked(dialog, IDC_MOBI_KF7_FALLBACK) == BST_UNCHECKED;
+        SendMessageW(fallback, BM_CLICK, 0, 0);
+        SendMessageW(dialog, WM_COMMAND, IDOK, 0);
         return;
     }
 
@@ -63,7 +70,8 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         Text(GetDlgItem(dialog, IDC_MOBI_BOOK_COUNTS)) ==
             L"Текстовых записей: 1  ·  Записей с растровыми изображениями: 0" &&
         Text(GetDlgItem(dialog, IDC_MOBI_SECTION_LABEL)) == L"Вложенность разделов" &&
-        IsWindowEnabled(import) && IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_UNCHECKED &&
+        IsWindowEnabled(import) && !IsWindowEnabled(fallback) &&
+        IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_UNCHECKED &&
         SendMessageW(sections, CB_GETCURSEL, 0, 0) == 1;
     SendMessageW(dialog, WM_COMMAND, IDC_MOBI_DEFAULTS, 0);
     passed = passed && IsDlgButtonChecked(dialog, IDC_MOBI_COVER) == BST_CHECKED &&
@@ -100,7 +108,9 @@ bool Exercise(Action next, const std::filesystem::path& fixtures)
     passed = false;
     FbeMobi::FormatProbeResult probe{ProbeStatus::IoError};
     FbeMobi::BookMetadata metadata;
-    if (!Probe(fixtures / (action == Action::Protected ? L"hybrid-marker.mobi" : L"kf8.azw3"), probe, metadata))
+    const auto source = action == Action::Protected ? L"hybrid-marker.mobi" :
+        action == Action::Hybrid ? L"hybrid-damaged-kf8.mobi" : L"kf8.azw3";
+    if (!Probe(fixtures / source, probe, metadata))
         return false;
     const auto timer = SetTimer(nullptr, 0, 50, CheckDialog);
     if (!timer)
@@ -111,6 +121,8 @@ bool Exercise(Action next, const std::filesystem::path& fixtures)
     options.sections = FbeMobi::SectionMode::Flat;
     const auto result = FbeMobi::ShowMobiOptions(GetModuleHandleW(nullptr), nullptr, probe, metadata, options, settings);
     KillTimer(nullptr, timer);
+    if (action == Action::Hybrid)
+        return passed && result == S_OK && options.allowKf7Fallback;
     if (action == Action::Confirm || action == Action::Remember)
         return passed && result == S_OK && options.cover && !options.images && !options.metadata && options.notes && options.links &&
             options.sections == FbeMobi::SectionMode::FromToc && options.svg == FbeMobi::SvgMode::Skip;
@@ -155,9 +167,11 @@ bool CheckInstalledSettings()
     options.cover = false;
     options.sections = FbeMobi::SectionMode::Flat;
     options.svg = FbeMobi::SvgMode::Jpeg;
+    options.allowKf7Fallback = true;
     FbeMobi::ImportOptions reloaded;
     const bool saved = settings.Save(options) == S_OK && FbeMobi::MobiSettings().Load(reloaded) == S_OK &&
-        !reloaded.cover && reloaded.sections == options.sections && reloaded.svg == options.svg;
+        !reloaded.cover && reloaded.allowKf7Fallback && reloaded.sections == options.sections &&
+        reloaded.svg == options.svg;
     DWORD cover = 1;
     const bool registry = key.Open(HKEY_CURRENT_USER, path.c_str(), KEY_READ) == ERROR_SUCCESS &&
         key.QueryDWORDValue(L"ImportCover", cover) == ERROR_SUCCESS && cover == 0;
@@ -260,7 +274,7 @@ int wmain(int argc, wchar_t** argv)
     FbeMobi::ImportOptions defaults, reloaded;
     const bool ok = stale.Load(defaults) == S_OK && defaults.images &&
         Exercise(Action::Confirm, fixtures) && Exercise(Action::Cancel, fixtures) &&
-        Exercise(Action::Protected, fixtures) && !std::filesystem::exists(saved) &&
+        Exercise(Action::Protected, fixtures) && Exercise(Action::Hybrid, fixtures) && !std::filesystem::exists(saved) &&
         Exercise(Action::Remember, fixtures) && std::filesystem::exists(saved) &&
         stale.Save(defaults) == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) &&
         FbeMobi::MobiSettings().Load(reloaded) == S_OK && reloaded.cover && !reloaded.images && !reloaded.metadata &&

@@ -181,7 +181,8 @@ bool ReadContentOption(const std::wstring& name, const std::wstring& value, FbeM
     else if (name == L"ImportNotes") options.notes = enabled;
     else if (name == L"PreserveLinks") options.links = enabled;
     else if (name == L"ImportMetadata") options.metadata = enabled;
-    else return (name == L"PreferKf8" && enabled) || (name == L"AllowKf7Fallback" && !enabled);
+    else if (name == L"AllowKf7Fallback") options.allowKf7Fallback = enabled;
+    else return name == L"PreferKf8" && enabled;
     return true;
 }
 
@@ -385,6 +386,15 @@ try {
         return E_OUTOFMEMORY;
     if (details.Length())
         host->ReportMessage(1, CComBSTR(L"mobi-content-warning"), details);
+    if (result.usedKf7Fallback) {
+        std::map<std::wstring, ATL::CStringW> strings;
+        FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(
+            _AtlBaseModule.GetModuleInstance(), L"fbe.json", strings);
+        const auto warning = strings.find(L"fbe.import_mobi.kf7_fallback_used");
+        host->ReportMessage(1, CComBSTR(L"mobi-kf7-fallback"),
+            CComBSTR(warning == strings.end() ? L"KF8 text could not be decoded. Imported the KF7 part." :
+                warning->second.GetString()));
+    }
     if (options.metadata && result.asin.front())
         host->ReportMessage(0, CComBSTR(L"mobi-source-asin"),
             CComBSTR((std::wstring(L"ASIN: ") + result.asin.data()).c_str()));

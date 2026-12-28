@@ -365,7 +365,8 @@ FormatProbeResult Inspect(FILE* source, BookMetadata* metadata)
         ReadMetadata(source, *secondRecord, newer, *metadata);
         BookMetadata legacy;
         ReadMetadata(source, *firstRecord, first, legacy);
-        if (metadata->title.empty()) metadata->title.swap(legacy.title);
+        metadata->kf7Title.swap(legacy.title);
+        if (metadata->title.empty()) metadata->title = metadata->kf7Title;
         if (metadata->authors.empty()) metadata->authors.swap(legacy.authors);
         if (metadata->language.empty()) metadata->language.swap(legacy.language);
         metadata->rasterImages = CountRasterImages(source, *firstRecord, first, count, length);

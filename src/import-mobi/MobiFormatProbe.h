@@ -25,6 +25,7 @@ struct BookMetadata {
     std::wstring language;
     uint32_t textRecords = 0;
     std::optional<uint32_t> rasterImages;
+    std::wstring kf7Title;
 };
 
 // Reads container metadata only and restores the original position on every path.

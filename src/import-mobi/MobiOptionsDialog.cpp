@@ -44,6 +44,7 @@ constexpr Check Checks[] = {
     {IDC_MOBI_NOTES, &ImportOptions::notes, L"fbe.import_mobi.notes"},
     {IDC_MOBI_LINKS, &ImportOptions::links, L"fbe.import_mobi.links"},
     {IDC_MOBI_METADATA, &ImportOptions::metadata, L"fbe.import_mobi.metadata"},
+    {IDC_MOBI_KF7_FALLBACK, &ImportOptions::allowKf7Fallback, L"fbe.import_mobi.kf7_fallback"},
 };
 
 const wchar_t* Text(const DialogState& state, const wchar_t* key, const wchar_t* fallback = L"")
@@ -124,7 +125,8 @@ try
         for (const auto& check : Checks) {
             if (const auto* label = Text(*state, check.key); *label)
                 ::SetDlgItemTextW(dialog, check.id, label);
-            ::EnableWindow(::GetDlgItem(dialog, check.id), available);
+            ::EnableWindow(::GetDlgItem(dialog, check.id), available &&
+                (check.id != IDC_MOBI_KF7_FALLBACK || state->probe.kind == BookKind::Hybrid));
         }
         ::SetDlgItemTextW(dialog, IDC_MOBI_SECTION_LABEL,
             Text(*state, L"import_epub.option.split_headings", L"Section nesting"));

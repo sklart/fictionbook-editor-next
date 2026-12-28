@@ -99,7 +99,7 @@ try {
     package = WriteMobiPackage(input.get(), limits,
         [&](std::string_view path, std::string_view bytes) {
             return zip.AddFileView(path, bytes, &writeError, path == "mimetype");
-        }, cancelled);
+        }, cancelled, import.allowKf7Fallback);
     if (package.status != PackageStatus::Ok)
         return FromPackage(package.status);
     if (!zip.Close(&writeError)) {
