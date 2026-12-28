@@ -36,7 +36,7 @@
       { "sourceRoot": "runtime", "source": "gpl-3.0.txt", "destination": "LICENSE", "kind": "maintainedResource", "required": true },
       { "sourceRoot": "repository", "source": "NOTICE", "destination": "NOTICE", "kind": "maintainedResource", "required": true },
       { "sourceRoot": "repository", "source": "THIRD-PARTY-NOTICES.md", "destination": "THIRD-PARTY-NOTICES.md", "kind": "maintainedResource", "required": true },
-      { "sourceRoot": "repository", "source": "THIRD-PARTY-LICENSES", "destination": "THIRD-PARTY-LICENSES", "recursive": true, "kind": "maintainedResource", "required": true },
+      { "sourceRoot": "repository", "source": "THIRD-PARTY-LICENSES", "destination": "THIRD-PARTY-LICENSES", "contents": true, "kind": "maintainedResource", "required": true },
       { "sourceRoot": "thirdParty", "source": "scintilla/License.txt", "destination": "THIRD-PARTY-LICENSES/Scintilla-Lexilla.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "pcre2/LICENCE.md", "destination": "THIRD-PARTY-LICENSES/PCRE2.txt", "kind": "thirdPartyLicense", "required": true },
       { "sourceRoot": "thirdParty", "source": "pcre2/deps/sljit/LICENSE", "destination": "THIRD-PARTY-LICENSES/PCRE2-SLJIT.txt", "kind": "thirdPartyLicense", "required": true },
