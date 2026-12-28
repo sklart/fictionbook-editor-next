@@ -396,6 +396,113 @@ bool ExerciseLargePreview(const FbePrint::PrintNode& book)
     return passed;
 }
 
+bool CaptionFits(HWND control, const std::wstring& text, int width, UINT flags, int option = -1)
+{
+    HDC dc = GetDC(control);
+    if (!dc)
+        return false;
+    const auto font = reinterpret_cast<HFONT>(SendMessageW(control, WM_GETFONT, 0, 0));
+    const auto oldFont = font ? SelectObject(dc, font) : nullptr;
+    RECT measured{};
+    const auto height = DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &measured,
+        DT_CALCRECT | DT_SINGLELINE | flags);
+    if (oldFont)
+        SelectObject(dc, oldFont);
+    ReleaseDC(control, dc);
+    if (height <= 0 || measured.right > width) {
+        std::fwprintf(stderr, L"PDF control %d, option %d needs %ld px, has %d px\n",
+            GetDlgCtrlID(control), option, measured.right, width);
+        return false;
+    }
+    return true;
+}
+
+BOOL CALLBACK CheckControlCaption(HWND control, LPARAM output)
+{
+    wchar_t kind[32]{};
+    GetClassNameW(control, kind, _countof(kind));
+    const auto style = GetWindowLongPtrW(control, GWL_STYLE);
+    auto& passed = *reinterpret_cast<bool*>(output);
+    if (std::wcscmp(kind, L"ComboBox") == 0 && (style & 3) == CBS_DROPDOWNLIST) {
+        COMBOBOXINFO info{sizeof(info)};
+        if (!GetComboBoxInfo(control, &info)) {
+            passed = false;
+            return TRUE;
+        }
+        const auto count = SendMessageW(control, CB_GETCOUNT, 0, 0);
+        for (int index = 0; index < count; ++index) {
+            const auto length = SendMessageW(control, CB_GETLBTEXTLEN, index, 0);
+            if (length <= 0) {
+                passed = false;
+                continue;
+            }
+            std::wstring value(static_cast<std::size_t>(length) + 1, L'\0');
+            SendMessageW(control, CB_GETLBTEXT, index, reinterpret_cast<LPARAM>(value.data()));
+            value.resize(static_cast<std::size_t>(length));
+            const auto width = static_cast<int>(info.rcItem.right - info.rcItem.left) - 2;
+            passed = CaptionFits(control, value, width, DT_NOPREFIX, index) && passed;
+        }
+    } else if (std::wcscmp(kind, L"Static") == 0 || std::wcscmp(kind, L"Button") == 0) {
+        const auto length = GetWindowTextLengthW(control);
+        if (!length || GetDlgCtrlID(control) == IDC_PDF_STATUS || GetDlgCtrlID(control) == IDC_PDF_PAGENUM)
+            return TRUE;
+        std::wstring value(static_cast<std::size_t>(length) + 1, L'\0');
+        GetWindowTextW(control, value.data(), length + 1);
+        value.resize(static_cast<std::size_t>(length));
+        RECT area{};
+        GetClientRect(control, &area);
+        const auto button = std::wcscmp(kind, L"Button") == 0;
+        const auto checkbox = button && (style & BS_TYPEMASK) == BS_AUTOCHECKBOX;
+        const auto inset = checkbox ? GetSystemMetrics(SM_CXMENUCHECK) + 4 : button ? 6 : 0;
+        passed = CaptionFits(control, value, static_cast<int>(area.right) - inset, 0) && passed;
+    }
+    return TRUE;
+}
+
+void CALLBACK CheckLocalizedPreview(HWND, UINT, UINT_PTR, DWORD)
+{
+    HWND dialog = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), FindPreview, reinterpret_cast<LPARAM>(&dialog));
+    if (++check->ticks > 120) {
+        if (dialog)
+            EndDialog(dialog, IDCANCEL);
+        return;
+    }
+    if (!dialog)
+        return;
+    check->passed = true;
+    EnumChildWindows(dialog, CheckControlCaption, reinterpret_cast<LPARAM>(&check->passed));
+    const auto action = GetDlgItem(dialog, IDC_PDF_LAYOUT_ACTION);
+    SendMessageW(action, BM_CLICK, 0, 0);
+    CheckControlCaption(action, reinterpret_cast<LPARAM>(&check->passed));
+    SendMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+}
+
+bool ExerciseLocalizedPreview(const FbePrint::PrintNode& book)
+{
+    bool passed = true;
+    for (const auto* locale : {L"en-US", L"ru-RU", L"uk-UA", L"de-DE", L"fr-FR", L"es-ES",
+         L"it-IT", L"nl-NL", L"pl-PL", L"pt-PT", L"cs-CZ", L"bg-BG"}) {
+        SetEnvironmentVariableW(L"FBE_NEXT_UI_LOCALE", locale);
+        DialogCheck current{};
+        const auto timer = SetTimer(nullptr, 0, 30, CheckLocalizedPreview);
+        if (!timer)
+            return false;
+        check = &current;
+        FbePrint::PrintBookPlan plan;
+        FbePrint::PrintSettings settings;
+        const auto result = FbePrint::ShowPrintPreviewDialog(GetModuleHandleW(nullptr), nullptr, book,
+            FbePrint::DefaultBookLayout(), plan, settings);
+        KillTimer(nullptr, timer);
+        check = nullptr;
+        if (!current.passed || result != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+            std::fwprintf(stderr, L"PDF preview captions failed for %ls\n", locale);
+            passed = false;
+        }
+    }
+    return passed;
+}
+
 void CALLBACK CheckNavigationDialog(HWND, UINT, UINT_PTR, DWORD)
 {
     HWND dialog = nullptr;
@@ -997,6 +1104,14 @@ int wmain(int argc, wchar_t** argv)
     }};
     const FbePrint::PrintNode book{Kind::Book, L"FictionBook", {}, {}, {std::move(description), std::move(body)}};
     const auto saved = std::filesystem::path(DeploymentContext::SettingsDirectory()) / L"Plugins/export-pdf.json";
+    if (argc == 2 && std::wstring_view(argv[1]) == L"--localized-options") {
+        const bool passed = ExerciseLocalizedPreview(book);
+        SetThreadDesktop(original);
+        CloseDesktop(desktop);
+        if (passed)
+            std::puts("PDF preview captions and choices in all 12 locales: PASS");
+        return passed ? 0 : 1;
+    }
     if (argc == 2 && std::wstring_view(argv[1]) == L"--profile-picker") {
         const bool passed = ExerciseProfilePicker(book, saved);
         SetThreadDesktop(original);
@@ -1025,11 +1140,12 @@ int wmain(int argc, wchar_t** argv)
         reloaded.navigation.includePublicationInfo &&
         reloaded.images.quality == FbePrint::PrintImageQuality::Balanced &&
         reloaded.images.grayscale && reloaded.images.whiteBackground && ExerciseNavigation(book) &&
-        ExerciseLargePreview(book) && CheckResultDialog();
+        ExerciseLargePreview(book) && CheckResultDialog() && ExerciseLocalizedPreview(book);
     SetThreadDesktop(original);
     CloseDesktop(desktop);
     if (!passed)
         return 1;
     std::puts("Preview, typography, portable settings roundtrip, cancellation and revision check: PASS");
+    std::puts("PDF preview captions and choices in all 12 locales: PASS");
     return 0;
 }
