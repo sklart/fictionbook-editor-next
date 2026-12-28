@@ -576,6 +576,8 @@ if ($AllowUserComRegistration) {
 if ($FullValidation) {
     Write-Host 'Running FULL GUI, production, stress and benchmark validation.'
     & (Join-Path $repoRoot 'tools\tests\test-fbe-small-defects-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
+    & (Join-Path $repoRoot 'tools\tests\test-print-pdf-preview-dialog.ps1') -Platform $Platform -WorkRoot (Join-Path $repoRoot "$outputPrefix/tests/print-pdf-preview")
+    if ($LASTEXITCODE -ne 0) { throw "ExportPDF preview test failed (exit $LASTEXITCODE)." }
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case before
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case after
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case normal
