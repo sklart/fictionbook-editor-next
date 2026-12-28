@@ -162,12 +162,17 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	m_initialDpi = m_layoutDpi = UiMetrics::DpiForWindow(m_hWnd);
 	m_pageLeft = m_navigationRect.right + (m_navigationRect.left > 0 ? m_navigationRect.left : 1);
 	m_pageTop = m_navigationRect.top;
-	m_pageRightMargin = client.right - cancelRect.right;
-	m_pageBottomMargin = client.bottom - okRect.top;
+	// Use the original footer offsets even when Win7 caps the client size
+	// during dialog creation and leaves the template controls outside it.
+	RECT templateClient{0, 0, 430, 360}; // IDD_TOOLS_SETTINGS
+	if (!::MapDialogRect(m_hWnd, &templateClient))
+		templateClient = client;
+	m_pageRightMargin = templateClient.right - cancelRect.right;
+	m_pageBottomMargin = templateClient.bottom - okRect.top;
 	m_buttonWidth = okRect.Width();
 	m_buttonHeight = okRect.Height();
 	m_buttonGap = cancelRect.left - okRect.right;
-	m_buttonBottomMargin = client.bottom - okRect.bottom;
+	m_buttonBottomMargin = templateClient.bottom - okRect.bottom;
 	m_navigationBottomGap = okRect.top - m_navigationRect.bottom;
 	const int nonClientWidth = window.Width() - client.Width();
 	const int nonClientHeight = window.Height() - client.Height();
