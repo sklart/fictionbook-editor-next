@@ -24,33 +24,38 @@
   ],
   "dependencies": [
     {
+      "path": "HTML/classic-dialog-theme.js",
+      "sha256": "087d4771e88aa05c335ad447502c0518359f8e597e9bc83829aea6dd6f5dc1a7",
+      "optional": false
+    },
+    {
       "path": "HTML/Управление структурой разделов и их заголовками - набор фреймов.html",
       "sha256": "694341237d65101e829c67daffaac963c35f11ad267ab89095aff969ec3abba5",
       "optional": false
     },
     {
       "path": "HTML/Управление структурой разделов и их заголовками - фрейм 1.html",
-      "sha256": "65193183620466741e9f8b0d72efae65ed9ea8f0157fd9cb6715df0c0897f284",
+      "sha256": "0958155332c96790345f3ac9e0f7546b0d97c3107f51e91c2d00138f36090112",
       "optional": false
     },
     {
       "path": "HTML/Управление структурой разделов и их заголовками - фрейм 3.html",
-      "sha256": "6ba3c2dbb27385226684b05baebd7c01f33902fbefb51236bb27480563098aaa",
+      "sha256": "f078b1d0476c9d2cf7003c4e3e2116a20afcfa2e41603b113ddff79ad0752d14",
       "optional": false
     },
     {
       "path": "HTML/css/Управление структурой разделов и их заголовками - дерево элементов.css",
-      "sha256": "6753b577ec55a5d2c193f1e3d6702edfcf469e2be4c7d9c5c6e7e22038c25fd8",
+      "sha256": "b9799117c9b1283246ea8d8ca1ed657ad4d7f802d2df822872e172f3efffb505",
       "optional": false
     },
     {
       "path": "HTML/css/Управление структурой разделов и их заголовками - контекстное меню.css",
-      "sha256": "fa954669ef8498da790e690aecd0c28825eae78b742615b99da53b53d21dccf3",
+      "sha256": "ba6532ae6c406ab539838f30d3cd40a6677a17e09ceb7c31cfa28c1a2e7e0b63",
       "optional": false
     },
     {
       "path": "HTML/css/Управление структурой разделов и их заголовками - фрейм 3.css",
-      "sha256": "cd4a43bdf822003c3d8364165968b0c91ec76cb448cd7e94e20cc1d05b8252c3",
+      "sha256": "12116d76f63204db131c59000885ce2e4b347370f0feaad81d25b6b12e1576c7",
       "optional": false
     },
     {
@@ -127,7 +132,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "f33eaba0ac52dc762e55eb104dbea40b9c5fb8767ad16da491dc402a1d2f62ef",
+    "sha256": "4b5bf5f91ae132ee63ef478957d904c4e56b438a9f9b86de0fddb730f8338da1",
     "reviewStatus": "generated"
   },
   "tags": [

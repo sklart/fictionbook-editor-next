@@ -17,8 +17,8 @@
 
 .DHTMLSuite_contextMenu{	/* The bar that is parent of the menu strip */
 	position:absolute;
-	background-color:#FFF;
-	border:1px solid #000;
+	background-color:Window;
+	border:1px solid WindowText;
 	padding:1px;
 }
 
@@ -31,8 +31,9 @@
 	background-position:left center;
 }
 .DHTMLSuite_contextMenu .DHTMLSuite_item_mouseover{
-	border:1px solid #000;
-	background-color:#EEE;
+	border:1px solid HighlightText;
+	background-color:Highlight;
+	color:HighlightText;
 	padding:0px;	/* Padding + border of this element should be equal to padding of li element (see above ) */
 }
 .DHTMLSuite_contextMenu ul{
@@ -42,7 +43,7 @@
 
 .DHTMLSuite_contextMenu a{
 	text-decoration:none;
-	color:#000;
+	color:WindowText;
 	padding-left:25px;
 }
 
