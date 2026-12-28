@@ -330,6 +330,7 @@ void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& optio
     SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_SETCURSEL, static_cast<WPARAM>(paper), 0);
     SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_SETCURSEL, static_cast<WPARAM>(notes), 0);
     SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_SETCURSEL, static_cast<WPARAM>(chapter), 0);
+    SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_LEVEL, CB_SETCURSEL, options.chapterBreakLevel - 1, 0);
     SendDlgItemMessageW(dialog, IDC_PDF_IMAGE_QUALITY, CB_SETCURSEL, static_cast<WPARAM>(quality), 0);
     const auto folio = std::find(FolioPositions.begin(), FolioPositions.end(), options.navigation.folioPosition) -
         FolioPositions.begin();
@@ -372,11 +373,13 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
     const auto paper = SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_GETCURSEL, 0, 0);
     const auto notes = SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_GETCURSEL, 0, 0);
     const auto chapter = SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_GETCURSEL, 0, 0);
+    const auto chapterLevel = SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_LEVEL, CB_GETCURSEL, 0, 0);
     const auto quality = SendDlgItemMessageW(dialog, IDC_PDF_IMAGE_QUALITY, CB_GETCURSEL, 0, 0);
     const auto alignment = SendDlgItemMessageW(dialog, IDC_PDF_BODY_ALIGNMENT, CB_GETCURSEL, 0, 0);
     if (paper < 0 || static_cast<std::size_t>(paper) >= Papers.size() ||
         notes < 0 || static_cast<std::size_t>(notes) >= NotesModes.size() ||
         chapter < 0 || static_cast<std::size_t>(chapter) >= ChapterBreaks.size() ||
+        chapterLevel < 0 || chapterLevel >= static_cast<LRESULT>(MaxChapterBreakLevel) ||
         quality < 0 || static_cast<std::size_t>(quality) >= ImageQualities.size() || alignment < 0 || alignment > 1)
         return false;
     options.justifyBody = alignment == 1;
@@ -384,6 +387,7 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
     page.format = Papers[static_cast<std::size_t>(paper)];
     options.notes = NotesModes[static_cast<std::size_t>(notes)];
     options.chapterBreak = ChapterBreaks[static_cast<std::size_t>(chapter)];
+    options.chapterBreakLevel = static_cast<unsigned>(chapterLevel) + 1;
     options.images.quality = ImageQualities[static_cast<std::size_t>(quality)];
     options.images.grayscale = Checked(dialog, IDC_PDF_IMAGE_GRAY);
     options.images.whiteBackground = Checked(dialog, IDC_PDF_IMAGE_WHITE);
@@ -441,6 +445,10 @@ void QueueLayout(HWND dialog, DialogState& state, bool debounce)
         static_cast<LRESULT>(Papers.size() - 1);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_CUSTOM_WIDTH), custom);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_CUSTOM_HEIGHT), custom);
+    const auto chapter = SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_GETCURSEL, 0, 0);
+    const bool chapterBreaks = chapter > 0;
+    EnableWindow(GetDlgItem(dialog, IDC_PDF_CHAPTER_LEVEL_LABEL), chapterBreaks);
+    EnableWindow(GetDlgItem(dialog, IDC_PDF_CHAPTER_LEVEL), chapterBreaks);
     const auto title = Checked(dialog, IDC_PDF_TITLE_PAGE);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_SERIES), title);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_PUBLICATION), title);
@@ -781,6 +789,7 @@ try {
             {IDC_PDF_PARAGRAPH_SPACING_LABEL, L"fbe.export_pdf.layout_paragraph_spacing", L"Paragraph spacing (pt)"},
             {IDC_PDF_BODY_ALIGNMENT_LABEL, L"fbe.export_pdf.layout_body_alignment", L"Body alignment"},
             {IDC_PDF_CHAPTER_BREAK_LABEL, L"fbe.export_pdf.layout_chapter_break", L"Chapter start"},
+            {IDC_PDF_CHAPTER_LEVEL_LABEL, L"fbe.export_pdf.layout_chapter_level", L"Level"},
             {IDC_PDF_TITLE_PAGE, L"fbe.export_pdf.layout_title_page", L"Title page"},
             {IDC_PDF_ANNOTATION, L"fbe.export_pdf.layout_annotation", L"Print annotation"},
             {IDC_PDF_SERIES, L"fbe.export_pdf.layout_series", L"Series on title page"},
@@ -810,11 +819,15 @@ try {
             Text(*state, L"fbe.export_pdf.layout_endnotes", L"Endnotes")};
         for (const auto* label : noteLabels)
             SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
-        const wchar_t* chapterLabels[]{Text(*state, L"fbe.export_pdf.layout_chapter_flow", L"Continue on the same page"),
+        const wchar_t* chapterLabels[]{Text(*state, L"fbe.export_pdf.layout_chapter_flow", L"Same page"),
             Text(*state, L"fbe.export_pdf.layout_chapter_next", L"New page"),
             Text(*state, L"fbe.export_pdf.layout_chapter_recto", L"Odd-numbered page")};
         for (const auto* label : chapterLabels)
             SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        for (unsigned level = 1; level <= MaxChapterBreakLevel; ++level) {
+            const auto label = std::to_wstring(level);
+            SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_LEVEL, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+        }
         const wchar_t* qualityLabels[]{
             Text(*state, L"fbe.export_pdf.layout_image_original", L"Original"),
             Text(*state, L"fbe.export_pdf.layout_image_balanced", L"Balanced (up to 180 DPI)"),
@@ -928,7 +941,7 @@ try {
         SetDialogProfile(dialog, *state, DefaultBookLayout());
         return TRUE;
     case IDC_PDF_PAPER: case IDC_PDF_NOTES: case IDC_PDF_CHAPTER_BREAK: case IDC_PDF_IMAGE_QUALITY:
-    case IDC_PDF_FOLIO_POSITION: case IDC_PDF_BODY_ALIGNMENT:
+    case IDC_PDF_FOLIO_POSITION: case IDC_PDF_BODY_ALIGNMENT: case IDC_PDF_CHAPTER_LEVEL:
         if (HIWORD(wParam) == CBN_SELCHANGE)
             QueueLayout(dialog, *state, true);
         return TRUE;

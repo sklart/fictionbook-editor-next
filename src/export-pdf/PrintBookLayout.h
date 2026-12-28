@@ -122,6 +122,8 @@ struct PrintFontStyle {
     }
 };
 
+inline constexpr unsigned MaxChapterBreakLevel = 12;
+
 struct BookLayoutOptions {
     PageOptions page;
     ParagraphTypography text;
@@ -138,6 +140,7 @@ struct BookLayoutOptions {
     PrintFontStyle headingFont{};
     PrintFontStyle quoteFont{};
     PrintFontStyle footnoteFont{};
+    unsigned chapterBreakLevel = 1;
 };
 
 HRESULT LayoutPrintBook(IDWriteFactory& factory, IDWriteFontCollection* fonts, const PrintNode& book,

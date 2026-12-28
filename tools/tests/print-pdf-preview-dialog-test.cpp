@@ -110,6 +110,12 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_BODY_ALIGNMENT, CBN_SELCHANGE), 0);
         SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_BREAK, CB_SETCURSEL, 2, 0);
         SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_CHAPTER_BREAK, CBN_SELCHANGE), 0);
+        if (!IsWindowEnabled(GetDlgItem(dialog, IDC_PDF_CHAPTER_LEVEL))) {
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        SendDlgItemMessageW(dialog, IDC_PDF_CHAPTER_LEVEL, CB_SETCURSEL, 1, 0);
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_CHAPTER_LEVEL, CBN_SELCHANGE), 0);
         CheckDlgButton(dialog, IDC_PDF_TITLE_PAGE, BST_CHECKED);
         SendMessageW(dialog, WM_COMMAND, IDC_PDF_TITLE_PAGE, 0);
         if (!IsWindowEnabled(GetDlgItem(dialog, IDC_PDF_SERIES))) {
@@ -371,7 +377,7 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
     };
     auto& chapter = book.children[1].children.front();
     chapter.children.insert(chapter.children.begin(), title(L"Глава"));
-    chapter.children[1].children.push_back({Kind::Image, L"image", {},
+    chapter.children[1].children.front().children.push_back({Kind::Image, L"image", {},
         {{L"href", L"http://www.w3.org/1999/xlink", L"#test-icon"}}, {}});
     chapter.children.push_back({Kind::Section, L"section", {}, {}, {
         title(L"Подраздел"),
@@ -455,6 +461,7 @@ void CALLBACK CheckPresetDialog(HWND, UINT, UINT_PTR, DWORD)
         return;
     }
     check->passed = SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_GETCURSEL, 0, 0) == 0 &&
+        !IsWindowEnabled(GetDlgItem(dialog, IDC_PDF_CHAPTER_LEVEL)) &&
         IsDlgButtonChecked(dialog, IDC_PDF_IMAGE_GRAY) == BST_CHECKED &&
         IsDlgButtonChecked(dialog, IDC_PDF_IMAGE_WHITE) == BST_CHECKED &&
         IsDlgButtonChecked(dialog, IDC_PDF_MIRROR) == BST_UNCHECKED &&
@@ -482,6 +489,7 @@ bool ExercisePresets(const FbePrint::PrintNode& book, const std::filesystem::pat
 
     auto options = FbePrint::MakePrintPreset(FbePrint::PrintPreset::BookSixByNine);
     options.headingFont = {L"Arial", 16.25f};
+    options.chapterBreakLevel = 3;
     options.navigation.evenPageHeader = L"Л {page}";
     options.navigation.tocTitle.clear();
     const auto path = remembered.parent_path().parent_path() / L"print-profile-test.json";
@@ -494,7 +502,8 @@ bool ExercisePresets(const FbePrint::PrintNode& book, const std::filesystem::pat
     if (FbePrint::LoadPrintProfile(path, loaded) != S_OK || loaded.page.format != FbePrint::PageFormat::SixByNine ||
         loaded.paragraphIndentMm != 5 || !loaded.navigation.includeToc || !loaded.page.margins.mirror ||
         !loaded.navigation.tocTitle.empty() || loaded.headingFont.family != L"Arial" ||
-        loaded.headingFont.points != 16.25f || loaded.navigation.evenPageHeader != L"Л {page}")
+        loaded.headingFont.points != 16.25f || loaded.chapterBreakLevel != 3 ||
+        loaded.navigation.evenPageHeader != L"Л {page}")
         return false;
     const auto invalid = path.parent_path() / L"wrong-converter-test.json";
     std::ofstream file(invalid, std::ios::binary);
@@ -567,7 +576,9 @@ int wmain(int argc, wchar_t** argv)
     FbePrint::PrintNode body{Kind::Body, L"body", {}, {}, {}};
     for (unsigned i = 0; i < 4; ++i)
         body.children.push_back({Kind::Section, L"section", {}, {}, {
-            {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, L"Текст для печати.", {}, {}}}},
+            {Kind::Section, L"section", {}, {}, {
+                {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, L"Текст для печати.", {}, {}}}},
+            }},
         }});
     FbePrint::PrintNode description{Kind::Description, L"description", {}, {}, {
         {Kind::Metadata, L"title-info", {}, {}, {
@@ -588,7 +599,8 @@ int wmain(int argc, wchar_t** argv)
         reloaded.text.fontPoints == 10.5f && reloaded.text.lineSpacing == 1.75 &&
         reloaded.text.codeFamily == L"Courier New" && reloaded.text.codePoints == 9.5f &&
         reloaded.paragraphIndentMm == 3.5 && reloaded.paragraphSpacingPt == 7.5 && reloaded.justifyBody &&
-        reloaded.chapterBreak == FbePrint::BreakBefore::Recto && reloaded.navigation.includeTitlePage &&
+        reloaded.chapterBreak == FbePrint::BreakBefore::Recto && reloaded.chapterBreakLevel == 2 &&
+        reloaded.navigation.includeTitlePage &&
         reloaded.navigation.tocTitle == L"Содержание книги" &&
         reloaded.navigation.includeAnnotation && reloaded.navigation.includeSeries &&
         reloaded.navigation.includePublicationInfo &&

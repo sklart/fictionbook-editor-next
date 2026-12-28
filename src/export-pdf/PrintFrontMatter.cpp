@@ -462,9 +462,13 @@ HRESULT AddPrintFrontMatter(IDWriteFactory& factory, IDWriteFontCollection* font
     if (!front.empty()) {
         for (auto& block : front)
             block.frontMatter = true;
-        if (coverBlocks < blocks.size())
-            blocks[coverBlocks].box.breakBefore = !hasAnnotation && options.chapterBreak == BreakBefore::Recto ?
-                BreakBefore::Recto : BreakBefore::NewPage;
+        if (coverBlocks < blocks.size()) {
+            auto& firstBreak = blocks[coverBlocks].box.breakBefore;
+            if (!hasAnnotation && options.chapterBreakLevel == 1 && options.chapterBreak == BreakBefore::Recto)
+                firstBreak = BreakBefore::Recto;
+            else if (firstBreak == BreakBefore::None)
+                firstBreak = BreakBefore::NewPage;
+        }
         blocks.insert(blocks.begin() + static_cast<std::ptrdiff_t>(coverBlocks),
             std::make_move_iterator(front.begin()), std::make_move_iterator(front.end()));
     }

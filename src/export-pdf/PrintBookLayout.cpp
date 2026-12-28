@@ -290,10 +290,23 @@ private:
         switch (node.kind) {
         case Kind::Description: return ReadMetadata(node);
         case Kind::Binary: case Kind::Stylesheet: return S_OK;
-        case Kind::Section:
-            if (sectionLevel == 0 && !blocks.empty() && nextBreak_ == BreakBefore::None)
-                nextBreak_ = options_.chapterBreak;
-            return Children(node, sectionLevel + 1);
+        case Kind::Section: {
+            auto first = blocks.size();
+            const auto level = sectionLevel + 1;
+            const auto hr = Children(node, level);
+            if (SUCCEEDED(hr) && first < blocks.size() && sectionBreaks_ && !footnoteText_ &&
+                level == options_.chapterBreakLevel && options_.chapterBreak != BreakBefore::None) {
+                // A parent section can contain a title followed immediately by its first child section.
+                // Start that title on the same page as the child instead of leaving it behind.
+                while (first && !blocks[first - 1].frontMatter && blocks[first - 1].box.keepWithNext &&
+                    blocks[first].box.breakBefore == BreakBefore::None)
+                    --first;
+                auto& pageBreak = blocks[first].box.breakBefore;
+                if (pageBreak != BreakBefore::Recto)
+                    pageBreak = options_.chapterBreak;
+            }
+            return hr;
+        }
         case Kind::Title: return AddTitle(node, sectionLevel);
         case Kind::Subtitle: case Kind::Paragraph: case Kind::Verse: case Kind::TextAuthor: case Kind::Date:
             return AddParagraph(node);
@@ -339,6 +352,7 @@ private:
                     return hr;
             }
         }
+        sectionBreaks_ = false;
         if (atEnd) {
             hr = AddEndnotes(originalTitle);
             if (FAILED(hr))
@@ -516,7 +530,8 @@ private:
         for (auto block = blocks.begin() + static_cast<std::ptrdiff_t>(first); block != blocks.end(); ++block)
             block->frontMatter = true;
         hasAnnotation_ = true;
-        nextBreak_ = options_.chapterBreak == BreakBefore::Recto ? BreakBefore::Recto : BreakBefore::NewPage;
+        nextBreak_ = options_.chapterBreakLevel == 1 && options_.chapterBreak == BreakBefore::Recto ?
+            BreakBefore::Recto : BreakBefore::NewPage;
         return S_OK;
     }
 
@@ -919,6 +934,7 @@ private:
     bool hasAnnotation_ = false;
     PrintNotes notes_;
     bool footnoteText_ = false;
+    bool sectionBreaks_ = true;
 };
 
 HRESULT Composer::AddFootnotes(std::size_t bodyBlocks, std::vector<FootnoteLayout>& layout)
@@ -1103,7 +1119,8 @@ HRESULT LayoutPrintBook(IDWriteFactory& factory, IDWriteFontCollection* fonts, c
 try {
     result = {};
     const auto geometry = MakePageGeometry(options.page, 1);
-    if (!geometry || book.kind != Kind::Book || !options.lineLimit || !options.pageLimit)
+    if (!geometry || book.kind != Kind::Book || !options.lineLimit || !options.pageLimit ||
+        !options.chapterBreakLevel || options.chapterBreakLevel > MaxChapterBreakLevel)
         return E_INVALIDARG;
     Composer compose(factory, fonts, options, *geometry, cancelled);
     auto hr = compose.Visit(book);

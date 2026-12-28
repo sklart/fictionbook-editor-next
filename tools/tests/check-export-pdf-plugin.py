@@ -13,6 +13,44 @@ import pymupdf
 from PIL import Image, ImageDraw
 
 
+def verify_section_breaks(initial, output, export):
+    source = output / "section-level.fb2"
+    source.write_bytes(initial.split(b"<body>", 1)[0] + (
+        '<body><section><title><p>Часть первая</p></title>'
+        '<section><title><p>Глава первая</p></title><p>Первый текст.</p></section>'
+        '<section><title><p>Глава вторая</p></title>'
+        '<section><title><p>Подраздел</p></title><p>Глубокий текст.</p></section>'
+        '</section></section>'
+        '<section><title><p>Часть вторая</p></title><p>Попутный текст.</p></section>'
+        '<section><title><p>Часть третья</p></title>'
+        '<section><title><p>Глава третья</p></title><p>Последний текст.</p></section>'
+        '</section></body></FictionBook>'
+    ).encode("utf-8"))
+    original = source.read_bytes()
+    for mode, expected in (
+        ("none", [2, 2, 2, 2, 2, 2, 2]),
+        ("page", [2, 2, 3, 3, 3, 4, 4]),
+        ("recto", [3, 3, 5, 5, 5, 7, 7]),
+    ):
+        target = output / f"section-level-{mode}.pdf"
+        result = export(target, "--set", f"export-pdf.ChapterBreak={mode}",
+                        "--set", "export-pdf.ChapterBreakLevel=2", "--set", "export-pdf.IncludeTitlePage=1",
+                        "--set", "export-pdf.PageNumberStart=8", source=source)
+        if result.returncode:
+            raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+        with pymupdf.open(target) as doc:
+            headings = doc.get_toc()
+            assert [row[0] for row in headings] == [1, 2, 2, 3, 1, 1, 2], headings
+            assert [row[2] for row in headings] == expected, (mode, headings)
+            if mode == "recto":
+                assert all(not doc[index].get_text().strip() for index in (1, 3, 5))
+            assert len(doc) == expected[-1]
+        assert source.read_bytes() == original
+    for level in ("0", "13", "1.5"):
+        assert export(target, "--set", f"export-pdf.ChapterBreakLevel={level}", source=source).returncode == 5
+    return expected
+
+
 def verify_footnotes(initial, output, export):
     head = initial.split(b"<body>", 1)[0].replace(
         b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
@@ -680,6 +718,7 @@ def verify(cli, fixture, output):
     checks.append({"footnoteContinuationPages": verify_footnotes(initial, output, export)})
     checks.append({"metadataFields": verify_metadata(initial, output, export)})
     checks.append({"firstChapterAfterFrontMatter": verify_printed_front_matter(initial, output, export)})
+    checks.append({"sectionLevelTwoRectoPages": verify_section_breaks(initial, output, export)})
     saved = runtime / "ProfileA" / "Settings" / "Plugins" / "export-pdf.json"
     assert not saved.exists()
     saved.parent.mkdir(parents=True)

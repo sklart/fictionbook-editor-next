@@ -210,6 +210,8 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
         options.paragraphIndentMm = value;
     else if (name == L"ParagraphSpacingPt" && value >= 0 && value <= 72)
         options.paragraphSpacingPt = value;
+    else if (name == L"ChapterBreakLevel" && value >= 1 && value <= MaxChapterBreakLevel && std::floor(value) == value)
+        options.chapterBreakLevel = static_cast<unsigned>(value);
     else if (name == L"TocDepth" && value >= 1 && value <= 12 && std::floor(value) == value)
         options.navigation.tocDepth = static_cast<unsigned>(value);
     else if (name == L"PageNumberStart" && value >= 1 && value <= 999999 && std::floor(value) == value)
@@ -335,6 +337,7 @@ void VisitStoredSettings(const BookLayoutOptions& opt, Visit visit)
     visit(L"ParagraphSpacingPt", opt.paragraphSpacingPt);
     visit(L"BodyAlignment", opt.justifyBody ? L"justify" : L"left");
     visit(L"ChapterBreak", breaks[static_cast<std::size_t>(opt.chapterBreak)]);
+    visit(L"ChapterBreakLevel", opt.chapterBreakLevel);
     visit(L"IncludeCover", opt.images.includeCover);
     visit(L"ImageQuality", quality[static_cast<std::size_t>(opt.images.quality)]);
     visit(L"ImageGrayscale", opt.images.grayscale);
