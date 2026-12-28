@@ -47,10 +47,30 @@ bool Boolean(std::wstring_view value, bool& boolean)
     return false;
 }
 
+constexpr struct FontStyleSetting {
+    PrintFontStyle BookLayoutOptions::* style;
+    const wchar_t* family;
+    const wchar_t* size;
+} FontStyleSettings[]{
+    {&BookLayoutOptions::headingFont, L"HeadingFontFamily", L"HeadingFontPt"},
+    {&BookLayoutOptions::quoteFont, L"QuoteFontFamily", L"QuoteFontPt"},
+    {&BookLayoutOptions::footnoteFont, L"FootnoteFontFamily", L"FootnoteFontPt"},
+};
+
 bool ApplyValue(const std::wstring& name, const std::wstring& source,
     std::size_t first, std::size_t last, BookLayoutOptions& options)
 {
     auto raw = std::wstring_view(source).substr(first, last - first);
+    for (const auto& font : FontStyleSettings) {
+        if (name != font.family)
+            continue;
+        std::wstring value;
+        if (!JsonParseString(source, first, value) || first != last ||
+            value.size() > 128 || value.find(L'\0') != value.npos)
+            return false;
+        (options.*font.style).family = std::move(value);
+        return true;
+    }
     if (name == L"PagePreset" || name == L"BodyFontFamily" || name == L"CodeFontFamily" || name == L"ChapterBreak" ||
         name == L"ImageQuality" || name == L"ExternalLinks" || name == L"TocTitle" ||
         name == L"PageNumberPosition" || name == L"NotesMode" || name == L"BodyAlignment") {
@@ -134,6 +154,14 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     double value = 0;
     if (!Number(raw, value) || value < 0)
         return false;
+    for (const auto& font : FontStyleSettings) {
+        if (name != font.size)
+            continue;
+        if (value != 0 && (value < 4 || value > 144))
+            return false;
+        (options.*font.style).points = static_cast<float>(value);
+        return true;
+    }
     if (name == L"PageWidthMm") options.page.custom.width = value;
     else if (name == L"PageHeightMm") options.page.custom.height = value;
     else if (name == L"TopMarginMm") options.page.margins.top = value;
@@ -236,6 +264,11 @@ void VisitStoredSettings(const BookLayoutOptions& opt, Visit visit)
     visit(L"BodyFontPt", static_cast<double>(opt.text.fontPoints));
     visit(L"CodeFontFamily", opt.text.codeFamily.c_str());
     visit(L"CodeFontPt", static_cast<double>(opt.text.codePoints));
+    for (const auto& font : FontStyleSettings) {
+        const auto& style = opt.*font.style;
+        visit(font.family, style.family.c_str());
+        visit(font.size, static_cast<double>(style.points));
+    }
     visit(L"LineSpacing", opt.text.lineSpacing);
     visit(L"ParagraphIndentMm", opt.paragraphIndentMm);
     visit(L"ParagraphSpacingPt", opt.paragraphSpacingPt);

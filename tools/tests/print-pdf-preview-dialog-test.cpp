@@ -28,6 +28,14 @@ BOOL CALLBACK FindPreview(HWND window, LPARAM data)
     return FALSE;
 }
 
+BOOL CALLBACK FindFontStyles(HWND window, LPARAM data)
+{
+    if (!GetDlgItem(window, IDC_PDF_STYLE_HEADING_FONT))
+        return TRUE;
+    *reinterpret_cast<HWND*>(data) = window;
+    return FALSE;
+}
+
 void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
 {
     HWND dialog = nullptr;
@@ -231,8 +239,13 @@ void CALLBACK CheckNavigationDialog(HWND, UINT, UINT_PTR, DWORD)
 {
     HWND dialog = nullptr;
     EnumThreadWindows(GetCurrentThreadId(), FindPreview, reinterpret_cast<LPARAM>(&dialog));
+    HWND fontStyles = nullptr;
+    if (check->step == 4)
+        EnumThreadWindows(GetCurrentThreadId(), FindFontStyles, reinterpret_cast<LPARAM>(&fontStyles));
     if (++check->ticks > 120) {
         std::fwprintf(stderr, L"Navigation settings timed out at step %u\n", check->step);
+        if (fontStyles)
+            EndDialog(fontStyles, IDCANCEL);
         if (dialog)
             EndDialog(dialog, IDCANCEL);
         else
@@ -289,6 +302,27 @@ void CALLBACK CheckNavigationDialog(HWND, UINT, UINT_PTR, DWORD)
         SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_CODE_FONT, CBN_EDITCHANGE), 0);
         ++check->step;
     } else if (check->step == 3 && enabled(IDOK)) {
+        ++check->step;
+        PostMessageW(dialog, WM_COMMAND, IDC_PDF_FONT_STYLES, 0);
+    } else if (fontStyles) {
+        SetDlgItemTextW(fontStyles, IDC_PDF_STYLE_HEADING_SIZE, L"3");
+        SendMessageW(fontStyles, WM_COMMAND, IDOK, 0);
+        wchar_t hint[120]{};
+        GetDlgItemTextW(fontStyles, IDC_PDF_STYLE_DEFAULTS_HINT, hint, _countof(hint));
+        if (std::wcscmp(hint, L"Введите 0 или кегль от 4 до 144 пт.") != 0) {
+            EndDialog(fontStyles, IDCANCEL);
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        SetDlgItemTextW(fontStyles, IDC_PDF_STYLE_HEADING_FONT, L"Arial");
+        SetDlgItemTextW(fontStyles, IDC_PDF_STYLE_HEADING_SIZE, L"17");
+        SetDlgItemTextW(fontStyles, IDC_PDF_STYLE_QUOTE_FONT, L"Georgia");
+        SetDlgItemTextW(fontStyles, IDC_PDF_STYLE_QUOTE_SIZE, L"12,5");
+        SetDlgItemTextW(fontStyles, IDC_PDF_STYLE_FOOTNOTE_FONT, L"Courier New");
+        SetDlgItemTextW(fontStyles, IDC_PDF_STYLE_FOOTNOTE_SIZE, L"8");
+        ++check->step;
+        SendMessageW(fontStyles, WM_COMMAND, IDOK, 0);
+    } else if (check->step == 5 && enabled(IDOK)) {
         CheckDlgButton(dialog, IDC_PDF_REMEMBER, BST_CHECKED);
         check->passed = true;
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
@@ -331,9 +365,13 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
     for (const auto& block : plan.blocks)
         contentsRows += block.toc.has_value() ? 1U : 0U;
     std::string contentsTitle, firstNumber;
-    for (const auto& line : plan.blocks.front().glyphs)
-        for (const auto& run : line)
+    for (const auto& line : plan.blocks.front().glyphs) {
+        for (const auto& run : line) {
+            if (run.points != 17)
+                return false;
             contentsTitle += run.utf8;
+        }
+    }
     const auto& folio = *plan.folios.front();
     for (const auto& run : folio.glyphs)
         firstNumber += run.utf8;
@@ -342,7 +380,10 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
         FbePrint::PrintSettings().Load(saved) == S_OK && saved.navigation.includeToc &&
         saved.navigation.tocDepth == 1 && saved.navigation.tocTitle == L"Указатель глав" &&
         saved.navigation.includePageNumbers && saved.navigation.pageNumberStart == 17 &&
-        saved.navigation.folioPosition == FbePrint::FolioPosition::TopOuter;
+        saved.navigation.folioPosition == FbePrint::FolioPosition::TopOuter &&
+        saved.headingFont.family == L"Arial" && saved.headingFont.points == 17 &&
+        saved.quoteFont.family == L"Georgia" && saved.quoteFont.points == 12.5 &&
+        saved.footnoteFont.family == L"Courier New" && saved.footnoteFont.points == 8;
 }
 
 bool CheckInstalledSettings()

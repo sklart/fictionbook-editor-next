@@ -83,10 +83,62 @@ def verify(pdf):
                 "external_link_x": external["from"].x0, "internal_link_destination_x": internal["to"].x}
 
 
+def verify_font_styles(cli, output, source):
+    root = Path(__file__).resolve().parents[3]
+    book = etree.parse(source)
+    paragraph = book.find(f"./{FB}body/{FB}section/{FB}p")
+    etree.SubElement(paragraph, FB + "a", {XLINK + "href": "#note1", "type": "note"}).text = "[1]"
+    notes = etree.SubElement(book.getroot(), FB + "body", name="notes")
+    note = etree.SubElement(notes, FB + "section", id="note1")
+    etree.SubElement(note, FB + "p").text = "Текст сноски."
+    schema = etree.XMLSchema(etree.parse(root / "runtime/FictionBook.xsd"))
+    schema.assertValid(book)
+    styled = output / "font-styles.fb2"
+    pdf = output / "font-styles.pdf"
+    book.write(styled, encoding="utf-8", xml_declaration=True)
+    settings = {
+        "PagePreset": "a5", "NotesMode": "footnotes", "BodyFontFamily": "Arial", "BodyFontPt": 10,
+        "HeadingFontFamily": "Georgia", "HeadingFontPt": 17,
+        "QuoteFontFamily": "Times New Roman", "QuoteFontPt": 12.5,
+        "FootnoteFontFamily": "Courier New", "FootnoteFontPt": 8,
+    }
+    arguments = [cli, "export", styled, "--format", "pdf", "--output-file", pdf, "--no-report"]
+    for key, value in settings.items():
+        arguments += ["--set", f"export-pdf.{key}={value}"]
+    subprocess.run(arguments, check=True, timeout=30, cwd=output)
+    expected = {
+        "Smoke": ("Georgia", 17), "Текст эпиграфа.": ("TimesNewRoman", 12.5),
+        "Цитата со ссылкой.": ("TimesNewRoman", 12.5),
+        "Обычный текст.": ("Arial", 10), "Текст сноски.": ("CourierNew", 8),
+    }
+    matches = {}
+    with pymupdf.open(pdf) as document:
+        for page in document:
+            for block in page.get_text("dict")["blocks"]:
+                for line in block.get("lines", []):
+                    for span in line["spans"]:
+                        for label in expected:
+                            if label in span["text"]:
+                                matches[label] = span
+    for label, (family, size) in expected.items():
+        span = matches[label]
+        assert family in span["font"].replace(" ", ""), (label, span)
+        assert abs(span["size"] - size) < 0.05, (label, span)
+    before = pdf.read_bytes()
+    missing = ["export-pdf.HeadingFontFamily=FBE Missing Test Face"
+               if item == "export-pdf.HeadingFontFamily=Georgia" else item for item in arguments]
+    failed = subprocess.run(missing + ["--overwrite"],
+                            capture_output=True, timeout=30, cwd=output)
+    assert failed.returncode == 5 and b"font or glyph" in failed.stderr.lower(), failed
+    assert pdf.read_bytes() == before
+    return {label: {"font": span["font"], "size": span["size"]} for label, span in matches.items()}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--check-font-styles", action="store_true")
     options = parser.parse_args()
     cli, output = options.cli.resolve(strict=True), options.output.resolve()
     output.mkdir(parents=True)
@@ -94,6 +146,9 @@ if __name__ == "__main__":
     fixture(source)
     subprocess.run([cli, "export", source, "--format", "pdf", "--output-file", pdf, "--no-report",
                     "--set", "export-pdf.PagePreset=a5"], check=True, timeout=30, cwd=output)
-    summary = json.dumps(verify(pdf), indent=2)
+    result = verify(pdf)
+    if options.check_font_styles:
+        result["font_styles"] = verify_font_styles(cli, output, source)
+    summary = json.dumps(result, indent=2, ensure_ascii=False)
     (output / "geometry.json").write_text(summary + "\n", encoding="utf-8")
     print(summary)

@@ -595,7 +595,7 @@ private:
         if (!caption.empty()) {
             if (!linesLeft_)
                 return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
-            auto typography = options_.text;
+            auto typography = TextTypography();
             typography.fontPoints *= 0.9f;
             MeasuredParagraph paragraph;
             auto hr = MeasureParagraph(factory_, fonts_, caption, {}, typography, width_, linesLeft_, paragraph);
@@ -662,7 +662,7 @@ private:
         if (FAILED(hr))
             return hr;
         MeasuredParagraph paragraph;
-        hr = MeasureParagraph(factory_, fonts_, text, styles, options_.text, width, linesLeft_, paragraph);
+        hr = MeasureParagraph(factory_, fonts_, text, styles, TextTypography(), width, linesLeft_, paragraph);
         if (FAILED(hr))
             return hr;
         const auto alignment = Attribute(node, L"align");
@@ -782,8 +782,12 @@ private:
         if (!linesLeft_)
             return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
         auto typography = TextTypography();
-        if (headline)
-            typography.fontPoints *= footnoteText_ ? 1.1f : titleLine ? 1.4f : 1.15f;
+        if (headline) {
+            if (footnoteText_ || literary_.italic)
+                typography.fontPoints *= footnoteText_ ? 1.1f : titleLine ? 1.4f : 1.15f;
+            else
+                options_.headingFont.Apply(typography, typography.fontPoints * (titleLine ? 1.4f : 1.15f));
+        }
         const bool bodyParagraph = !headline && !footnoteText_ && !literary_.left && node.kind == Kind::Paragraph;
         if (bodyParagraph) {
             typography.firstLineIndent = MillimetersToPoints(options_.paragraphIndentMm);
@@ -829,7 +833,9 @@ private:
     {
         auto text = options_.text;
         if (footnoteText_)
-            text.fontPoints = (std::clamp)(text.fontPoints * 0.82f, 7.0f, 12.0f);
+            options_.footnoteFont.Apply(text, (std::clamp)(text.fontPoints * 0.82f, 7.0f, 12.0f));
+        else if (literary_.italic)
+            options_.quoteFont.Apply(text, text.fontPoints);
         return text;
     }
 

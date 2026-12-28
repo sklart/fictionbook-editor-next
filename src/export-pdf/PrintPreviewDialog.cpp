@@ -144,11 +144,11 @@ bool Checked(HWND dialog, int id)
     return IsDlgButtonChecked(dialog, id) == BST_CHECKED;
 }
 
-bool ReadFontFamily(HWND dialog, int id, std::wstring& result)
+bool ReadFontFamily(HWND dialog, int id, std::wstring& result, bool allowEmpty = false)
 {
     const auto font = GetDlgItem(dialog, id);
     const auto length = GetWindowTextLengthW(font);
-    if (length <= 0 || static_cast<std::size_t>(length) > FontFamilyLimit)
+    if ((!allowEmpty && length == 0) || static_cast<std::size_t>(length) > FontFamilyLimit)
         return false;
     wchar_t family[FontFamilyLimit + 1]{};
     const auto read = GetWindowTextW(font, family, _countof(family));
@@ -156,6 +156,71 @@ bool ReadFontFamily(HWND dialog, int id, std::wstring& result)
         return false;
     result.assign(family, static_cast<std::size_t>(read));
     return true;
+}
+
+constexpr struct FontStyleControls {
+    PrintFontStyle BookLayoutOptions::* style;
+    int family;
+    int size;
+} FontStyleRows[]{
+    {&BookLayoutOptions::headingFont, IDC_PDF_STYLE_HEADING_FONT, IDC_PDF_STYLE_HEADING_SIZE},
+    {&BookLayoutOptions::quoteFont, IDC_PDF_STYLE_QUOTE_FONT, IDC_PDF_STYLE_QUOTE_SIZE},
+    {&BookLayoutOptions::footnoteFont, IDC_PDF_STYLE_FOOTNOTE_FONT, IDC_PDF_STYLE_FOOTNOTE_SIZE},
+};
+
+INT_PTR CALLBACK FontStylesProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
+try {
+    auto* state = reinterpret_cast<DialogState*>(GetWindowLongPtrW(dialog, DWLP_USER));
+    if (message == WM_INITDIALOG) {
+        state = reinterpret_cast<DialogState*>(lParam);
+        SetWindowLongPtrW(dialog, DWLP_USER, reinterpret_cast<LONG_PTR>(state));
+        SetWindowTextW(dialog, Text(*state, L"fbe.export_pdf.style_title", L"Text styles"));
+        SetDlgItemTextW(dialog, IDC_PDF_STYLE_FAMILY_LABEL,
+            Text(*state, L"fbe.export_pdf.style_family", L"Font family"));
+        SetDlgItemTextW(dialog, IDC_PDF_STYLE_SIZE_LABEL, Text(*state, L"fbe.export_pdf.style_size", L"Size (pt)"));
+        SetDlgItemTextW(dialog, IDC_PDF_STYLE_DEFAULTS_HINT, Text(*state, L"fbe.export_pdf.style_inherit",
+            L"Leave the font empty and use 0 pt for defaults."));
+        SetDlgItemTextW(dialog, IDC_PDF_STYLE_HEADING_LABEL, Text(*state, L"fbe.export_pdf.style_headings", L"Headings"));
+        SetDlgItemTextW(dialog, IDC_PDF_STYLE_QUOTE_LABEL, Text(*state, L"fbe.export_pdf.style_quotes", L"Quotes"));
+        SetDlgItemTextW(dialog, IDC_PDF_STYLE_FOOTNOTE_LABEL, Text(*state, L"fbe.export_pdf.layout_footnotes", L"Footnotes"));
+        SetDlgItemTextW(dialog, IDOK, Text(*state, L"fbe.messagebox.ok", L"OK"));
+        SetDlgItemTextW(dialog, IDCANCEL, Text(*state, L"fbe.messagebox.cancel", L"Cancel"));
+        for (const auto& row : FontStyleRows) {
+            const auto& style = state->baseline.*row.style;
+            const auto combo = GetDlgItem(dialog, row.family);
+            SendMessageW(combo, CB_LIMITTEXT, FontFamilyLimit, 0);
+            FillFontFamilies(combo);
+            SetWindowTextW(combo, style.family.c_str());
+            SendDlgItemMessageW(dialog, row.size, EM_SETLIMITTEXT, 16, 0);
+            SetNumber(dialog, row.size, style.points);
+        }
+        return TRUE;
+    }
+    if (message == WM_CLOSE || (message == WM_COMMAND && LOWORD(wParam) == IDCANCEL)) {
+        EndDialog(dialog, IDCANCEL);
+        return TRUE;
+    }
+    if (message != WM_COMMAND || LOWORD(wParam) != IDOK || !state)
+        return FALSE;
+    auto updated = state->baseline;
+    for (const auto& row : FontStyleRows) {
+        auto& style = updated.*row.style;
+        double points = 0;
+        if (!ReadFontFamily(dialog, row.family, style.family, true) ||
+            !ReadNumber(dialog, row.size, points) || (points != 0 && (points < 4 || points > 144))) {
+            SetDlgItemTextW(dialog, IDC_PDF_STYLE_DEFAULTS_HINT,
+                Text(*state, L"fbe.export_pdf.style_size_invalid", L"Enter 0 or a font size from 4 to 144 pt."));
+            SetFocus(GetDlgItem(dialog, row.size));
+            return TRUE;
+        }
+        style.points = static_cast<float>(points);
+    }
+    state->baseline = std::move(updated);
+    EndDialog(dialog, IDOK);
+    return TRUE;
+} catch (...) {
+    EndDialog(dialog, -2);
+    return TRUE;
 }
 
 bool ReadNavigation(HWND dialog, PrintNavigationOptions& navigation)
@@ -574,6 +639,7 @@ try {
             {IDC_PDF_FONT_FAMILY_LABEL, L"fbe.export_pdf.layout_font_family", L"Body font"},
             {IDC_PDF_CODE_FONT_LABEL, L"fbe.export_pdf.layout_code_font", L"Code font"},
             {IDC_PDF_CODE_SIZE_LABEL, L"fbe.export_pdf.layout_code_size", L"Code size (pt, 0 = body)"},
+            {IDC_PDF_FONT_STYLES, L"fbe.export_pdf.style_open", L"Text styles..."},
             {IDC_PDF_LINE_SPACING_LABEL, L"fbe.export_pdf.layout_line_spacing", L"Line spacing"},
             {IDC_PDF_PARAGRAPH_INDENT_LABEL, L"fbe.export_pdf.layout_paragraph_indent", L"First line indent (mm)"},
             {IDC_PDF_PARAGRAPH_SPACING_LABEL, L"fbe.export_pdf.layout_paragraph_spacing", L"Paragraph spacing (pt)"},
@@ -700,6 +766,11 @@ try {
         }
         return TRUE;
     case IDCANCEL: EndDialog(dialog, IDCANCEL); return TRUE;
+    case IDC_PDF_FONT_STYLES:
+        if (DialogBoxParamW(reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(dialog, GWLP_HINSTANCE)),
+            MAKEINTRESOURCEW(IDD_PDF_FONT_STYLES), dialog, FontStylesProc, reinterpret_cast<LPARAM>(state)) == IDOK)
+            QueueLayout(dialog, *state, true);
+        return TRUE;
     case IDC_PDF_DEFAULTS:
         state->baseline = DefaultBookLayout();
         SetControls(dialog, *state, state->baseline);

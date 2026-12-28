@@ -102,6 +102,18 @@ struct PrintNavigationOptions {
     bool includePublicationInfo = false;
 };
 
+struct PrintFontStyle {
+    std::wstring family;
+    float points = 0;
+
+    void Apply(ParagraphTypography& text, float inheritedPoints) const
+    {
+        if (!family.empty())
+            text.family = family;
+        text.fontPoints = points > 0 ? points : inheritedPoints;
+    }
+};
+
 struct BookLayoutOptions {
     PageOptions page;
     ParagraphTypography text;
@@ -115,6 +127,9 @@ struct BookLayoutOptions {
     double paragraphIndentMm = 0;
     double paragraphSpacingPt = 4;
     bool justifyBody = false;
+    PrintFontStyle headingFont{};
+    PrintFontStyle quoteFont{};
+    PrintFontStyle footnoteFont{};
 };
 
 HRESULT LayoutPrintBook(IDWriteFactory& factory, IDWriteFontCollection* fonts, const PrintNode& book,

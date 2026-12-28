@@ -61,7 +61,7 @@ HRESULT TitlePage(IDWriteFactory& factory, IDWriteFontCollection* fonts, const P
     PrintContentBlock& block, std::size_t& linesLeft)
 {
     auto typography = options.text;
-    typography.fontPoints *= 1.8f;
+    options.headingFont.Apply(typography, typography.fontPoints * 1.8f);
     auto hr = AppendFrontText(factory, fonts, metadata.title, typography, geometry.ContentWidth(),
         true, true, block, linesLeft);
     if (FAILED(hr))
@@ -267,7 +267,7 @@ HRESULT AddPrintFrontMatter(IDWriteFactory& factory, IDWriteFontCollection* font
         }
         if (!chapters.empty()) {
             auto typography = options.text;
-            typography.fontPoints *= 1.4f;
+            options.headingFont.Apply(typography, typography.fontPoints * 1.4f);
             const auto caption = navigation.tocTitle.empty() ? Labels(metadata.language).contents :
                 std::wstring_view(navigation.tocTitle);
             auto& heading = front.emplace_back();
