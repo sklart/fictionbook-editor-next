@@ -10,6 +10,7 @@
 #include "PrintResultDialog.h"
 #include "PrintSettings.h"
 #include "../common/ModernFileDialog.h"
+#include "../common/RuntimeLocalizationCommon.h"
 #include "../common/conversion/ConversionProfile.h"
 #include "../common/conversion/ExplicitExportTarget.h"
 #include "../version.h"
@@ -22,6 +23,24 @@ namespace {
 namespace fs = std::filesystem;
 class ExportPDFModule final : public CAtlDllModuleT<ExportPDFModule> {};
 ExportPDFModule module;
+
+class ExportText {
+public:
+    const wchar_t* Get(const wchar_t* key, const wchar_t* fallback)
+    {
+        if (!loaded_) {
+            loaded_ = true;
+            FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(
+                ATL::_AtlBaseModule.GetModuleInstance(), L"fbe.json", strings_);
+        }
+        const auto found = strings_.find(key);
+        return found == strings_.end() ? fallback : found->second.GetString();
+    }
+
+private:
+    bool loaded_ = false;
+    std::map<std::wstring, ATL::CStringW> strings_;
+};
 
 HRESULT SelectDestination(HWND owner, BSTR source, fs::path& destination)
 {
@@ -53,6 +72,42 @@ HRESULT Report(IFBEPluginHost& host, HRESULT hr, const wchar_t* code, const wcha
     if (hr != HRESULT_FROM_WIN32(ERROR_CANCELLED))
         host.ReportMessage(2, CComBSTR(code), CComBSTR(detail));
     return hr;
+}
+
+const wchar_t* LayoutError(ExportText& text, HRESULT hr)
+{
+    switch (hr) {
+    case E_NOTIMPL:
+        return text.Get(L"fbe.export_pdf.report.unsupported_element", L"The book contains an element that this PDF exporter cannot yet lay out.");
+    case DWRITE_E_NOFONT:
+        return text.Get(L"fbe.export_pdf.report.font_missing", L"A required PDF font or glyph is unavailable.");
+    case FbePrint::UnsuitableCodeFont:
+        return text.Get(L"fbe.export_pdf.report.code_font", L"The code font is unavailable or not monospaced. Select an installed monospaced font.");
+    case HRESULT_FROM_WIN32(ERROR_INVALID_DATA):
+        return text.Get(L"fbe.export_pdf.report.table_grid", L"The book contains an invalid table grid.");
+    case HRESULT_FROM_WIN32(ERROR_NOT_FOUND):
+        return text.Get(L"fbe.export_pdf.report.image_reference", L"An illustration does not reference a unique embedded FB2 image.");
+    case HRESULT_FROM_WIN32(ERROR_BAD_FORMAT):
+        return text.Get(L"fbe.export_pdf.report.image_format", L"An embedded FB2 illustration is damaged or has a different image format.");
+    case FbePrint::AnimatedPrintImage:
+        return text.Get(L"fbe.export_pdf.report.animated_gif", L"An animated GIF has multiple frames. Use a static illustration for printing.");
+    case HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED):
+        return text.Get(L"fbe.export_pdf.report.image_unsupported", L"Supported embedded illustrations are PNG, JPEG, static GIF and BMP.");
+    case HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE):
+        return text.Get(L"fbe.export_pdf.report.layout_limit", L"The document exceeds the PDF layout or image size limit.");
+    case FbePrint::FootnoteUnsupported:
+        return text.Get(L"fbe.export_pdf.report.footnote_graphics", L"A footnote contains a table or image. Select endnotes to print it.");
+    case FbePrint::FootnoteTooLarge:
+        return text.Get(L"fbe.export_pdf.report.footnote_fit", L"A footnote and its marker do not fit together. Use a larger page or select endnotes.");
+    case FbePrint::PrintHeaderDoesNotFit:
+        return text.Get(L"fbe.export_pdf.report.header_margin", L"The top margin is too small for the running header.");
+    case HRESULT_FROM_WIN32(ERROR_INVALID_PARAMETER):
+        return text.Get(L"fbe.export_pdf.report.folio_margin", L"The selected margin is too small for the PDF page number.");
+    case HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER):
+        return text.Get(L"fbe.export_pdf.report.block_fit", L"A table row or another block does not fit the printable area.");
+    default:
+        return text.Get(L"fbe.export_pdf.report.layout_failed", L"Could not lay out the document for printing.");
+    }
 }
 
 HRESULT DocumentFailure(FbePrint::DocumentStatus status)
@@ -126,18 +181,21 @@ try {
     if (cancelled())
         return FAILED(cancellation) ? cancellation : HRESULT_FROM_WIN32(ERROR_CANCELLED);
 
+    ExportText text;
     auto options = FbePrint::DefaultBookLayout();
     FbePrint::PrintSettings settings;
     hr = settings.Load(options);
     if (FAILED(hr))
-        return Report(*host, hr, L"export-pdf-settings-read", L"Could not read the saved PDF settings.");
+        return Report(*host, hr, L"export-pdf-settings-read",
+            text.Get(L"fbe.export_pdf.report.settings_read", L"Could not read the saved PDF settings."));
     CComBSTR profile;
     hr = FbeConversion::ReadProfileOverride(host, profile);
     if (FAILED(hr))
         return hr;
     if (hr == S_OK && (!profile.Length() ||
         !FbePrint::ApplyPrintProfile(std::wstring(profile.m_str, profile.Length()), options)))
-        return Report(*host, E_INVALIDARG, L"export-pdf-profile", L"Invalid or unsupported PDF settings.");
+        return Report(*host, E_INVALIDARG, L"export-pdf-profile",
+            text.Get(L"fbe.export_pdf.report.invalid_profile", L"Invalid or unsupported PDF settings."));
 
     CComBSTR target;
     hr = FbeConversion::ReadExportTarget(host, target);
@@ -164,7 +222,8 @@ try {
             !SameFile(sourceFileName, destination) && !SameFile(snapshotPath, destination);
     };
     if (!interactive && !validTarget())
-        return Report(*host, E_INVALIDARG, L"export-pdf-target", L"Select a separate PDF destination.");
+        return Report(*host, E_INVALIDARG, L"export-pdf-target",
+            text.Get(L"fbe.export_pdf.report.target", L"Select a separate PDF destination."));
 
     CComPtr<IFBEProgressSink> progress;
     host->GetProgressSink(&progress);
@@ -178,9 +237,11 @@ try {
     stream.Release();
     if (FAILED(cancellation))
         return cancellation;
+    if (parsed.status == FbePrint::DocumentStatus::Cancelled)
+        return HRESULT_FROM_WIN32(ERROR_CANCELLED);
     if (!parsed.book)
         return Report(*host, DocumentFailure(parsed.status), L"export-pdf-snapshot",
-            L"Could not read the FB2 snapshot for printing.");
+            text.Get(L"fbe.export_pdf.report.snapshot", L"Could not read the FB2 snapshot for printing."));
 
     if (progress)
         progress->Report(1, 3, CComBSTR(L"PDF"));
@@ -193,50 +254,43 @@ try {
         hr = ::DWriteCreateFactory(DWRITE_FACTORY_TYPE_ISOLATED, __uuidof(IDWriteFactory),
             reinterpret_cast<IUnknown**>(&factory.p));
         if (FAILED(hr))
-            return Report(*host, hr, L"export-pdf-directwrite", L"Could not initialize DirectWrite.");
+            return Report(*host, hr, L"export-pdf-directwrite",
+                text.Get(L"fbe.export_pdf.report.directwrite", L"Could not initialize DirectWrite."));
         hr = FbePrint::LayoutPrintBook(*factory, nullptr, *parsed.book, options, plan, cancelled);
     }
     if (FAILED(cancellation))
         return cancellation;
+    if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
+        return hr;
     if (FAILED(hr))
-        return Report(*host, hr, L"export-pdf-layout",
-            hr == E_NOTIMPL ? L"The book contains an element that this PDF exporter cannot yet lay out." :
-            hr == DWRITE_E_NOFONT ? L"A required PDF font or glyph is unavailable." :
-            hr == FbePrint::UnsuitableCodeFont ? L"The code font is unavailable or not monospaced. Select an installed monospaced font." :
-            hr == HRESULT_FROM_WIN32(ERROR_INVALID_DATA) ? L"The book contains an invalid table grid." :
-            hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) ? L"An illustration does not reference a unique embedded FB2 image." :
-            hr == HRESULT_FROM_WIN32(ERROR_BAD_FORMAT) ? L"An embedded FB2 illustration is damaged or has a different image format." :
-            hr == FbePrint::AnimatedPrintImage ? L"An animated GIF has multiple frames. Use a static illustration for printing." :
-            hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ? L"Supported embedded illustrations are PNG, JPEG, static GIF and BMP." :
-            hr == HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE) ? L"The document exceeds the PDF layout or image size limit." :
-            hr == FbePrint::FootnoteUnsupported ? L"A footnote contains a table or image. Select endnotes to print it." :
-            hr == FbePrint::FootnoteTooLarge ? L"A footnote and its marker do not fit together. Use a larger page or select endnotes." :
-            hr == FbePrint::PrintHeaderDoesNotFit ? L"The top margin is too small for the running header." :
-            hr == HRESULT_FROM_WIN32(ERROR_INVALID_PARAMETER) ? L"The selected margin is too small for the PDF page number." :
-            hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) ? L"A table row or another block does not fit the printable area." :
-            L"Could not lay out the document for printing.");
+        return Report(*host, hr, L"export-pdf-layout", LayoutError(text, hr));
     if (interactive) {
         hr = SelectDestination(owner, sourceFileName, destination);
         if (FAILED(hr))
             return hr;
         if (!validTarget())
-            return Report(*host, E_INVALIDARG, L"export-pdf-target", L"Select a separate PDF destination.");
+            return Report(*host, E_INVALIDARG, L"export-pdf-target",
+                text.Get(L"fbe.export_pdf.report.target", L"Select a separate PDF destination."));
     }
     if (progress)
         progress->Report(2, 3, CComBSTR(L"PDF"));
     hr = FbePrint::WritePrintPdf(plan, destination.c_str(), true, cancelled);
     if (FAILED(cancellation))
         return cancellation;
+    if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
+        return hr;
     if (FAILED(hr))
         return Report(*host, hr, L"export-pdf-write", hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ?
-            L"A required font cannot be embedded as a PDF subset." : L"Could not publish the PDF file.");
+            text.Get(L"fbe.export_pdf.report.font_embedding", L"A required font cannot be embedded as a PDF subset.") :
+            text.Get(L"fbe.export_pdf.report.write_failed", L"Could not publish the PDF file."));
     for (const auto& id : plan.lowResolutionImages) {
-        const auto message = L"Effective image resolution below 150 DPI: " + id.substr(0, 100);
+        const auto message = text.Get(L"fbe.export_pdf.report.image_resolution", L"Effective image resolution below 150 DPI") +
+            (L": " + id.substr(0, 100));
         host->ReportMessage(1, CComBSTR(L"export-pdf-image-resolution"), CComBSTR(message.c_str()));
     }
     if (plan.invalidLinkTargets) {
-        const auto message = L"Invalid or unsupported link destinations left as text: " +
-            std::to_wstring(plan.invalidLinkTargets);
+        const auto message = text.Get(L"fbe.export_pdf.report.link_target", L"Invalid or unsupported link destinations left as text") +
+            (L": " + std::to_wstring(plan.invalidLinkTargets));
         host->ReportMessage(1, CComBSTR(L"export-pdf-link-target"), CComBSTR(message.c_str()));
     }
     if (progress)

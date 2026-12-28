@@ -4,6 +4,7 @@ import argparse
 from base64 import b64encode
 from io import BytesIO
 import json
+from os import environ
 from pathlib import Path
 import shutil
 import subprocess
@@ -640,7 +641,49 @@ def verify_printed_front_matter(initial, output, export):
     return first_chapter
 
 
-def verify(cli, fixture, output):
+def verify_localized_reports(cli, fixture, output):
+    output.mkdir(parents=True, exist_ok=True)
+    languages = ("en-US", "ru-RU", "uk-UA", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-PT", "nl-NL", "cs-CZ", "bg-BG")
+    head = fixture.read_bytes().split(b"<body>", 1)[0].replace(
+        b"<FictionBook ", b'<FictionBook xmlns:l="http://www.w3.org/1999/xlink" ')
+    png = BytesIO()
+    Image.new("RGB", (40, 30), (40, 80, 120)).save(png, format="PNG")
+    original = (head + b'<body><section><p><a l:href="#missing">Missing target</a>.</p>'
+                b'<image l:href="#small"/></section></body><binary id="small" content-type="image/png">'
+                + b64encode(png.getvalue()) + b"</binary></FictionBook>")
+    source = output / "warnings.fb2"
+    source.write_bytes(original)
+    findings = []
+    for locale in languages:
+        localized = output / locale
+        localized.mkdir()
+        strings = json.loads((cli.parent / "Lang" / locale / "fbe.json").read_text(encoding="utf-8-sig"))["strings"]
+        environment = dict(environ, FBE_NEXT_UI_LOCALE=locale)
+
+        def export_book(name, path, *settings):
+            target = localized / f"{name}.pdf"
+            report = localized / f"{name}.json"
+            result = subprocess.run([cli, "export", path, "--format", "pdf", "--output-file", target,
+                                     "--report", report, *settings], cwd=localized, env=environment,
+                                    capture_output=True, timeout=30)
+            [job] = json.loads(report.read_text(encoding="utf-8-sig"))["jobs"]
+            return result.returncode, job["message"], target
+
+        for name, option in (("invalid_profile", "PagePreset=bad"), ("font_missing", "BodyFontFamily=Missing FBE fixture e2b7")):
+            status, message, target = export_book(name, fixture, "--set", f"export-pdf.{option}")
+            assert status == 5 and not target.exists() and strings[f"fbe.export_pdf.report.{name}"] in message, (locale, message)
+        status, message, target = export_book("warnings", source)
+        assert status == 1 and target.is_file(), (locale, message)
+        assert strings["fbe.export_pdf.report.image_resolution"] + ": small" in message, (locale, message)
+        assert strings["fbe.export_pdf.report.link_target"] + ": 1" in message, (locale, message)
+        with pikepdf.open(target, attempt_recovery=False) as doc:
+            assert doc.pages and not doc.check_pdf_syntax()
+        findings.append({"locale": locale, "reports": 3})
+    assert source.read_bytes() == original
+    return findings
+
+
+def verify(cli, fixture, output, runtime_lang=None):
     output.mkdir(parents=True)
     cli, fixture, output = cli.resolve(), fixture.resolve(), output.resolve()
     initial = fixture.read_bytes()
@@ -799,6 +842,9 @@ def verify(cli, fixture, output):
             assert abs(float(doc.pages[0].MediaBox[3]) - height * 72 / 25.4) <= 0.1
         assert saved.read_bytes() == content
         checks.append({"settingsSource": label, "widthMm": width, "heightMm": height})
+    if runtime_lang:
+        shutil.copytree(runtime_lang, cli.parent / "Lang")
+        checks.append({"localizedReports": verify_localized_reports(cli, fixture, output / "localized-reports")})
     (output / "observations.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
 
 
@@ -806,5 +852,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("cli", "fixture", "output"):
         parser.add_argument(f"--{option}", type=Path, required=True)
+    parser.add_argument("--runtime-lang", type=Path, help="Generated Lang directory for report localization checks")
     args = parser.parse_args()
-    verify(args.cli, args.fixture, args.output)
+    verify(args.cli, args.fixture, args.output, args.runtime_lang)
