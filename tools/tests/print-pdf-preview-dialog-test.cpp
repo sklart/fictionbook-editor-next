@@ -2,6 +2,7 @@
 #include "../../src/export-pdf/PreviewResources.h"
 
 #include <cstdio>
+#include <cmath>
 #include <cwchar>
 #include <string>
 
@@ -36,22 +37,37 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
             PostQuitMessage(0);
         return;
     }
-    if (!dialog || !IsWindowEnabled(GetDlgItem(dialog, IDOK)))
+    if (!dialog)
+        return;
+    if (check->cancel) {
+        check->passed = true;
+        SendMessageW(dialog, WM_CLOSE, 0, 0);
+        return;
+    }
+    if (check->step == 5) {
+        wchar_t status[120]{};
+        GetDlgItemTextW(dialog, IDC_PDF_STATUS, status, _countof(status));
+        if (std::wcscmp(status, L"Проверьте размер страницы, поля и кегль.") != 0)
+            return;
+        if (IsWindowEnabled(GetDlgItem(dialog, IDOK))) {
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        ++check->step;
+        SetDlgItemTextW(dialog, IDC_PDF_BODY_SIZE, L"10,5");
+        return;
+    }
+    if (!IsWindowEnabled(GetDlgItem(dialog, IDOK)))
         return;
     wchar_t caption[80]{};
     wchar_t page[32]{};
     GetWindowTextW(dialog, caption, _countof(caption));
     GetDlgItemTextW(dialog, IDC_PDF_PAGENUM, page, _countof(page));
-    const wchar_t* expected[]{L"1 / 4", L"2 / 4", L"2–3 / 4", L"1 / 4", L"1 / 4"};
+    const wchar_t* expected[]{L"1 / 4", L"2 / 4", L"2–3 / 4", L"1 / 4", L"1 / 4", L"", L"1 / 4"};
     if (std::wcscmp(caption, L"Предпросмотр печати") != 0 ||
         std::wcscmp(page, expected[check->step]) != 0) {
         std::fwprintf(stderr, L"Unexpected preview state at step %u: %ls, %ls\n", check->step, caption, page);
         EndDialog(dialog, IDCANCEL);
-        return;
-    }
-    if (check->cancel) {
-        check->passed = true;
-        SendMessageW(dialog, WM_CLOSE, 0, 0);
         return;
     }
     switch (check->step++) {
@@ -71,7 +87,7 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         CheckDlgButton(dialog, IDC_PDF_MARGINS, BST_CHECKED);
         SendMessageW(dialog, WM_COMMAND, IDC_PDF_MARGINS, 0);
         return;
-    default: {
+    case 4: {
         const auto canvas = GetDlgItem(dialog, IDC_PDF_CANVAS);
         SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE | SIF_POS};
         if (!GetScrollInfo(canvas, SB_HORZ, &info) || info.nMax <= static_cast<int>(info.nPage)) {
@@ -79,25 +95,46 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
             EndDialog(dialog, IDCANCEL);
             return;
         }
-        SendMessageW(canvas, WM_HSCROLL, SB_LINEDOWN, 0);
+        SendMessageW(canvas, WM_KEYDOWN, VK_RIGHT, 0);
         info.fMask = SIF_POS;
-        check->passed = GetScrollInfo(canvas, SB_HORZ, &info) && info.nPos > 0;
+        if (!GetScrollInfo(canvas, SB_HORZ, &info) || info.nPos <= 0) {
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_SETCURSEL, 0, 0);
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_PAPER, CBN_SELCHANGE), 0);
+        SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_SETCURSEL, 2, 0);
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_PAPER, CBN_SELCHANGE), 0);
+        CheckDlgButton(dialog, IDC_PDF_LANDSCAPE, BST_CHECKED);
+        SendMessageW(dialog, WM_COMMAND, IDC_PDF_LANDSCAPE, 0);
+        SetDlgItemTextW(dialog, IDC_PDF_BODY_SIZE, L"250");
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
         return;
     }
+    default:
+        check->passed = true;
+        SendMessageW(dialog, WM_COMMAND, IDOK, 0);
+        return;
     }
 }
 
-bool Exercise(const FbePrint::PrintBookPlan& plan, bool cancel)
+bool Exercise(const FbePrint::PrintNode& book, bool cancel)
 {
     DialogCheck current{cancel};
     check = &current;
     const auto timer = SetTimer(nullptr, 0, 50, CheckDialog);
     if (!timer)
         return false;
-    const auto result = FbePrint::ShowPrintPreviewDialog(GetModuleHandleW(nullptr), nullptr, plan);
+    FbePrint::BookLayoutOptions options{
+        {}, {L"Segoe UI", L"ru-RU", 11.0f, 1.25, false}, 40, 1000, FbePrint::BreakBefore::NewPage};
+    FbePrint::PrintBookPlan plan;
+    const auto result = FbePrint::ShowPrintPreviewDialog(GetModuleHandleW(nullptr), nullptr, book, options, plan);
     KillTimer(nullptr, timer);
-    return current.passed && result == (cancel ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK);
+    if (cancel)
+        return current.passed && result == HRESULT_FROM_WIN32(ERROR_CANCELLED) && plan.pages.empty();
+    return current.passed && SUCCEEDED(result) && plan.pages.size() == 4 &&
+        std::abs(plan.pages[0].geometry.paper.width - FbePrint::MillimetersToPoints(148)) < 0.01 &&
+        std::abs(plan.pages[0].geometry.paper.height - FbePrint::MillimetersToPoints(105)) < 0.01;
 }
 
 }
@@ -115,15 +152,18 @@ int wmain()
         return 2;
     }
     SetEnvironmentVariableW(L"FBE_NEXT_UI_LOCALE", L"ru-RU");
-    FbePrint::PrintBookPlan plan;
-    const FbePrint::PageGeometry geometry{{420, 595}, 62, 51, 42, 51};
+    using Kind = FbePrint::PrintNodeKind;
+    FbePrint::PrintNode body{Kind::Body, L"body", {}, {}, {}};
     for (unsigned i = 0; i < 4; ++i)
-        plan.pages.push_back({geometry, true, {}});
-    const bool passed = Exercise(plan, false) && Exercise(plan, true);
+        body.children.push_back({Kind::Section, L"section", {}, {}, {
+            {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, L"Текст для печати.", {}, {}}}},
+        }});
+    const FbePrint::PrintNode book{Kind::Book, L"FictionBook", {}, {}, {std::move(body)}};
+    const bool passed = Exercise(book, false) && Exercise(book, true);
     SetThreadDesktop(original);
     CloseDesktop(desktop);
     if (!passed)
         return 1;
-    std::puts("Preview navigation, Russian labels, spread, zoom, scrolling, export and cancel: PASS");
+    std::puts("Preview navigation, zoom, invalid input, coalesced layout, accepted geometry and cancel: PASS");
     return 0;
 }

@@ -176,15 +176,20 @@ try {
         return Report(*host, DocumentFailure(parsed.status), L"export-pdf-snapshot",
             L"Could not read the FB2 snapshot for printing.");
 
-    CComPtr<IDWriteFactory> factory;
-    hr = ::DWriteCreateFactory(DWRITE_FACTORY_TYPE_ISOLATED, __uuidof(IDWriteFactory),
-        reinterpret_cast<IUnknown**>(&factory.p));
-    if (FAILED(hr))
-        return Report(*host, hr, L"export-pdf-directwrite", L"Could not initialize DirectWrite.");
     if (progress)
         progress->Report(1, 3, CComBSTR(L"PDF"));
     FbePrint::PrintBookPlan plan;
-    hr = FbePrint::LayoutPrintBook(*factory, nullptr, *parsed.book, options, plan, cancelled);
+    if (interactive) {
+        hr = FbePrint::ShowPrintPreviewDialog(ATL::_AtlBaseModule.GetModuleInstance(), owner,
+            *parsed.book, options, plan, cancelled);
+    } else {
+        CComPtr<IDWriteFactory> factory;
+        hr = ::DWriteCreateFactory(DWRITE_FACTORY_TYPE_ISOLATED, __uuidof(IDWriteFactory),
+            reinterpret_cast<IUnknown**>(&factory.p));
+        if (FAILED(hr))
+            return Report(*host, hr, L"export-pdf-directwrite", L"Could not initialize DirectWrite.");
+        hr = FbePrint::LayoutPrintBook(*factory, nullptr, *parsed.book, options, plan, cancelled);
+    }
     if (FAILED(cancellation))
         return cancellation;
     if (FAILED(hr))
@@ -202,11 +207,6 @@ try {
             hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) ? L"A table row or another block does not fit the printable area." :
             L"Could not lay out the document for printing.");
     if (interactive) {
-        hr = FbePrint::ShowPrintPreviewDialog(ATL::_AtlBaseModule.GetModuleInstance(), owner, plan, cancelled);
-        if (FAILED(cancellation))
-            return cancellation;
-        if (FAILED(hr))
-            return Report(*host, hr, L"export-pdf-preview", L"Could not show the print preview.");
         hr = SelectDestination(owner, sourceFileName, destination);
         if (FAILED(hr))
             return hr;

@@ -19,6 +19,7 @@
     <ClCompile Include="PrintGlyphRuns.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="PrintImage.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="PrintLinks.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="PrintLayoutWorker.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="PrintNotes.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="PrintPageGeometry.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="PrintPagination.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -33,6 +34,7 @@
     <ClInclude Include="PrintGlyphRuns.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintImage.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintLinks.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="PrintLayoutWorker.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintNotes.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintPageGeometry.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="PrintPagination.h"><Filter>Header Files</Filter></ClInclude>

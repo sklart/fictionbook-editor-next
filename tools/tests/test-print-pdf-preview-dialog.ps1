@@ -20,10 +20,15 @@ $exe = "$work/dialog-test.exe"
 $source = Join-Path $root 'src/export-pdf'
 & rc.exe /nologo /fo $resource "$source/ExportPDF.rc"
 if ($LASTEXITCODE) { throw "Preview resources failed to compile: $LASTEXITCODE." }
+$pdfSources = @('PrintBookLayout', 'PrintDocument', 'PrintFrontMatter', 'PrintGlyphRuns', 'PrintImage',
+    'PrintLayoutWorker', 'PrintLinks', 'PrintNotes', 'PrintPageGeometry', 'PrintPagination', 'PrintPdfWriter',
+    'PrintPreviewDialog', 'PrintProfile', 'PrintTextLayout') | ForEach-Object { "$source/$_.cpp" }
 $compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2', '/MD',
-    "/I$sdk/include", "/Fo$work\", "/Fe$exe", "$source/PrintPreviewDialog.cpp", "$source/PrintPdfWriter.cpp",
+    "/I$sdk/include", "/Fo$work\", "/Fe$exe") + $pdfSources + @(
+    (Join-Path $root 'src/common/fb2/Fb2BinaryInspector.cpp'),
     (Join-Path $PSScriptRoot 'print-pdf-preview-dialog-test.cpp'), $resource,
-    '/link', "$sdk/lib/cairo.lib", 'ole32.lib', 'user32.lib', 'gdi32.lib', 'comctl32.lib')
+    '/link', "$sdk/lib/cairo.lib", 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'user32.lib', 'gdi32.lib',
+    'comctl32.lib', 'dwrite.lib', 'windowscodecs.lib', 'ws2_32.lib')
 & cl.exe @compilerArgs
 if ($LASTEXITCODE) { throw "Preview test failed to compile: $LASTEXITCODE." }
 & $exe

@@ -1,5 +1,7 @@
 #include "PrintPreviewDialog.h"
 #include "PrintPreview.h"
+#include "PrintLayoutWorker.h"
+#include "PrintProfile.h"
 #include "PreviewResources.h"
 #include "../common/RuntimeLocalizationCommon.h"
 #include "../common/win32/WindowDpi.h"
@@ -9,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <new>
 
@@ -19,11 +22,23 @@ constexpr int Padding = 12;
 constexpr int Gutter = 14;
 constexpr UINT RenderMessage = WM_APP + 17;
 constexpr UINT_PTR CanvasSubclass = 1;
+constexpr UINT_PTR LayoutTimer = 12;
+constexpr ULONGLONG LayoutDebounceMs = 180;
 constexpr std::array<int, 7> ZoomLevels{0, 25, 50, 75, 100, 150, 200};
+constexpr std::array<PageFormat, 7> Papers{PageFormat::A4, PageFormat::A5, PageFormat::A6,
+    PageFormat::B5Iso, PageFormat::Letter, PageFormat::SixByNine, PageFormat::Custom};
+constexpr std::array<PrintNotesMode, 3> NotesModes{PrintNotesMode::SourceOrder,
+    PrintNotesMode::Footnotes, PrintNotesMode::Endnotes};
 
 struct DialogState {
-    const PrintBookPlan& plan;
+    PrintLayoutWorker worker;
+    BookLayoutOptions baseline;
     const std::function<bool()>& cancelled;
+    PrintBookPlan plan;
+    std::uint64_t revision = 0;
+    ULONGLONG due = 0;
+    bool pending = false;
+    bool updating = false;
     std::map<std::wstring, ATL::CStringW> strings;
     HWND canvas = nullptr;
     std::size_t selected = 0;
@@ -51,10 +66,159 @@ void QueueRender(HWND dialog, DialogState& state)
 {
     state.rendered = false;
     EnableWindow(GetDlgItem(dialog, IDOK), FALSE);
+    if (state.plan.pages.empty())
+        return;
     if (!state.scheduled) {
         state.scheduled = PostMessageW(dialog, RenderMessage, 0, 0) != FALSE;
         if (!state.scheduled)
             EndDialog(dialog, -2);
+    }
+}
+
+void SetNumber(HWND dialog, int id, double value)
+{
+    char buffer[48];
+    const auto number = std::to_chars(buffer, buffer + sizeof(buffer), value);
+    if (number.ec != std::errc{})
+        return;
+    std::wstring text(buffer, number.ptr);
+    SetDlgItemTextW(dialog, id, text.c_str());
+}
+
+bool ReadNumber(HWND dialog, int id, double& value)
+{
+    wchar_t buffer[32]{};
+    const auto length = GetDlgItemTextW(dialog, id, buffer, _countof(buffer));
+    if (length <= 0 || length == _countof(buffer) - 1)
+        return false;
+    char ascii[32]{};
+    for (UINT i = 0; i < length; ++i) {
+        if (buffer[i] > 127)
+            return false;
+        ascii[i] = buffer[i] == L',' ? '.' : static_cast<char>(buffer[i]);
+    }
+    const auto parsed = std::from_chars(ascii, ascii + length, value);
+    return parsed.ec == std::errc{} && parsed.ptr == ascii + length && std::isfinite(value) && value >= 0;
+}
+
+bool Checked(HWND dialog, int id)
+{
+    return IsDlgButtonChecked(dialog, id) == BST_CHECKED;
+}
+
+void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& options)
+{
+    state.updating = true;
+    const auto paper = std::find(Papers.begin(), Papers.end(), options.page.format) - Papers.begin();
+    const auto notes = std::find(NotesModes.begin(), NotesModes.end(), options.notes) - NotesModes.begin();
+    SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_SETCURSEL, static_cast<WPARAM>(paper), 0);
+    SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_SETCURSEL, static_cast<WPARAM>(notes), 0);
+    const auto& page = options.page;
+    const auto& m = page.margins;
+    SetNumber(dialog, IDC_PDF_CUSTOM_WIDTH, page.custom.width);
+    SetNumber(dialog, IDC_PDF_CUSTOM_HEIGHT, page.custom.height);
+    SetNumber(dialog, IDC_PDF_TOP, m.top);
+    SetNumber(dialog, IDC_PDF_BOTTOM, m.bottom);
+    SetNumber(dialog, IDC_PDF_INNER, m.inner);
+    SetNumber(dialog, IDC_PDF_OUTER, m.outer);
+    SetNumber(dialog, IDC_PDF_GUTTER, m.gutter);
+    SetNumber(dialog, IDC_PDF_BODY_SIZE, options.text.fontPoints);
+    const std::pair<int, bool> controls[]{
+        {IDC_PDF_LANDSCAPE, page.landscape}, {IDC_PDF_MIRROR, m.mirror},
+        {IDC_PDF_COVER, options.images.includeCover}, {IDC_PDF_CONTENTS, options.navigation.includeToc},
+        {IDC_PDF_NUMBERS, options.navigation.includePageNumbers}};
+    for (const auto& setting : controls)
+        CheckDlgButton(dialog, setting.first, setting.second ? BST_CHECKED : BST_UNCHECKED);
+    state.updating = false;
+}
+
+bool ReadControls(HWND dialog, BookLayoutOptions& options)
+{
+    const auto paper = SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_GETCURSEL, 0, 0);
+    const auto notes = SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_GETCURSEL, 0, 0);
+    if (paper < 0 || static_cast<std::size_t>(paper) >= Papers.size() ||
+        notes < 0 || static_cast<std::size_t>(notes) >= NotesModes.size())
+        return false;
+    auto& page = options.page;
+    page.format = Papers[static_cast<std::size_t>(paper)];
+    options.notes = NotesModes[static_cast<std::size_t>(notes)];
+    if (page.format == PageFormat::Custom && (!ReadNumber(dialog, IDC_PDF_CUSTOM_WIDTH, page.custom.width) ||
+        !ReadNumber(dialog, IDC_PDF_CUSTOM_HEIGHT, page.custom.height)))
+        return false;
+    auto& m = page.margins;
+    double size = 0;
+    if (!ReadNumber(dialog, IDC_PDF_TOP, m.top) || !ReadNumber(dialog, IDC_PDF_BOTTOM, m.bottom) ||
+        !ReadNumber(dialog, IDC_PDF_INNER, m.inner) || !ReadNumber(dialog, IDC_PDF_OUTER, m.outer) ||
+        !ReadNumber(dialog, IDC_PDF_GUTTER, m.gutter) || !ReadNumber(dialog, IDC_PDF_BODY_SIZE, size) ||
+        size < 4 || size > 144)
+        return false;
+    options.text.fontPoints = static_cast<float>(size);
+    page.landscape = Checked(dialog, IDC_PDF_LANDSCAPE);
+    m.mirror = Checked(dialog, IDC_PDF_MIRROR);
+    options.images.includeCover = Checked(dialog, IDC_PDF_COVER);
+    options.navigation.includeToc = Checked(dialog, IDC_PDF_CONTENTS);
+    options.navigation.includePageNumbers = Checked(dialog, IDC_PDF_NUMBERS);
+    const auto geometry = MakePageGeometry(page, 1);
+    return geometry && MakePageGeometry(page, 2) && geometry->paper.width <= 14400 && geometry->paper.height <= 14400;
+}
+
+void QueueLayout(HWND dialog, DialogState& state, bool debounce)
+{
+    if (state.updating)
+        return;
+    state.worker.Invalidate(++state.revision);
+    state.pending = false;
+    state.due = GetTickCount64() + (debounce ? LayoutDebounceMs : 0);
+    state.plan = {};
+    state.rendered = false;
+    state.error = S_OK;
+    SetDlgItemTextW(dialog, IDC_PDF_PAGENUM, L"");
+    SetDlgItemTextW(dialog, IDC_PDF_STATUS,
+        Text(state, L"fbe.export_pdf.layout_pending", L"Calculating pages…"));
+    EnableWindow(GetDlgItem(dialog, IDOK), FALSE);
+    EnableWindow(GetDlgItem(dialog, IDC_PDF_PREV), FALSE);
+    EnableWindow(GetDlgItem(dialog, IDC_PDF_NEXT), FALSE);
+    const bool custom = SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_GETCURSEL, 0, 0) ==
+        static_cast<LRESULT>(Papers.size() - 1);
+    EnableWindow(GetDlgItem(dialog, IDC_PDF_CUSTOM_WIDTH), custom);
+    EnableWindow(GetDlgItem(dialog, IDC_PDF_CUSTOM_HEIGHT), custom);
+    InvalidateRect(state.canvas, nullptr, FALSE);
+}
+
+void PollLayout(HWND dialog, DialogState& state)
+{
+    if (state.cancelled && state.cancelled()) {
+        EndDialog(dialog, IDCANCEL);
+        return;
+    }
+    if (state.due && GetTickCount64() >= state.due) {
+        state.due = 0;
+        auto options = state.baseline;
+        if (!ReadControls(dialog, options)) {
+            SetDlgItemTextW(dialog, IDC_PDF_STATUS,
+                Text(state, L"fbe.export_pdf.layout_invalid", L"Check the page dimensions, margins and font size."));
+            return;
+        }
+        state.worker.Submit(state.revision, std::move(options));
+        state.pending = true;
+    }
+    if (state.pending) {
+        if (auto result = state.worker.Take(state.revision)) {
+            state.pending = false;
+            if (FAILED(result->status) || result->plan.pages.empty()) {
+                const auto message = result->status == FootnoteUnsupported ?
+                    Text(state, L"fbe.export_pdf.layout_footnote_graphics", L"A footnote contains graphics. Try Endnotes.") :
+                    result->status == FootnoteTooLarge ?
+                    Text(state, L"fbe.export_pdf.layout_footnote_fit", L"The footnote does not fit. Try a larger page or Endnotes.") :
+                    Text(state, L"fbe.export_pdf.layout_failed", L"Cannot lay out the book with these settings.");
+                SetDlgItemTextW(dialog, IDC_PDF_STATUS, message);
+                return;
+            }
+            state.plan = std::move(result->plan);
+            state.selected = (std::min)(state.selected, state.plan.pages.size() - 1);
+            SetDlgItemTextW(dialog, IDC_PDF_STATUS, L"");
+            QueueRender(dialog, state);
+        }
     }
 }
 
@@ -252,13 +416,49 @@ try {
             SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name.c_str()));
         }
         SendMessageW(combo, CB_SETCURSEL, 0, 0);
-        QueueRender(dialog, *state);
+        const struct { int id; const wchar_t* key; const wchar_t* text; } labels[] = {
+            {IDC_PDF_PAPER_LABEL, L"fbe.export_pdf.layout_paper", L"Paper"},
+            {IDC_PDF_CUSTOM_LABEL, L"fbe.export_pdf.layout_custom_size", L"Width / height (mm)"},
+            {IDC_PDF_LANDSCAPE, L"fbe.export_pdf.layout_landscape", L"Landscape"},
+            {IDC_PDF_MIRROR, L"fbe.export_pdf.layout_mirror", L"Mirror margins"},
+            {IDC_PDF_MARGINS_LABEL, L"fbe.export_pdf.layout_vertical", L"Top / bottom (mm)"},
+            {IDC_PDF_EDGES_LABEL, L"fbe.export_pdf.layout_edges", L"Inner / outer (mm)"},
+            {IDC_PDF_GUTTER_LABEL, L"fbe.export_pdf.layout_gutter", L"Gutter (mm)"},
+            {IDC_PDF_BODY_SIZE_LABEL, L"fbe.export_pdf.layout_font_size", L"Body size (pt)"},
+            {IDC_PDF_COVER, L"fbe.export_pdf.layout_cover", L"Cover"},
+            {IDC_PDF_CONTENTS, L"fbe.export_pdf.layout_contents", L"Contents"},
+            {IDC_PDF_NUMBERS, L"fbe.export_pdf.layout_numbers", L"Page numbers"},
+            {IDC_PDF_NOTES_LABEL, L"fbe.export_pdf.layout_notes", L"Notes"},
+            {IDC_PDF_DEFAULTS, L"fbe.export_pdf.layout_defaults", L"Defaults"},
+        };
+        for (const auto& label : labels)
+            SetDlgItemTextW(dialog, label.id, Text(*state, label.key, label.text));
+        const wchar_t* paperLabels[]{L"A4", L"A5", L"A6", L"B5 (ISO)", L"Letter", L"6 × 9",
+            Text(*state, L"fbe.export_pdf.layout_custom", L"Custom")};
+        for (const auto* label : paperLabels)
+            SendDlgItemMessageW(dialog, IDC_PDF_PAPER, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        const wchar_t* noteLabels[]{Text(*state, L"fbe.export_pdf.layout_notes_source", L"As in book"),
+            Text(*state, L"fbe.export_pdf.layout_footnotes", L"Footnotes"),
+            Text(*state, L"fbe.export_pdf.layout_endnotes", L"Endnotes")};
+        for (const auto* label : noteLabels)
+            SendDlgItemMessageW(dialog, IDC_PDF_NOTES, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+        for (const int field : {IDC_PDF_CUSTOM_WIDTH, IDC_PDF_CUSTOM_HEIGHT, IDC_PDF_TOP, IDC_PDF_BOTTOM,
+            IDC_PDF_INNER, IDC_PDF_OUTER, IDC_PDF_GUTTER, IDC_PDF_BODY_SIZE})
+            SendDlgItemMessageW(dialog, field, EM_SETLIMITTEXT, 30, 0);
+        SetControls(dialog, *state, state->baseline);
+        if (!SetTimer(dialog, LayoutTimer, 50, nullptr)) {
+            EndDialog(dialog, -2);
+            return TRUE;
+        }
+        QueueLayout(dialog, *state, false);
         return TRUE;
     }
     if (!state)
         return FALSE;
     if (message == RenderMessage) {
         state->scheduled = false;
+        if (state->plan.pages.empty())
+            return TRUE;
         state->error = Render(dialog, *state);
         if (state->error == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
             EndDialog(dialog, IDCANCEL);
@@ -268,6 +468,14 @@ try {
             InvalidateRect(state->canvas, nullptr, FALSE);
         }
         return TRUE;
+    }
+    if (message == WM_TIMER && wParam == LayoutTimer) {
+        PollLayout(dialog, *state);
+        return TRUE;
+    }
+    if (message == WM_DESTROY) {
+        KillTimer(dialog, LayoutTimer);
+        return FALSE;
     }
     if (message == WM_CLOSE) {
         EndDialog(dialog, IDCANCEL);
@@ -288,6 +496,24 @@ try {
             EndDialog(dialog, IDOK);
         return TRUE;
     case IDCANCEL: EndDialog(dialog, IDCANCEL); return TRUE;
+    case IDC_PDF_DEFAULTS:
+        state->baseline = DefaultBookLayout();
+        SetControls(dialog, *state, state->baseline);
+        QueueLayout(dialog, *state, false);
+        return TRUE;
+    case IDC_PDF_PAPER: case IDC_PDF_NOTES:
+        if (HIWORD(wParam) == CBN_SELCHANGE)
+            QueueLayout(dialog, *state, true);
+        return TRUE;
+    case IDC_PDF_LANDSCAPE: case IDC_PDF_MIRROR: case IDC_PDF_COVER: case IDC_PDF_CONTENTS: case IDC_PDF_NUMBERS:
+        if (HIWORD(wParam) == BN_CLICKED)
+            QueueLayout(dialog, *state, true);
+        return TRUE;
+    case IDC_PDF_CUSTOM_WIDTH: case IDC_PDF_CUSTOM_HEIGHT: case IDC_PDF_TOP: case IDC_PDF_BOTTOM:
+    case IDC_PDF_INNER: case IDC_PDF_OUTER: case IDC_PDF_GUTTER: case IDC_PDF_BODY_SIZE:
+        if (HIWORD(wParam) == EN_CHANGE)
+            QueueLayout(dialog, *state, true);
+        return TRUE;
     case IDC_PDF_PREV:
         if (state->first > 0) state->selected = state->first - 1;
         break;
@@ -306,7 +532,8 @@ try {
     default: return FALSE;
     }
     // Consecutive commands update the selection before the posted paint job.
-    ChoosePages(*state);
+    if (!state->plan.pages.empty())
+        ChoosePages(*state);
     QueueRender(dialog, *state);
     return TRUE;
 } catch (...) {
@@ -316,17 +543,19 @@ try {
 
 }
 
-HRESULT ShowPrintPreviewDialog(HINSTANCE instance, HWND owner, const PrintBookPlan& plan,
+HRESULT ShowPrintPreviewDialog(HINSTANCE instance, HWND owner, const PrintNode& book,
+    const BookLayoutOptions& initial, PrintBookPlan& accepted,
     const std::function<bool()>& cancelled)
 {
-    if (plan.pages.empty())
-        return E_INVALIDARG;
-    DialogState state{plan, cancelled};
+    accepted = {};
+    DialogState state{PrintLayoutWorker(book), initial, cancelled};
     FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(instance, L"fbe.json", state.strings);
     const auto result = DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_PDF_PREVIEW), owner,
         DialogProc, reinterpret_cast<LPARAM>(&state));
-    if (result == IDOK)
+    if (result == IDOK) {
+        accepted = std::move(state.plan);
         return S_OK;
+    }
     if (result == IDCANCEL)
         return HRESULT_FROM_WIN32(ERROR_CANCELLED);
     const auto code = GetLastError();
