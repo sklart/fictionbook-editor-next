@@ -157,7 +157,7 @@ public:
 	void MarkSavePoint();
 	void CaptureNewTemplateBaseline();
 	void ReconcileNewTemplateAfterUndo();
-	void ReconcileDescriptionSavepoint(bool sectionStructureUndo = false);
+	void ReconcileDescriptionSavepoint(bool nativeBodyUndo = false);
 	void ReconcileUnchangedStartupTemplate();
 	struct UndoSavepoints {
 		long savedVersion, recoveryVersion;
