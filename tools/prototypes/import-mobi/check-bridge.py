@@ -29,7 +29,8 @@ REJECTED = {
     "hybrid-missing-boundary.mobi": "invalid-header",
     "unknown-encoding.mobi": "unsupported-encoding",
     "record-alias.mobi": "bad-record-table",
-    "unsupported-resource.mobi": "unsupported-content",
+    "unsupported-resource.mobi": "unsupported-font",
+    "unsupported-media.mobi": "unsupported-media",
 }
 
 

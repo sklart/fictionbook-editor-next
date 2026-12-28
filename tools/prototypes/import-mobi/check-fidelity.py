@@ -133,7 +133,7 @@ def main(cli, fixtures, output):
             destination = output / (source.stem + ".fb2")
             report_path = output / (source.stem + ".json")
             expected_error = {"short-palmdoc.pdb": "text length does not match",
-                              "flows-unknown-image.azw3": "Unsupported or invalid Mobipocket book."}.get(name)
+                              "flows-unknown-image.azw3": "The book contains an unsupported Kindle content stream."}.get(name)
             args = [cli, "import", source, destination, "--report", report_path]
             if expected_error:
                 previous = b"previous destination"

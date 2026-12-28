@@ -24346,6 +24346,20 @@
     "valuePath": "/seedStrings/fbe.import_mobi.report.epub_unavailable/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.import_mobi.report.invalid_header": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/MobiDiagnostics.h",
+    "valuePath": "/seedStrings/fbe.import_mobi.report.invalid_header/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.import_mobi.report.invalid_profile": {
     "catalog": "localization/app-ui/catalog.json",
     "checks": {
@@ -24358,6 +24372,20 @@
     "component": "fbe.core",
     "sourcePath": "src/import-mobi/ImportMOBI.cpp",
     "valuePath": "/seedStrings/fbe.import_mobi.report.invalid_profile/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.report.invalid_record_table": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/MobiDiagnostics.h",
+    "valuePath": "/seedStrings/fbe.import_mobi.report.invalid_record_table/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.import_mobi.report.palmdoc_length": {
@@ -24498,6 +24526,90 @@
     "component": "fbe.core",
     "sourcePath": "src/import-mobi/ImportMOBI.cpp",
     "valuePath": "/seedStrings/fbe.import_mobi.report.unsupported/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.report.unsupported_book_type": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/ImportMOBI.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.report.unsupported_book_type/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.report.unsupported_encoding": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/MobiDiagnostics.h",
+    "valuePath": "/seedStrings/fbe.import_mobi.report.unsupported_encoding/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.report.unsupported_flow": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/ImportMOBI.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.report.unsupported_flow/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.report.unsupported_font": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/ImportMOBI.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.report.unsupported_font/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.report.unsupported_media": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/ImportMOBI.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.report.unsupported_media/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.import_mobi.report.unsupported_resource": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/import-mobi/ImportMOBI.cpp",
+    "valuePath": "/seedStrings/fbe.import_mobi.report.unsupported_resource/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.import_mobi.save_copy": {

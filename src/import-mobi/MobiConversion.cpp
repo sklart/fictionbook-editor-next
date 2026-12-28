@@ -53,7 +53,12 @@ HRESULT FromPackage(PackageStatus status)
     case PackageStatus::Cancelled: return HRESULT_FROM_WIN32(ERROR_CANCELLED);
     case PackageStatus::SizeLimit: return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
     case PackageStatus::OutOfMemory: return E_OUTOFMEMORY;
-    case PackageStatus::UnsupportedContent: return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+    case PackageStatus::UnsupportedBookType:
+    case PackageStatus::UnsupportedFont:
+    case PackageStatus::UnsupportedMedia:
+    case PackageStatus::UnsupportedFlow:
+    case PackageStatus::UnsupportedResource:
+        return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
     case PackageStatus::WriteError: return HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
     default: return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
     }

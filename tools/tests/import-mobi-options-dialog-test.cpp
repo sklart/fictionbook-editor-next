@@ -291,7 +291,8 @@ bool ExerciseLocalizedOptions()
     for (const auto* locale : {L"en-US", L"ru-RU", L"uk-UA", L"de-DE", L"fr-FR", L"es-ES",
          L"it-IT", L"nl-NL", L"pl-PL", L"pt-PT", L"cs-CZ", L"bg-BG"}) {
         SetEnvironmentVariableW(L"FBE_NEXT_UI_LOCALE", locale);
-        for (const auto status : {ProbeStatus::Ok, ProbeStatus::FixedLayout}) {
+        for (const auto status : {ProbeStatus::Ok, ProbeStatus::FixedLayout, ProbeStatus::InvalidHeader,
+             ProbeStatus::InvalidRecordTable, ProbeStatus::UnsupportedEncoding}) {
             attempts = 0;
             passed = false;
             const auto timer = SetTimer(nullptr, 0, 30, CheckLocalizedOptions);

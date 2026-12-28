@@ -60,6 +60,14 @@ def verify_diagnostic_files(run, output, runtime, fixtures, schema):
     assert set(diagnostics.iterdir()) == {log, copy, failure_log}
     assert target.read_bytes() == copy.read_bytes()
 
+    before = set(diagnostics.iterdir())
+    font = fixtures / "unsupported-resource.mobi"
+    refused = run("import", font, target, "--format", "mobi", "--overwrite", "--no-report", *settings)
+    assert refused.returncode == 5
+    font_log, = set(diagnostics.iterdir()) - before
+    assert "package=unsupported-font" in font_log.read_text(encoding="utf-8")
+    assert target.read_bytes() == copy.read_bytes()
+
     for setting, suffix in (("WriteImportLog", ".ImportMOBI.log"), ("SaveFb2Copy", ".imported.fb2")):
         before = set(diagnostics.iterdir())
         run("import", source, target, "--format", "mobi", "--overwrite", "--no-report",
@@ -86,7 +94,18 @@ def verify_localized_reports(cli, output, fixtures):
     protected = (fixtures / "marker.mobi").resolve(strict=True)
     source = (fixtures / "cover.mobi").resolve(strict=True)
     fixed_layout = (fixtures / "hybrid-fixed-layout.mobi").resolve(strict=True)
-    originals = {book: book.read_bytes() for book in (protected, source, fixed_layout)}
+    rejection_messages = {
+        (fixtures / filename).resolve(strict=True): key
+        for filename, key in (
+            ("truncated.mobi", "invalid_header"),
+            ("hybrid-missing-boundary.mobi", "invalid_header"),
+            ("record-alias.mobi", "invalid_record_table"),
+            ("unknown-encoding.mobi", "unsupported_encoding"),
+            ("unsupported-resource.mobi", "unsupported_font"),
+            ("unsupported-media.mobi", "unsupported_media"),
+        )
+    }
+    originals = {book: book.read_bytes() for book in (protected, source, fixed_layout, *rejection_messages)}
     broken_images = {fixtures / name: resource for name, resource in (
         ("missing-image.mobi", "resource00001.dat"),
         ("damaged-image.mobi", "resource00000.dat"),
@@ -113,6 +132,10 @@ def verify_localized_reports(cli, output, fixtures):
         assert status == 5 and not target.exists() and strings["fbe.import_mobi.protected"] in message, (locale, message)
         status, message, target = import_book(fixed_layout, "fixed-layout", "--set", "import-mobi.AllowKf7Fallback=1")
         assert status == 5 and not target.exists() and strings["fbe.import_mobi.fixed_layout"] in message, (locale, message)
+        for book, key in rejection_messages.items():
+            status, message, target = import_book(book, book.stem)
+            assert status == 5 and not target.exists(), (locale, book.name, status)
+            assert strings[f"fbe.import_mobi.report.{key}"] in message, (locale, book.name, message)
         status, message, target = import_book(source, "invalid-profile", "--set", "import-mobi.SvgMode=invalid")
         assert status == 5 and not target.exists() and strings["fbe.import_mobi.report.invalid_profile"] in message, (locale, message)
         status, message, target = import_book(source, "options", "--set", "import-mobi.ImportCover=0",

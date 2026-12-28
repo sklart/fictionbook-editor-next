@@ -174,31 +174,37 @@ HRESULT XmlStream(const CComBSTR& xml, CComPtr<IStream>& result)
 void ReportFailure(IFBEPluginHost& host, ImportText& text, const FbeMobi::PackageResult& result, const CComBSTR& details)
 {
     using FbeMobi::PackageStatus;
-    using FbeMobi::ProbeStatus;
     const auto error = [&](const wchar_t* code, const wchar_t* key, const wchar_t* fallback) {
         host.ReportMessage(2, CComBSTR(code), CComBSTR(text.Get(key, fallback)));
     };
-    if (result.probeStatus == ProbeStatus::Protected) {
-        error(L"mobi-protected", L"fbe.import_mobi.protected", L"The book is protected.");
-        return;
-    }
-    if (result.probeStatus == ProbeStatus::FixedLayout) {
-        error(L"mobi-fixed-layout", L"fbe.import_mobi.fixed_layout",
-            L"Fixed-layout books are not supported.");
-        return;
-    }
-    if (result.status == PackageStatus::SizeLimit) {
-        error(L"mobi-size-limit", L"fbe.import_mobi.report.size_limit", L"The book exceeds the import size limit.");
-        return;
-    }
-    if (result.status == PackageStatus::PalmTextLengthMismatch) {
-        error(L"mobi-palmdoc-text-length", L"fbe.import_mobi.report.palmdoc_length",
+    const auto probe = FbeMobi::DescribeProbeFailure(result.probeStatus);
+    if (probe.key)
+        return error(probe.code, probe.key, probe.fallback);
+    switch (result.status) {
+    case PackageStatus::SizeLimit:
+        return error(L"mobi-size-limit", L"fbe.import_mobi.report.size_limit", L"The book exceeds the import size limit.");
+    case PackageStatus::PalmTextLengthMismatch:
+        return error(L"mobi-palmdoc-text-length", L"fbe.import_mobi.report.palmdoc_length",
             L"The decoded PalmDOC text length does not match the book header.");
-        return;
-    }
-    if (result.status == PackageStatus::FormatRejected || result.status == PackageStatus::UnsupportedContent) {
-        error(L"mobi-unsupported", L"fbe.import_mobi.report.unsupported", L"Unsupported or invalid Mobipocket book.");
-        return;
+    case PackageStatus::FormatRejected:
+        return error(L"mobi-unsupported", L"fbe.import_mobi.report.unsupported", L"Unsupported or invalid Mobipocket book.");
+    case PackageStatus::UnsupportedBookType:
+        return error(L"mobi-unsupported-book-type", L"fbe.import_mobi.report.unsupported_book_type",
+            L"Mobipocket dictionaries and Print Replica books are not supported.");
+    case PackageStatus::UnsupportedFont:
+        return error(L"mobi-unsupported-font", L"fbe.import_mobi.report.unsupported_font",
+            L"The book contains an embedded font that cannot be imported.");
+    case PackageStatus::UnsupportedMedia:
+        return error(L"mobi-unsupported-media", L"fbe.import_mobi.report.unsupported_media",
+            L"The book contains audio or video that cannot be imported.");
+    case PackageStatus::UnsupportedFlow:
+        return error(L"mobi-unsupported-flow", L"fbe.import_mobi.report.unsupported_flow",
+            L"The book contains an unsupported Kindle content stream.");
+    case PackageStatus::UnsupportedResource:
+        return error(L"mobi-unsupported-resource", L"fbe.import_mobi.report.unsupported_resource",
+            L"The book contains a resource of an unsupported type.");
+    default:
+        break;
     }
     if (details.Length())
         host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), details);

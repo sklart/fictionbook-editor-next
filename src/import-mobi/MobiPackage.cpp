@@ -265,15 +265,17 @@ FrontFileposAnchors FindFrontFileposAnchors(std::string_view root)
     return {first.substr(0, length), static_cast<std::size_t>(text.data() - root.data()) + end};
 }
 
-bool HasUnprocessedMedia(const MOBIData& book)
+PackageStatus CheckRecordMedia(const MOBIData& book)
 {
     for (auto record = book.rec; record; record = record->next) {
-        if (record->size >= 4 &&
-            (!std::memcmp(record->data, "FONT", 4) || !std::memcmp(record->data, "AUDI", 4) ||
-                !std::memcmp(record->data, "VIDE", 4)))
-            return true;
+        if (record->size < 4)
+            continue;
+        if (!std::memcmp(record->data, "FONT", 4))
+            return PackageStatus::UnsupportedFont;
+        if (!std::memcmp(record->data, "AUDI", 4) || !std::memcmp(record->data, "VIDE", 4))
+            return PackageStatus::UnsupportedMedia;
     }
-    return false;
+    return PackageStatus::Ok;
 }
 
 bool MatchesFormat(const MOBIData& book, BookKind kind)
@@ -488,7 +490,7 @@ PackageStatus EmitEntries(const MOBIRawml& raw, bool kf8, const PackageLimits& l
         if (part->type != T_CSS && part->type != T_SVG) {
             const auto filename = path.substr(sizeof("OEBPS/") - 1);
             if (part->type != T_UNKNOWN || !HasOnlyStylesheetReferences(raw, filename))
-                return Status::UnsupportedContent;
+                return Status::UnsupportedFlow;
             recoveredStylesheets.push_back(filename);
         }
         status = add(path, Bytes(*part));
@@ -526,7 +528,7 @@ PackageStatus EmitEntries(const MOBIRawml& raw, bool kf8, const PackageLimits& l
             path = EntryPath("OEBPS/resource", *part);
             break;
         default:
-            return Status::UnsupportedContent;
+            return Status::UnsupportedResource;
         }
         status = add(std::move(path), Bytes(*part));
         if (status != Status::Ok)
@@ -641,8 +643,11 @@ try {
         if (book->rh->encryption_type != 0 || (book->next &&
             (!book->next->rh || book->next->rh->encryption_type != 0)))
             return {Status::FormatRejected, ProbeStatus::Protected};
-        if (mobi_is_dictionary(book.get()) || mobi_is_replica(book.get()) || HasUnprocessedMedia(*book))
-            return result(Status::UnsupportedContent);
+        if (mobi_is_dictionary(book.get()) || mobi_is_replica(book.get()))
+            return result(Status::UnsupportedBookType);
+        const auto recordMedia = CheckRecordMedia(*book);
+        if (recordMedia != Status::Ok)
+            return result(recordMedia);
         const auto textBound = mobi_get_text_maxsize(book.get());
         if (textBound == MOBI_NOTSET || textBound > limits.decodedTextBytes)
             return result(Status::SizeLimit);
@@ -704,7 +709,11 @@ const char* PackageDiagnostic(PackageStatus status)
     case PackageStatus::Ok: return "ok";
     case PackageStatus::FormatRejected: return "format-rejected";
     case PackageStatus::InputError: return "input-error";
-    case PackageStatus::UnsupportedContent: return "unsupported-content";
+    case PackageStatus::UnsupportedBookType: return "unsupported-book-type";
+    case PackageStatus::UnsupportedFont: return "unsupported-font";
+    case PackageStatus::UnsupportedMedia: return "unsupported-media";
+    case PackageStatus::UnsupportedFlow: return "unsupported-flow";
+    case PackageStatus::UnsupportedResource: return "unsupported-resource";
     case PackageStatus::SizeLimit: return "size-limit";
     case PackageStatus::Cancelled: return "cancelled";
     case PackageStatus::InvalidContent: return "invalid-content";

@@ -245,6 +245,7 @@ def main(folder):
         "damaged-image.mobi": pdb([mobi_header(image_markup, 7), image_markup, image[:24]]),
         "chapters.mobi": pdb([mobi_header(chapters, 7), chapters]),
         "unsupported-resource.mobi": pdb([mobi_header(kf7, 7), kf7, b"FONT"]),
+        "unsupported-media.mobi": pdb([mobi_header(kf7, 7), kf7, b"AUDI"]),
         "hybrid.mobi": pdb([mobi_header(kf7, 7, hybrid=True), kf7, b"BOUNDARY",
                             mobi_header(kf8, 8, updated_title="Ёж KF8".encode()), kf8]),
         "marker.mobi": pdb([mobi_header(b"", 7, protection=1), b"\0"]),

@@ -1,4 +1,5 @@
 #include "MobiOptionsDialog.h"
+#include "MobiDiagnostics.h"
 #include "MobiOptionsResource.h"
 #include "MobiSettings.h"
 #include "../common/PluginWindowPlacement.h"
@@ -139,12 +140,10 @@ try
         ::SetWindowLongPtrW(dialog, DWLP_USER, reinterpret_cast<LONG_PTR>(state));
         ::SetWindowTextW(dialog, Text(*state, L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"));
         ::SetDlgItemTextW(dialog, IDC_MOBI_KIND, FormatName(state->probe.kind));
+        const auto failure = DescribeProbeFailure(state->probe.status);
         const auto status = state->probe.status == ProbeStatus::Ok ?
             Text(*state, L"fbe.import_mobi.unprotected", L"No DRM detected.") :
-            state->probe.status == ProbeStatus::Protected ?
-            Text(*state, L"fbe.import_mobi.protected", L"The book is protected.") :
-            state->probe.status == ProbeStatus::FixedLayout ?
-            Text(*state, L"fbe.import_mobi.fixed_layout", L"Fixed-layout books are not supported.") :
+            failure.key ? Text(*state, failure.key, failure.fallback) :
             Text(*state, L"fbe.import_mobi.invalid", L"The book is unreadable or has an unsupported format.");
         ::SetDlgItemTextW(dialog, IDC_MOBI_STATUS, status);
         const bool available = state->probe.status == ProbeStatus::Ok;
