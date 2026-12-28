@@ -16,8 +16,11 @@ EXPECTED = {
     "palm.pdb": ["PalmDOC: first paragraph.", "Second paragraph."],
     "palm-копия книги.prc": ["PalmDOC: first paragraph.", "Second paragraph."],
     "kf7.mobi": ["KF7: Ёж и café."],
+    "kf7-implicit-mbp.mobi": ["Before break.", "After break."],
+    "kf7-declared-mbp.mobi": ["Before break.", "After break."],
     "kf7-cp1252.azw": ["CP1252: «Café et œufs»."],
     "kf8.azw3": ["KF8: Їжак и café."],
+    "kf8-stale-boundary.azw3": ["KF8: Їжак и café."],
     "reflow-layout.azw3": ["KF8: Їжак и café."],
     "hybrid.mobi": ["KF8: Їжак и café."],
     "cover.mobi": ["Illustration."],
@@ -26,6 +29,7 @@ REJECTED = (
     "marker.mobi", "hybrid-marker.mobi", "hybrid-missing-boundary.mobi",
     "record-alias.mobi", "truncated.mobi", "unknown-encoding.mobi", "unknown.prc",
     "unsupported-resource.mobi", "fixed-layout.azw3", "hybrid-fixed-layout.mobi", "hybrid-fixed-legacy.mobi",
+    "kf8-actual-boundary.azw3",
 )
 
 

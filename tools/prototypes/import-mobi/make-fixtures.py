@@ -167,6 +167,10 @@ def fidelity_books(folder):
 def main(folder):
     folder.mkdir(parents=True, exist_ok=True)
     kf7 = "<html><body><p>KF7: Ёж и café.</p></body></html>".encode()
+    implicit_mbp = (b'<!-- Synthetic prolog --><!doctype html>'
+                    b'<html title="xmlns:mbp > comment"><body><p>Before break.</p>'
+                    b'<mbp:pagebreak/><p>After break.</p></body></html>')
+    declared_mbp = implicit_mbp.replace(b'<html ', b'<html xmlns:mbp="http://www.kreutzfeldt.de/mmc/mbp" ', 1)
     kf8 = "<html><body><p>KF8: Їжак и café.</p></body></html>".encode()
     legacy = "<html><body><p>CP1252: «Café et œufs».</p></body></html>".encode("cp1252")
     palm = b"PalmDOC: first paragraph.\n\nSecond paragraph."
@@ -182,9 +186,16 @@ def main(folder):
         "palm.pdb": pdb([text_header(palm), palm], b"TEXtREAd"),
         "palm-копия книги.prc": pdb([text_header(palm), palm], b"TEXtREAd"),
         "kf7.mobi": pdb([mobi_header(kf7, 7), kf7]),
+        "kf7-implicit-mbp.mobi": pdb([mobi_header(implicit_mbp, 7), implicit_mbp]),
+        "kf7-declared-mbp.mobi": pdb([mobi_header(declared_mbp, 7), declared_mbp]),
         "kf7-cp1252.azw": pdb([mobi_header(legacy, 7, encoding=1252,
             author="Émile Test".encode("cp1252"), updated_title="Café".encode("cp1252")), legacy]),
         "kf8.azw3": pdb([mobi_header(kf8, 8), kf8]),
+        "kf8-stale-boundary.azw3": pdb([mobi_header(kf8, 8, extra_metadata=((121, pack(">I", 2)),)), kf8]),
+        "kf8-actual-boundary.azw3": pdb([
+            mobi_header(kf8, 8, extra_metadata=((121, pack(">I", 3)),)), kf8, b"BOUNDARY",
+            mobi_header(kf8, 8, protection=2), kf8,
+        ]),
         "fixed-layout.azw3": pdb([mobi_header(kf8, 8, extra_metadata=((122, b"true"),)), kf8]),
         "reflow-layout.azw3": pdb([mobi_header(kf8, 8, extra_metadata=((122, b"false"),)), kf8]),
         "hybrid-fixed-layout.mobi": pdb([

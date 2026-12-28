@@ -26,6 +26,10 @@ constexpr std::string_view PalmOpf =
     R"(</metadata><manifest><item id="text" href="part00000.html" media-type="application/xhtml+xml"/>)"
     R"(</manifest><spine><itemref idref="text"/></spine></package>)";
 
+constexpr std::string_view MarkupSpace = " \t\r\n";
+constexpr std::string_view HtmlRoot = "<html";
+constexpr std::string_view MbpNamespace = R"( xmlns:mbp="http://www.kreutzfeldt.de/mmc/mbp")";
+
 bool ValidUtf8(std::string_view text)
 {
     return text.size() <= INT_MAX && (text.empty() || MultiByteToWideChar(CP_UTF8,
@@ -46,37 +50,78 @@ bool StartsWithAsciiNoCase(std::string_view text, std::string_view lower)
     return true;
 }
 
-std::string_view FindSimpleHtmlDoctype(std::string_view text)
+std::string_view SkipMarkupProlog(std::string_view text)
 {
     if (text.substr(0, 3) == "\xEF\xBB\xBF")
         text.remove_prefix(3);
-    constexpr auto whitespace = " \t\r\n";
     for (;;) {
-        const auto first = text.find_first_not_of(whitespace);
+        const auto first = text.find_first_not_of(MarkupSpace);
         if (first == text.npos)
             return {};
         text.remove_prefix(first);
         const bool comment = text.substr(0, 4) == "<!--";
         const bool xmlDeclaration = text.substr(0, 5) == "<?xml" && text.size() > 5 &&
-            std::string_view(whitespace).find(text[5]) != text.npos;
+            MarkupSpace.find(text[5]) != text.npos;
         if (!comment && !xmlDeclaration)
-            break;
+            return text;
         const auto end = comment ? text.find("-->", 4) : text.find("?>", 6);
         if (end == text.npos)
             return {};
         text.remove_prefix(end + (comment ? 3 : 2));
     }
+}
+
+std::string_view FindSimpleHtmlDoctype(std::string_view text)
+{
     constexpr std::string_view prefix = "<!doctype";
     if (!StartsWithAsciiNoCase(text, prefix) || text.size() <= prefix.size() ||
-        std::string_view(whitespace).find(text[prefix.size()]) == text.npos)
+        MarkupSpace.find(text[prefix.size()]) == text.npos)
         return {};
-    const auto name = text.find_first_not_of(whitespace, prefix.size());
+    const auto name = text.find_first_not_of(MarkupSpace, prefix.size());
     if (name == text.npos || !StartsWithAsciiNoCase(text.substr(name), "html"))
         return {};
-    const auto closing = text.find_first_not_of(whitespace, name + 4);
+    const auto closing = text.find_first_not_of(MarkupSpace, name + 4);
     if (closing == text.npos || text[closing] != '>')
         return {};
     return text.substr(0, closing + 1);
+}
+
+// Some KF7 books rely on an implicit mbp prefix. The EPUB reader parses
+// these chapters as XML and needs the namespace bound on the XHTML root.
+bool NeedsMbpNamespace(std::string_view root)
+{
+    constexpr std::string_view nameEnd = " \t\r\n=/>";
+    if (!StartsWithAsciiNoCase(root, HtmlRoot) || root.size() <= HtmlRoot.size() ||
+        root.find("<mbp:") == root.npos)
+        return false;
+    if (MarkupSpace.find(root[HtmlRoot.size()]) == root.npos)
+        return root[HtmlRoot.size()] == '>';
+
+    auto next = root.find_first_not_of(MarkupSpace, HtmlRoot.size());
+    while (next != root.npos && root[next] != '>' && root[next] != '/') {
+        const auto end = root.find_first_of(nameEnd, next);
+        if (end == next || end == root.npos)
+            return false;
+        const auto equals = root.find_first_not_of(MarkupSpace, end);
+        if (equals == root.npos)
+            return false;
+        if (root[equals] != '=') {
+            next = equals;
+            continue;
+        }
+        if (root.substr(next, end - next) == "xmlns:mbp")
+            return false;
+        const auto value = root.find_first_not_of(MarkupSpace, equals + 1);
+        if (value == root.npos)
+            return false;
+        const auto quote = root[value];
+        const bool quoted = quote == '\'' || quote == '"';
+        const auto valueEnd = quoted ? root.find(quote, value + 1) : root.find_first_of(" \t\r\n>", value);
+        if (valueEnd == root.npos)
+            return false;
+        next = root.find_first_not_of(MarkupSpace, valueEnd + (quoted ? 1 : 0));
+    }
+    return next != root.npos && root[next] == '>';
 }
 
 bool HasUnprocessedMedia(const MOBIData& book)
@@ -214,15 +259,23 @@ PackageStatus EmitEntries(const MOBIRawml& raw, const PackageLimits& limits,
         // HTML accepts a case-insensitive HTML5 doctype, while the XHTML
         // reader rejects the lowercase form. Remove only the bare prolog
         // declaration. Named DTDs and declarations inside the text stay intact.
-        const auto declaration = FindSimpleHtmlDoctype(bytes);
-        if (declaration.empty()) {
+        const auto afterProlog = SkipMarkupProlog(bytes);
+        const auto declaration = FindSimpleHtmlDoctype(afterProlog);
+        const auto root = SkipMarkupProlog(afterProlog.substr(declaration.size()));
+        const bool bindMbp = NeedsMbpNamespace(root);
+        if (declaration.empty() && !bindMbp) {
             status = add(path, bytes);
         } else {
-            if (bytes.size() - declaration.size() > remaining)
+            const auto bodySize = bytes.size() - declaration.size();
+            if (bodySize > remaining || (bindMbp && MbpNamespace.size() > remaining - bodySize))
                 return Status::SizeLimit;
-            const auto first = static_cast<std::size_t>(declaration.data() - bytes.data());
+            const auto first = static_cast<std::size_t>(afterProlog.data() - bytes.data());
             std::string xhtml(bytes.substr(0, first));
             xhtml.append(bytes.substr(first + declaration.size()));
+            if (bindMbp) {
+                const auto offset = static_cast<std::size_t>(root.data() - bytes.data());
+                xhtml.insert(offset + HtmlRoot.size() - declaration.size(), MbpNamespace);
+            }
             status = add(path, xhtml);
         }
         if (status != Status::Ok)

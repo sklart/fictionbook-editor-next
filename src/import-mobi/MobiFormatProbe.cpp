@@ -351,6 +351,26 @@ FormatProbeResult Inspect(FILE* source, BookMetadata* metadata)
         }
         return {ProbeStatus::Ok, BookKind::PalmDoc};
     }
+
+    // Standalone KF8 files can carry an EXTH 121 index left over from a hybrid.
+    // Match libmobi's boundary check, while rejecting an actual hybrid marker
+    // in a file whose first header already identifies itself as KF8.
+    if (first.version == 8 && first.secondHeader && *first.secondHeader != Unset) {
+        const auto second = *first.secondHeader;
+        if (second == 0 || second > count)
+            return {ProbeStatus::InvalidHeader};
+        const auto record = RecordAt(source, second - 1, count, length);
+        if (!record)
+            return {ProbeStatus::InvalidHeader};
+        std::array<unsigned char, 8> marker{};
+        if (record->Size() >= marker.size()) {
+            if (!ReadRecord(source, *record, 0, marker))
+                return {ProbeStatus::IoError};
+            if (std::memcmp(marker.data(), "BOUNDARY", marker.size()) == 0)
+                return {ProbeStatus::InvalidHeader};
+        }
+        first.secondHeader.reset();
+    }
     if (!first.secondHeader || *first.secondHeader == Unset) {
         const auto kind = first.version == 8 ? BookKind::Kf8 : BookKind::Kf7;
         if (first.fixedLayout)
@@ -363,7 +383,7 @@ FormatProbeResult Inspect(FILE* source, BookMetadata* metadata)
     }
 
     const uint32_t second = *first.secondHeader;
-    if (first.version == 8 || second <= first.textRecords + 1 || second >= count - 1)
+    if (second <= first.textRecords + 1 || second >= count - 1)
         return {ProbeStatus::InvalidHeader};
     const auto boundaryRecord = RecordAt(source, second - 1, count, length);
     const auto secondRecord = RecordAt(source, second, count, length);
