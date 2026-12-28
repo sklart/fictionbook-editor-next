@@ -2,6 +2,7 @@
 
 #include "MobiFormatProbe.h"
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <string_view>
@@ -23,6 +24,7 @@ struct PackageResult {
     PackageStatus status;
     ProbeStatus probeStatus = ProbeStatus::Ok;
     BookKind kind = BookKind::Unknown;
+    std::array<wchar_t, 11> asin{};
 };
 
 // Entry slices are borrowed only during the call. A failed operation can leave

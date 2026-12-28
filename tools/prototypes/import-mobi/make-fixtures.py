@@ -24,8 +24,9 @@ def text_header(text, protection=0, record_count=1):
 
 
 def mobi_header(text, version, hybrid=False, protection=0, encoding=65001, cover=False,
-                author=b"FBE Test", updated_title=None, record_count=1):
+                author=b"FBE Test", updated_title=None, record_count=1, extra_metadata=()):
     entries = [(100, author), (524, b"ru")]
+    entries.extend(extra_metadata)
     if updated_title:
         entries.append((503, updated_title))
     if hybrid:
@@ -104,6 +105,16 @@ def main(folder):
         "kf7-cp1252.azw": pdb([mobi_header(legacy, 7, encoding=1252,
             author="Émile Test".encode("cp1252"), updated_title="Café".encode("cp1252")), legacy]),
         "kf8.azw3": pdb([mobi_header(kf8, 8), kf8]),
+        "publication-identifiers.azw": pdb([mobi_header(kf7, 7, extra_metadata=(
+            (101, "Тестовое издательство".encode()), (104, b"9780306406157"), (106, b"2024-06-02"),
+            (113, b"B0TEST4321"), (504, b"B0OTHER123"),
+        )), kf7]),
+        "numeric-asin.azw": pdb([mobi_header(kf8, 8, extra_metadata=((504, b"0306406152"),)), kf8]),
+        "invalid-asin.azw": pdb([mobi_header(kf7, 7, extra_metadata=((113, b"BAD<ASIN>!"),)), kf7]),
+        "hybrid-identifiers.mobi": pdb([
+            mobi_header(kf7, 7, hybrid=True, extra_metadata=((113, b"B0OUTER123"),)), kf7, b"BOUNDARY",
+            mobi_header(kf8, 8, extra_metadata=((113, b"B0INNER123"),)), kf8,
+        ]),
         "cover.mobi": pdb([mobi_header(illustrated, 7, cover=True), illustrated, image]),
         "chapters.mobi": pdb([mobi_header(chapters, 7), chapters]),
         "unsupported-resource.mobi": pdb([mobi_header(kf7, 7), kf7, b"FONT"]),

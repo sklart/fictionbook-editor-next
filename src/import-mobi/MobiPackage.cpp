@@ -203,6 +203,28 @@ PackageStatus LibraryFailure(MOBI_RET code)
     return code == MOBI_MALLOC_FAILED ? PackageStatus::OutOfMemory : PackageStatus::InvalidContent;
 }
 
+std::array<wchar_t, 11> ReadAsin(const MOBIData& book)
+{
+    for (const auto tag : {EXTH_ASIN, EXTH_ASIN504}) {
+        const auto* entry = mobi_get_exthrecord_by_tag(&book, tag);
+        std::array<wchar_t, 11> identifier{};
+        if (!entry || !entry->data || entry->size != identifier.size() - 1)
+            continue;
+        const auto* bytes = static_cast<const unsigned char*>(entry->data);
+        std::size_t length = 0;
+        while (length < entry->size) {
+            const auto value = bytes[length];
+            if (!((value >= '0' && value <= '9') || (value >= 'A' && value <= 'Z') ||
+                (value >= 'a' && value <= 'z')))
+                break;
+            identifier[length++] = static_cast<wchar_t>(value);
+        }
+        if (length == entry->size)
+            return identifier;
+    }
+    return {};
+}
+
 }
 
 PackageResult WriteMobiPackage(FILE* source, const PackageLimits& limits,
@@ -258,7 +280,10 @@ try {
         return result(LibraryFailure(parse));
     if (!raw->markup)
         return result(Status::InvalidContent);
-    return result(EmitEntries(*raw, format.kind, limits, sink, cancelled));
+    auto emitted = result(EmitEntries(*raw, format.kind, limits, sink, cancelled));
+    if (emitted.status == Status::Ok)
+        emitted.asin = ReadAsin(*book);
+    return emitted;
 } catch (const std::bad_alloc&) {
     return {PackageStatus::OutOfMemory};
 }

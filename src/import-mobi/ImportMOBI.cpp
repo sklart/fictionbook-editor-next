@@ -383,6 +383,9 @@ try {
         return E_OUTOFMEMORY;
     if (details.Length())
         host->ReportMessage(1, CComBSTR(L"mobi-content-warning"), details);
+    if (result.asin.front())
+        host->ReportMessage(0, CComBSTR(L"mobi-source-asin"),
+            CComBSTR((std::wstring(L"ASIN: ") + result.asin.data()).c_str()));
     ReportContentOptions(*host, options);
     if (progress)
         progress->Report(3, 3, CComBSTR(L"mobi-complete"));
