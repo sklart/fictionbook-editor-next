@@ -1,10 +1,15 @@
 #define UNICODE
 #define _UNICODE
 #include <windows.h>
+#include <atlbase.h>
+#include <atlcomcli.h>
+#include <mshtml.h>
+#include <oleacc.h>
 
 #include "../../src/export-pdf/PreviewResources.h"
 #include "../../src/fbe/resource.h"
 #include "../../third_party/scintilla/include/Scintilla.h"
+#include "../../third_party/wtl/atlres.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -71,6 +76,16 @@ HWND FindExportDialog(HWND frame, bool preview)
         return FALSE;
     }, reinterpret_cast<LPARAM>(&search));
     return search.found;
+}
+
+HWND WaitForExportDialog(HWND frame, bool preview)
+{
+    HWND dialog = nullptr;
+    const auto ready = WaitFor([&] {
+        dialog = FindExportDialog(frame, preview);
+        return dialog && IsWindowEnabled(GetDlgItem(dialog, IDOK));
+    });
+    return ready ? dialog : nullptr;
 }
 
 struct ReplacePrompt {
@@ -141,7 +156,7 @@ std::string SourceText(HWND source)
     return text;
 }
 
-bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
+bool RunSource(DWORD process, UINT command, const std::filesystem::path& pdf)
 {
     HWND frame = nullptr;
     if (!WaitFor([&] { return (frame = FindWindowOf(nullptr, process, L"FictionBookEditorFrame")) != nullptr; }))
@@ -196,11 +211,8 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
                 return false;
         }
         PostMessageW(frame, WM_COMMAND, command, 0);
-        HWND preview = nullptr;
-        if (!WaitFor([&] {
-            preview = FindExportDialog(frame, true);
-            return preview && IsWindowEnabled(GetDlgItem(preview, IDOK));
-        }))
+        const auto preview = WaitForExportDialog(frame, true);
+        if (!preview)
             return false;
         const bool cancel = action == ExportAction::CancelPreview;
         std::puts(cancel ? "cancel-preview=opened" : "export-preview=opened");
@@ -212,11 +224,8 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
                 return false;
             continue;
         }
-        HWND save = nullptr;
-        if (!WaitFor([&] {
-            save = FindExportDialog(frame, false);
-            return save && IsWindowEnabled(GetDlgItem(save, IDOK));
-        }))
+        const auto save = WaitForExportDialog(frame, false);
+        if (!save)
             return false;
         PostMessageW(save, WM_COMMAND, IDOK, 0);
         if (confirm || action == ExportAction::DeclineReplace) {
@@ -265,17 +274,160 @@ bool Run(DWORD process, UINT command, const std::filesystem::path& pdf)
     return SourceText(source) == expected && EditorValue(source, SCI_GETMODIFY) == 1;
 }
 
+std::wstring ElementText(IHTMLElement& element)
+{
+    CComBSTR text;
+    if (FAILED(element.get_innerText(&text)) || !text)
+        return {};
+    return {text, text.Length()};
+}
+
+bool FrameModified(HWND frame)
+{
+    wchar_t title[512]{};
+    GetWindowTextW(frame, title, _countof(title));
+    return std::wstring_view(title).find(L" + FB Editor Next") != std::wstring_view::npos;
+}
+
+bool RunVisual(DWORD process, UINT command, const std::filesystem::path& pdf)
+{
+    HWND frame = nullptr;
+    if (!WaitFor([&] { return (frame = FindWindowOf(nullptr, process, L"FictionBookEditorFrame")) != nullptr; }, 30000)) {
+        std::puts("visual-editor-window=unavailable");
+        return false;
+    }
+    PostMessageW(frame, WM_COMMAND, ID_VIEW_BODY, 0);
+    HWND editor = nullptr;
+    CComPtr<IHTMLDocument2> document;
+    CComPtr<IHTMLElement> content;
+    const auto htmlObject = RegisterWindowMessageW(L"WM_HTML_GETOBJECT");
+    if (!WaitFor([&] {
+        editor = FindWindowOf(frame, process, L"Internet Explorer_Server");
+        DWORD_PTR reply = 0;
+        if (!editor || !SendMessageTimeoutW(editor, htmlObject, 0, 0, SMTO_ABORTIFHUNG, 1000, &reply))
+            return false;
+        document.Release();
+        content.Release();
+        if (FAILED(ObjectFromLresult(static_cast<LRESULT>(reply), __uuidof(IHTMLDocument2), 0,
+            reinterpret_cast<void**>(&document))) || !document)
+            return false;
+        const CComQIPtr<IHTMLDocument3> lookup(document);
+        return lookup && SUCCEEDED(lookup->getElementById(CComBSTR(L"fbw_body"), &content)) && content;
+    })) {
+        std::puts("visual-document=unavailable");
+        return false;
+    }
+    const CComQIPtr<IHTMLElement2> content2(content);
+    CComPtr<IHTMLElementCollection> paragraphs;
+    long count = 0;
+    if (!content2 || FAILED(content2->getElementsByTagName(CComBSTR(L"P"), &paragraphs)) ||
+        !paragraphs || FAILED(paragraphs->get_length(&count)) || count < 2) {
+        std::printf("visual-paragraph-count=%ld\n", count);
+        return false;
+    }
+    CComPtr<IDispatch> node;
+    if (FAILED(paragraphs->item(CComVariant(count - 1), CComVariant(), &node)))
+        return false;
+    const CComQIPtr<IHTMLElement> paragraph(node);
+    CComPtr<IHTMLElement> body;
+    if (!paragraph || FAILED(document->get_body(&body)))
+        return false;
+    const CComQIPtr<IHTMLBodyElement> htmlBody(body);
+    CComPtr<IHTMLTxtRange> range;
+    const auto original = ElementText(*content);
+    if (original.empty() || FrameModified(frame) || !htmlBody || FAILED(htmlBody->createTextRange(&range)) ||
+        !range) {
+        std::puts("visual-paragraph-range=unavailable");
+        return false;
+    }
+    if (FAILED(content2->focus()) || FAILED(range->moveToElementText(paragraph)) ||
+        FAILED(range->collapse(VARIANT_TRUE)) || FAILED(range->select())) {
+        std::puts("visual-caret=unavailable");
+        return false;
+    }
+
+    constexpr std::wstring_view marker = L"VISUAL PDF MARKER ";
+    for (const wchar_t ch : marker)
+        SendMessageW(editor, WM_CHAR, static_cast<WPARAM>(ch), 1);
+    std::wstring edited;
+    if (!WaitFor([&] {
+        edited = ElementText(*content);
+        auto position = edited.find(marker);
+        if (position == edited.npos)
+            return false;
+        auto remaining = edited;
+        remaining.erase(position, marker.size());
+        return remaining == original && FrameModified(frame);
+    })) {
+        std::printf("visual-typing-chars=%zu original=%zu modified=%d marker=%d\n",
+            edited.size(), original.size(), FrameModified(frame), edited.find(marker) != edited.npos);
+        return false;
+    }
+    std::puts("visual-edit=PASS");
+    std::fflush(stdout);
+
+    const CComBSTR selectionText(L"VISUAL PDF MARKER");
+    VARIANT_BOOL found = VARIANT_FALSE;
+    if (FAILED(range->moveToElementText(content)) || FAILED(range->findText(selectionText, 16384, 0, &found)) ||
+        found != VARIANT_TRUE || FAILED(range->select()))
+        return false;
+    const auto selectionUnchanged = [&] {
+        CComPtr<IHTMLSelectionObject> selection;
+        CComPtr<IDispatch> dispatch;
+        if (FAILED(document->get_selection(&selection)) || !selection || FAILED(selection->createRange(&dispatch)))
+            return false;
+        const CComQIPtr<IHTMLTxtRange> current(dispatch);
+        VARIANT_BOOL matches = VARIANT_FALSE;
+        return current && SUCCEEDED(range->isEqual(current, &matches)) && matches == VARIANT_TRUE;
+    };
+    if (!selectionUnchanged())
+        return false;
+    PostMessageW(frame, WM_COMMAND, command, 0);
+    const auto preview = WaitForExportDialog(frame, true);
+    if (!preview)
+        return false;
+    PostMessageW(preview, WM_COMMAND, IDOK, 0);
+    const auto save = WaitForExportDialog(frame, false);
+    if (!save)
+        return false;
+    PostMessageW(save, WM_COMMAND, IDOK, 0);
+    if (!WaitFor([&] { return !IsWindow(save) && IsWindowEnabled(frame) && std::filesystem::exists(pdf); }) ||
+        ElementText(*content) != edited || !FrameModified(frame) || !IsWindowVisible(editor))
+        return false;
+    if (!selectionUnchanged()) {
+        std::puts("visual-selection=FAIL");
+        return false;
+    }
+    std::puts("visual-selection=PASS");
+    PostMessageW(frame, WM_COMMAND, ID_EDIT_UNDO, 0);
+    if (!WaitFor([&] { return ElementText(*content) == original; })) {
+        std::puts("visual-undo=FAIL");
+        return false;
+    }
+    PostMessageW(frame, WM_COMMAND, ID_EDIT_REDO, 0);
+    const auto redone = WaitFor([&] { return ElementText(*content) == edited && FrameModified(frame); });
+    std::puts(redone ? "visual-undo-redo=PASS" : "visual-redo=FAIL");
+    return redone;
+}
+
 }
 
 int wmain(int argc, wchar_t** argv)
 {
     FILE* report = nullptr;
-    if (argc != 5 || _wfreopen_s(&report, argv[4], L"wt", stdout))
+    if (argc != 6 || _wfreopen_s(&report, argv[4], L"wt", stdout))
         return 2;
     const auto process = static_cast<DWORD>(std::wcstoul(argv[1], nullptr, 10));
     const auto command = static_cast<UINT>(std::wcstoul(argv[2], nullptr, 10));
-    const bool success = command >= ID_EXPORT_BASE && command <= ID_PLUGIN_EXPORT_LAST &&
-        Run(process, command, argv[3]);
+    bool success = false;
+    if (command >= ID_EXPORT_BASE && command <= ID_PLUGIN_EXPORT_LAST) {
+        if (std::wcscmp(argv[5], L"Source") == 0) {
+            success = RunSource(process, command, argv[3]);
+        } else if (std::wcscmp(argv[5], L"Visual") == 0 && SUCCEEDED(OleInitialize(nullptr))) {
+            success = RunVisual(process, command, argv[3]);
+            OleUninitialize();
+        }
+    }
     std::puts(success ? "result=PASS" : "result=FAIL");
     return success ? 0 : 1;
 }
