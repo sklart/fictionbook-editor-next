@@ -128,13 +128,15 @@ def fidelity_books(folder):
     (folder / "legacy-filepos.prc").write_bytes(pdb([mobi_header(kf7, 7), kf7]))
 
     html = (
+        '<!-- Synthetic KF8 prolog -->\n<!doctype\tHTML >\n'
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
         '<head><title>Структурная книга</title><link rel="stylesheet" type="text/css" '
         'href="kindle:flow:0001?mime=text/css"/></head><body>'
         '<h1>Глава KF8</h1><p id="return"><a href="#sub">К подразделу</a>. '
         'Ссылка <a epub:type="noteref" href="#note">3</a> и '
         '<a epub:type="noteref" href="#note">3</a> указывают на одну сноску.</p>'
-        '<h2 id="sub">Подраздел KF8</h2><p><span class="marked">Курсив из CSS</span>.</p>'
+        '<h2 id="sub">Подраздел KF8</h2><p><span class="marked">Курсив из CSS</span>. '
+        '<code>&lt;!doctype html&gt;</code></p>'
         '<p><img src="kindle:flow:0002?mime=image/svg+xml" alt="Значок"/></p>'
         '<p><img src="kindle:embed:0001?mime=image/jpeg" alt="Растр"/></p>'
         '<aside id="note" epub:type="footnote"><p>Текст примечания.'

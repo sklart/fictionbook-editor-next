@@ -32,6 +32,53 @@ bool ValidUtf8(std::string_view text)
         MB_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()), nullptr, 0) > 0);
 }
 
+bool StartsWithAsciiNoCase(std::string_view text, std::string_view lower)
+{
+    if (text.size() < lower.size())
+        return false;
+    for (std::size_t i = 0; i < lower.size(); ++i) {
+        char ch = text[i];
+        if (ch >= 'A' && ch <= 'Z')
+            ch = static_cast<char>(ch + ('a' - 'A'));
+        if (ch != lower[i])
+            return false;
+    }
+    return true;
+}
+
+std::string_view FindSimpleHtmlDoctype(std::string_view text)
+{
+    if (text.substr(0, 3) == "\xEF\xBB\xBF")
+        text.remove_prefix(3);
+    constexpr auto whitespace = " \t\r\n";
+    for (;;) {
+        const auto first = text.find_first_not_of(whitespace);
+        if (first == text.npos)
+            return {};
+        text.remove_prefix(first);
+        const bool comment = text.substr(0, 4) == "<!--";
+        const bool xmlDeclaration = text.substr(0, 5) == "<?xml" && text.size() > 5 &&
+            std::string_view(whitespace).find(text[5]) != text.npos;
+        if (!comment && !xmlDeclaration)
+            break;
+        const auto end = comment ? text.find("-->", 4) : text.find("?>", 6);
+        if (end == text.npos)
+            return {};
+        text.remove_prefix(end + (comment ? 3 : 2));
+    }
+    constexpr std::string_view prefix = "<!doctype";
+    if (!StartsWithAsciiNoCase(text, prefix) || text.size() <= prefix.size() ||
+        std::string_view(whitespace).find(text[prefix.size()]) == text.npos)
+        return {};
+    const auto name = text.find_first_not_of(whitespace, prefix.size());
+    if (name == text.npos || !StartsWithAsciiNoCase(text.substr(name), "html"))
+        return {};
+    const auto closing = text.find_first_not_of(whitespace, name + 4);
+    if (closing == text.npos || text[closing] != '>')
+        return {};
+    return text.substr(0, closing + 1);
+}
+
 bool HasUnprocessedMedia(const MOBIData& book)
 {
     for (auto record = book.rec; record; record = record->next) {
@@ -161,9 +208,23 @@ PackageStatus EmitEntries(const MOBIRawml& raw, const PackageLimits& limits,
         if (part->type != T_HTML || !part->data || !part->size)
             return Status::InvalidContent;
         const auto path = EntryPath("OEBPS/part", *part);
-        if (!ValidUtf8(Bytes(*part)))
+        const auto bytes = Bytes(*part);
+        if (!ValidUtf8(bytes))
             return Status::InvalidContent;
-        status = add(path, Bytes(*part));
+        // HTML accepts a case-insensitive HTML5 doctype, while the XHTML
+        // reader rejects the lowercase form. Remove only the bare prolog
+        // declaration. Named DTDs and declarations inside the text stay intact.
+        const auto declaration = FindSimpleHtmlDoctype(bytes);
+        if (declaration.empty()) {
+            status = add(path, bytes);
+        } else {
+            if (bytes.size() - declaration.size() > remaining)
+                return Status::SizeLimit;
+            const auto first = static_cast<std::size_t>(declaration.data() - bytes.data());
+            std::string xhtml(bytes.substr(0, first));
+            xhtml.append(bytes.substr(first + declaration.size()));
+            status = add(path, xhtml);
+        }
         if (status != Status::Ok)
             return status;
     }

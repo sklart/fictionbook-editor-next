@@ -57,6 +57,7 @@ def confirm_kf8(book, fixtures):
     assert chapter.xpath("./f:title/f:p/text()", namespaces=FB) == ["Глава KF8"]
     subsection, = chapter.xpath("./f:section[f:title/f:p='Подраздел KF8']", namespaces=FB)
     assert subsection.xpath(".//f:emphasis/text()", namespaces=FB) == ["Курсив из CSS"]
+    assert subsection.xpath(".//f:code/text()", namespaces=FB) == ["<!doctype html>"]
     jump, = chapter.xpath(".//f:a[text()='К подразделу']", namespaces=FB)
     assert jump.attrib[HREF] == "#" + subsection.attrib["id"]
     notes = chapter.xpath(".//f:a[@type='note']", namespaces=FB)
