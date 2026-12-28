@@ -498,6 +498,56 @@ def verify_metadata(initial, output, export):
     return list(expected)
 
 
+def verify_printed_front_matter(initial, output, export):
+    head, tail = initial.split(b"<title-info>", 1)
+    _, body = tail.split(b"</title-info>", 1)
+    paragraphs = "".join(f"<p>Строка аннотации {i:03d}.</p>" for i in range(52))
+    title_info = (
+        "<title-info><genre>nonf_publicism</genre><author><nickname>Автор книги</nickname></author>"
+        "<book-title>Титульная книга</book-title><annotation>"
+        "<p>Краткое <emphasis>описание книги</emphasis>.</p>" + paragraphs +
+        "</annotation><lang>ru</lang><sequence name='Основная серия' number='2'>"
+        "<sequence name='Подсерия' number='4'/></sequence></title-info>"
+    )
+    publishing = (
+        "<publish-info><book-name>Название издания</book-name><publisher>Издатель</publisher>"
+        "<city>Город</city><year>2025</year><isbn>978-1-0000-0000-1</isbn>"
+        "<sequence name='Основная серия' number='2'/><sequence name='Издательская серия'/>"
+        "</publish-info>"
+    )
+    source = output / "front-matter.fb2"
+    source.write_bytes(head + title_info.encode("utf-8") +
+                       body.replace(b"</description>", publishing.encode("utf-8") + b"</description>", 1))
+    destination = output / "front-matter.pdf"
+    result = export(destination, "--set", "export-pdf.ChapterBreak=recto",
+                    "--set", "export-pdf.IncludeTitlePage=1", "--set", "export-pdf.IncludeAnnotation=1",
+                    "--set", "export-pdf.IncludeSeries=1", "--set", "export-pdf.IncludePublicationInfo=1",
+                    "--set", "export-pdf.IncludeToc=1", "--set", "export-pdf.IncludePageNumbers=1", source=source)
+    if result.returncode:
+        raise RuntimeError((result.stdout + result.stderr).decode("utf-8", errors="replace"))
+    with pikepdf.open(destination, attempt_recovery=False) as doc:
+        assert not doc.check_pdf_syntax()
+    with pymupdf.open(destination) as doc:
+        pages = [" ".join(page.get_text().split()) for page in doc]
+        assert "Оглавление" in pages[1] and "Аннотация" in pages[2]
+        for field in ("Титульная книга", "Автор книги", "Основная серия (2)", "Подсерия (4)",
+                      "Издательская серия", "Название издания", "Издатель, Город, 2025", "ISBN 978-1-0000-0000-1"):
+            assert pages[0].count(field) == 1, (field, pages[0])
+        outline = doc.get_toc()
+        assert [row[1] for row in outline] == ["Первая глава", "Вторая глава"]
+        first_chapter = outline[0][2]
+        assert first_chapter > 4 and first_chapter % 2 == 1
+        abstract_pages = pages[2:first_chapter - 1]
+        assert "Краткое описание книги." in abstract_pages[0]
+        assert len([page for page in abstract_pages if "Строка аннотации" in page]) > 1
+        assert all(" ".join(abstract_pages).count(f"Строка аннотации {i:03d}.") == 1 for i in range(52))
+        assert "Строка аннотации" not in " ".join(pages[first_chapter - 1:])
+        assert not any(word[4].isdigit() for word in doc[0].get_text("words")
+                       if word[1] > doc[0].rect.height - 35)
+        assert any(word[4].isdigit() for word in doc[1].get_text("words") if word[1] > doc[1].rect.height - 35)
+    return first_chapter
+
+
 def verify(cli, fixture, output):
     output.mkdir(parents=True)
     cli, fixture, output = cli.resolve(), fixture.resolve(), output.resolve()
@@ -629,6 +679,7 @@ def verify(cli, fixture, output):
     checks.append({"endnotes": verify_endnotes(initial, output, export)})
     checks.append({"footnoteContinuationPages": verify_footnotes(initial, output, export)})
     checks.append({"metadataFields": verify_metadata(initial, output, export)})
+    checks.append({"firstChapterAfterFrontMatter": verify_printed_front_matter(initial, output, export)})
     saved = runtime / "ProfileA" / "Settings" / "Plugins" / "export-pdf.json"
     assert not saved.exists()
     saved.parent.mkdir(parents=True)

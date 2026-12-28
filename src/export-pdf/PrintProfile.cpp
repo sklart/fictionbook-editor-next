@@ -119,6 +119,9 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     if (name == L"ImageGrayscale") return Boolean(raw, options.images.grayscale);
     if (name == L"ImageWhiteBackground") return Boolean(raw, options.images.whiteBackground);
     if (name == L"IncludeTitlePage") return Boolean(raw, options.navigation.includeTitlePage);
+    if (name == L"IncludeAnnotation") return Boolean(raw, options.navigation.includeAnnotation);
+    if (name == L"IncludeSeries") return Boolean(raw, options.navigation.includeSeries);
+    if (name == L"IncludePublicationInfo") return Boolean(raw, options.navigation.includePublicationInfo);
     if (name == L"IncludeToc") return Boolean(raw, options.navigation.includeToc);
     if (name == L"IncludePageNumbers") return Boolean(raw, options.navigation.includePageNumbers);
 
@@ -228,6 +231,9 @@ void VisitStoredSettings(const BookLayoutOptions& opt, Visit visit)
     visit(L"ExternalLinks", opt.activeExternalLinks ? L"active" : L"text");
     const auto& navigation = opt.navigation;
     visit(L"IncludeTitlePage", navigation.includeTitlePage);
+    visit(L"IncludeAnnotation", navigation.includeAnnotation);
+    visit(L"IncludeSeries", navigation.includeSeries);
+    visit(L"IncludePublicationInfo", navigation.includePublicationInfo);
     visit(L"IncludeToc", navigation.includeToc);
     visit(L"TocDepth", navigation.tocDepth);
     visit(L"TocTitle", navigation.tocTitle.c_str());

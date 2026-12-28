@@ -170,6 +170,8 @@ void SetControls(HWND dialog, DialogState& state, const BookLayoutOptions& optio
         {IDC_PDF_COVER, options.images.includeCover}, {IDC_PDF_CONTENTS, options.navigation.includeToc},
         {IDC_PDF_NUMBERS, options.navigation.includePageNumbers},
         {IDC_PDF_TITLE_PAGE, options.navigation.includeTitlePage},
+        {IDC_PDF_ANNOTATION, options.navigation.includeAnnotation}, {IDC_PDF_SERIES, options.navigation.includeSeries},
+        {IDC_PDF_PUBLICATION, options.navigation.includePublicationInfo},
         {IDC_PDF_IMAGE_GRAY, options.images.grayscale}, {IDC_PDF_IMAGE_WHITE, options.images.whiteBackground}};
     for (const auto& setting : controls)
         CheckDlgButton(dialog, setting.first, setting.second ? BST_CHECKED : BST_UNCHECKED);
@@ -221,6 +223,9 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
     options.navigation.includeToc = Checked(dialog, IDC_PDF_CONTENTS);
     options.navigation.includePageNumbers = Checked(dialog, IDC_PDF_NUMBERS);
     options.navigation.includeTitlePage = Checked(dialog, IDC_PDF_TITLE_PAGE);
+    options.navigation.includeAnnotation = Checked(dialog, IDC_PDF_ANNOTATION);
+    options.navigation.includeSeries = Checked(dialog, IDC_PDF_SERIES);
+    options.navigation.includePublicationInfo = Checked(dialog, IDC_PDF_PUBLICATION);
     const auto geometry = MakePageGeometry(page, 1);
     return geometry && MakePageGeometry(page, 2) && geometry->paper.width <= 14400 && geometry->paper.height <= 14400;
 }
@@ -246,6 +251,9 @@ void QueueLayout(HWND dialog, DialogState& state, bool debounce)
         static_cast<LRESULT>(Papers.size() - 1);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_CUSTOM_WIDTH), custom);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_CUSTOM_HEIGHT), custom);
+    const auto title = Checked(dialog, IDC_PDF_TITLE_PAGE);
+    EnableWindow(GetDlgItem(dialog, IDC_PDF_SERIES), title);
+    EnableWindow(GetDlgItem(dialog, IDC_PDF_PUBLICATION), title);
     InvalidateRect(state.canvas, nullptr, FALSE);
 }
 
@@ -499,6 +507,9 @@ try {
             {IDC_PDF_LINE_SPACING_LABEL, L"fbe.export_pdf.layout_line_spacing", L"Line spacing"},
             {IDC_PDF_CHAPTER_BREAK_LABEL, L"fbe.export_pdf.layout_chapter_break", L"Chapter start"},
             {IDC_PDF_TITLE_PAGE, L"fbe.export_pdf.layout_title_page", L"Title page"},
+            {IDC_PDF_ANNOTATION, L"fbe.export_pdf.layout_annotation", L"Print annotation"},
+            {IDC_PDF_SERIES, L"fbe.export_pdf.layout_series", L"Series on title page"},
+            {IDC_PDF_PUBLICATION, L"fbe.export_pdf.layout_publication", L"Publication details"},
             {IDC_PDF_IMAGE_QUALITY_LABEL, L"fbe.export_pdf.layout_image_quality", L"Image quality"},
             {IDC_PDF_IMAGE_GRAY, L"fbe.export_pdf.layout_image_gray", L"Grayscale images"},
             {IDC_PDF_IMAGE_WHITE, L"fbe.export_pdf.layout_image_white", L"White image backgrounds"},
@@ -608,7 +619,8 @@ try {
             QueueLayout(dialog, *state, true);
         return TRUE;
     case IDC_PDF_LANDSCAPE: case IDC_PDF_MIRROR: case IDC_PDF_COVER: case IDC_PDF_CONTENTS: case IDC_PDF_NUMBERS:
-    case IDC_PDF_TITLE_PAGE: case IDC_PDF_IMAGE_GRAY: case IDC_PDF_IMAGE_WHITE:
+    case IDC_PDF_TITLE_PAGE: case IDC_PDF_ANNOTATION: case IDC_PDF_SERIES: case IDC_PDF_PUBLICATION:
+    case IDC_PDF_IMAGE_GRAY: case IDC_PDF_IMAGE_WHITE:
         if (HIWORD(wParam) == BN_CLICKED)
             QueueLayout(dialog, *state, true);
         return TRUE;

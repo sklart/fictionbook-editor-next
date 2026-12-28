@@ -80,6 +80,14 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_CHAPTER_BREAK, CBN_SELCHANGE), 0);
         CheckDlgButton(dialog, IDC_PDF_TITLE_PAGE, BST_CHECKED);
         SendMessageW(dialog, WM_COMMAND, IDC_PDF_TITLE_PAGE, 0);
+        if (!IsWindowEnabled(GetDlgItem(dialog, IDC_PDF_SERIES))) {
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        for (const int id : {IDC_PDF_ANNOTATION, IDC_PDF_SERIES, IDC_PDF_PUBLICATION}) {
+            CheckDlgButton(dialog, id, BST_CHECKED);
+            SendMessageW(dialog, WM_COMMAND, id, 0);
+        }
         SendDlgItemMessageW(dialog, IDC_PDF_IMAGE_QUALITY, CB_SETCURSEL, 1, 0);
         SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_IMAGE_QUALITY, CBN_SELCHANGE), 0);
         CheckDlgButton(dialog, IDC_PDF_IMAGE_GRAY, BST_CHECKED);
@@ -286,6 +294,8 @@ int wmain(int argc, wchar_t** argv)
         reloaded.text.fontPoints == 10.5f && reloaded.text.lineSpacing == 1.75 &&
         reloaded.chapterBreak == FbePrint::BreakBefore::Recto && reloaded.navigation.includeTitlePage &&
         reloaded.navigation.tocTitle == L"Содержание книги" &&
+        reloaded.navigation.includeAnnotation && reloaded.navigation.includeSeries &&
+        reloaded.navigation.includePublicationInfo &&
         reloaded.images.quality == FbePrint::PrintImageQuality::Balanced &&
         reloaded.images.grayscale && reloaded.images.whiteBackground;
     SetThreadDesktop(original);

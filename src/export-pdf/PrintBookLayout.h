@@ -70,6 +70,9 @@ struct PrintBookMetadata {
     std::wstring author;
     std::wstring subject;
     std::wstring keywords;
+    std::wstring language;
+    std::vector<std::wstring> series;
+    std::vector<std::wstring> publication;
 };
 
 struct PrintBookPlan {
@@ -92,6 +95,9 @@ struct PrintNavigationOptions {
     unsigned pageNumberStart = 1;
     FolioPosition folioPosition = FolioPosition::BottomCenter;
     std::wstring tocTitle;
+    bool includeAnnotation = false;
+    bool includeSeries = false;
+    bool includePublicationInfo = false;
 };
 
 struct BookLayoutOptions {

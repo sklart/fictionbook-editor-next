@@ -234,7 +234,7 @@ public:
 
     HRESULT AddFrontMatter(const PageGeometry& geometry, std::size_t& unnumberedPages)
     {
-        return AddPrintFrontMatter(factory_, fonts_, options_, geometry, metadata.title, metadata.author, language_,
+        return AddPrintFrontMatter(factory_, fonts_, options_, geometry, metadata, hasAnnotation_,
             coverBlocks_, unnumberedPages, linesLeft_, blocks, cancelled_);
     }
 
@@ -343,7 +343,7 @@ private:
     HRESULT AddEndnotes(const PrintNode* originalTitle)
     {
         PrintNode generated{Kind::Title, L"title", {}, {}, {
-            {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, std::wstring(PrintNotes::Heading(language_)), {}, {}}}},
+            {Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {}, std::wstring(PrintNotes::Heading(metadata.language)), {}, {}}}},
         }};
         nextBreak_ = BreakBefore::NewPage;
         auto hr = AddTitle(originalTitle ? *originalTitle : generated, 1);
@@ -397,7 +397,7 @@ private:
         metadata.title = MetadataText(*info, L"book-title");
         metadata.subject = MetadataText(*info, L"annotation");
         metadata.keywords = MetadataText(*info, L"keywords");
-        language_ = MetadataText(*info, L"lang");
+        metadata.language = MetadataText(*info, L"lang");
         for (const auto& entry : info->children) {
             if (entry.name != L"author")
                 continue;
@@ -410,19 +410,87 @@ private:
                 name = MetadataText(entry, L"nickname");
             AppendMetadataValue(metadata.author, name, L", ");
         }
-        const auto* cover = options_.images.includeCover ? FindChild(*info, L"coverpage") : nullptr;
-        if (!cover)
-            return S_OK;
-        for (const auto& child : cover->children) {
-            if (child.kind != Kind::Image)
-                return HRESULT_FROM_WIN32(ERROR_BAD_FORMAT);
-            const auto hr = AddImage(child, true);
+        const auto* publication = FindChild(description, L"publish-info");
+        if (options_.navigation.includeTitlePage && options_.navigation.includeSeries) {
+            std::set<std::wstring> seen;
+            const auto collectSeries = [&](const PrintNode& parent) -> HRESULT {
+                std::vector<const PrintNode*> pending{&parent};
+                while (!pending.empty()) {
+                    if (cancelled_ && cancelled_())
+                        return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+                    const auto* entry = pending.back();
+                    pending.pop_back();
+                    for (auto child = entry->children.rbegin(); child != entry->children.rend(); ++child)
+                        if (child->name == L"sequence")
+                            pending.push_back(&*child);
+                    if (entry == &parent)
+                        continue;
+                    std::wstring label(Attribute(*entry, L"name"));
+                    const auto number = Attribute(*entry, L"number");
+                    if (!label.empty() && !number.empty()) {
+                        label += L" (";
+                        label.append(number);
+                        label += L')';
+                    }
+                    if (!label.empty() && seen.insert(label).second)
+                        metadata.series.push_back(std::move(label));
+                }
+                return S_OK;
+            };
+            auto hr = collectSeries(*info);
+            if (SUCCEEDED(hr) && publication)
+                hr = collectSeries(*publication);
             if (FAILED(hr))
                 return hr;
-            AddAnchor(child, blocks.back());
-            ++coverBlocks_;
-            nextBreak_ = BreakBefore::NewPage;
         }
+        if (publication && options_.navigation.includeTitlePage && options_.navigation.includePublicationInfo) {
+            auto sourceTitle = MetadataText(*publication, L"book-name");
+            if (!sourceTitle.empty() && sourceTitle != metadata.title)
+                metadata.publication.push_back(std::move(sourceTitle));
+            std::wstring imprint;
+            for (const auto* field : {L"publisher", L"city", L"year"})
+                AppendMetadataValue(imprint, MetadataText(*publication, field), L", ");
+            if (!imprint.empty())
+                metadata.publication.push_back(std::move(imprint));
+            const auto isbn = MetadataText(*publication, L"isbn");
+            if (!isbn.empty())
+                metadata.publication.push_back(L"ISBN " + isbn);
+        }
+        const auto* cover = options_.images.includeCover ? FindChild(*info, L"coverpage") : nullptr;
+        if (cover) {
+            for (const auto& child : cover->children) {
+                if (child.kind != Kind::Image)
+                    return HRESULT_FROM_WIN32(ERROR_BAD_FORMAT);
+                const auto hr = AddImage(child, true);
+                if (FAILED(hr))
+                    return hr;
+                AddAnchor(child, blocks.back());
+                ++coverBlocks_;
+                nextBreak_ = BreakBefore::NewPage;
+            }
+        }
+        if (options_.navigation.includeAnnotation) {
+            if (const auto* annotation = FindChild(*info, L"annotation"); annotation && !annotation->children.empty())
+                return AddAnnotation(*annotation);
+        }
+        return S_OK;
+    }
+
+    HRESULT AddAnnotation(const PrintNode& annotation)
+    {
+        const PrintNode heading{Kind::Paragraph, L"p", {}, {}, {
+            {Kind::Text, {}, std::wstring(PrintAnnotationTitle(metadata.language)), {}, {}},
+        }};
+        nextBreak_ = BreakBefore::NewPage;
+        auto hr = AddParagraph(heading, true);
+        if (FAILED(hr))
+            return hr;
+        blocks.back().box.keepWithNext = true;
+        hr = Visit(annotation);
+        if (FAILED(hr))
+            return hr;
+        hasAnnotation_ = true;
+        nextBreak_ = options_.chapterBreak == BreakBefore::Recto ? BreakBefore::Recto : BreakBefore::NewPage;
         return S_OK;
     }
 
@@ -734,7 +802,7 @@ private:
     std::vector<std::wstring_view> addresses_;
     std::size_t imageMemoryLeft_ = 128U << 20;
     std::size_t coverBlocks_ = 0;
-    std::wstring language_;
+    bool hasAnnotation_ = false;
     PrintNotes notes_;
     bool footnoteText_ = false;
 };
@@ -771,7 +839,7 @@ HRESULT Composer::AddFootnotes(std::size_t bodyBlocks, std::vector<FootnoteLayou
             placement.openingLines = placement.lines.size();
         const auto continuation = blocks.size();
         const PrintNode label{Kind::Paragraph, L"p", {}, {}, {{Kind::Text, {},
-            note.label + L" — " + std::wstring(PrintNotes::Continuation(language_)), {}, {}}}};
+            note.label + L" — " + std::wstring(PrintNotes::Continuation(metadata.language)), {}, {}}}};
         hr = AddParagraph(label);
         if (FAILED(hr))
             return hr;

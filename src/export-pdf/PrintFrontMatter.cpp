@@ -11,19 +11,22 @@ constexpr double TocColumnGap = 9;
 constexpr double DotGap = 3;
 constexpr double MarginClearance = 4;
 
-std::wstring_view ContentsTitle(std::wstring_view language)
+struct FrontMatterLabels { std::wstring_view code, contents, annotation; };
+
+FrontMatterLabels Labels(std::wstring_view language)
 {
     language = language.substr(0, language.find_first_of(L"-_"));
-    constexpr struct { std::wstring_view code, title; } titles[] = {
-        {L"ru", L"Оглавление"}, {L"uk", L"Зміст"}, {L"de", L"Inhaltsverzeichnis"},
-        {L"fr", L"Table des matières"}, {L"es", L"Índice"}, {L"it", L"Indice"},
-        {L"nl", L"Inhoudsopgave"}, {L"pl", L"Spis treści"}, {L"pt", L"Índice"},
-        {L"cs", L"Obsah"}, {L"bg", L"Съдържание"},
+    constexpr FrontMatterLabels titles[]{
+        {L"ru", L"Оглавление", L"Аннотация"}, {L"uk", L"Зміст", L"Анотація"},
+        {L"de", L"Inhaltsverzeichnis", L"Kurzbeschreibung"}, {L"fr", L"Table des matières", L"Résumé"},
+        {L"es", L"Índice", L"Resumen"}, {L"it", L"Indice", L"Sinossi"},
+        {L"nl", L"Inhoudsopgave", L"Samenvatting"}, {L"pl", L"Spis treści", L"Streszczenie"},
+        {L"pt", L"Índice", L"Resumo"}, {L"cs", L"Obsah", L"Anotace"}, {L"bg", L"Съдържание", L"Анотация"},
     };
     for (const auto& entry : titles)
         if (language == entry.code)
-            return entry.title;
-    return L"Contents";
+            return entry;
+    return {L"en", L"Contents", L"Summary"};
 }
 
 HRESULT AppendFrontText(IDWriteFactory& factory, IDWriteFontCollection* fonts, std::wstring_view text,
@@ -53,23 +56,41 @@ HRESULT AppendFrontText(IDWriteFactory& factory, IDWriteFontCollection* fonts, s
     return S_OK;
 }
 
-HRESULT TitlePage(IDWriteFactory& factory, IDWriteFontCollection* fonts, std::wstring_view title,
-    std::wstring_view author, const BookLayoutOptions& options, const PageGeometry& geometry,
+HRESULT TitlePage(IDWriteFactory& factory, IDWriteFontCollection* fonts, const PrintBookMetadata& metadata,
+    const BookLayoutOptions& options, const PageGeometry& geometry,
     PrintContentBlock& block, std::size_t& linesLeft)
 {
     auto typography = options.text;
     typography.fontPoints *= 1.8f;
-    auto hr = AppendFrontText(factory, fonts, title, typography, geometry.ContentWidth(),
+    auto hr = AppendFrontText(factory, fonts, metadata.title, typography, geometry.ContentWidth(),
         true, true, block, linesLeft);
-    if (SUCCEEDED(hr) && !author.empty()) {
+    if (FAILED(hr))
+        return hr;
+    const auto appendLine = [&](std::wstring_view text) {
+        return AppendFrontText(factory, fonts, text, options.text, geometry.ContentWidth(), false, true,
+            block, linesLeft);
+    };
+    const auto addGap = [&] {
         block.lines.push_back({0, 0, 0, 0, 0, 10, false});
         block.box.lines.push_back(10);
         block.glyphs.emplace_back();
-        hr = AppendFrontText(factory, fonts, author, options.text, geometry.ContentWidth(),
-            false, true, block, linesLeft);
+    };
+    if (!metadata.author.empty()) {
+        addGap();
+        hr = appendLine(metadata.author);
+        if (FAILED(hr))
+            return hr;
     }
-    if (FAILED(hr))
-        return hr;
+    for (const auto* group : {&metadata.series, &metadata.publication}) {
+        if (group->empty())
+            continue;
+        addGap();
+        for (const auto& line : *group) {
+            hr = appendLine(line);
+            if (FAILED(hr))
+                return hr;
+        }
+    }
     const double height = std::accumulate(block.box.lines.begin(), block.box.lines.end(), 0.0);
     if (height > geometry.ContentHeight())
         return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
@@ -218,16 +239,21 @@ HRESULT BuildFolios(IDWriteFactory& factory, IDWriteFontCollection* fonts, const
 
 }
 
+std::wstring_view PrintAnnotationTitle(std::wstring_view language)
+{
+    return Labels(language).annotation;
+}
+
 HRESULT AddPrintFrontMatter(IDWriteFactory& factory, IDWriteFontCollection* fonts, const BookLayoutOptions& options,
-    const PageGeometry& geometry, std::wstring_view title, std::wstring_view author, std::wstring_view language,
+    const PageGeometry& geometry, const PrintBookMetadata& metadata, bool hasAnnotation,
     std::size_t coverBlocks, std::size_t& unnumberedPages, std::size_t& linesLeft,
     std::vector<PrintContentBlock>& blocks, const std::function<bool()>& cancelled)
 {
     const auto& navigation = options.navigation;
     unnumberedPages = coverBlocks;
     std::vector<PrintContentBlock> front;
-    if (navigation.includeTitlePage && !title.empty()) {
-        auto hr = TitlePage(factory, fonts, title, author, options, geometry, front.emplace_back(), linesLeft);
+    if (navigation.includeTitlePage && !metadata.title.empty()) {
+        auto hr = TitlePage(factory, fonts, metadata, options, geometry, front.emplace_back(), linesLeft);
         if (FAILED(hr))
             return hr;
         ++unnumberedPages;
@@ -242,7 +268,8 @@ HRESULT AddPrintFrontMatter(IDWriteFactory& factory, IDWriteFontCollection* font
         if (!chapters.empty()) {
             auto typography = options.text;
             typography.fontPoints *= 1.4f;
-            const auto caption = navigation.tocTitle.empty() ? ContentsTitle(language) : std::wstring_view(navigation.tocTitle);
+            const auto caption = navigation.tocTitle.empty() ? Labels(metadata.language).contents :
+                std::wstring_view(navigation.tocTitle);
             auto& heading = front.emplace_back();
             auto hr = AppendFrontText(factory, fonts, caption, typography, geometry.ContentWidth(),
                 true, false, heading, linesLeft);
@@ -267,7 +294,7 @@ HRESULT AddPrintFrontMatter(IDWriteFactory& factory, IDWriteFontCollection* font
     }
     if (!front.empty()) {
         if (coverBlocks < blocks.size())
-            blocks[coverBlocks].box.breakBefore = options.chapterBreak == BreakBefore::Recto ?
+            blocks[coverBlocks].box.breakBefore = !hasAnnotation && options.chapterBreak == BreakBefore::Recto ?
                 BreakBefore::Recto : BreakBefore::NewPage;
         blocks.insert(blocks.begin() + static_cast<std::ptrdiff_t>(coverBlocks),
             std::make_move_iterator(front.begin()), std::make_move_iterator(front.end()));

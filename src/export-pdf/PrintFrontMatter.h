@@ -4,8 +4,9 @@
 
 namespace FbePrint {
 
+std::wstring_view PrintAnnotationTitle(std::wstring_view language);
 HRESULT AddPrintFrontMatter(IDWriteFactory& factory, IDWriteFontCollection* fonts, const BookLayoutOptions& options,
-    const PageGeometry& geometry, std::wstring_view title, std::wstring_view author, std::wstring_view language,
+    const PageGeometry& geometry, const PrintBookMetadata& metadata, bool hasAnnotation,
     std::size_t coverBlocks, std::size_t& unnumberedPages, std::size_t& linesLeft,
     std::vector<PrintContentBlock>& blocks, const std::function<bool()>& cancelled);
 
