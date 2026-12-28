@@ -13974,6 +13974,1868 @@
     "valuePath": "/seedStrings/fbe.export.unsupported_interface/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.export_pdf.advanced_bookmarks": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.advanced_bookmarks/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.advanced_external_links": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.advanced_external_links/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.advanced_open": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.advanced_open/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.advanced_title": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.advanced_title/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.headers_hint": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.headers_hint/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.headers_invalid": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.headers_invalid/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.headers_left": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.headers_left/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.headers_margin": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.headers_margin/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.headers_open": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.headers_open/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.headers_opening": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.headers_opening/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.headers_right": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.headers_right/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.headers_title": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.headers_title/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_animated_gif": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_animated_gif/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_annotation": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_annotation/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_body_alignment": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_body_alignment/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_body_justify": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_body_justify/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_body_left": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_body_left/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_chapter_break": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_chapter_break/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_chapter_flow": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_chapter_flow/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_chapter_level": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_chapter_level/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_chapter_next": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_chapter_next/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_chapter_recto": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_chapter_recto/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_code_font": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_code_font/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_code_font_unsuitable": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_code_font_unsuitable/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_code_size": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_code_size/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_contents": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_contents/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_cover": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_cover/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_custom": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_custom/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_custom_size": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_custom_size/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_defaults": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_defaults/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_edges": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_edges/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_endnotes": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_endnotes/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_failed": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_failed/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_folio_bottom_center": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_folio_bottom_center/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_folio_bottom_outer": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_folio_bottom_outer/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_folio_position": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_folio_position/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_folio_start": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_folio_start/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_folio_top_center": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_folio_top_center/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_folio_top_outer": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_folio_top_outer/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_font_family": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_font_family/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_font_missing": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_font_missing/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_font_size": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_font_size/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_footnote_fit": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_footnote_fit/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_footnote_graphics": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_footnote_graphics/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_footnotes": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_footnotes/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_gutter": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_gutter/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_image_balanced": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_image_balanced/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_image_gray": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_image_gray/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_image_original": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_image_original/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_image_print": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_image_print/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_image_quality": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_image_quality/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_image_white": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_image_white/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_invalid": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_invalid/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_invalid_links": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_invalid_links/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_landscape": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_landscape/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_line_spacing": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_line_spacing/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_low_dpi": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_low_dpi/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_mirror": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_mirror/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_notes": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_notes/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_notes_source": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_notes_source/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_numbers": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_numbers/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_paper": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_paper/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_paragraph_indent": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_paragraph_indent/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_paragraph_spacing": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_paragraph_spacing/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_pending": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_pending/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_publication": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_publication/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_recalculate": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_recalculate/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_remember": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_remember/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_series": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_series/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_stop": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_stop/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_stopped": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_stopped/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_title_page": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_title_page/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_toc_depth": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_toc_depth/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_toc_title": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_toc_title/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.layout_vertical": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.layout_vertical/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.preview_error": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.preview_error/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.preview_export": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.preview_export/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.preview_fit": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.preview_fit/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.preview_margins": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.preview_margins/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.preview_next": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.preview_next/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.preview_prev": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.preview_prev/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.preview_spread": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.preview_spread/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.preview_title": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.preview_title/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.preview_zoom": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.preview_zoom/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_book_6x9": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_book_6x9/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_book_a5": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_book_a5/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_economy": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_economy/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_exists": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_exists/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_file_type": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_file_type/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_load": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_load/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_load_failed": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_load_failed/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_office_a4": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_office_a4/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_open": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_open/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_save": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_save/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_save_failed": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_save_failed/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.profile_title": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.profile_title/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.animated_gif": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.animated_gif/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.block_fit": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.block_fit/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.code_font": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.code_font/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.directwrite": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.directwrite/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.disk_full": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.disk_full/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.folio_margin": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.folio_margin/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.font_embedding": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.font_embedding/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.font_missing": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.font_missing/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.footnote_fit": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.footnote_fit/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.footnote_graphics": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.footnote_graphics/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.header_margin": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.header_margin/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.image_format": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.image_format/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.image_reference": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.image_reference/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.image_resolution": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.image_resolution/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.image_unsupported": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.image_unsupported/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.invalid_profile": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.invalid_profile/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.layout_failed": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.layout_failed/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.layout_limit": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.layout_limit/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.link_target": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.link_target/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.settings_read": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.settings_read/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.snapshot": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.snapshot/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.table_grid": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.table_grid/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.target": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.target/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.unsupported_element": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.unsupported_element/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.report.write_failed": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/ExportPDF.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.report.write_failed/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.result_open_failed": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintResultDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.result_open_failed/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.result_open_folder": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintResultDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.result_open_folder/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.result_open_pdf": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintResultDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.result_open_pdf/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.result_title": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintResultDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.result_title/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.style_family": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.style_family/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.style_headings": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.style_headings/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.style_inherit": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.style_inherit/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.style_open": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.style_open/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.style_quotes": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.style_quotes/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.style_size": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.style_size/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.style_size_invalid": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.style_size_invalid/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.style_title": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.style_title/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.fb2_operations.add": {
     "catalog": "localization/app-ui/fbe-small-dialogs.json",
     "checks": {
@@ -27026,6 +28888,21 @@
     "resourceId": "RUNTIME_FBE_PLUGIN_EXPORT_HTML_MENU",
     "sourcePath": "src/fbe/testing/RuntimeTestEditorAndExport.inl",
     "valuePath": "/seedStrings/fbe.plugin.export_html.menu/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.plugin.export_pdf.menu": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.core",
+    "resourceId": "RUNTIME_FBE_PLUGIN_EXPORT_PDF_MENU",
+    "sourcePath": "src/fbe/plugins/PluginManager.cpp",
+    "valuePath": "/seedStrings/fbe.plugin.export_pdf.menu/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.plugin.import_epub.menu": {

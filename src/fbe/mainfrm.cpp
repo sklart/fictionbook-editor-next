@@ -7329,13 +7329,36 @@ LRESULT CMainFrame::OnToolsExport(WORD, WORD wID, HWND, BOOL&)
 	if(wID<m_plugins.ExportPlugins().GetSize())
 	{
 		const CLSID& pluginClsid = m_plugins.ExportPlugins()[wID];
-		PluginNoticeIcons noticeIcons(m_hWnd, m_plugins.Manager().FindPlugin(pluginClsid));
+		const auto* descriptor = m_plugins.Manager().FindPlugin(pluginClsid);
+		PluginNoticeIcons noticeIcons(m_hWnd, descriptor);
 		try
 		{
 			PluginExportRequest request;
 			request.clsid = pluginClsid; request.owner = m_hWnd;
 			request.interfaceLanguage = _Settings.GetInterfaceLanguageName();
-			request.document = m_doc->CreateDOM(m_doc->m_encoding, false);
+			if (descriptor && descriptor->id == L"export-pdf") {
+				if (IsSourceActive()) {
+					SourceDocumentText source;
+					if (SourceDocumentTransfer::ReadSourceText(m_source, source, SourceTextFormat::XmlInput) !=
+						SourceTransitionResult::Success)
+						_com_issue_error(E_FAIL);
+					request.document = FB::Doc::CreateDetachedScriptingXml();
+					if (request.document->loadXML(source.xmlInput.m_str) != VARIANT_TRUE) {
+						const auto error = request.document->parseError;
+						if (error)
+							ShowFb3PluginMessage(m_hWnd, static_cast<const wchar_t*>(_bstr_t(error->reason)), MB_ICONERROR);
+						else
+							U::ReportError(HRESULT_FROM_WIN32(ERROR_INVALID_DATA));
+						return 0;
+					}
+				} else {
+					request.document = m_doc->CreateDOMForAnalysis();
+				}
+				if (!request.document)
+					_com_issue_error(E_FAIL);
+			} else {
+				request.document = m_doc->CreateDOM(m_doc->m_encoding, false);
+			}
 			request.sourceFilename = m_doc->m_namevalid ? m_doc->m_filename.GetString() : L"";
 			request.documentEncoding = m_doc->m_encoding;
 			const PluginExecutionResult execution = m_plugin_execution.Export(m_plugins.Manager(), request);

@@ -71,8 +71,8 @@ $batchOutputDir = if ($BatchOutputDirectory) {
     $outputDir
 }
 $batchNames = @("FBEConvertCLI.exe", "FBEConvertCLI.pdb")
-$pluginDllNames = @("ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportFB3.dll", "ExportFB3.dll", "ImportMOBI.dll", "mobi.dll")
-$pluginSymbolNames = @("ExportHTML.pdb", "ExportDOCX.pdb", "ExportEPUB.pdb", "ImportEPUB.pdb", "ImportEPUBLunaSVG.pdb", "ImportFB3.pdb", "ExportFB3.pdb", "ImportMOBI.pdb")
+$pluginDllNames = @("ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportFB3.dll", "ExportFB3.dll", "ImportMOBI.dll", "mobi.dll", "ExportPDF.dll", "cairo-2.dll")
+$pluginSymbolNames = @("ExportHTML.pdb", "ExportDOCX.pdb", "ExportEPUB.pdb", "ImportEPUB.pdb", "ImportEPUBLunaSVG.pdb", "ImportFB3.pdb", "ExportFB3.pdb", "ImportMOBI.pdb", "ExportPDF.pdb")
 function Get-ReleaseOutputPath([string]$Name) {
     $directory = if ($Name -in $batchNames) { $batchOutputDir } elseif ($Name -in ($pluginDllNames + $pluginSymbolNames)) { Join-Path $outputDir 'Plugins' } else { $outputDir }
     return Join-Path $directory $Name
@@ -116,6 +116,8 @@ $requiredFiles = @(
     "ExportHTML.dll",
     "ExportDOCX.dll",
     "ExportEPUB.dll",
+    "ExportPDF.dll",
+    "cairo-2.dll",
     "ImportEPUB.dll",
     "ImportEPUBLunaSVG.dll",
     "ImportMOBI.dll",
@@ -141,6 +143,7 @@ $requiredSymbols = @(
     "ExportHTML.pdb",
     "ExportDOCX.pdb",
     "ExportEPUB.pdb",
+    "ExportPDF.pdb",
     "ImportEPUB.pdb",
     "ImportEPUBLunaSVG.pdb",
     "ImportMOBI.pdb",
@@ -578,6 +581,8 @@ if ($FullValidation) {
     & (Join-Path $repoRoot 'tools\tests\test-import-mobi-options-dialog.ps1') -Platform $Platform -WorkRoot (Join-Path $repoRoot "$outputPrefix/tests/mobi-options")
     if ($LASTEXITCODE -ne 0) { throw "ImportMOBI options test failed (exit $LASTEXITCODE)." }
     & (Join-Path $repoRoot 'tools\tests\test-fbe-small-defects-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
+    & (Join-Path $repoRoot 'tools\tests\test-print-pdf-preview-dialog.ps1') -Platform $Platform -WorkRoot (Join-Path $repoRoot "$outputPrefix/tests/print-pdf-preview")
+    if ($LASTEXITCODE -ne 0) { throw "ExportPDF preview test failed (exit $LASTEXITCODE)." }
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case before
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case after
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case normal
@@ -666,7 +671,7 @@ if ($FullValidation) {
 $sharedReleaseFiles = @(
     "FBE.exe", "FBV.exe", "Plugins\ExportHTML.dll", "Plugins\ExportDOCX.dll", "Plugins\ExportEPUB.dll",
     "Plugins\ImportEPUB.dll", "Plugins\ImportEPUBLunaSVG.dll", "Plugins\ImportFB3.dll", "Plugins\ExportFB3.dll",
-    "Plugins\ImportMOBI.dll", "Plugins\mobi.dll", "FBShell.dll"
+    "Plugins\ImportMOBI.dll", "Plugins\mobi.dll", "Plugins\ExportPDF.dll", "Plugins\cairo-2.dll", "FBShell.dll"
 )
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") -Configuration $Configuration -OutputDirectory $outputDir -IncludeNames $sharedReleaseFiles
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") -Configuration $Configuration -OutputDirectory (Join-Path $repoRoot "out\$Configuration") -IncludeNames @("Lang\Shell\FBVVerbResources.dll")
@@ -796,7 +801,7 @@ foreach ($name in $requiredSymbols) {
     }
 }
 
-foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportMOBI.dll", "FBEConvertCLI.exe", "FBShell.dll")) {
+foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportMOBI.dll", "ExportPDF.dll", "FBEConvertCLI.exe", "FBShell.dll")) {
     $path = Get-ReleaseOutputPath $name
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
 
@@ -815,6 +820,7 @@ $requiredFileDescriptions = @{
     "ExportHTML.dll" = "FictionBook Editor HTML export plugin"
     "ExportDOCX.dll" = "FictionBook Editor DOCX export plugin"
     "ExportEPUB.dll" = "FictionBook Editor EPUB export plugin"
+    "ExportPDF.dll" = "FictionBook Editor PDF export plugin"
     "ImportEPUB.dll" = "FictionBook Editor EPUB import plugin"
     "ImportEPUBLunaSVG.dll" = "FictionBook Editor EPUB SVG cover converter"
     "ImportMOBI.dll" = "FictionBook Editor Mobipocket import plugin"

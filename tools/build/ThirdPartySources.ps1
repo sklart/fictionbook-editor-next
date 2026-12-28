@@ -376,10 +376,44 @@ function Get-FluentPinUpdateInfo {
     }
 }
 
+function New-CairoArchiveDependency {
+    param([string]$Name, [string]$DisplayName, [string]$Extension)
+    $relativePath = "tools/build/$Name-source.json"
+    [pscustomobject]@{
+        Name = $Name
+        DisplayName = $DisplayName
+        Repository = 'https://www.cairographics.org/releases/'
+        LocalPath = Join-Path (Get-ThirdPartyRepoRoot) $relativePath
+        RelativePath = $relativePath
+        ArchiveExtension = $Extension
+        Kind = 'PinnedArchive'
+        UpdateMode = 'Manual'
+        Optional = $false
+        VersionReader = {
+            param($entry)
+            (Get-Content -LiteralPath $entry.LocalPath -Raw | ConvertFrom-Json).version
+        }
+        RemoteInfoReader = {
+            param($entry)
+            $content = Get-RemoteTextContent -Uri $entry.Repository
+            $pattern = 'href="' + $entry.Name + '-(?<version>\d+\.\d+\.\d+)\.' +
+                [regex]::Escape($entry.ArchiveExtension) + '"'
+            $latest = [regex]::Matches($content, $pattern) |
+                Where-Object { ([version]$_.Groups['version'].Value).Minor % 2 -eq 0 } |
+                Sort-Object { [version]$_.Groups['version'].Value } -Descending | Select-Object -First 1
+            if (!$latest) { throw "No stable release archives found for $($entry.DisplayName)." }
+            $version = $latest.Groups['version'].Value
+            [pscustomobject]@{ Version=$version; Tag=$version; Source=$entry.Repository }
+        }
+    }
+}
+
 function Get-DependencyCatalog {
     $repoRoot = Get-ThirdPartyRepoRoot
 
     return @(
+        (New-CairoArchiveDependency -Name 'cairo' -DisplayName 'Cairo' -Extension 'tar.xz')
+        (New-CairoArchiveDependency -Name 'pixman' -DisplayName 'Pixman' -Extension 'tar.gz')
         [pscustomobject]@{
             Name = 'libmobi'
             DisplayName = 'libmobi'

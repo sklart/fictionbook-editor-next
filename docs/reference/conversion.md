@@ -3,7 +3,7 @@
 | Операция | Исходные форматы | Результат |
 | --- | --- | --- |
 | Импорт | EPUB, FictionBook 3 (`.fb3`), текстовые Mobipocket, Kindle и PalmDOC | FictionBook 2 (`.fb2`) |
-| Экспорт | FictionBook 2 (`.fb2`) | EPUB, FB3, DOCX, HTML |
+| Экспорт | FictionBook 2 (`.fb2`) | EPUB, FB3, DOCX, HTML, PDF для печати |
 
 Доступные форматы определяются по установленным DLL в каталоге `Plugins`. Команды одиночного импорта и экспорта остаются в меню «Файл».
 
@@ -30,6 +30,7 @@ FBEConvertCLI.exe import "Book.epub" "Book.fb2"
 FBEConvertCLI.exe import "Kindle.azw3" "Kindle.fb2" --format mobi --report "kindle.json"
 FBEConvertCLI.exe import "D:\Books" --recursive --output "D:\Result" --preserve-tree
 FBEConvertCLI.exe export "Book.fb2" --format epub
+FBEConvertCLI.exe export "Book.fb2" --format pdf --output-file "Book-A5.pdf" --set export-pdf.PagePreset=a5
 FBEConvertCLI.exe export "D:\Books" --format epub,docx,html --recursive --report "D:\Result\conversion.json"
 FBEConvertCLI.exe --formats
 FBEConvertCLI.exe --help
@@ -75,3 +76,5 @@ FBEConvertCLI.exe --help
 `--set export-epub.EpubVersion=2` задаёт значение на один запуск. `--save-profile` сохраняет профиль вместе с переопределениями командной строки. Для EPUB предусмотрены сокращения `--epub-version 2|3` и `--epub-preset full|text|minimal`.
 
 Для HTML `HtmlFormat: 1` задаёт автономный HTML со встроенными изображениями, `2` сохраняет изображения отдельными файлами, `4` создаёт HTML без изображений. Для режимов `2` и `4` `DocumentStructure: 1` разделяет книгу на связанные HTML-файлы. MHT доступен в штатном диалоге одиночного экспорта.
+
+`--format pdf` выбирает ExportPDF. Профиль `export-pdf` задаёт формат страницы, поля, шрифты, структуру и обработку изображений. При экспорте из редактора эти параметры можно проверить на развороте до записи PDF. [Параметры ExportPDF](../plugins/export-pdf.md)

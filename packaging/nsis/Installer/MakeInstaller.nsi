@@ -1482,11 +1482,13 @@ skip_shell_mui:
 	File "${INPUTDIR}\Resources\Words.xml"
 	File "${INPUTDIR}\Resources\easter_egg.dll"
 	SetOutPath "$INSTDIR"
-  ; Keep the catalog and its mandatory Mobipocket importer in the core.
+  ; Keep the local plug-in catalog, Mobipocket import, and print PDF export in the core.
   SetOutPath "$INSTDIR\Plugins"
   File "${INPUTDIR}\Plugins\plugins.json"
   File "${INPUTDIR}\Plugins\ImportMOBI.dll"
   File "${INPUTDIR}\Plugins\mobi.dll"
+  File "${INPUTDIR}\Plugins\ExportPDF.dll"
+  File "${INPUTDIR}\Plugins\cairo-2.dll"
   SetOutPath "$INSTDIR"
 
   StrCmp $DeploymentMode "portable" portable_core_done installed_core_state
@@ -2116,6 +2118,8 @@ Section Uninstall
   Delete "$INSTDIR\Plugins\ExportHTML.dll"
   Delete "$INSTDIR\Plugins\ExportDOCX.dll"
   Delete "$INSTDIR\Plugins\ExportEPUB.dll"
+  Delete "$INSTDIR\Plugins\ExportPDF.dll"
+  Delete "$INSTDIR\Plugins\cairo-2.dll"
   Delete "$INSTDIR\Plugins\ImportEPUBLunaSVG.dll"
   Delete "$INSTDIR\Plugins\ImportFB3.dll"
   Delete "$INSTDIR\Plugins\ExportFB3.dll"

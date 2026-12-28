@@ -7,7 +7,8 @@ $fixture = Join-Path ([IO.Path]::GetTempPath()) "fbe-provenance-$PID"
 $common = Join-Path $fixture 'common'
 $runtime = Join-Path $fixture 'runtime'
 $batch = Join-Path $fixture 'batch'
-$pluginNames = @('ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll','ImportMOBI.dll','mobi.dll','libmobi-COPYING.txt')
+$pluginNames = @('ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll',
+    'ImportMOBI.dll','mobi.dll','libmobi-COPYING.txt','ExportPDF.dll','cairo-2.dll','Cairo-COPYING.txt','Cairo-LGPL-2.1.txt','Cairo-MPL-1.1.txt','Pixman.txt','zlib.txt')
 try {
     New-Item -ItemType Directory -Force -Path $common | Out-Null
     $commonPlugins = Join-Path $common 'Plugins'
@@ -55,7 +56,7 @@ try {
     $identity | ConvertTo-Json -Depth 5 | Set-Content $manifestPath -Encoding utf8
     & { Set-StrictMode -Version Latest; & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Validate -Kind CommonCore -CommonDirectory $common -ProvenanceDirectory $provenance }
     Write-Host 'Sanitizer provenance mismatch and legacy None identity checks passed.'
-    foreach ($name in 'ImportEPUB.dll', 'ImportMOBI.dll', 'mobi.dll', 'libmobi-COPYING.txt') {
+    foreach ($name in 'ImportEPUB.dll', 'ImportMOBI.dll', 'mobi.dll', 'libmobi-COPYING.txt', 'ExportPDF.dll', 'cairo-2.dll', 'Cairo-LGPL-2.1.txt') {
         $path = Join-Path $commonPlugins $name
         $contents = [IO.File]::ReadAllBytes($path)
         Add-Content -LiteralPath $path -Value 'tampered' -Encoding ASCII

@@ -19,6 +19,7 @@ try {
     foreach ($name in @('FBE.exe', 'FBV.exe', 'html.xsl', 'Resources\easter_egg.dll')) { Set-Content -LiteralPath (Join-Path $common $name) -Value $name -Encoding ascii }
     foreach ($name in @('ExportHTML.dll', 'ExportDOCX.dll', 'ExportEPUB.dll', 'ImportEPUB.dll', 'ImportEPUBLunaSVG.dll', 'ImportFB3.dll', 'ExportFB3.dll')) { Set-Content -LiteralPath (Join-Path $plugins $name) -Value $name -Encoding ascii }
     foreach ($name in @('ImportMOBI.dll', 'mobi.dll', 'libmobi-COPYING.txt')) { Set-Content -LiteralPath (Join-Path $plugins $name) -Value $name -Encoding ascii }
+    foreach ($name in @('ExportPDF.dll', 'cairo-2.dll', 'Cairo-COPYING.txt', 'Cairo-LGPL-2.1.txt', 'Cairo-MPL-1.1.txt', 'Pixman.txt', 'zlib.txt')) { Set-Content -LiteralPath (Join-Path $plugins $name) -Value $name -Encoding ascii }
     foreach ($name in @('Scintilla.dll', 'Lexilla.dll')) { Set-Content -LiteralPath (Join-Path $editorRuntime $name) -Value $name -Encoding ascii }
     Set-Content -LiteralPath (Join-Path $batch 'FBEConvertCLI.exe') -Value 'FBEConvertCLI.exe' -Encoding ascii
 

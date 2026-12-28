@@ -62,6 +62,8 @@ foreach ($line in 'import epub (.epub)', 'import fb3 (.fb3)', 'export epub (.epu
     if ($formats -notcontains $line) { throw "Missing conversion format: $line" }
 }
 
+if ($formats -notcontains 'export pdf (.pdf)') { throw 'Missing print PDF export.' }
+
 & $exe export $inputFolder --recursive --output $exportFolder --preserve-tree --format epub,docx,fb3,html --dry-run
 if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath $exportFolder)) { throw 'Dry run created output or failed.' }
 $exportReport = Join-Path $scratch 'export.json'

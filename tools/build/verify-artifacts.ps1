@@ -142,7 +142,7 @@ $symbolArchive = [IO.Compression.ZipFile]::OpenRead($symbolsZip)
 try {
     $symbolEntries = @($symbolArchive.Entries | ForEach-Object { $_.FullName.Replace('/', '\').TrimStart('\') })
     $requiredSymbols = @(
-        'FBE.pdb', 'FBV.pdb', 'ExportHTML.pdb', 'ExportDOCX.pdb', 'ExportEPUB.pdb',
+        'FBE.pdb', 'FBV.pdb', 'ExportHTML.pdb', 'ExportDOCX.pdb', 'ExportEPUB.pdb', 'ExportPDF.pdb',
         'ImportEPUB.pdb', 'ImportEPUBLunaSVG.pdb', 'ImportMOBI.pdb', 'FBEConvertCLI.pdb',
         'ImportFB3.pdb', 'ExportFB3.pdb',
         'FBShell.propertyhandler.win32.pdb', 'FBShell.propertyhandler.x64.pdb'
@@ -190,6 +190,7 @@ $symbolsToBinaries = [ordered]@{
     'ExportHTML.pdb' = 'Plugins\ExportHTML.dll'
     'ExportDOCX.pdb' = 'Plugins\ExportDOCX.dll'
     'ExportEPUB.pdb' = 'Plugins\ExportEPUB.dll'
+    'ExportPDF.pdb' = 'Plugins\ExportPDF.dll'
     'ImportEPUB.pdb' = 'Plugins\ImportEPUB.dll'
     'ImportMOBI.pdb' = 'Plugins\ImportMOBI.dll'
     'ImportEPUBLunaSVG.pdb' = 'Plugins\ImportEPUBLunaSVG.dll'

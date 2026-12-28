@@ -7,6 +7,7 @@
 | FB2 → HTML | [ExportHTML](export-html.md) |
 | FB2 → DOCX | [ExportDOCX](export-docx.md) |
 | FB2 → EPUB 2/3 | [ExportEPUB](export-epub.md) |
+| FB2 → PDF для печати | [ExportPDF для FBE Next 3.2.0](export-pdf.md) |
 | EPUB 2/3 → FB2 | [ImportEPUB](import-epub.md) |
 | Mobipocket, Kindle и PalmDOC → FB2 | [ImportMOBI для FBE Next 3.2.0](import-mobi.md) |
 

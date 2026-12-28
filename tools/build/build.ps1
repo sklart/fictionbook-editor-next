@@ -601,9 +601,9 @@ Export-EditorBackgroundAssets -OutputDirectory $commonOutput
 # A partial or interrupted build must never leave the previous ImportEPUB
 # output looking authoritative.
 
-$bundledPluginDlls = @('ExportHTML.dll', 'ExportDOCX.dll', 'ExportEPUB.dll', 'ImportEPUB.dll', 'ImportEPUBLunaSVG.dll', 'ImportFB3.dll', 'ExportFB3.dll', 'ImportMOBI.dll', 'mobi.dll')
-$bundledPluginSymbols = @('ExportHTML.pdb', 'ExportDOCX.pdb', 'ExportEPUB.pdb', 'ImportEPUB.pdb', 'ImportEPUBLunaSVG.pdb', 'ImportFB3.pdb', 'ExportFB3.pdb', 'ImportMOBI.pdb')
-$bundledPluginFiles = $bundledPluginDlls + $bundledPluginSymbols + 'libmobi-COPYING.txt'
+$bundledPluginDlls = @('ExportHTML.dll', 'ExportDOCX.dll', 'ExportEPUB.dll', 'ImportEPUB.dll', 'ImportEPUBLunaSVG.dll', 'ImportFB3.dll', 'ExportFB3.dll', 'ImportMOBI.dll', 'mobi.dll', 'ExportPDF.dll', 'cairo-2.dll')
+$bundledPluginSymbols = @('ExportHTML.pdb', 'ExportDOCX.pdb', 'ExportEPUB.pdb', 'ImportEPUB.pdb', 'ImportEPUBLunaSVG.pdb', 'ImportFB3.pdb', 'ExportFB3.pdb', 'ImportMOBI.pdb', 'ExportPDF.pdb')
+$bundledPluginFiles = $bundledPluginDlls + $bundledPluginSymbols + @('libmobi-COPYING.txt', 'Cairo-COPYING.txt', 'Cairo-LGPL-2.1.txt', 'Cairo-MPL-1.1.txt', 'Pixman.txt', 'zlib.txt')
 $pluginOutput = Join-Path $commonOutput 'Plugins'
 $obsoleteConverters = @('ExportDOCXBatch', 'ExportEPUBBatch', 'ImportEPUBBatch', 'ImportFB3Batch', 'ExportFB3Batch', 'FBEConvert')
 foreach ($directory in @($commonOutput, $BatchOutputDirectory) | Where-Object { $_ } | Select-Object -Unique) {
@@ -622,6 +622,7 @@ foreach ($name in $bundledPluginFiles + @('ImportEPUB.lib', 'ImportEPUB.exp')) {
 }
 
 & (Join-Path $PSScriptRoot 'build-libmobi.ps1') -Platform $Platform
+& (Join-Path $PSScriptRoot 'build-cairo.ps1') -Platform $Platform
 
 & $msbuild (Join-Path $repoRoot "FBE.sln") /m /nr:false /t:Build `
     $properties /v:minimal /nologo

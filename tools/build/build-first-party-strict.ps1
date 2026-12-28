@@ -26,6 +26,8 @@ $releaseFiles = @(
     'Plugins\ImportEPUBLunaSVG.dll',
     'Plugins\ImportMOBI.dll',
     'Plugins\mobi.dll',
+    'Plugins\ExportPDF.dll',
+    'Plugins\cairo-2.dll',
     'Plugins\ImportFB3.dll',
     'Plugins\ExportFB3.dll'
 )
@@ -94,6 +96,7 @@ $projects = @(
     'src\import-epub\ImportEPUB.vcxproj',
     'src\import-epub\ImportEPUBLunaSVG.vcxproj',
     'src\import-mobi\ImportMOBI.vcxproj',
+    'src\export-pdf\ExportPDF.vcxproj',
     'src\import-fb3\ImportFB3.vcxproj',
     'src\export-fb3\ExportFB3.vcxproj'
 )
