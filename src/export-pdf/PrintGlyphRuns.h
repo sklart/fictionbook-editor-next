@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PrintTextLayout.h"
+#include <optional>
 
 namespace FbePrint {
 
@@ -15,6 +16,10 @@ struct GlyphCluster {
     int glyphCount;
 };
 
+struct PrintStrike {
+    double left, width, top, thickness;
+};
+
 struct PrintGlyphRun {
     ATL::CComPtr<IDWriteFontFace> font;
     float points;
@@ -22,6 +27,7 @@ struct PrintGlyphRun {
     std::vector<PositionedGlyph> glyphs;
     std::vector<GlyphCluster> clusters;
     bool reverseClusters = false;
+    std::optional<PrintStrike> strike;
 };
 
 using PrintGlyphLines = std::vector<std::vector<PrintGlyphRun>>;

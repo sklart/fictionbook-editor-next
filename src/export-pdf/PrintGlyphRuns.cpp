@@ -3,6 +3,7 @@
 #include <atlcom.h>
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <new>
 #include <utility>
 
@@ -91,7 +92,7 @@ public:
     }
 
     STDMETHOD(DrawGlyphRun)(void*, float x, float, DWRITE_MEASURING_MODE, const DWRITE_GLYPH_RUN* run,
-        const DWRITE_GLYPH_RUN_DESCRIPTION* description, IUnknown*) override
+        const DWRITE_GLYPH_RUN_DESCRIPTION* description, IUnknown* effect) override
     try {
         if (!run || !description)
             return E_UNEXPECTED;
@@ -115,6 +116,7 @@ public:
         output.points = run->fontEmSize;
         output.glyphs.reserve(run->glyphCount);
         const bool rtl = (run->bidiLevel & 1) != 0;
+        const auto rendering = PrintInlineRendering(effect);
         double pen = x;
         for (UINT32 i = 0; i < run->glyphCount; ++i) {
             const auto advance = run->glyphAdvances[i];
@@ -124,9 +126,20 @@ public:
             if (rtl)
                 pen -= advance;
             output.glyphs.push_back({run->glyphIndices[i],
-                pen + (rtl ? -offset.advanceOffset : offset.advanceOffset), -offset.ascenderOffset});
+                pen + (rtl ? -offset.advanceOffset : offset.advanceOffset),
+                rendering.baselineShift - offset.ascenderOffset});
             if (!rtl)
                 pen += advance;
+        }
+        if (rendering.strike && from < line->length - line->trailingWhitespace) {
+            DWRITE_FONT_METRICS metrics{};
+            run->fontFace->GetMetrics(&metrics);
+            if (!metrics.designUnitsPerEm)
+                return E_UNEXPECTED;
+            const auto scale = static_cast<double>(run->fontEmSize) / metrics.designUnitsPerEm;
+            const auto thickness = (std::max)(0.25, metrics.strikethroughThickness * scale);
+            output.strike = PrintStrike{(std::min)(static_cast<double>(x), pen), std::abs(pen - x),
+                rendering.baselineShift - metrics.strikethroughPosition * scale - thickness / 2, thickness};
         }
         const auto hr = ConvertClusters(*description, run->glyphCount, output);
         if (FAILED(hr))

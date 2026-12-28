@@ -10,12 +10,23 @@
 
 namespace FbePrint {
 
+enum class ScriptPosition { Normal, Subscript, Superscript };
+
 struct InlineStyle {
     UINT32 firstUnit;
     UINT32 length;
     bool bold;
     bool italic;
+    bool strike = false;
+    ScriptPosition script = ScriptPosition::Normal;
 };
+
+struct InlineRendering {
+    float baselineShift = 0;
+    bool strike = false;
+};
+
+InlineRendering PrintInlineRendering(IUnknown* effect);
 
 struct ParagraphTypography {
     std::wstring family;

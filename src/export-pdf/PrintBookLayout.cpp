@@ -149,22 +149,31 @@ HRESULT ReadGrid(const PrintNode& table, TableGrid& grid, const std::function<bo
     return rows ? S_OK : invalidTable;
 }
 
-HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
+HRESULT CollectText(const PrintNode& node, InlineStyle style,
     std::wstring& text, std::vector<InlineStyle>& styles, std::vector<TextLinkRange>* links = nullptr,
     const PrintNotes* notes = nullptr)
 {
+    const auto addStyle = [&](std::size_t length) {
+        if (style.bold || style.italic || style.strike || style.script != ScriptPosition::Normal) {
+            style.firstUnit = static_cast<UINT32>(text.size());
+            style.length = static_cast<UINT32>(length);
+            styles.push_back(style);
+        }
+    };
     switch (node.kind) {
     case Kind::Text:
         if (node.text.empty())
             return S_OK;
         if (node.text.size() > (std::numeric_limits<UINT32>::max)() - text.size())
             return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
-        if (bold || italic)
-            styles.push_back({static_cast<UINT32>(text.size()), static_cast<UINT32>(node.text.size()), bold, italic});
+        addStyle(node.text.size());
         text += node.text;
         return S_OK;
-    case Kind::Strong: bold = true; break;
-    case Kind::Emphasis: italic = true; break;
+    case Kind::Strong: style.bold = true; break;
+    case Kind::Emphasis: style.italic = true; break;
+    case Kind::Strike: style.strike = true; break;
+    case Kind::Subscript: style.script = ScriptPosition::Subscript; break;
+    case Kind::Superscript: style.script = ScriptPosition::Superscript; break;
     case Kind::Style: case Kind::Paragraph: case Kind::Subtitle: case Kind::Verse:
     case Kind::TextAuthor: case Kind::Date: case Kind::Metadata: case Kind::HeaderCell: case Kind::Cell:
     case Kind::Link: break;
@@ -175,7 +184,7 @@ HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
     const auto firstStyle = styles.size();
     const bool link = node.kind == Kind::Link;
     for (const auto& child : node.children) {
-        const auto hr = CollectText(child, bold, italic, text, styles, link ? nullptr : links, notes);
+        const auto hr = CollectText(child, style, text, styles, link ? nullptr : links, notes);
         if (FAILED(hr))
             return hr;
     }
@@ -191,8 +200,7 @@ HRESULT CollectText(const PrintNode& node, bool bold, bool italic,
             }
             if (note->label.size() > (std::numeric_limits<UINT32>::max)() - text.size())
                 return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
-            if (bold || italic)
-                styles.push_back({static_cast<UINT32>(text.size()), static_cast<UINT32>(note->label.size()), bold, italic});
+            addStyle(note->label.size());
             text += note->label;
             href = note->forwardHref;
         }
@@ -374,7 +382,7 @@ private:
             if (child.kind == Kind::Title && child.children.size() == 1) {
                 std::wstring oldNumber;
                 std::vector<InlineStyle> unused;
-                if (SUCCEEDED(CollectText(child.children.front(), false, false, oldNumber, unused)) &&
+                if (SUCCEEDED(CollectText(child.children.front(), {}, oldNumber, unused)) &&
                     PrintNotes::IsNumericMarker(oldNumber)) {
                     AddAnchor(child, blocks[before]);
                     AddAnchor(child.children.front(), blocks[before]);
@@ -626,7 +634,7 @@ private:
         std::wstring text;
         std::vector<InlineStyle> styles;
         std::vector<TextLinkRange> links;
-        auto hr = CollectText(node, cell.header, false, text, styles, &links, &notes_);
+        auto hr = CollectText(node, {0, 0, cell.header, false}, text, styles, &links, &notes_);
         if (FAILED(hr))
             return hr;
         MeasuredParagraph paragraph;
@@ -737,7 +745,7 @@ private:
         std::vector<InlineStyle> styles;
         std::vector<TextLinkRange> links;
         const bool headline = titleLine || node.kind == Kind::Subtitle;
-        auto hr = CollectText(node, headline, false, text, styles, &links, &notes_);
+        auto hr = CollectText(node, {0, 0, headline, false}, text, styles, &links, &notes_);
         if (FAILED(hr))
             return hr;
         if (text.empty())

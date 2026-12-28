@@ -75,6 +75,11 @@ HRESULT DrawRun(cairo_t* context, const PrintGlyphRun& run, double x, double y,
         static_cast<cairo_text_cluster_flags_t>(0);
     cairo_show_text_glyphs(context, run.utf8.data(), static_cast<int>(run.utf8.size()),
         glyphs.data(), static_cast<int>(glyphs.size()), clusters.data(), static_cast<int>(clusters.size()), direction);
+    if (run.strike) {
+        const auto& strike = *run.strike;
+        cairo_rectangle(context, x + strike.left, y + strike.top, strike.width, strike.thickness);
+        cairo_fill(context);
+    }
     return cairo_status(context) == CAIRO_STATUS_SUCCESS ? S_OK : E_FAIL;
 }
 

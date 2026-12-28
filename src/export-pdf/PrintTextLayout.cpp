@@ -1,6 +1,7 @@
 #include "PrintTextLayout.h"
 
 #include <atlcom.h>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <new>
@@ -33,6 +34,25 @@ public:
     }
 };
 
+class ATL_NO_VTABLE InlineEffect : public ATL::CComObjectRootEx<ATL::CComSingleThreadModel>,
+    public IUnknown {
+public:
+    BEGIN_COM_MAP(InlineEffect)
+        COM_INTERFACE_ENTRY(IUnknown)
+    END_COM_MAP()
+
+    InlineRendering rendering;
+};
+
+float BaselineShift(ScriptPosition script, float points)
+{
+    switch (script) {
+    case ScriptPosition::Subscript: return points * 0.18f;
+    case ScriptPosition::Superscript: return points * -0.30f;
+    default: return 0;
+    }
+}
+
 bool BreaksSurrogate(std::wstring_view text, std::size_t index)
 {
     return index > 0 && index < text.size() &&
@@ -41,7 +61,7 @@ bool BreaksSurrogate(std::wstring_view text, std::size_t index)
 }
 
 HRESULT ApplyStyles(IDWriteTextLayout& layout, std::wstring_view text,
-    const std::vector<InlineStyle>& styles, UINT32 prefixUnits)
+    const std::vector<InlineStyle>& styles, UINT32 prefixUnits, float points)
 {
     UINT32 end = 0;
     for (const auto& style : styles) {
@@ -56,12 +76,26 @@ HRESULT ApplyStyles(IDWriteTextLayout& layout, std::wstring_view text,
         if (FAILED(hr))
             return hr;
         hr = layout.SetFontStyle(style.italic ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL, range);
+        if (SUCCEEDED(hr) && style.script != ScriptPosition::Normal)
+            hr = layout.SetFontSize(points * 0.72f, range);
+        if (SUCCEEDED(hr) && (style.strike || style.script != ScriptPosition::Normal)) {
+            auto* raw = new ATL::CComObjectNoLock<InlineEffect>;
+            const ATL::CComPtr<IUnknown> effect(static_cast<IUnknown*>(raw));
+            raw->rendering = {BaselineShift(style.script, points), style.strike};
+            hr = layout.SetDrawingEffect(effect, range);
+        }
         if (FAILED(hr))
             return hr;
     }
     return S_OK;
 }
 
+}
+
+InlineRendering PrintInlineRendering(IUnknown* effect)
+{
+    // ApplyStyles is the only producer of drawing effects on these layouts.
+    return effect ? static_cast<InlineEffect*>(effect)->rendering : InlineRendering{};
 }
 
 MeasuredBlock MeasuredParagraph::Block() const
@@ -130,7 +164,7 @@ try {
     }
     if (FAILED(hr))
         return hr;
-    hr = ApplyStyles(*layout, text, styles, prefixUnits);
+    hr = ApplyStyles(*layout, text, styles, prefixUnits, typography.fontPoints);
     if (FAILED(hr))
         return hr;
 
@@ -149,15 +183,27 @@ try {
     measured.prefixUnits = prefixUnits;
     measured.lines.reserve(lines);
     UINT32 offset = 0;
+    auto activeStyle = styles.begin();
     for (const auto& line : raw) {
         if (line.length > layoutText.size() - offset || line.trailingWhitespaceLength > line.length ||
             line.newlineLength > line.trailingWhitespaceLength)
             return E_UNEXPECTED;
-        const double height = line.height * typography.lineSpacing;
+        const auto end = offset + line.length;
+        while (activeStyle != styles.end() && activeStyle->firstUnit + activeStyle->length + prefixUnits <= offset)
+            ++activeStyle;
+        double above = 0, below = 0;
+        for (auto style = activeStyle; style != styles.end() && style->firstUnit + prefixUnits < end; ++style) {
+            const auto shift = static_cast<double>(BaselineShift(style->script, typography.fontPoints));
+            above = (std::max)(above, -shift);
+            below = (std::max)(below, shift);
+        }
+        const double ordinaryHeight = line.height * typography.lineSpacing;
+        const double height = ordinaryHeight + above + below;
         if (!std::isfinite(height) || height <= 0 || !std::isfinite(line.baseline))
             return E_UNEXPECTED;
         measured.lines.push_back({offset, line.length, line.trailingWhitespaceLength,
-            line.newlineLength, line.baseline + (height - line.height) / 2, height, line.isTrimmed != FALSE});
+            line.newlineLength, line.baseline + above + (ordinaryHeight - line.height) / 2,
+            height, line.isTrimmed != FALSE});
         offset += line.length;
     }
     if (offset != layoutText.size() || (prefixUnits && raw.front().length <= prefixUnits))
