@@ -269,6 +269,9 @@ foreach ($deployment in $Mode) {
                 elseif ($runQueue) { @{ FBE_NEXT_TEST_RUN_BATCH = '1' } }
                 elseif ($cancelMobi) { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '4' } }
                 elseif ($confirmMobi) { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '1' } } else { @{} }
+            if ($runQueue -or $cancelMobi) {
+                $driverEnvironment['FBE_NEXT_TEST_SHELL_DROP_ORIGINAL_NAME'] = [IO.Path]::GetFileNameWithoutExtension($fixture)
+            }
             $driver = $desktop.Start($DriverExe, $evidence, $arguments, $driverEnvironment)
             $null = $driver.Handle
             $driverTimeout = if ($runQueue -or $cancelMobi) { 35000 } elseif ($name -eq 'mobi-hybrid-fallback') { 25000 } else { 15000 }

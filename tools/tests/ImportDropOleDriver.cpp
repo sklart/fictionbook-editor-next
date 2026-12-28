@@ -343,14 +343,41 @@ int Run(int count, wchar_t** arguments)
         HWND owner;
         ~CloseEditor() { if (owner) PostMessageW(owner, WM_CLOSE, 0, 0); }
     } close{batch || cancelMobi ? frame.window : nullptr};
+    wchar_t originalTitle[256]{};
+    if (batch || cancelMobi) {
+        wchar_t expectedDocument[MAX_PATH]{};
+        const auto length = GetEnvironmentVariableW(L"FBE_NEXT_TEST_SHELL_DROP_ORIGINAL_NAME",
+            expectedDocument, _countof(expectedDocument));
+        if (!length || length >= _countof(expectedDocument))
+            return 14;
+        // Startup enters the message loop before the first idle title update.
+        const auto deadline = GetTickCount64() + 10000;
+        while (IsWindow(frame.window) && GetTickCount64() < deadline) {
+            GetWindowTextW(frame.window, originalTitle, _countof(originalTitle));
+            if (wcsstr(originalTitle, expectedDocument)) {
+                if (batch)
+                    break;
+                target.window = nullptr;
+                EnumChildWindows(frame.window, Target::Find, reinterpret_cast<LPARAM>(&target));
+                if (target.window)
+                    break;
+            }
+            Sleep(25);
+        }
+        if (!wcsstr(originalTitle, expectedDocument)) {
+            wprintf(L"original-document-title-missing=1\noriginal-title=%ls\n", originalTitle);
+            return 14;
+        }
+    }
     if (batch) {
-        wchar_t before[256]{}, after[256]{};
-        GetWindowTextW(frame.window, before, _countof(before));
+        wchar_t after[256]{};
         const bool finished = DropBatchFiles(frame.window, count - 4, arguments + 4)
             && RunBatchImport(frame.window, count - 4);
         GetWindowTextW(frame.window, after, _countof(after));
-        const bool unchanged = before[0] && wcscmp(before, after) == 0;
+        const bool unchanged = wcscmp(originalTitle, after) == 0;
         wprintf(L"batch-document-unchanged=%d\n", unchanged);
+        if (!unchanged)
+            wprintf(L"batch-title-before=%ls\nbatch-title-after=%ls\n", originalTitle, after);
         return finished && unchanged ? 0 : 12;
     }
     if (!target.window) {
@@ -374,9 +401,6 @@ int Run(int count, wchar_t** arguments)
         return 6;
     }
     DWORD effect{};
-    wchar_t before[256]{};
-    if (cancelMobi)
-        GetWindowTextW(frame.window, before, _countof(before));
     const HRESULT result = Drop(files, target.window, point, effect);
     wprintf(L"target=%ls\nresult=0x%08lX\neffect=%lu\n", target.windowClass,
         static_cast<unsigned long>(result), effect);
@@ -392,8 +416,10 @@ int Run(int count, wchar_t** arguments)
             const bool cancelled = CancelMobiProgress(frame.window);
             wchar_t after[256]{};
             GetWindowTextW(frame.window, after, _countof(after));
-            const bool unchanged = before[0] && wcscmp(before, after) == 0;
+            const bool unchanged = originalTitle[0] && wcscmp(originalTitle, after) == 0;
             wprintf(L"mobi-progress-cancelled=%d\nmobi-document-unchanged=%d\n", cancelled, unchanged);
+            if (!unchanged)
+                wprintf(L"mobi-title-before=%ls\nmobi-title-after=%ls\n", originalTitle, after);
             return cancelled && unchanged ? 0 : 13;
         }
         if (fallback) {
