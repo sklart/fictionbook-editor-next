@@ -524,12 +524,12 @@ void Doc::FinalizeNativeSave(bool changed, const _bstr_t& verifiedBody, const CS
 	ProtectSavedBinaries(persistedBinaries);
 }
 
-void Doc::ReconcileDescriptionSavepoint(bool sectionStructureUndo) {
+void Doc::ReconcileDescriptionSavepoint(bool nativeBodyUndo) {
 	if (!DocChanged() || !m_hasDescriptionSavepoint || m_binaryLegacyDepth) return;
-	if (sectionStructureUndo && m_script_encoding_override && m_encoding.CompareNoCase(m_saved_script_encoding) != 0) return;
-	// Only the native Undo unit for the structural edit may cross the legacy
-	// script epoch. The persisted body, description and binary data must still match.
-	if (m_savedLegacyEpoch != m_binaryLegacyEpoch && !sectionStructureUndo) return;
+	if (nativeBodyUndo && m_script_encoding_override && m_encoding.CompareNoCase(m_saved_script_encoding) != 0) return;
+	// A confirmed native Body Undo may cross the legacy script epoch.
+	// The persisted body, description and binary data must still match.
+	if (m_savedLegacyEpoch != m_binaryLegacyEpoch && !nativeBodyUndo) return;
 	try { ReconcileBinaryStore(); } catch (...) { return; }
 	if (m_binaryStore.Dirty() || !SavedBinaryMatches() ||
 		m_savedBinaryRevision != m_binaryStore.payloads.Revision()) return;
