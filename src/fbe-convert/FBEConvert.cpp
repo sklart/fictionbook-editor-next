@@ -386,7 +386,10 @@ int Run(int argc, wchar_t** argv)
     const bool includeMissingModules = command != L"--formats";
     const auto catalog = ReadPluginCatalog(program.parent_path() / L"Plugins" / L"plugins.json", {}, includeMissingModules);
     if (command == L"--worker-convert") {
-        if (argc != 8) return Usage;
+        if (argc != 8 && argc != 9) return Usage;
+        if (argc == 9 && (!::SetEnvironmentVariableW(L"TMP", argv[8]) ||
+            !::SetEnvironmentVariableW(L"TEMP", argv[8])))
+            return static_cast<int>(SaveWorkerResult({Outcome::Error, L"Could not set the conversion worker temporary directory"}, argv[6]));
         const bool exporting = std::wstring_view(argv[4]) == L"fb2";
         const auto* plugin = FindConverter(catalog, exporting ? Direction::Export : Direction::Import,
             exporting ? argv[5] : argv[4]);
