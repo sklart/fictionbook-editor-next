@@ -13,7 +13,7 @@ function Run() {
  if (rslt) {
   window.external.BeginUndoUnit(document,"section structure editing");
   try {
-   SetSectionStructureHtml(body,rslt);
+   SetSectionStructureHtml(body,rslt,true);
    InflateIt(body);
   } finally {
    window.external.EndUndoUnit(document);
@@ -21,7 +21,7 @@ function Run() {
  }
 }
 
-function SetSectionStructureHtml(target, html) {
+function SetSectionStructureHtml(target, html, detach) {
  // Trident folds ordinary spaces while parsing innerHTML. Protect text until
  // parsing is complete, as the body loader does. Leave tags and comments intact.
  var marker = "\uE000";
@@ -51,15 +51,22 @@ function SetSectionStructureHtml(target, html) {
   }
   return textDepth || /[^ \t\r\n]/.test(part) ? part.replace(/ |&#(?:32|x20);/gi, marker) : part;
  });
- target.innerHTML = protectedHtml;
+ // Restore before attaching to the editable body so that the native Undo
+ // unit records the replacement without separate text restoration edits.
+ var parsed = detach ? target.ownerDocument.createElement("DIV") : target;
+ parsed.innerHTML = protectedHtml;
  if (marker.length == 1) {
-  window.external._RestoreBodySpaces(target, marker);
+  window.external._RestoreBodySpaces(parsed, marker);
  } else {
-  var pending = [target];
+  var pending = [parsed];
   while (pending.length) {
    var node = pending.pop();
    if (node.nodeType == 3) node.nodeValue = node.nodeValue.split(marker).join(" ");
    else for (var child = node.lastChild; child; child = child.previousSibling) pending.push(child);
   }
+ }
+ if (detach) {
+  target.innerHTML = "";
+  for (var first = parsed.firstChild; first; first = parsed.firstChild) target.appendChild(first);
  }
 }
