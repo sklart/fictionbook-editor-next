@@ -1122,18 +1122,42 @@ try {
     if (!geometry || book.kind != Kind::Book || !options.lineLimit || !options.pageLimit ||
         !options.chapterBreakLevel || options.chapterBreakLevel > MaxChapterBreakLevel)
         return E_INVALIDARG;
+    const auto layoutFailure = [&](HRESULT error) {
+        if (error == UnsuitableCodeFont) {
+            result.problemFontNames = options.text.codeFamily;
+            return error;
+        }
+        if (error != DWRITE_E_NOFONT)
+            return error;
+        ATL::CComPtr<IDWriteFontCollection> collection(fonts);
+        if (!collection && FAILED(factory.GetSystemFontCollection(&collection)))
+            return error;
+        std::set<std::wstring_view> seen;
+        for (const auto* family : {&options.text.family, &options.headingFont.family,
+            &options.quoteFont.family, &options.footnoteFont.family}) {
+            UINT32 index = 0;
+            BOOL exists = FALSE;
+            if (family->empty() || !seen.insert(*family).second ||
+                FAILED(collection->FindFamilyName(family->c_str(), &index, &exists)) || exists)
+                continue;
+            if (!result.problemFontNames.empty())
+                result.problemFontNames += L", ";
+            result.problemFontNames += *family;
+        }
+        return error;
+    };
     Composer compose(factory, fonts, options, *geometry, cancelled);
     auto hr = compose.Visit(book);
     std::size_t unnumberedPages = 0;
     if (SUCCEEDED(hr))
         hr = compose.AddFrontMatter(*geometry, unnumberedPages);
     if (FAILED(hr))
-        return hr;
+        return layoutFailure(hr);
     const auto bodyBlocks = compose.blocks.size();
     std::vector<FootnoteLayout> footnotes;
     hr = compose.AddFootnotes(bodyBlocks, footnotes);
     if (FAILED(hr))
-        return hr;
+        return layoutFailure(hr);
     std::vector<MeasuredBlock> boxes;
     boxes.reserve(bodyBlocks);
     for (std::size_t i = 0; i < bodyBlocks; ++i)
@@ -1157,7 +1181,7 @@ try {
     bookPlan.includeBookmarks = options.navigation.includeBookmarks;
     hr = FinishPrintNavigation(factory, fonts, options, unnumberedPages, bookPlan, cancelled);
     if (FAILED(hr))
-        return hr;
+        return layoutFailure(hr);
     result = std::move(bookPlan);
     return S_OK;
 } catch (const std::bad_alloc&) {

@@ -267,12 +267,16 @@ try {
     if (hr == FbePrint::PrintFontCannotEmbed) {
         std::wstring message = text.Get(L"fbe.export_pdf.report.font_embedding",
             L"A required font cannot be embedded as a PDF subset.");
-        if (!plan.rejectedFontNames.empty())
-            message += L" " + plan.rejectedFontNames;
+        if (!plan.problemFontNames.empty())
+            message += L" " + plan.problemFontNames;
         return Report(*host, hr, L"export-pdf-font-embedding", message.c_str());
     }
-    if (FAILED(hr))
-        return Report(*host, hr, L"export-pdf-layout", LayoutError(text, hr));
+    if (FAILED(hr)) {
+        std::wstring message = LayoutError(text, hr);
+        if (!plan.problemFontNames.empty())
+            message += L" " + plan.problemFontNames;
+        return Report(*host, hr, L"export-pdf-layout", message.c_str());
+    }
     if (interactive) {
         hr = SelectDestination(owner, sourceFileName, destination);
         if (FAILED(hr))

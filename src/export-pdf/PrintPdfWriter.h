@@ -4,7 +4,7 @@
 
 namespace FbePrint {
 
-inline constexpr HRESULT PrintFontCannotEmbed = HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+inline constexpr HRESULT PrintFontCannotEmbed = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x706);
 
 HRESULT CheckPrintFontEmbedding(IDWriteFactory& factory, PrintBookPlan& plan,
     const std::function<bool()>& cancelled = {});

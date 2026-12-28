@@ -579,21 +579,17 @@ void PollLayout(HWND dialog, DialogState& state)
     if (state.pending) {
         if (auto result = state.worker.Take(state.revision)) {
             state.pending = false;
-            if (result->status == PrintFontCannotEmbed) {
-                std::wstring message = Text(state, L"fbe.export_pdf.report.font_embedding",
-                    L"A required font cannot be embedded as a PDF subset.");
-                if (!result->plan.rejectedFontNames.empty())
-                    message += L" " + result->plan.rejectedFontNames;
-                SetDlgItemTextW(dialog, IDC_PDF_STATUS, message.c_str());
-                return;
-            }
             if (FAILED(result->status) || result->plan.pages.empty()) {
-                const auto message = result->status == DWRITE_E_NOFONT ?
+                std::wstring message = result->status == PrintFontCannotEmbed ?
+                    Text(state, L"fbe.export_pdf.report.font_embedding", L"A required font cannot be embedded as a PDF subset.") :
+                    result->status == DWRITE_E_NOFONT ?
                     Text(state, L"fbe.export_pdf.layout_font_missing", L"The font or a required glyph is unavailable.") :
                     result->status == UnsuitableCodeFont ?
                     Text(state, L"fbe.export_pdf.layout_code_font_unsuitable", L"Select an installed monospaced font for code.") :
                     result->status == AnimatedPrintImage ?
                     Text(state, L"fbe.export_pdf.layout_animated_gif", L"Use a static illustration in place of the animated GIF.") :
+                    result->status == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ?
+                    Text(state, L"fbe.export_pdf.report.image_unsupported", L"Supported embedded illustrations are PNG, JPEG, static GIF and BMP.") :
                     result->status == FootnoteUnsupported ?
                     Text(state, L"fbe.export_pdf.layout_footnote_graphics", L"A footnote contains graphics. Try Endnotes.") :
                     result->status == FootnoteTooLarge ?
@@ -601,7 +597,9 @@ void PollLayout(HWND dialog, DialogState& state)
                     result->status == PrintHeaderDoesNotFit ?
                     Text(state, L"fbe.export_pdf.headers_margin", L"Increase the top margin for the running header.") :
                     Text(state, L"fbe.export_pdf.layout_failed", L"Cannot lay out the book with these settings.");
-                SetDlgItemTextW(dialog, IDC_PDF_STATUS, message);
+                if (!result->plan.problemFontNames.empty())
+                    message += L" " + result->plan.problemFontNames;
+                SetDlgItemTextW(dialog, IDC_PDF_STATUS, message.c_str());
                 return;
             }
             state.plan = std::move(result->plan);

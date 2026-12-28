@@ -82,7 +82,7 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         wchar_t status[120]{};
         GetDlgItemTextW(dialog, IDC_PDF_STATUS, status, _countof(status));
         const auto expected = check->step == 5 ? L"Проверьте параметры страницы и текста." :
-            L"Шрифт или нужный символ недоступен.";
+            L"Шрифт или нужный символ недоступен. FBE Nonexistent Test Family";
         if (std::wcscmp(status, expected) != 0)
             return;
         if (IsWindowEnabled(GetDlgItem(dialog, IDOK))) {
@@ -330,7 +330,7 @@ void CALLBACK CheckNavigationDialog(HWND, UINT, UINT_PTR, DWORD)
     } else if (check->step == 2) {
         wchar_t status[120]{};
         GetDlgItemTextW(dialog, IDC_PDF_STATUS, status, _countof(status));
-        if (std::wcscmp(status, L"Выберите установленный моноширинный шрифт для кода.") != 0)
+        if (std::wcscmp(status, L"Выберите установленный моноширинный шрифт для кода. Segoe UI") != 0)
             return;
         if (enabled(IDOK)) {
             EndDialog(dialog, IDCANCEL);

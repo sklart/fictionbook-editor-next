@@ -465,7 +465,7 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
 HRESULT CheckPrintFontEmbedding(IDWriteFactory& factory, PrintBookPlan& plan,
     const std::function<bool()>& cancelled)
 {
-    plan.rejectedFontNames.clear();
+    plan.problemFontNames.clear();
     std::vector<IDWriteFontFace*> rejected;
     std::unordered_set<IDWriteFontFace*> checked;
     const auto checkRuns = [&](const std::vector<PrintGlyphRun>& runs) {
@@ -520,9 +520,9 @@ HRESULT CheckPrintFontEmbedding(IDWriteFactory& factory, PrintBookPlan& plan,
         auto name = FontFamilyName(collection, *face);
         if (name.empty() || !listed.insert(name).second)
             continue;
-        if (!plan.rejectedFontNames.empty())
-            plan.rejectedFontNames += L", ";
-        plan.rejectedFontNames += name;
+        if (!plan.problemFontNames.empty())
+            plan.problemFontNames += L", ";
+        plan.problemFontNames += name;
     }
     return PrintFontCannotEmbed;
 }

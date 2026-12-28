@@ -653,6 +653,10 @@ def verify_localized_reports(cli, fixture, output):
                 + b64encode(png.getvalue()) + b"</binary></FictionBook>")
     source = output / "warnings.fb2"
     source.write_bytes(original)
+    code = output / "code.fb2"
+    code.write_bytes(head + b"<body><section><p><code>sample(42)</code></p></section></body></FictionBook>")
+    image = output / "image-unsupported.fb2"
+    image.write_bytes(original.replace(b'content-type="image/png"', b'content-type="image/webp"'))
     findings = []
     for locale in languages:
         localized = output / locale
@@ -669,16 +673,27 @@ def verify_localized_reports(cli, fixture, output):
             [job] = json.loads(report.read_text(encoding="utf-8-sig"))["jobs"]
             return result.returncode, job["message"], target
 
-        for name, option in (("invalid_profile", "PagePreset=bad"), ("font_missing", "BodyFontFamily=Missing FBE fixture e2b7")):
-            status, message, target = export_book(name, fixture, "--set", f"export-pdf.{option}")
-            assert status == 5 and not target.exists() and strings[f"fbe.export_pdf.report.{name}"] in message, (locale, message)
+        missing = ("Missing FBE fixture e2b7", "Missing FBE heading e2b7", "Missing FBE note e2b7")
+        for name, input_file, options, families in (
+            ("invalid_profile", fixture, ("PagePreset=bad",), ()),
+            ("font_missing", fixture, (f"BodyFontFamily={missing[0]}", f"HeadingFontFamily={missing[1]}",
+                                       f"QuoteFontFamily={missing[1]}", f"FootnoteFontFamily={missing[2]}"), missing),
+            ("code_font", code, ("CodeFontFamily=Segoe UI",), ("Segoe UI",)),
+            ("image_unsupported", image, (), ()),
+        ):
+            settings = [argument for option in options for argument in ("--set", f"export-pdf.{option}")]
+            status, message, target = export_book(name, input_file, *settings)
+            expected = strings[f"fbe.export_pdf.report.{name}"]
+            if families:
+                expected += " " + ", ".join(families)
+            assert status == 5 and not target.exists() and expected in message, (locale, message)
         status, message, target = export_book("warnings", source)
         assert status == 1 and target.is_file(), (locale, message)
         assert strings["fbe.export_pdf.report.image_resolution"] + ": small" in message, (locale, message)
         assert strings["fbe.export_pdf.report.link_target"] + ": 1" in message, (locale, message)
         with pikepdf.open(target, attempt_recovery=False) as doc:
             assert doc.pages and not doc.check_pdf_syntax()
-        findings.append({"locale": locale, "reports": 3})
+        findings.append({"locale": locale, "reports": 5})
     assert source.read_bytes() == original
     return findings
 
