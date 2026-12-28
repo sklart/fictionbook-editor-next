@@ -796,7 +796,7 @@ foreach ($name in $requiredSymbols) {
     }
 }
 
-foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "FBEConvertCLI.exe", "FBShell.dll")) {
+foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportMOBI.dll", "FBEConvertCLI.exe", "FBShell.dll")) {
     $path = Get-ReleaseOutputPath $name
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
 
@@ -817,6 +817,7 @@ $requiredFileDescriptions = @{
     "ExportEPUB.dll" = "FictionBook Editor EPUB export plugin"
     "ImportEPUB.dll" = "FictionBook Editor EPUB import plugin"
     "ImportEPUBLunaSVG.dll" = "FictionBook Editor EPUB SVG cover converter"
+    "ImportMOBI.dll" = "FictionBook Editor Mobipocket import plugin"
     "FBEConvertCLI.exe" = "FictionBook Editor Next command-line converter"
     "FBShell.dll" = "FictionBook Editor shell property handler"
 }

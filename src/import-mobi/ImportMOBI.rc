@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <commctrl.h>
+#include "../version.h"
 #include "MobiOptionsResource.h"
 
 IDD_MOBI_OPTIONS DIALOGEX 0, 0, 282, 343
@@ -49,4 +50,28 @@ FONT 9, "Segoe UI"
 BEGIN
     EDITTEXT IDC_MOBI_NOTICE_TEXT, 8, 8, 304, 82, ES_READONLY | ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL
     DEFPUSHBUTTON "Close", IDOK, 248, 96, 64, 15
+END
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION FBE_VERSION_NUMBER
+PRODUCTVERSION FBE_VERSION_NUMBER
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "FictionBook Editor Mobipocket import plugin"
+            VALUE "FileVersion", FBE_VERSION_STRING
+            VALUE "InternalName", "ImportMOBI"
+            VALUE "OriginalFilename", "ImportMOBI.dll"
+            VALUE "ProductName", FBE_PRODUCT_NAME
+            VALUE "ProductVersion", FBE_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
 END
