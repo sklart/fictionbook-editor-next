@@ -23,6 +23,7 @@ struct DialogCheck {
     bool passed = false;
     unsigned step = 0;
     unsigned ticks = 0;
+    unsigned restartAt = 0;
 };
 
 DialogCheck* check = nullptr;
@@ -77,6 +78,26 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         check->passed = true;
         CheckDlgButton(dialog, IDC_PDF_REMEMBER, BST_CHECKED);
         SendMessageW(dialog, WM_CLOSE, 0, 0);
+        return;
+    }
+    if (check->restartAt) {
+        wchar_t status[80]{};
+        wchar_t action[80]{};
+        GetDlgItemTextW(dialog, IDC_PDF_STATUS, status, _countof(status));
+        GetDlgItemTextW(dialog, IDC_PDF_LAYOUT_ACTION, action, _countof(action));
+        if (IsWindowEnabled(GetDlgItem(dialog, IDOK)) ||
+            GetWindowTextLengthW(GetDlgItem(dialog, IDC_PDF_PAGENUM)) ||
+            std::wcscmp(status, L"Расчёт остановлен.") || std::wcscmp(action, L"&Пересчитать")) {
+            std::fwprintf(stderr, L"Stopped preview published a stale result or lost its restart command\n");
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        // Even a direct export command cannot accept a stopped calculation.
+        SendMessageW(dialog, WM_COMMAND, IDOK, 0);
+        if (check->ticks < check->restartAt)
+            return;
+        check->restartAt = 0;
+        SendDlgItemMessageW(dialog, IDC_PDF_LAYOUT_ACTION, BM_CLICK, 0, 0);
         return;
     }
     if (check->step == 5 || check->step == 6) {
@@ -171,6 +192,17 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
         return;
     case 2:
         SendMessageW(dialog, WM_COMMAND, IDC_PDF_PREV, 0);
+        SendDlgItemMessageW(dialog, IDC_PDF_LAYOUT_ACTION, BM_CLICK, 0, 0);
+        {
+            wchar_t action[80]{};
+            GetDlgItemTextW(dialog, IDC_PDF_LAYOUT_ACTION, action, _countof(action));
+            if (IsWindowEnabled(GetDlgItem(dialog, IDOK)) || std::wcscmp(action, L"&Остановить расчёт")) {
+                EndDialog(dialog, IDCANCEL);
+                return;
+            }
+        }
+        SendDlgItemMessageW(dialog, IDC_PDF_LAYOUT_ACTION, BM_CLICK, 0, 0);
+        check->restartAt = check->ticks + 7;
         return;
     case 3:
         SendDlgItemMessageW(dialog, IDC_PDF_ZOOM, CB_SETCURSEL, 6, 0);

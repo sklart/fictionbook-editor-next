@@ -454,6 +454,13 @@ bool ReadControls(HWND dialog, BookLayoutOptions& options)
     return geometry && MakePageGeometry(page, 2) && geometry->paper.width <= 14400 && geometry->paper.height <= 14400;
 }
 
+void SetLayoutAction(HWND dialog, const DialogState& state, bool calculating)
+{
+    SetDlgItemTextW(dialog, IDC_PDF_LAYOUT_ACTION, calculating ?
+        Text(state, L"fbe.export_pdf.layout_stop", L"&Stop calculation") :
+        Text(state, L"fbe.export_pdf.layout_recalculate", L"&Recalculate"));
+}
+
 void QueueLayout(HWND dialog, DialogState& state, bool debounce)
 {
     if (state.updating)
@@ -468,6 +475,7 @@ void QueueLayout(HWND dialog, DialogState& state, bool debounce)
     SetDlgItemTextW(dialog, IDC_PDF_PAGENUM, L"");
     SetDlgItemTextW(dialog, IDC_PDF_STATUS,
         Text(state, L"fbe.export_pdf.layout_pending", L"Calculating pages…"));
+    SetLayoutAction(dialog, state, true);
     EnableWindow(GetDlgItem(dialog, IDOK), FALSE);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_PREV), FALSE);
     EnableWindow(GetDlgItem(dialog, IDC_PDF_NEXT), FALSE);
@@ -490,6 +498,22 @@ void QueueLayout(HWND dialog, DialogState& state, bool debounce)
                          IDC_PDF_FOLIO_POSITION})
         EnableWindow(GetDlgItem(dialog, id), numbers);
     InvalidateRect(state.canvas, nullptr, FALSE);
+}
+
+void ToggleLayout(HWND dialog, DialogState& state)
+{
+    if (!state.due && !state.pending) {
+        QueueLayout(dialog, state, false);
+        return;
+    }
+
+    state.worker.Invalidate(++state.revision);
+    state.due = 0;
+    state.pending = false;
+    state.submitted.reset();
+    SetLayoutAction(dialog, state, false);
+    SetDlgItemTextW(dialog, IDC_PDF_STATUS,
+        Text(state, L"fbe.export_pdf.layout_stopped", L"Calculation stopped."));
 }
 
 void ShowProfilesMenu(HWND dialog, DialogState& state)
@@ -568,6 +592,7 @@ void PollLayout(HWND dialog, DialogState& state)
         state.due = 0;
         auto options = state.baseline;
         if (!ReadControls(dialog, options)) {
+            SetLayoutAction(dialog, state, false);
             SetDlgItemTextW(dialog, IDC_PDF_STATUS,
                 Text(state, L"fbe.export_pdf.layout_invalid", L"Check the page and text settings."));
             return;
@@ -579,6 +604,7 @@ void PollLayout(HWND dialog, DialogState& state)
     if (state.pending) {
         if (auto result = state.worker.Take(state.revision)) {
             state.pending = false;
+            SetLayoutAction(dialog, state, false);
             if (FAILED(result->status) || result->plan.pages.empty()) {
                 std::wstring message = result->status == PrintFontCannotEmbed ?
                     Text(state, L"fbe.export_pdf.report.font_embedding", L"A required font cannot be embedded as a PDF subset.") :
@@ -965,6 +991,10 @@ try {
         }
         return TRUE;
     case IDCANCEL: EndDialog(dialog, IDCANCEL); return TRUE;
+    case IDC_PDF_LAYOUT_ACTION:
+        if (HIWORD(wParam) == BN_CLICKED)
+            ToggleLayout(dialog, *state);
+        return TRUE;
     case IDC_PDF_PROFILES:
         ShowProfilesMenu(dialog, *state);
         return TRUE;
