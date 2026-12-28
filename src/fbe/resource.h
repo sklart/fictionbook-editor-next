@@ -375,30 +375,6 @@
 #define IDS_STATUS_PANE_ENCODING         333
 #define IDS_STATUS_PANE_VALIDATION       334
 #define IDS_STATUS_PANE_INSERT_MODE      335
-#define IDB_UPD_CHECK1                  400
-#define IDB_UPD_CHECK2                  401
-#define IDB_UPD_CHECK3                  402
-#define IDB_UPD_CHECK4                  403
-#define IDB_UPD_CHECK5                  404
-#define IDB_UPD_CHECK6                  405
-#define IDB_UPD_CHECK7                  406
-#define IDB_UPD_CHECK8                  407
-#define IDB_UPD_CHECK9                  408
-#define IDB_UPD_CHECK10                 409
-#define IDB_UPD_CHECK11                 410
-#define IDB_UPD_CHECK12                 411
-#define IDB_UPD_CHECK13                 412
-#define IDB_UPD_CHECK14                 413
-#define IDB_UPD_CHECK15                 414
-#define IDB_UPD_CHECK16                 415
-#define IDB_UPD_CHECK17                 416
-#define IDB_UPD_CHECK18                 417
-#define IDB_UPD_CHECK19                 418
-#define IDB_UPD_CHECK20                 419
-#define IDB_UPD_CHECK21                 420
-#define IDB_UPD_CHECK22                 421
-#define IDB_UPD_CHECK23                 422
-#define IDB_UPD_CHECK24                 423
 #define IDC_SPELL_REPLACE               500
 // Dynamic Hunspell suggestions: isolated from FBE commands, plug-ins, scripts
 // and Scintilla's command range beginning at 40000.

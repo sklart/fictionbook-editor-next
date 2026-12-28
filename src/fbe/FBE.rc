@@ -721,9 +721,9 @@ BEGIN
                     "SysLink",0x0,101,35,308,8
     EDITTEXT        IDC_CONTRIBS,70,51,343,91,ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | ES_WANTRETURN | WS_BORDER | WS_VSCROLL | NOT WS_TABSTOP
     CONTROL         "Static",IDC_TEXT_STATUS,"Static",SS_LEFT | WS_GROUP,24,147,210,17
-    CONTROL         "",IDC_PIC_UPDATE,"Static",SS_BITMAP,9,150,9,9
-      PUSHBUTTON      "Update now",IDC_UPDATE,315,150,49,14,NOT WS_VISIBLE
-      PUSHBUTTON      "What's new...",IDC_WHATS_NEW,240,150,70,14,NOT WS_VISIBLE
+    CONTROL         "",IDC_PIC_UPDATE,"Static",SS_LEFT,8,149,10,10
+    PUSHBUTTON      "Update now",IDC_UPDATE,315,147,49,14,NOT WS_VISIBLE
+    PUSHBUTTON      "What's new...",IDC_WHATS_NEW,240,147,70,14,NOT WS_VISIBLE
 END
 
 IDD_ADDIMAGE DIALOGEX 0, 0, 220, 78
@@ -986,30 +986,6 @@ IDB_AB_BANNER           BITMAP                  "res\\Fb2-shema.bmp"
 IDB_UPD_OK              BITMAP                  "res\\ok.bmp"
 IDB_UPD_ERR             BITMAP                  "res\\error.bmp"
 IDB_UPD_UPDATE          BITMAP                  "res\\update.bmp"
-IDB_UPD_CHECK1          BITMAP                  "res\\Icon_02.bmp"
-IDB_UPD_CHECK2          BITMAP                  "res\\Icon_03.bmp"
-IDB_UPD_CHECK3          BITMAP                  "res\\Icon_04.bmp"
-IDB_UPD_CHECK4          BITMAP                  "res\\Icon_05.bmp"
-IDB_UPD_CHECK5          BITMAP                  "res\\Icon_06.bmp"
-IDB_UPD_CHECK6          BITMAP                  "res\\Icon_07.bmp"
-IDB_UPD_CHECK7          BITMAP                  "res\\Icon_08.bmp"
-IDB_UPD_CHECK8          BITMAP                  "res\\Icon_09.bmp"
-IDB_UPD_CHECK9          BITMAP                  "res\\Icon_10.bmp"
-IDB_UPD_CHECK10         BITMAP                  "res\\Icon_11.bmp"
-IDB_UPD_CHECK11         BITMAP                  "res\\Icon_12.bmp"
-IDB_UPD_CHECK12         BITMAP                  "res\\Icon_13.bmp"
-IDB_UPD_CHECK13         BITMAP                  "res\\Icon_14.bmp"
-IDB_UPD_CHECK14         BITMAP                  "res\\Icon_15.bmp"
-IDB_UPD_CHECK15         BITMAP                  "res\\Icon_16.bmp"
-IDB_UPD_CHECK16         BITMAP                  "res\\Icon_17.bmp"
-IDB_UPD_CHECK17         BITMAP                  "res\\Icon_18.bmp"
-IDB_UPD_CHECK18         BITMAP                  "res\\Icon_19.bmp"
-IDB_UPD_CHECK19         BITMAP                  "res\\Icon_20.bmp"
-IDB_UPD_CHECK20         BITMAP                  "res\\Icon_21.bmp"
-IDB_UPD_CHECK21         BITMAP                  "res\\Icon_22.bmp"
-IDB_UPD_CHECK22         BITMAP                  "res\\Icon_23.bmp"
-IDB_UPD_CHECK23         BITMAP                  "res\\Icon_24.bmp"
-IDB_UPD_CHECK24         BITMAP                  "res\\Icon_25.bmp"
 IDB_CENTER              RCDATA                  "res\\center.png"
 IDB_ORANGE              RCDATA                  "res\\orange.png"
 IDB_GREEN               RCDATA                  "res\\green.png"
