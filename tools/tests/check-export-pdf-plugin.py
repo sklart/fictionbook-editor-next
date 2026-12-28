@@ -283,9 +283,14 @@ def verify_navigation(initial, output, export):
         assert abs((folio[0] + folio[2]) / 2 - doc[0].rect.width / 2) < 15
     title_only = output / "navigation-custom.pdf"
     export(title_only, "--set", "export-pdf.IncludeToc=1",
+           "--set", "export-pdf.IncludeBookmarks=0",
            "--set", "export-pdf.TocTitle=Список глав").check_returncode()
     with pymupdf.open(title_only) as doc:
-        assert "Список глав" in doc[0].get_text() and len(doc[0].get_links()) == 2
+        assert not doc.get_toc() and "Список глав" in doc[0].get_text()
+        links = doc[0].get_links()
+        assert len(links) == 2 and all(link["kind"] == pymupdf.LINK_GOTO for link in links)
+        for link, heading in zip(links, ("Первая глава", "Вторая глава")):
+            assert doc[link["page"]].search_for(heading)
     before = top.read_bytes()
     result = export(top, "--set", "export-pdf.IncludePageNumbers=1", "--set", "export-pdf.BottomMarginMm=1")
     assert result.returncode == 5 and b"margin is too small" in result.stderr
@@ -366,8 +371,16 @@ def verify_links(initial, output, export):
             assert not any(link["from"].intersects(rect) for page, link in annotations
                            for rect in page.search_for(label))
 
+    without_bookmarks = render("links-no-bookmarks", "--set", "export-pdf.IncludeBookmarks=false")
+    with pymupdf.open(without_bookmarks) as doc:
+        annotations = [link for page in doc for link in page.get_links()]
+        assert not doc.get_toc()
+        assert sum(link.get("uri") == expected_uri for link in annotations) == len(external)
+        assert sum(link["kind"] == pymupdf.LINK_GOTO for link in annotations) == 4
+
     text_only = render("links-text", "--set", "export-pdf.ExternalLinks=text")
     with pymupdf.open(text_only) as doc:
+        assert doc.get_toc()
         annotations = [link for page in doc for link in page.get_links()]
         assert len(annotations) == 4 and all(link["kind"] == pymupdf.LINK_GOTO for link in annotations)
         assert "Последнее слово." in " ".join(" ".join(page.get_text().split()) for page in doc)

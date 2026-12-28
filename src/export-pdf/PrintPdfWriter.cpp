@@ -303,6 +303,7 @@ HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index
     Outline* outline, const std::function<bool()>& cancelled)
 {
     const auto& page = plan.pages[index];
+    const bool pdf = cairo_surface_get_type(cairo_get_target(context)) == CAIRO_SURFACE_TYPE_PDF;
     if (page.footnoteRule) {
         cairo_set_source_rgb(context, 0, 0, 0);
         cairo_set_line_width(context, 0.45);
@@ -328,7 +329,7 @@ HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index
         }
         if (!block.tableRows.empty()) {
             const auto hr = DrawTableRows(context, block, fragment, page.geometry.left,
-                plan.linkTargets, fonts, images, outline != nullptr);
+                plan.linkTargets, fonts, images, pdf);
             if (FAILED(hr))
                 return hr;
             continue;
@@ -364,7 +365,7 @@ HRESULT PaintPage(cairo_t* context, const PrintBookPlan& plan, std::size_t index
             }
             const auto linkLeft = block.toc ? page.geometry.left : left;
             const auto link = DrawLinks(context, block.links, line, linkLeft, y,
-                block.lines[line], plan.linkTargets, outline != nullptr, !block.toc);
+                block.lines[line], plan.linkTargets, pdf, !block.toc);
             if (FAILED(link))
                 return link;
             if (block.toc && line + 1 == block.lines.size()) {
@@ -423,7 +424,8 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
     for (std::size_t index = 0; index < plan.pages.size(); ++index) {
         const auto& page = plan.pages[index];
         cairo_pdf_surface_set_size(pdf.get(), page.geometry.paper.width, page.geometry.paper.height);
-        const auto hr = PaintPage(context.get(), plan, index, fonts, images, &outline, cancelled);
+        const auto hr = PaintPage(context.get(), plan, index, fonts, images,
+            plan.includeBookmarks ? &outline : nullptr, cancelled);
         if (FAILED(hr))
             return hr;
         cairo_show_page(context.get());

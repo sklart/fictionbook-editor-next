@@ -1154,6 +1154,7 @@ try {
         return resolved;
     PrintBookPlan bookPlan{std::move(compose.metadata), std::move(compose.blocks), std::move(plan.pages),
         std::move(compose.lowResolutionImages), std::move(links), invalidLinks};
+    bookPlan.includeBookmarks = options.navigation.includeBookmarks;
     hr = FinishPrintNavigation(factory, fonts, options, unnumberedPages, bookPlan, cancelled);
     if (FAILED(hr))
         return hr;

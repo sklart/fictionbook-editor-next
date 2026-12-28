@@ -89,6 +89,7 @@ struct PrintBookPlan {
     std::size_t invalidLinkTargets = 0;
     std::vector<std::optional<PrintFolio>> folios;
     std::vector<std::optional<PrintFolio>> runningHeaders;
+    bool includeBookmarks = true;
 };
 
 enum class FolioPosition { BottomCenter, BottomOuter, TopCenter, TopOuter };
@@ -108,6 +109,7 @@ struct PrintNavigationOptions {
     std::wstring evenPageHeader;
     std::wstring oddPageHeader;
     bool headerOnChapterStart = false;
+    bool includeBookmarks = true;
 };
 
 struct PrintFontStyle {

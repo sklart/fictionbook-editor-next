@@ -289,6 +289,35 @@ try {
     return TRUE;
 }
 
+INT_PTR CALLBACK AdvancedPrintProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    auto* state = reinterpret_cast<DialogState*>(GetWindowLongPtrW(dialog, DWLP_USER));
+    if (message == WM_INITDIALOG) {
+        state = reinterpret_cast<DialogState*>(lParam);
+        SetWindowLongPtrW(dialog, DWLP_USER, reinterpret_cast<LONG_PTR>(state));
+        SetWindowTextW(dialog, Text(*state, L"fbe.export_pdf.advanced_title", L"Advanced print settings"));
+        SetDlgItemTextW(dialog, IDC_PDF_ACTIVE_LINKS,
+            Text(*state, L"fbe.export_pdf.advanced_external_links", L"Keep safe &external links active"));
+        SetDlgItemTextW(dialog, IDC_PDF_BOOKMARKS,
+            Text(*state, L"fbe.export_pdf.advanced_bookmarks", L"Create PDF &bookmarks"));
+        SetDlgItemTextW(dialog, IDOK, Text(*state, L"fbe.messagebox.ok", L"OK"));
+        SetDlgItemTextW(dialog, IDCANCEL, Text(*state, L"fbe.messagebox.cancel", L"Cancel"));
+        CheckDlgButton(dialog, IDC_PDF_ACTIVE_LINKS, state->baseline.activeExternalLinks ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(dialog, IDC_PDF_BOOKMARKS, state->baseline.navigation.includeBookmarks ? BST_CHECKED : BST_UNCHECKED);
+        return TRUE;
+    }
+    if (message == WM_CLOSE || (message == WM_COMMAND && LOWORD(wParam) == IDCANCEL)) {
+        EndDialog(dialog, IDCANCEL);
+        return TRUE;
+    }
+    if (message != WM_COMMAND || LOWORD(wParam) != IDOK || !state)
+        return FALSE;
+    state->baseline.activeExternalLinks = Checked(dialog, IDC_PDF_ACTIVE_LINKS);
+    state->baseline.navigation.includeBookmarks = Checked(dialog, IDC_PDF_BOOKMARKS);
+    EndDialog(dialog, IDOK);
+    return TRUE;
+}
+
 bool ReadNavigation(HWND dialog, PrintNavigationOptions& navigation)
 {
     navigation.includeToc = Checked(dialog, IDC_PDF_CONTENTS);
@@ -568,8 +597,15 @@ void PollLayout(HWND dialog, DialogState& state)
             }
             state.plan = std::move(result->plan);
             state.selected = (std::min)(state.selected, state.plan.pages.size() - 1);
-            SetDlgItemTextW(dialog, IDC_PDF_STATUS, state.plan.lowResolutionImages.empty() ? L"" :
-                Text(state, L"fbe.export_pdf.layout_low_dpi", L"Some illustrations have an effective resolution below 150 DPI."));
+            std::wstring warnings;
+            if (!state.plan.lowResolutionImages.empty())
+                warnings = Text(state, L"fbe.export_pdf.layout_low_dpi", L"Some illustrations have an effective resolution below 150 DPI.");
+            if (state.plan.invalidLinkTargets) {
+                if (!warnings.empty())
+                    warnings += L"\r\n";
+                warnings += Text(state, L"fbe.export_pdf.layout_invalid_links", L"Links with invalid or unsupported targets are shown as text.");
+            }
+            SetDlgItemTextW(dialog, IDC_PDF_STATUS, warnings.c_str());
             QueueRender(dialog, state);
         }
     }
@@ -783,6 +819,7 @@ try {
             {IDC_PDF_CODE_SIZE_LABEL, L"fbe.export_pdf.layout_code_size", L"Code size (pt, 0 = body)"},
             {IDC_PDF_FONT_STYLES, L"fbe.export_pdf.style_open", L"Text styles..."},
             {IDC_PDF_RUNNING_HEADERS, L"fbe.export_pdf.headers_open", L"Headers..."},
+            {IDC_PDF_ADVANCED, L"fbe.export_pdf.advanced_open", L"Advanced..."},
             {IDC_PDF_PROFILES, L"fbe.export_pdf.profile_open", L"Profiles..."},
             {IDC_PDF_LINE_SPACING_LABEL, L"fbe.export_pdf.layout_line_spacing", L"Line spacing"},
             {IDC_PDF_PARAGRAPH_INDENT_LABEL, L"fbe.export_pdf.layout_paragraph_indent", L"First line indent (mm)"},
@@ -935,6 +972,11 @@ try {
     case IDC_PDF_RUNNING_HEADERS:
         if (DialogBoxParamW(reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(dialog, GWLP_HINSTANCE)),
             MAKEINTRESOURCEW(IDD_PDF_RUNNING_HEADERS), dialog, RunningHeadersProc, reinterpret_cast<LPARAM>(state)) == IDOK)
+            QueueLayout(dialog, *state, true);
+        return TRUE;
+    case IDC_PDF_ADVANCED:
+        if (DialogBoxParamW(reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(dialog, GWLP_HINSTANCE)),
+            MAKEINTRESOURCEW(IDD_PDF_ADVANCED), dialog, AdvancedPrintProc, reinterpret_cast<LPARAM>(state)) == IDOK)
             QueueLayout(dialog, *state, true);
         return TRUE;
     case IDC_PDF_DEFAULTS:

@@ -3,6 +3,7 @@
 #include "../../src/export-pdf/PrintProfile.h"
 #include "../../src/export-pdf/PrintSettings.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cmath>
 #include <cwchar>
@@ -40,6 +41,14 @@ BOOL CALLBACK FindFontStyles(HWND window, LPARAM data)
 BOOL CALLBACK FindRunningHeaders(HWND window, LPARAM data)
 {
     if (!GetDlgItem(window, IDC_PDF_HEADER_ODD))
+        return TRUE;
+    *reinterpret_cast<HWND*>(data) = window;
+    return FALSE;
+}
+
+BOOL CALLBACK FindAdvancedPrint(HWND window, LPARAM data)
+{
+    if (!GetDlgItem(window, IDC_PDF_BOOKMARKS))
         return TRUE;
     *reinterpret_cast<HWND*>(data) = window;
     return FALSE;
@@ -260,12 +269,17 @@ void CALLBACK CheckNavigationDialog(HWND, UINT, UINT_PTR, DWORD)
     HWND runningHeaders = nullptr;
     if (check->step == 6)
         EnumThreadWindows(GetCurrentThreadId(), FindRunningHeaders, reinterpret_cast<LPARAM>(&runningHeaders));
+    HWND advanced = nullptr;
+    if (check->step == 8 || check->step == 10)
+        EnumThreadWindows(GetCurrentThreadId(), FindAdvancedPrint, reinterpret_cast<LPARAM>(&advanced));
     if (++check->ticks > 120) {
         std::fwprintf(stderr, L"Navigation settings timed out at step %u\n", check->step);
         if (fontStyles)
             EndDialog(fontStyles, IDCANCEL);
         if (runningHeaders)
             EndDialog(runningHeaders, IDCANCEL);
+        if (advanced)
+            EndDialog(advanced, IDCANCEL);
         if (dialog)
             EndDialog(dialog, IDCANCEL);
         else
@@ -360,7 +374,29 @@ void CALLBACK CheckNavigationDialog(HWND, UINT, UINT_PTR, DWORD)
         CheckDlgButton(runningHeaders, IDC_PDF_HEADER_CHAPTER_START, BST_CHECKED);
         ++check->step;
         SendMessageW(runningHeaders, WM_COMMAND, IDOK, 0);
-    } else if (check->step == 7 && enabled(IDOK)) {
+    } else if ((check->step == 7 || check->step == 9) && enabled(IDOK)) {
+        ++check->step;
+        PostMessageW(dialog, WM_COMMAND, IDC_PDF_ADVANCED, 0);
+    } else if (advanced) {
+        wchar_t caption[80]{};
+        GetWindowTextW(advanced, caption, _countof(caption));
+        if (std::wcscmp(caption, L"Дополнительные параметры печати") != 0 ||
+            IsDlgButtonChecked(advanced, IDC_PDF_ACTIVE_LINKS) != BST_CHECKED ||
+            IsDlgButtonChecked(advanced, IDC_PDF_BOOKMARKS) != BST_CHECKED) {
+            EndDialog(advanced, IDCANCEL);
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
+        CheckDlgButton(advanced, IDC_PDF_ACTIVE_LINKS, BST_UNCHECKED);
+        CheckDlgButton(advanced, IDC_PDF_BOOKMARKS, BST_UNCHECKED);
+        SendMessageW(advanced, WM_COMMAND, check->step++ == 8 ? IDCANCEL : IDOK, 0);
+    } else if (check->step == 11 && enabled(IDOK)) {
+        wchar_t status[250]{};
+        GetDlgItemTextW(dialog, IDC_PDF_STATUS, status, _countof(status));
+        if (!std::wcsstr(status, L"Ссылки с неверными или неподдерживаемыми адресами оставлены как текст.")) {
+            EndDialog(dialog, IDCANCEL);
+            return;
+        }
         CheckDlgButton(dialog, IDC_PDF_REMEMBER, BST_CHECKED);
         check->passed = true;
         SendMessageW(dialog, WM_COMMAND, IDOK, 0);
@@ -383,6 +419,12 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
         title(L"Подраздел"),
         {Kind::Paragraph, L"p", {}, {}, {
             {Kind::Code, L"code", {}, {}, {{Kind::Text, {}, L"Wi  m0", {}, {}}}},
+            {Kind::Link, L"a", {}, {{L"href", L"http://www.w3.org/1999/xlink", L"https://example.test/"}}, {
+                {Kind::Text, {}, L" Адрес", {}, {}},
+            }},
+            {Kind::Link, L"a", {}, {{L"href", L"http://www.w3.org/1999/xlink", L"#absent"}}, {
+                {Kind::Text, {}, L" Пропуск", {}, {}},
+            }},
         }},
     }});
     book.children.push_back({Kind::Binary, L"binary", {},
@@ -404,7 +446,9 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
         FbePrint::DefaultBookLayout(), plan, settings);
     KillTimer(nullptr, timer);
     if (!current.passed || result != S_OK || plan.pages.size() < 2 || plan.blocks.size() < 2 ||
-        plan.folios.empty() || !plan.folios.front() || !plan.blocks[1].toc)
+        plan.folios.empty() || !plan.folios.front() || !plan.blocks[1].toc || plan.includeBookmarks ||
+        plan.invalidLinkTargets != 1 || std::any_of(plan.linkTargets.begin(), plan.linkTargets.end(),
+            [](const FbePrint::PrintLinkTarget& link) { return !link.uri.empty(); }))
         return false;
     std::size_t contentsRows = 0;
     std::size_t inlineImages = 0;
@@ -433,6 +477,7 @@ bool ExerciseNavigation(FbePrint::PrintNode book)
         firstHeader == u8"Л 18" &&
         folio.top < plan.pages.front().geometry.top &&
         FbePrint::PrintSettings().Load(saved) == S_OK && saved.navigation.includeToc &&
+        !saved.navigation.includeBookmarks && !saved.activeExternalLinks &&
         saved.navigation.tocDepth == 1 && saved.navigation.tocTitle == L"Указатель глав" &&
         saved.navigation.includePageNumbers && saved.navigation.pageNumberStart == 17 &&
         saved.navigation.folioPosition == FbePrint::FolioPosition::TopOuter &&

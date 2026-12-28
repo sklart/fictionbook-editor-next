@@ -179,6 +179,7 @@ bool ApplyValue(const std::wstring& name, const std::wstring& source,
     if (name == L"IncludeSeries") return Boolean(raw, options.navigation.includeSeries);
     if (name == L"IncludePublicationInfo") return Boolean(raw, options.navigation.includePublicationInfo);
     if (name == L"IncludeToc") return Boolean(raw, options.navigation.includeToc);
+    if (name == L"IncludeBookmarks") return Boolean(raw, options.navigation.includeBookmarks);
     if (name == L"IncludePageNumbers") return Boolean(raw, options.navigation.includePageNumbers);
     if (name == L"HeaderOnChapterStart") return Boolean(raw, options.navigation.headerOnChapterStart);
 
@@ -349,6 +350,7 @@ void VisitStoredSettings(const BookLayoutOptions& opt, Visit visit)
     visit(L"IncludeSeries", navigation.includeSeries);
     visit(L"IncludePublicationInfo", navigation.includePublicationInfo);
     visit(L"IncludeToc", navigation.includeToc);
+    visit(L"IncludeBookmarks", navigation.includeBookmarks);
     visit(L"TocDepth", navigation.tocDepth);
     visit(L"TocTitle", navigation.tocTitle.c_str());
     visit(L"IncludePageNumbers", navigation.includePageNumbers);
