@@ -1,0 +1,129 @@
+"""Verify large-book fidelity and record ImportMOBI CLI resource usage on Windows."""
+
+import argparse
+import base64
+from hashlib import file_digest, sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+from time import perf_counter, sleep
+
+from lxml import etree
+import psutil
+
+
+FB = {"fb": "http://www.gribuser.ru/xml/fictionbook/2.0"}
+XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
+
+
+def file_hash(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def convert(cli, source, output, scratch):
+    destination = output / "large-book.fb2"
+    report = output / "conversion.json"
+    environment = dict(os.environ, TEMP=str(scratch), TMP=str(scratch))
+    peak_working_set = 0
+    largest_temporary_epub = 0
+    start = perf_counter()
+    with (output / "cli.txt").open("wb") as log, subprocess.Popen(
+        [cli, "import", source, destination, "--report", report],
+        cwd=output, env=environment, stdout=log, stderr=subprocess.STDOUT,
+    ) as process:
+        try:
+            monitored = psutil.Process(process.pid)
+            while process.poll() is None:
+                try:
+                    working_set = monitored.memory_info().peak_wset
+                    peak_working_set = max(peak_working_set, working_set)
+                except psutil.NoSuchProcess:
+                    break
+                for path in scratch.glob("fmo*"):
+                    try:
+                        largest_temporary_epub = max(largest_temporary_epub, path.stat().st_size)
+                    except FileNotFoundError:
+                        pass
+                if perf_counter() - start > 30:
+                    raise TimeoutError("The multi-record book exceeded the test timeout.")
+                sleep(0.01)
+        except BaseException:
+            process.kill()
+            raise
+        assert process.wait() == 0, (output / "cli.txt").read_text(encoding="utf-8", errors="replace")
+    wall_ms = round((perf_counter() - start) * 1000, 1)
+    assert peak_working_set > 0
+    assert not list(scratch.iterdir()), "The converter left temporary files."
+    job, = json.loads(report.read_text(encoding="utf-8-sig"))["jobs"]
+    assert job["status"] == "success", job
+    return destination, {
+        "cli_wall_ms": wall_ms,
+        "job_ms": job["elapsedMs"],
+        "peak_working_set_bytes": peak_working_set,
+        "observed_temporary_epub_bytes": largest_temporary_epub,
+    }
+
+
+def check_book(destination, fixture, schema):
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
+    book = etree.parse(destination, parser)
+    schema.assertValid(book)
+    expected = json.loads((fixture / "large-book-expected.json").read_text(encoding="utf-8"))
+    sections = book.xpath("./fb:body/fb:section", namespaces=FB)
+    assert len(sections) == len(expected) == 128
+    images = [sha256((fixture / f"large-book-image-{i}.png").read_bytes()).digest() for i in [1, 2]]
+    resources = {
+        "#" + binary.attrib["id"]: sha256(base64.b64decode(binary.text)).digest()
+        for binary in book.xpath("./fb:binary", namespaces=FB)
+    }
+    assert len(resources) == 2 and set(resources.values()) == set(images)
+    cover, = book.xpath("./fb:description/fb:title-info/fb:coverpage/fb:image", namespaces=FB)
+    assert resources[cover.attrib[XLINK_HREF]] == images[0]
+    paragraph_count = 0
+    image_count = 0
+    for chapter, (section, expected_chapter) in enumerate(zip(sections, expected), start=1):
+        title, = section.xpath("./fb:title/fb:p", namespaces=FB)
+        assert "".join(title.itertext()) == expected_chapter["title"], chapter
+        paragraphs = ["".join(node.itertext()) for node in section.xpath("./fb:p", namespaces=FB)]
+        assert paragraphs == expected_chapter["paragraphs"], chapter
+        paragraph_count += len(paragraphs)
+        links = [node.attrib[XLINK_HREF] for node in section.xpath(".//fb:image", namespaces=FB)]
+        if chapter % 8 == 0:
+            link, = links
+            assert resources[link] == images[(chapter // 8) % 2], chapter
+            image_count += 1
+        else:
+            assert not links, chapter
+    return {"chapters": len(sections), "paragraphs": paragraph_count, "body_images": image_count,
+            "unique_images_including_cover": len(resources)}
+
+
+def main(cli, fixture, output):
+    source = fixture / "large-book.mobi"
+    original_hash = file_hash(source)
+    output.mkdir(parents=True)
+    schema = etree.XMLSchema(etree.parse(cli.parent / "FictionBook.xsd"))
+    with TemporaryDirectory(prefix="fbe-mobi-") as directory:
+        destination, measurements = convert(cli, source, output, Path(directory))
+    counts = check_book(destination, fixture, schema)
+    assert file_hash(source) == original_hash, "The converter changed the source."
+    provenance = {
+        str(path.relative_to(cli.parent)): file_hash(path)
+        for path in [cli, *(cli.parent / "Plugins" / name
+                            for name in ("ImportMOBI.dll", "mobi.dll", "ImportEPUB.dll"))]
+    }
+    results = {"source_bytes": source.stat().st_size, "source_sha256": original_hash,
+               "fb2_bytes": destination.stat().st_size, "runtime_sha256": provenance, **measurements, **counts}
+    (output / "measurements.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(results, indent=2))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for argument in ("cli", "fixture", "output"):
+        parser.add_argument(f"--{argument}", type=Path, required=True)
+    options = parser.parse_args()
+    main(options.cli.resolve(strict=True), options.fixture.resolve(strict=True), options.output.resolve())

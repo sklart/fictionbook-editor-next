@@ -1,6 +1,7 @@
 """Generate original, minimal PalmDOC, KF7, KF8 and hybrid specimens."""
 
 import argparse
+import json
 from pathlib import Path
 from struct import pack, pack_into
 import zlib
@@ -18,12 +19,12 @@ def pdb(records, signature=b"BOOKMOBI"):
     return bytes(header) + b"\0\0" + b"".join(records)
 
 
-def text_header(text, protection=0):
-    return pack(">HHIHHHH", 1, 0, len(text), 1, 4096, protection, 0)
+def text_header(text, protection=0, record_count=1):
+    return pack(">HHIHHHH", 1, 0, len(text), record_count, 4096, protection, 0)
 
 
 def mobi_header(text, version, hybrid=False, protection=0, encoding=65001, cover=False,
-                author=b"FBE Test", updated_title=None):
+                author=b"FBE Test", updated_title=None, record_count=1):
     entries = [(100, author), (524, b"ru")]
     if updated_title:
         entries.append((503, updated_title))
@@ -39,20 +40,50 @@ def mobi_header(text, version, hybrid=False, protection=0, encoding=65001, cover
     pack_into(">IIIII", header, 4, len(header), 2, encoding, version, version)
     pack_into(">III", header, 68, 16 + len(header) + len(exth), len(title), 0x419)
     if cover:
-        pack_into(">I", header, 92, 2)
+        pack_into(">I", header, 92, 1 + record_count)
     pack_into(">I", header, 112, 0x40)
     pack_into(">I", header, 148, 0xFFFFFFFF)
     pack_into(">III", header, 152, 0, 0, 0)
     pack_into(">I", header, 224, 0)
-    return text_header(text, protection) + header + exth + title
+    return text_header(text, protection, record_count) + header + exth + title
 
 
-def make_picture():
+def make_picture(pixel=b"\x24\x4f\x77"):
     def chunk(tag, data):
         return pack(">I", len(data)) + tag + data + pack(">I", zlib.crc32(tag + data))
 
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)) +
-            chunk(b"IDAT", zlib.compress(b"\0\x24\x4f\x77")) + chunk(b"IEND", b""))
+            chunk(b"IDAT", zlib.compress(b"\0" + pixel)) + chunk(b"IEND", b""))
+
+
+def large_book(folder):
+    """Make a chapter and resource fixture spanning many Palm database records."""
+    folder.mkdir(parents=True, exist_ok=True)
+    description = (
+        "Герои сверили маршрут у реки. Они записали глубину брода, "
+        "увидели огни на дальнем берегу и вернулись к лагерю. "
+        "At sunrise they took the old road past the orchard and stopped beside a stone bridge."
+    )
+    markup = ["<html><body>"]
+    expected = []
+    for chapter in range(1, 129):
+        title = f"Глава {chapter:03d}"
+        paragraphs = [f"[{chapter:03d}.{index:02d}] {description}" for index in range(1, 25)]
+        expected.append({"title": title, "paragraphs": paragraphs})
+        markup.append(f"<h1>{title}</h1>")
+        markup.extend(f"<p>{text}</p>" for text in paragraphs)
+        if chapter % 8 == 0:
+            image = 1 + (chapter // 8) % 2
+            markup.append(f'<img recindex="{image:05d}"/>')
+    markup.append("</body></html>")
+    text = "".join(markup).encode("utf-8")
+    records = [text[offset:offset + 4096] for offset in range(0, len(text), 4096)]
+    images = [make_picture(), make_picture(b"\x77\x4f\x24")]
+    header = mobi_header(text, 7, cover=True, record_count=len(records))
+    (folder / "large-book.mobi").write_bytes(pdb([header, *records, *images]))
+    (folder / "large-book-expected.json").write_text(json.dumps(expected, ensure_ascii=False), encoding="utf-8")
+    for index, image in enumerate(images, start=1):
+        (folder / f"large-book-image-{index}.png").write_bytes(image)
 
 
 def main(folder):
@@ -96,4 +127,9 @@ def main(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    main(parser.parse_args().folder)
+    parser.add_argument("--large", action="store_true", help="Generate the multi-record chapter fixture.")
+    options = parser.parse_args()
+    if options.large:
+        large_book(options.folder)
+    else:
+        main(options.folder)
