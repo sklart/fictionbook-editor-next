@@ -24,32 +24,35 @@ using namespace std;
 
 int RunAboutSceneTestHost();
 
-class CTransparentBitmap : public CWindowImpl <CTransparentBitmap, CStatic>
+class CAboutUpdateIndicator : public CWindowImpl<CAboutUpdateIndicator, CStatic>
 {
 public:
-	BEGIN_MSG_MAP(CTransparentBitmap)
+	~CAboutUpdateIndicator();
+
+	BEGIN_MSG_MAP(CAboutUpdateIndicator)
 		MESSAGE_HANDLER(WM_PAINT, OnPaint)
+		MESSAGE_HANDLER(WM_PRINTCLIENT, OnPrintClient)
+		MESSAGE_HANDLER(WM_ERASEBKGND, OnEraseBackground)
+		MESSAGE_HANDLER(WM_TIMER, OnTimer)
 	END_MSG_MAP()
 
-	BOOL SubclassWindow (HWND hWnd)
-	{
-		CWindowImpl <CTransparentBitmap, CStatic>::SubclassWindow (hWnd);
-		return TRUE;
-	}
-
-	void SetBitmap(HBITMAP bitmap)
-	{
-		// The About dialog owns the animation frames. Keep only a borrowed handle.
-		m_bitmap = bitmap;
-		Invalidate(FALSE);
-	}
-
-	LRESULT OnPaint(UINT, WPARAM, LPARAM, BOOL&);
-
-	COLORREF m_transparentColor = RGB(0, 0, 0);
+	void StartAnimation();
+	void SetBitmap(HBITMAP bitmap);
 
 private:
+	static constexpr UINT_PTR AnimationTimer = 1;
+	ULONG_PTR m_gdiplusToken = 0;
+	ULONGLONG m_animationStart = 0;
+	bool m_busy = false;
+	bool m_rotate = false;
+	// The About dialog owns the status bitmaps.
 	HBITMAP m_bitmap = nullptr;
+
+	void Paint(HDC dc, const RECT& rect);
+	LRESULT OnPaint(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnPrintClient(UINT, WPARAM wParam, LPARAM, BOOL&);
+	LRESULT OnEraseBackground(UINT, WPARAM, LPARAM, BOOL&) { return 1; }
+	LRESULT OnTimer(UINT, WPARAM timer, LPARAM, BOOL& handled);
 };
 
 class CDownloadMonitor : public FCTimerNotify
@@ -79,8 +82,6 @@ private:
         PostMessage (m_dlg, UIS_WM_UPDATE_PROGRESS_UI, (WPARAM)m_task_id, 0) ;
     }
 };
-
-#define ANIM_SIZE 24
 
 class CAboutDlg : public CDialogImpl<CAboutDlg>, public FCHttpDownloadManager
 {
@@ -123,12 +124,10 @@ private:
 	CString m_UpdateManifestURL;
 	CString m_UpdateReleaseTag;
 	CString m_DownloadedSHA256;
-	int m_AnimIdx;
 	CButton m_UpdateButton;
 	CButton m_WhatsNewButton;
-	CBitmap m_AnimBitmaps[ANIM_SIZE];
 	CBitmap m_StatusBitmaps[3];
-	CTransparentBitmap m_UpdatePict;
+	CAboutUpdateIndicator m_UpdatePict;
 	long m_TotalDownloadSize;
 	int m_retCode;
 	bool m_showUpdate = false, m_showWhatsNew = false;
