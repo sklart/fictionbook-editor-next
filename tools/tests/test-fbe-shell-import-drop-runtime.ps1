@@ -5,7 +5,7 @@ param(
     [ValidateSet('portable', 'installed')][string[]]$Mode = @('portable', 'installed'),
     [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source', 'fb2-body', 'archive-body',
                  'mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-mixed-source', 'mobi-folder',
-                 'mobi-hybrid-fallback')]
+                 'mobi-hybrid-fallback', 'mobi-missing-image')]
     [string[]]$Case = @('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source'),
     [string]$DriverExe,
     [string]$MobiFixtureDirectory,
@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 . (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
 if (!$DriverPlatform) { $DriverPlatform = $Platform }
-$mobiSingles = @('mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-hybrid-fallback')
+$mobiSingles = @('mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-hybrid-fallback', 'mobi-missing-image')
 $mobiCases = $mobiSingles + @('mobi-mixed-source', 'mobi-folder')
 $runMobi = @($Case | Where-Object { $_ -in $mobiCases }).Count -gt 0
 if ($runMobi) {
@@ -83,13 +83,17 @@ foreach ($deployment in $Mode) {
                 $hybrid = Join-Path $inputDirectory 'hybrid-damaged-kf8.mobi'
                 Copy-Item -LiteralPath (Join-Path $mobiFixtures 'hybrid-damaged-kf8.mobi') -Destination $hybrid
             }
+            if ('mobi-missing-image' -in $Case) {
+                $missingImage = Join-Path $inputDirectory 'missing-image.mobi'
+                Copy-Item -LiteralPath (Join-Path $mobiFixtures 'missing-image.mobi') -Destination $missingImage
+            }
             $mobiFolder = Join-Path $isolation.Root 'mobi-imports'
             New-Item -ItemType Directory -Path $mobiFolder | Out-Null
             Copy-Item -LiteralPath $mobi, $azw, $azw3, $prc, $pdb -Destination $mobiFolder
         }
         $settings = New-IsolatedFbeSettingsSeed $isolation
         $seed = [IO.File]::ReadAllText($settings).Replace('</Settings>', '<CheckScriptsOnStartup>false</CheckScriptsOnStartup></Settings>')
-        if ('mobi-hybrid-fallback' -in $Case) {
+        if ('mobi-hybrid-fallback' -in $Case -or 'mobi-missing-image' -in $Case) {
             $russian = [int]0xFBE002
             $seed = $seed.Replace('</Settings>', "<IntefaceLangID>$russian</IntefaceLangID></Settings>")
         }
@@ -116,6 +120,7 @@ foreach ($deployment in $Mode) {
                 'archive-body' { $archive }
                 'mobi-body' { $mobi }
                 'mobi-hybrid-fallback' { $hybrid }
+                'mobi-missing-image' { $missingImage }
                 'azw-body' { $azw }
                 'azw3-description' { $azw3 }
                 'prc-source' { $prc }
@@ -152,6 +157,7 @@ foreach ($deployment in $Mode) {
             if (!(Test-Path -LiteralPath "$report.ready")) { throw "Editor did not become ready for $deployment/$name." }
             $arguments = [string[]](@([string]$editor.Id, $target, $transport) + $paths)
             $driverEnvironment = if ($name -eq 'mobi-hybrid-fallback') { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '2' } }
+                elseif ($name -eq 'mobi-missing-image') { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '3' } }
                 elseif ($confirmMobi) { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '1' } } else { @{} }
             $driver = $desktop.Start($DriverExe, $evidence, $arguments, $driverEnvironment)
             $null = $driver.Handle

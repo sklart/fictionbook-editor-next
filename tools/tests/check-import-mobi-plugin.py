@@ -81,10 +81,18 @@ def verify_localized_reports(cli, output, fixtures):
     protected = (fixtures / "marker.mobi").resolve(strict=True)
     source = (fixtures / "cover.mobi").resolve(strict=True)
     source_bytes, protected_bytes = source.read_bytes(), protected.read_bytes()
+    broken_images = {fixtures / name: resource for name, resource in (
+        ("missing-image.mobi", "resource00001.dat"),
+        ("damaged-image.mobi", "resource00000.dat"),
+    )}
+    image_sources = {path: path.read_bytes() for path in broken_images}
+    schema = etree.XMLSchema(etree.parse(cli.parent / "FictionBook.xsd"))
     for locale in languages:
         localized = output / locale
         localized.mkdir(parents=True)
         strings = json.loads((cli.parent / "Lang" / locale / "fbe.json").read_text(encoding="utf-8-sig"))["strings"]
+        epub_strings = json.loads(
+            (cli.parent / "Lang" / locale / "import-epub.json").read_text(encoding="utf-8-sig"))["strings"]
         environment = dict(environ, FBE_NEXT_UI_LOCALE=locale)
 
         def import_book(book, name, *settings):
@@ -105,7 +113,17 @@ def verify_localized_reports(cli, output, fixtures):
         assert status == 0 and target.is_file(), (locale, message)
         assert all(strings[f"fbe.import_mobi.report.skip_{group}"] in message
                    for group in ("cover", "notes", "links", "svg")), (locale, message)
+        for book, resource in broken_images.items():
+            status, message, target = import_book(book.resolve(), book.stem)
+            assert status == 1 and epub_strings["import_epub.runtime.image_resource_unresolved"] in message, (locale, message)
+            assert resource in message, (locale, message)
+            converted = etree.parse(target)
+            schema.assertValid(converted)
+            paragraphs = converted.xpath("/fb:FictionBook/fb:body/fb:section/fb:p/text()", namespaces=FB2)
+            assert paragraphs == ["Текст перед иллюстрацией.", "Текст после иллюстрации."]
+            assert not converted.xpath("//fb:image | //fb:binary", namespaces=FB2)
     assert source.read_bytes() == source_bytes and protected.read_bytes() == protected_bytes
+    assert all(path.read_bytes() == original for path, original in image_sources.items())
 
 
 def verify(arguments):

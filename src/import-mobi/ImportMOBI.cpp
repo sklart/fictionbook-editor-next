@@ -470,16 +470,25 @@ try {
     hr = saveDiagnostics(S_OK, stream);
     if (FAILED(hr))
         return FAILED(cancelStatus) ? cancelStatus : hr;
-    if (details.Length())
+    std::wstring notice;
+    if (details.Length()) {
         host->ReportMessage(1, CComBSTR(L"mobi-content-warning"), details);
+        if (showOptions)
+            notice.assign(details.m_str, details.Length());
+    }
     if (result.usedKf7Fallback) {
         const auto* message = text.Get(L"fbe.import_mobi.kf7_fallback_used",
             L"KF8 text could not be decoded. Imported the KF7 part.");
         host->ReportMessage(1, CComBSTR(L"mobi-kf7-fallback"), CComBSTR(message));
-        if (showOptions)
-            ShowImportNotice(owner, text.Get(L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"),
-                message, text.Get(L"fbe.messagebox.close", L"Close"));
+        if (showOptions) {
+            if (!notice.empty())
+                notice += L"\r\n";
+            notice += message;
+        }
     }
+    if (!notice.empty())
+        ShowImportNotice(owner, text.Get(L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"),
+            notice.c_str(), text.Get(L"fbe.messagebox.close", L"Close"));
     if (options.metadata && result.asin.front())
         host->ReportMessage(0, CComBSTR(L"mobi-source-asin"),
             CComBSTR((std::wstring(L"ASIN: ") + result.asin.data()).c_str()));

@@ -106,7 +106,7 @@ def main(cli, fixtures, output):
     schema = etree.XMLSchema(etree.parse(cli.parent / "FictionBook.xsd"))
     reports = {}
     with TemporaryDirectory(prefix="fbe-mobi-fidelity-") as directory:
-        environment = dict(os.environ, TEMP=directory, TMP=directory)
+        environment = dict(os.environ, TEMP=directory, TMP=directory, FBE_NEXT_UI_LOCALE="en-US")
         for name in ("compressed.pdb", "short-palmdoc.pdb", "legacy-filepos.prc", "flows.azw3"):
             source = fixtures / name
             fingerprint = sha256(source.read_bytes()).hexdigest()

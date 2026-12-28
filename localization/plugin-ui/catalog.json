@@ -9606,6 +9606,46 @@
         "bg-BG": "Изображението сочи към липсващ binary: "
       }
     },
+    "import_epub.runtime.image_resource_unresolved": {
+      "sourcePath": "src/import-epub/RuntimeLocalization.cpp",
+      "component": "import-epub.runtime",
+      "resourceId": "IDS_IMPORT_RUNTIME_IMAGE_RESOURCE_UNRESOLVED",
+      "source": "Не удалось найти ресурс изображения: ",
+      "translations": {
+        "en-US": "Unresolved image resource: ",
+        "ru-RU": "Не удалось найти ресурс изображения: ",
+        "uk-UA": "Не вдалося знайти ресурс зображення: ",
+        "de-DE": "Bildressource konnte nicht gefunden werden: ",
+        "fr-FR": "Impossible de trouver la ressource de l’image : ",
+        "es-ES": "No se pudo encontrar el recurso de imagen: ",
+        "it-IT": "Impossibile trovare la risorsa dell’immagine: ",
+        "pl-PL": "Nie udało się odnaleźć zasobu obrazu: ",
+        "pt-PT": "Não foi possível localizar o recurso de imagem: ",
+        "nl-NL": "Afbeeldingsbron kon niet worden gevonden: ",
+        "cs-CZ": "Zdroj obrázku se nepodařilo najít: ",
+        "bg-BG": "Ресурсът на изображението не може да бъде намерен: "
+      }
+    },
+    "import_epub.runtime.image_resource_missing": {
+      "sourcePath": "src/import-epub/RuntimeLocalization.cpp",
+      "component": "import-epub.runtime",
+      "resourceId": "IDS_IMPORT_RUNTIME_IMAGE_RESOURCE_MISSING",
+      "source": "Файл изображения отсутствует: ",
+      "translations": {
+        "en-US": "Missing image resource: ",
+        "ru-RU": "Файл изображения отсутствует: ",
+        "uk-UA": "Файл зображення відсутній: ",
+        "de-DE": "Bilddatei fehlt: ",
+        "fr-FR": "Fichier image manquant : ",
+        "es-ES": "Falta el archivo de imagen: ",
+        "it-IT": "File dell’immagine mancante: ",
+        "pl-PL": "Brak pliku obrazu: ",
+        "pt-PT": "Ficheiro de imagem em falta: ",
+        "nl-NL": "Afbeeldingsbestand ontbreekt: ",
+        "cs-CZ": "Soubor obrázku chybí: ",
+        "bg-BG": "Файлът на изображението липсва: "
+      }
+    },
     "import_epub.runtime.duplicate_fb2_id": {"sourcePath":"src/import-epub/RuntimeLocalization.cpp",
       "component": "import-epub.runtime",
       "resourceId": "IDS_IMPORT_RUNTIME_DUPLICATE_FB2_ID",

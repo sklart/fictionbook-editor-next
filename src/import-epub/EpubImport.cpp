@@ -3087,7 +3087,8 @@ namespace
         if (!item)
         {
             ++g_content.skippedImages;
-            g_content.warnings += L"Unresolved image resource: " + ctx.currentXhtmlPath + L" -> " + href + L"\r\n";
+            g_content.warnings += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_IMAGE_RESOURCE_UNRESOLVED,
+                L"Unresolved image resource: ") + ctx.currentXhtmlPath + L" -> " + href + L"\r\n";
             return CStringW();
         }
         if (IsSvgImage(*item) && g_options.svgConversionMode == SVG_IMPORT_SKIP)
@@ -3098,7 +3099,8 @@ namespace
         if (!FileExists(item->absPath))
         {
             ++g_content.skippedImages;
-            g_content.warnings += L"Missing image resource: " + item->href + L"\r\n";
+            g_content.warnings += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_IMAGE_RESOURCE_MISSING,
+                L"Missing image resource: ") + item->href + L"\r\n";
             return CStringW();
         }
 

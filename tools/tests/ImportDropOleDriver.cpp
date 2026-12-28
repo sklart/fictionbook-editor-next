@@ -171,12 +171,14 @@ bool ConfirmMobiOptions(HWND owner, bool fallback)
     return false;
 }
 
-bool ConfirmMobiNotice(HWND owner, bool diagnostics)
+enum class MobiNotice { Diagnostics, Kf7Fallback, MissingImage };
+
+bool ConfirmMobiNotice(HWND owner, MobiNotice kind)
 {
     const auto thread = GetWindowThreadProcessId(owner, nullptr);
     const auto deadline = GetTickCount64() + 8000;
     do {
-        struct Notice { HWND owner; bool diagnostics; HWND window = nullptr; } notice{owner, diagnostics};
+        struct Notice { HWND owner; MobiNotice kind; HWND window = nullptr; } notice{owner, kind};
         EnumThreadWindows(thread, [](HWND window, LPARAM data) -> BOOL {
             auto& target = *reinterpret_cast<Notice*>(data);
             const auto field = GetDlgItem(window, IDC_MOBI_NOTICE_TEXT);
@@ -185,10 +187,13 @@ bool ConfirmMobiNotice(HWND owner, bool diagnostics)
             wchar_t text[1024]{};
             SendMessageW(field, WM_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
             const std::wstring_view message(text);
-            const bool matches = target.diagnostics ?
+            const bool matches = target.kind == MobiNotice::Diagnostics ?
                 message.find(L"Диагностические файлы импорта сохранены.") == 0 &&
                     message.find(L".ImportMOBI.log") != message.npos && message.find(L".imported.fb2") != message.npos :
-                message == L"Текст KF8 не удалось декодировать. Импортирована часть KF7.";
+                target.kind == MobiNotice::Kf7Fallback ?
+                    message == L"Текст KF8 не удалось декодировать. Импортирована часть KF7." :
+                    message.find(L"Не удалось найти ресурс изображения: ") == 0 &&
+                    message.find(L"resource00001.dat") != message.npos;
             if (!matches)
                 return TRUE;
             target.window = window;
@@ -229,21 +234,27 @@ int Run(int count, wchar_t** arguments)
         return 7;
     wchar_t accept[2]{};
     if (GetEnvironmentVariableW(L"FBE_NEXT_TEST_CONFIRM_MOBI", accept, _countof(accept)) == 1 &&
-        (accept[0] == L'1' || accept[0] == L'2')) {
+        (accept[0] == L'1' || accept[0] == L'2' || accept[0] == L'3')) {
         const bool fallback = accept[0] == L'2';
         const bool confirmed = ConfirmMobiOptions(frame.window, fallback);
         wprintf(L"mobi-options=%ls\n", confirmed ? L"confirmed" : L"missing");
         if (!confirmed)
             return 8;
         if (fallback) {
-            const bool diagnostics = ConfirmMobiNotice(frame.window, true);
+            const bool diagnostics = ConfirmMobiNotice(frame.window, MobiNotice::Diagnostics);
             wprintf(L"mobi-diagnostic-notice=%ls\n", diagnostics ? L"confirmed" : L"missing");
             if (!diagnostics)
                 return 9;
-            const bool warned = ConfirmMobiNotice(frame.window, false);
+            const bool warned = ConfirmMobiNotice(frame.window, MobiNotice::Kf7Fallback);
             wprintf(L"mobi-kf7-warning=%ls\n", warned ? L"confirmed" : L"missing");
             if (!warned)
                 return 10;
+        }
+        if (accept[0] == L'3') {
+            const bool warned = ConfirmMobiNotice(frame.window, MobiNotice::MissingImage);
+            wprintf(L"mobi-missing-image-warning=%ls\n", warned ? L"confirmed" : L"missing");
+            if (!warned)
+                return 11;
         }
     }
     return 0;

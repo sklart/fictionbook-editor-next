@@ -141,6 +141,8 @@ static const RuntimeStringBinding g_runtimeStringBindings[] = {
     { IDS_IMPORT_RUNTIME_IMAGE_PLACEHOLDER, L"import_epub.runtime.image_placeholder" },
     { IDS_IMPORT_RUNTIME_IMAGE_PLACEHOLDER_OPEN, L"import_epub.runtime.image_placeholder_open" },
     { IDS_IMPORT_RUNTIME_IMAGE_PREPARE_FAILED, L"import_epub.runtime.image_prepare_failed" },
+    { IDS_IMPORT_RUNTIME_IMAGE_RESOURCE_UNRESOLVED, L"import_epub.runtime.image_resource_unresolved" },
+    { IDS_IMPORT_RUNTIME_IMAGE_RESOURCE_MISSING, L"import_epub.runtime.image_resource_missing" },
     { IDS_IMPORT_RUNTIME_IMPORT_WARNINGS_TITLE, L"import_epub.runtime.import_warnings_title" },
     { IDS_IMPORT_RUNTIME_INTERNAL_LINK_MISSING_ID, L"import_epub.runtime.internal_link_missing_id" },
     { IDS_IMPORT_RUNTIME_LANGUAGE_CONFLICT, L"import_epub.runtime.language_conflict" },

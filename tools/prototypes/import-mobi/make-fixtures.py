@@ -172,6 +172,9 @@ def main(folder):
     palm = b"PalmDOC: first paragraph.\n\nSecond paragraph."
     image = make_picture()
     illustrated = b'<html><body><p>Illustration.</p><img recindex="00001"/></body></html>'
+    image_markup = ('<html><body><p>Текст перед иллюстрацией.</p><img recindex="00001"/>'
+                    '<p>Текст после иллюстрации.</p></body></html>').encode()
+    broken_image = image_markup.replace(b'recindex="00001"', b'recindex="00002"')
     chapters = (b'<html><body><h1>First chapter</h1><p>Chapter text.</p>'
                 b'<h2>First subsection</h2><p>Subsection text.</p>'
                 b'<h1>Second chapter</h1><p>Other text.</p></body></html>')
@@ -200,6 +203,8 @@ def main(folder):
                         extra_metadata=((113, b"B0INNER123"),)), b"\x80",
         ]),
         "cover.mobi": pdb([mobi_header(illustrated, 7, cover=True), illustrated, image]),
+        "missing-image.mobi": pdb([mobi_header(broken_image, 7), broken_image, image]),
+        "damaged-image.mobi": pdb([mobi_header(image_markup, 7), image_markup, image[:24]]),
         "chapters.mobi": pdb([mobi_header(chapters, 7), chapters]),
         "unsupported-resource.mobi": pdb([mobi_header(kf7, 7), kf7, b"FONT"]),
         "hybrid.mobi": pdb([mobi_header(kf7, 7, hybrid=True), kf7, b"BOUNDARY",
