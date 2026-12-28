@@ -13,6 +13,6 @@
       { "format": "mobi", "extension": ".prc" },
       { "format": "mobi", "extension": ".pdb" }
     ] },
-    { "id": "export-pdf", "type": "Export", "format": "pdf", "extension": ".pdf", "module": "ExportPDF.dll", "clsid": "{01A2B9A6-F8EC-7D6B-85A6-7D9010E5E8D9}", "menu": "PDF for printing...", "menuKey": "fbe.plugin.export_pdf.menu", "activation": "local-com" }
+    { "id": "export-pdf", "type": "Export", "format": "pdf", "extension": ".pdf", "module": "ExportPDF.dll", "icon": "ExportPDF.dll,-101", "clsid": "{01A2B9A6-F8EC-7D6B-85A6-7D9010E5E8D9}", "menu": "PDF for printing...", "menuKey": "fbe.plugin.export_pdf.menu", "activation": "local-com" }
   ]
 }

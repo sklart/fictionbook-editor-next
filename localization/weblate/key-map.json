@@ -14030,6 +14030,90 @@
     "valuePath": "/seedStrings/fbe.export_pdf.advanced_title/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.export_pdf.group_advanced": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.group_advanced/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.group_images": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.group_images/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.group_numbering": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.group_numbering/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.group_page": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.group_page/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.group_structure": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.group_structure/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.export_pdf.group_text": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/export-pdf/PrintPreviewDialog.cpp",
+    "valuePath": "/seedStrings/fbe.export_pdf.group_text/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.export_pdf.headers_hint": {
     "catalog": "localization/app-ui/catalog.json",
     "checks": {

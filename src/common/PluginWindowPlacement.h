@@ -8,13 +8,27 @@ using FbeWin32::WindowDpi;
 
 // Geometry is independent of the confirmed conversion parameters. Remembering
 // a cancelled window must not change their revision or overwrite newer edits.
-inline HRESULT WindowPlacement(HWND window, LPCWSTR name, bool save) {
+inline HRESULT WindowPlacement(HWND window, LPCWSTR name, bool save, bool resizable = false) {
     FbePluginSettings::Store store(L"plugin-windows", L"Software\\FBETeam\\FictionBook Editor Next\\PluginWindowPlacement");
     RECT bounds = {}; if(!::GetWindowRect(window, &bounds)) return HRESULT_FROM_WIN32(::GetLastError());
     const std::wstring prefix = std::wstring(name) + L".";
     const UINT dpi = WindowDpi(window);
     if(save) {
         if(::IsIconic(window)) return S_FALSE;
+        if(resizable) {
+            const bool maximized = ::IsZoomed(window) != FALSE;
+            if(maximized) {
+                WINDOWPLACEMENT placement = {sizeof(placement)};
+                MONITORINFO monitor = {sizeof(monitor)};
+                if(!::GetWindowPlacement(window, &placement) ||
+                    !::GetMonitorInfoW(::MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor))
+                    return HRESULT_FROM_WIN32(::GetLastError());
+                bounds = placement.rcNormalPosition;
+                ::OffsetRect(&bounds, monitor.rcWork.left - monitor.rcMonitor.left,
+                    monitor.rcWork.top - monitor.rcMonitor.top);
+            }
+            store.SetDWORDValue((prefix + L"Maximized").c_str(), maximized ? 1 : 0);
+        }
         store.SetDWORDValue((prefix + L"Left").c_str(), static_cast<DWORD>(bounds.left));
         store.SetDWORDValue((prefix + L"Top").c_str(), static_cast<DWORD>(bounds.top));
         store.SetDWORDValue((prefix + L"Width").c_str(), static_cast<DWORD>(bounds.right - bounds.left));
@@ -44,10 +58,12 @@ inline HRESULT WindowPlacement(HWND window, LPCWSTR name, bool save) {
     const int y = remembered ? (std::max)(monitor.rcWork.top, (std::min)(bounds.top, monitor.rcWork.bottom - height))
         : monitor.rcWork.top + (monitor.rcWork.bottom - monitor.rcWork.top - height) / 2;
     ::SetWindowPos(window, NULL, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+    if(remembered && resizable && read(L"Maximized", 0) == 1)
+        ::ShowWindow(window, SW_MAXIMIZE);
     return store.Error();
 }
-inline void ReportWindowPlacement(HWND window, LPCWSTR name, bool save, LPCWSTR errorText) {
-    const HRESULT hr = WindowPlacement(window, name, save);
+inline void ReportWindowPlacement(HWND window, LPCWSTR name, bool save, LPCWSTR errorText, bool resizable = false) {
+    const HRESULT hr = WindowPlacement(window, name, save, resizable);
     FbePluginSettings::ShowSaveError(window, hr, errorText, errorText);
 }
 }
