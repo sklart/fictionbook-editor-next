@@ -97,6 +97,65 @@ def large_book(folder, large_images=False):
         (folder / f"large-book-image-{index}.png").write_bytes(image)
 
 
+def palm_literals(data):
+    chunks = [data[start:start + 8] for start in range(0, len(data), 8)]
+    return b"".join(bytes([len(chunk)]) + chunk for chunk in chunks)
+
+
+def fidelity_books(folder):
+    from io import BytesIO
+    from PIL import Image
+
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = "\nЁж & café.\r\n\r\n".encode("utf-8")
+    literal = b'A literal <a filepos="0000000000"> stays text.'
+    plain = b"abcabc" + lines + literal
+    # The first record includes a length-three reference at distance three.
+    compressed = b"abc\x80\x18" + palm_literals(lines)
+    (folder / "compressed.pdb").write_bytes(
+        pdb([text_header(plain, compression=2, record_count=2), compressed, palm_literals(literal)], b"TEXtREAd"))
+    (folder / "short-palmdoc.pdb").write_bytes(
+        pdb([text_header(plain, compression=2, record_count=2), compressed, palm_literals(literal[:-6])], b"TEXtREAd"))
+
+    kf7 = (
+        '<html><body><h1>Старая глава</h1><p><a filepos="AAAAAAAAAA">Переход вперёд</a>.</p>'
+        '<p><b>Жирный</b>, <i>курсив</i>, <s>зачёркнутый</s>, x<sup>2</sup>.</p>'
+        '<h2>Подраздел KF7</h2><p>Точный адрес перехода.</p>'
+        '<table><tr><td>Первая ячейка</td><td>Вторая ячейка</td></tr></table></body></html>'
+    ).encode("utf-8")
+    target = kf7.index(b"<h2>")
+    kf7 = kf7.replace(b"AAAAAAAAAA", f"{target:010d}".encode("ascii"))
+    (folder / "legacy-filepos.prc").write_bytes(pdb([mobi_header(kf7, 7), kf7]))
+
+    html = (
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+        '<head><title>Структурная книга</title><link rel="stylesheet" type="text/css" '
+        'href="kindle:flow:0001?mime=text/css"/></head><body>'
+        '<h1>Глава KF8</h1><p id="return"><a href="#sub">К подразделу</a>. '
+        'Ссылка <a epub:type="noteref" href="#note">3</a> и '
+        '<a epub:type="noteref" href="#note">3</a> указывают на одну сноску.</p>'
+        '<h2 id="sub">Подраздел KF8</h2><p><span class="marked">Курсив из CSS</span>.</p>'
+        '<p><img src="kindle:flow:0002?mime=image/svg+xml" alt="Значок"/></p>'
+        '<p><img src="kindle:embed:0001?mime=image/jpeg" alt="Растр"/></p>'
+        '<aside id="note" epub:type="footnote"><p>Текст примечания.'
+        ' <a epub:type="backlink" href="#return">Назад</a></p></aside></body></html>'
+    ).encode("utf-8")
+    css = b".marked { font-style: italic; }"
+    svg = (b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32">'
+           b'<rect width="64" height="32" fill="#326296"/></svg>')
+    text = html + css + svg
+    image = BytesIO()
+    Image.new("RGB", (37, 19), (200, 61, 43)).save(image, format="JPEG")
+    jpeg = image.getvalue()
+    header = bytearray(mobi_header(text, 8, cover=True, updated_title="Структурная книга".encode("utf-8")))
+    # KF8 field offsets include the 16-byte PalmDOC record header.
+    pack_into(">II", header, 192, 3, 3)
+    fdst = b"FDST" + pack(">II", 12, 3) + pack(">IIIIII", 0, len(html), len(html), len(html + css),
+                                             len(html + css), len(text))
+    (folder / "flows.azw3").write_bytes(pdb([header, text, jpeg, fdst]))
+    (folder / "expected-cover.jpg").write_bytes(jpeg)
+
+
 def main(folder):
     folder.mkdir(parents=True, exist_ok=True)
     kf7 = "<html><body><p>KF7: Ёж и café.</p></body></html>".encode()
@@ -158,8 +217,11 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--large", action="store_true", help="Generate the multi-record chapter fixture.")
     mode.add_argument("--large-images", action="store_true", help="Generate the chapter fixture with two large PNGs.")
+    mode.add_argument("--fidelity", action="store_true", help="Generate PalmDOC, KF7 filepos and KF8 FDST fixtures.")
     options = parser.parse_args()
-    if options.large or options.large_images:
+    if options.fidelity:
+        fidelity_books(options.folder)
+    elif options.large or options.large_images:
         large_book(options.folder, large_images=options.large_images)
     else:
         main(options.folder)

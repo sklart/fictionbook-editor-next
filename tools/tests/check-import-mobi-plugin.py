@@ -73,9 +73,12 @@ def verify(arguments):
         assert sha256(source.read_bytes()).hexdigest() == was
         destination.with_suffix(".log").write_bytes(result.stdout + result.stderr)
         if name in EXPECTED:
-            result.check_returncode()
+            palmdoc = name.startswith("palm")
+            assert result.returncode == (1 if palmdoc else 0), (name, result.stdout, result.stderr)
             book = etree.parse(destination)
             schema.assertValid(book)
+            if palmdoc:
+                assert book.xpath("//fb:title-info/fb:lang/text()", namespaces=FB2) == ["und"]
             paragraphs = book.xpath("./fb:body//fb:section/fb:p", namespaces=FB2)
             assert ["".join(node.itertext()) for node in paragraphs] == EXPECTED[name]
         else:
@@ -128,7 +131,7 @@ def verify(arguments):
         assert book.xpath("//fb:image", namespaces=FB2)
 
     previous = text_only.read_bytes()
-    for setting in ("AllowKf7Fallback=1", "Unknown=0", "SectionMode=1", "SectionMode=guess", "SvgMode=gif"):
+    for setting in ("AllowKf7Fallback=2", "Unknown=0", "SectionMode=1", "SectionMode=guess", "SvgMode=gif"):
         result = run("import", cover, text_only, "--format", "mobi", "--no-report",
                      "--overwrite", "--set", f"import-mobi.{setting}")
         assert result.returncode != 0

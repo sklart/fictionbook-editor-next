@@ -148,6 +148,11 @@ void ReportFailure(IFBEPluginHost& host, const FbeMobi::PackageResult& result, c
         host.ReportMessage(2, CComBSTR(L"mobi-size-limit"), CComBSTR(L"The book exceeds the import size limit."));
         return;
     }
+    if (result.status == PackageStatus::PalmTextLengthMismatch) {
+        host.ReportMessage(2, CComBSTR(L"mobi-palmdoc-text-length"),
+            CComBSTR(L"The decoded PalmDOC text length does not match the book header."));
+        return;
+    }
     if (result.status == PackageStatus::FormatRejected || result.status == PackageStatus::UnsupportedContent) {
         host.ReportMessage(2, CComBSTR(L"mobi-unsupported"), CComBSTR(L"Unsupported or invalid Mobipocket book."));
         return;

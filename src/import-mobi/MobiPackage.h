@@ -17,7 +17,7 @@ struct PackageLimits {
 
 enum class PackageStatus {
     Ok, FormatRejected, InputError, UnsupportedContent, SizeLimit, Cancelled,
-    InvalidContent, OutOfMemory, WriteError
+    InvalidContent, OutOfMemory, WriteError, PalmTextLengthMismatch
 };
 
 struct PackageResult {

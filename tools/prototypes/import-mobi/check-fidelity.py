@@ -1,0 +1,130 @@
+"""Verify compressed PalmDOC, KF7 filepos links, and KF8 FDST resources."""
+
+import argparse
+import base64
+from hashlib import sha256
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from lxml import etree
+from PIL import Image
+
+
+FB = {"f": "http://www.gribuser.ru/xml/fictionbook/2.0"}
+HREF = "{http://www.w3.org/1999/xlink}href"
+
+
+def verify_xsd(path, schema):
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
+    book = etree.parse(path, parser)
+    schema.assertValid(book)
+    ids = book.xpath("//@id")
+    assert len(set(ids)) == len(ids)
+    assert all(value[1:] in ids for value in book.xpath("//@l:href", namespaces={
+        "l": "http://www.w3.org/1999/xlink",
+    }) if value.startswith("#"))
+    return book
+
+
+def confirm_palmdoc(book):
+    paragraphs = book.xpath("/f:FictionBook/f:body/f:section/f:p", namespaces=FB)
+    assert ["".join(node.itertext()) for node in paragraphs] == [
+        "abcabc Ёж & café.", 'A literal <a filepos="0000000000"> stays text.',
+    ]
+    assert not book.xpath("//f:a", namespaces=FB)
+    return {"paragraphs": len(paragraphs), "literal_filepos": True}
+
+
+def confirm_kf7(book):
+    link, = book.xpath("//f:a[text()='Переход вперёд']", namespaces=FB)
+    target, = book.xpath("//*[@id=$target]", target=link.attrib[HREF][1:])
+    heading, = book.xpath("//f:section/f:section/f:title/f:p[text()='Подраздел KF7']", namespaces=FB)
+    elements = list(book.iter())
+    assert elements.index(link) < elements.index(target) <= elements.index(heading)
+    for tag, text in (("strong", "Жирный"), ("emphasis", "курсив"), ("strikethrough", "зачёркнутый"), ("sup", "2")):
+        assert book.xpath(f"//f:{tag}/text()", namespaces=FB) == [text]
+    assert book.xpath("//f:table/f:tr/f:td/text()", namespaces=FB) == ["Первая ячейка", "Вторая ячейка"]
+    return {"legacy_target": target.attrib["id"], "table_cells": 2}
+
+
+def confirm_kf8(book, fixtures):
+    assert book.xpath("//f:book-title/text()", namespaces=FB) == ["Структурная книга"]
+    chapter, = book.xpath("/f:FictionBook/f:body[not(@name)]/f:section", namespaces=FB)
+    assert chapter.xpath("./f:title/f:p/text()", namespaces=FB) == ["Глава KF8"]
+    subsection, = chapter.xpath("./f:section[f:title/f:p='Подраздел KF8']", namespaces=FB)
+    assert subsection.xpath(".//f:emphasis/text()", namespaces=FB) == ["Курсив из CSS"]
+    jump, = chapter.xpath(".//f:a[text()='К подразделу']", namespaces=FB)
+    assert jump.attrib[HREF] == "#" + subsection.attrib["id"]
+    notes = chapter.xpath(".//f:a[@type='note']", namespaces=FB)
+    assert len(notes) == 2 and notes[0].attrib[HREF] == notes[1].attrib[HREF]
+    note, = book.xpath("//f:body[@name='notes']/f:section", namespaces=FB)
+    assert notes[0].attrib[HREF] == "#" + note.attrib["id"]
+    assert note.xpath("./f:p/text()", namespaces=FB) == ["Текст примечания."]
+    assert not note.xpath(".//f:a", namespaces=FB)
+    resources = {"#" + node.attrib["id"]: base64.b64decode(node.text)
+                 for node in book.xpath("/f:FictionBook/f:binary", namespaces=FB)}
+    cover, = book.xpath("//f:coverpage/f:image", namespaces=FB)
+    assert resources[cover.attrib[HREF]] == (fixtures / "expected-cover.jpg").read_bytes()
+    inline = [node.attrib[HREF] for node in subsection.xpath(".//f:image", namespaces=FB)]
+    assert len(resources) == len(inline) == 2 and inline.count(cover.attrib[HREF]) == 1
+    with Image.open(BytesIO(resources[next(key for key in inline if key != cover.attrib[HREF])])) as image:
+        assert image.format == "PNG" and image.size == (64, 32)
+        assert image.convert("RGB").getpixel((32, 16)) == (50, 98, 150)
+    return {"note_references": len(notes), "resources": len(resources), "svg_raster_size": [64, 32]}
+
+
+def main(cli, fixtures, output):
+    output.mkdir(parents=True)
+    schema = etree.XMLSchema(etree.parse(cli.parent / "FictionBook.xsd"))
+    reports = {}
+    with TemporaryDirectory(prefix="fbe-mobi-fidelity-") as directory:
+        environment = dict(os.environ, TEMP=directory, TMP=directory)
+        for name in ("compressed.pdb", "short-palmdoc.pdb", "legacy-filepos.prc", "flows.azw3"):
+            source = fixtures / name
+            fingerprint = sha256(source.read_bytes()).hexdigest()
+            destination = output / (source.stem + ".fb2")
+            report_path = output / (source.stem + ".json")
+            damaged = name == "short-palmdoc.pdb"
+            args = [cli, "import", source, destination, "--report", report_path]
+            if damaged:
+                previous = b"previous destination"
+                destination.write_bytes(previous)
+                args.append("--overwrite")
+            result = subprocess.run(args, cwd=output, env=environment, capture_output=True, timeout=30)
+            expected_exit = 5 if damaged else 1 if name == "compressed.pdb" else 0
+            assert result.returncode == expected_exit, (name, result.stdout, result.stderr)
+            assert sha256(source.read_bytes()).hexdigest() == fingerprint
+            assert not list(Path(directory).iterdir())
+            job, = json.loads(report_path.read_text(encoding="utf-8-sig"))["jobs"]
+            if damaged:
+                assert job["status"] == "error" and "text length does not match" in job["message"], job
+                assert destination.read_bytes() == previous
+                reports[name] = {"diagnostic": job["message"]}
+                continue
+            book = verify_xsd(destination, schema)
+            if name == "compressed.pdb":
+                assert job["status"] == "warning" and job["message"]
+                assert book.xpath("//f:title-info/f:lang/text()", namespaces=FB) == ["und"]
+                reports[name] = confirm_palmdoc(book)
+                reports[name]["diagnostic"] = job["message"]
+            elif name == "legacy-filepos.prc":
+                assert job["status"] == "success", job
+                reports[name] = confirm_kf7(book)
+            else:
+                assert job["status"] == "success", job
+                reports[name] = confirm_kf8(book, fixtures)
+    summary = json.dumps(reports, indent=2)
+    (output / "observations.json").write_text(summary + "\n", encoding="utf-8")
+    print(summary)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("cli", "fixtures", "output"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    args = parser.parse_args()
+    main(args.cli.resolve(strict=True), args.fixtures.resolve(strict=True), args.output.resolve())

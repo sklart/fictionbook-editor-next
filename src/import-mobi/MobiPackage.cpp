@@ -19,6 +19,13 @@ constexpr std::string_view Container =
     R"(<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>)"
     R"(</rootfiles></container>)";
 
+constexpr std::string_view PalmOpf =
+    R"(<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="book-id">)"
+    R"(<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">)"
+    R"(<dc:title>PalmDOC</dc:title><dc:language>und</dc:language><dc:identifier id="book-id">0</dc:identifier>)"
+    R"(</metadata><manifest><item id="text" href="part00000.html" media-type="application/xhtml+xml"/>)"
+    R"(</manifest><spine><itemref idref="text"/></spine></package>)";
+
 bool ValidUtf8(std::string_view text)
 {
     return text.size() <= INT_MAX && (text.empty() || MultiByteToWideChar(CP_UTF8,
@@ -125,7 +132,7 @@ std::string_view Bytes(const MOBIPart& part)
     return {reinterpret_cast<const char*>(part.data), part.size};
 }
 
-PackageStatus EmitEntries(const MOBIRawml& raw, BookKind kind, const PackageLimits& limits,
+PackageStatus EmitEntries(const MOBIRawml& raw, const PackageLimits& limits,
     const PackageEntrySink& sink, const IsCancelled& cancelled)
 {
     using Status = PackageStatus;
@@ -154,17 +161,9 @@ PackageStatus EmitEntries(const MOBIRawml& raw, BookKind kind, const PackageLimi
         if (part->type != T_HTML || !part->data || !part->size)
             return Status::InvalidContent;
         const auto path = EntryPath("OEBPS/part", *part);
-        if (kind == BookKind::PalmDoc) {
-            std::string xml;
-            const auto markup = PalmMarkup(Bytes(*part), remaining, xml);
-            if (markup != Status::Ok)
-                return markup;
-            status = add(path, xml);
-        } else {
-            if (!ValidUtf8(Bytes(*part)))
-                return Status::InvalidContent;
-            status = add(path, Bytes(*part));
-        }
+        if (!ValidUtf8(Bytes(*part)))
+            return Status::InvalidContent;
+        status = add(path, Bytes(*part));
         if (status != Status::Ok)
             return status;
     }
@@ -201,6 +200,44 @@ PackageStatus EmitEntries(const MOBIRawml& raw, BookKind kind, const PackageLimi
 PackageStatus LibraryFailure(MOBI_RET code)
 {
     return code == MOBI_MALLOC_FAILED ? PackageStatus::OutOfMemory : PackageStatus::InvalidContent;
+}
+
+PackageStatus EmitPalmDocument(const MOBIData& book, const PackageLimits& limits, const PackageEntrySink& sink,
+    const IsCancelled& cancelled)
+{
+    using Status = PackageStatus;
+    constexpr std::string_view mime = "application/epub+zip";
+    constexpr auto overhead = mime.size() + Container.size() + PalmOpf.size();
+    if (limits.packageBytes < overhead)
+        return Status::SizeLimit;
+
+    // PalmDOC stores plain bytes. The MOBI markup reconstructor interprets
+    // tag-like text as legacy HTML and treats some encodings as HTML defaults.
+    auto length = mobi_get_text_maxsize(&book);
+    std::string plain(length + 1, '\0');
+    const auto decoded = mobi_get_rawml(&book, plain.data(), &length);
+    if (decoded != MOBI_SUCCESS)
+        return LibraryFailure(decoded);
+    if (length != book.rh->text_length)
+        return Status::PalmTextLengthMismatch;
+    if (cancelled && cancelled())
+        return Status::Cancelled;
+
+    std::string xml;
+    const auto markup = PalmMarkup(std::string_view(plain.data(), length), limits.packageBytes - overhead, xml);
+    if (markup != Status::Ok)
+        return markup;
+    const std::pair<std::string_view, std::string_view> entries[]{
+        {"mimetype", mime}, {"META-INF/container.xml", Container},
+        {"OEBPS/part00000.html", xml}, {"OEBPS/content.opf", PalmOpf},
+    };
+    for (const auto& entry : entries) {
+        if (cancelled && cancelled())
+            return Status::Cancelled;
+        if (!sink(entry.first, entry.second))
+            return Status::WriteError;
+    }
+    return Status::Ok;
 }
 
 std::array<wchar_t, 11> ReadAsin(const MOBIData& book)
@@ -276,6 +313,12 @@ try {
     auto loaded = loadChecked(false);
     if (loaded.status != Status::Ok)
         return loaded;
+    if (format.kind == BookKind::PalmDoc) {
+        auto emitted = result(EmitPalmDocument(*book, limits, sink, cancelled));
+        if (emitted.status == Status::Ok)
+            emitted.title.swap(metadata.title);
+        return emitted;
+    }
 
     std::unique_ptr<MOBIRawml, decltype(&mobi_free_rawml)> raw(nullptr, mobi_free_rawml);
     const auto parsePart = [&] {
@@ -306,7 +349,7 @@ try {
     }
     if (parse != MOBI_SUCCESS)
         return result(LibraryFailure(parse));
-    auto emitted = result(EmitEntries(*raw, format.kind, limits, sink, cancelled));
+    auto emitted = result(EmitEntries(*raw, limits, sink, cancelled));
     if (emitted.status == Status::Ok) {
         emitted.asin = ReadAsin(*book);
         emitted.title.swap(fallback ? metadata.kf7Title : metadata.title);
@@ -329,6 +372,7 @@ const char* PackageDiagnostic(PackageStatus status)
     case PackageStatus::InvalidContent: return "invalid-content";
     case PackageStatus::OutOfMemory: return "out-of-memory";
     case PackageStatus::WriteError: return "write-error";
+    case PackageStatus::PalmTextLengthMismatch: return "palmdoc-text-length-mismatch";
     }
     return "invalid-package-status";
 }
