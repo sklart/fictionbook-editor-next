@@ -62,6 +62,11 @@ def run(arguments):
             if result.returncode:
                 raise RuntimeError(f"{name}: {sample['diagnostic']}")
             assert ("hybrid=1" if name == "hybrid.mobi" else "hybrid=0") in sample["diagnostic"]
+            metrics = dict(pair.split("=", 1) for pair in sample["diagnostic"].splitlines()[-1].split())
+            sample.update({key: float(metrics[key]) for key in
+                           ("source_and_staging_ms", "decode_and_zip_ms", "epub_to_fb2_ms")})
+            sample["peak_working_set_bytes"] = int(metrics["peak_working_set_bytes"])
+            assert sample["peak_working_set_bytes"] > 0
             book = etree.parse(fb2)
             schema.assertValid(book)
             body = book.xpath("./fb:body//fb:section/fb:p", namespaces=FB2)

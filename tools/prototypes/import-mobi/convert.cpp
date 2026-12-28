@@ -1,5 +1,8 @@
 #include "../../../src/import-mobi/MobiConversion.h"
 
+#include <psapi.h>
+
+#include <chrono>
 #include <climits>
 #include <cstring>
 #include <filesystem>
@@ -52,7 +55,19 @@ int wmain(int argc, wchar_t** argv)
     constexpr FbeMobi::PackageLimits limits{64 * 1024 * 1024, 32 * 1024 * 1024, 96 * 1024 * 1024};
     FbeMobi::PackageResult result{};
     BSTR fb2 = nullptr, details = nullptr;
-    const auto hr = FbeMobi::ConvertMobiFile(argv[2], argv[3], limits, convert, {}, result, &fb2, &details);
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    auto extracting = start;
+    auto converting = start;
+    const auto progress = [&](FbeMobi::ImportPhase phase) {
+        if (phase == FbeMobi::ImportPhase::Extracting)
+            extracting = Clock::now();
+        if (phase == FbeMobi::ImportPhase::Converting)
+            converting = Clock::now();
+    };
+    const auto hr = FbeMobi::ConvertMobiFile(argv[2], argv[3], limits, convert, {}, result, &fb2, &details,
+        {}, progress);
+    const auto finish = Clock::now();
     const std::unique_ptr<OLECHAR, decltype(&::SysFreeString)> book(fb2, ::SysFreeString);
     const std::unique_ptr<OLECHAR, decltype(&::SysFreeString)> warnings(details, ::SysFreeString);
     if (FAILED(hr)) {
@@ -64,9 +79,19 @@ int wmain(int argc, wchar_t** argv)
             static_cast<unsigned long>(hr));
         return 5;
     }
+    const auto milliseconds = [](Clock::duration elapsed) {
+        return std::chrono::duration<double, std::milli>(elapsed).count();
+    };
+    PROCESS_MEMORY_COUNTERS memory{};
+    memory.cb = sizeof(memory);
+    if (!::K32GetProcessMemoryInfo(::GetCurrentProcess(), &memory, sizeof(memory)))
+        return 7;
     if (!WriteUtf8(argv[4], fb2))
         return 6;
     std::fprintf(stderr, "hybrid=%d warning=%d\n",
         result.kind == FbeMobi::BookKind::Hybrid, ::SysStringLen(details) != 0);
+    std::fprintf(stderr, "source_and_staging_ms=%.3f decode_and_zip_ms=%.3f epub_to_fb2_ms=%.3f peak_working_set_bytes=%zu\n",
+        milliseconds(extracting - start), milliseconds(converting - extracting),
+        milliseconds(finish - converting), static_cast<std::size_t>(memory.PeakWorkingSetSize));
     return 0;
 }
