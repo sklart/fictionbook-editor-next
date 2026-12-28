@@ -590,7 +590,7 @@ try {
 }
 
 HRESULT RenderPrintPreview(const PrintBookPlan& plan, std::size_t pageIndex, double pixelsPerPoint,
-    bool showMargins, PrintPreviewBitmap& result, const std::function<bool()>& cancelled)
+    bool showMargins, PrintPreviewBitmap& result, const std::function<bool()>& cancelled, const RECT* region)
 try {
     result = {};
     if (pageIndex >= plan.pages.size() || !std::isfinite(pixelsPerPoint) || pixelsPerPoint <= 0 ||
@@ -600,10 +600,16 @@ try {
         return HRESULT_FROM_WIN32(ERROR_CANCELLED);
 
     const auto& page = plan.pages[pageIndex];
-    const double width = std::ceil(page.geometry.paper.width * pixelsPerPoint);
-    const double height = std::ceil(page.geometry.paper.height * pixelsPerPoint);
-    if (!std::isfinite(width) || !std::isfinite(height) ||
-        width < 1 || height < 1 || width > 8192 || height > 8192 || width * height > 16000000)
+    const double pageWidth = std::ceil(page.geometry.paper.width * pixelsPerPoint);
+    const double pageHeight = std::ceil(page.geometry.paper.height * pixelsPerPoint);
+    if (!std::isfinite(pageWidth) || !std::isfinite(pageHeight) || pageWidth < 1 || pageHeight < 1)
+        return E_INVALIDARG;
+    if (region && (region->left < 0 || region->top < 0 || region->right > pageWidth ||
+        region->bottom > pageHeight || region->left >= region->right || region->top >= region->bottom))
+        return E_INVALIDARG;
+    const double width = region ? region->right - region->left : pageWidth;
+    const double height = region ? region->bottom - region->top : pageHeight;
+    if (width > 8192 || height > 8192 || width * height > 16000000)
         return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
     PrintPreviewBitmap bitmap;
     bitmap.width = static_cast<unsigned>(width);
@@ -619,6 +625,8 @@ try {
     cairo_set_source_rgb(context.get(), 1, 1, 1);
     cairo_paint(context.get());
     cairo_set_source_rgb(context.get(), 0, 0, 0);
+    if (region)
+        cairo_translate(context.get(), -region->left, -region->top);
     cairo_scale(context.get(), pixelsPerPoint, pixelsPerPoint);
     std::unordered_map<IDWriteFontFace*, Face> fonts;
     std::unordered_map<const PrintImage*, Surface> images;

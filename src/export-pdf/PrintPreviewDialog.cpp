@@ -74,11 +74,12 @@ struct DialogState {
     bool margins = false;
     bool rendered = false;
     bool scheduled = false;
+    bool resetScroll = false;
     HRESULT error = S_OK;
     SIZE extent{};
     std::array<std::optional<std::size_t>, 2> pages;
     std::array<PrintPreviewBitmap, 2> tiles;
-    std::array<RECT, 2> frames{};
+    std::array<POINT, 2> tileOrigins{};
 };
 
 LPCWSTR Text(const DialogState& state, const wchar_t* key, const wchar_t* fallback)
@@ -115,12 +116,13 @@ void FillFontFamilies(HWND combo, bool monospacedOnly = false)
     }
 }
 
-void QueueRender(HWND dialog, DialogState& state)
+void QueueRender(HWND dialog, DialogState& state, bool preserveScroll = false)
 {
     state.rendered = false;
     EnableWindow(GetDlgItem(dialog, IDOK), FALSE);
     if (state.plan.pages.empty())
         return;
+    state.resetScroll = state.resetScroll || !preserveScroll;
     if (!state.scheduled) {
         state.scheduled = PostMessageW(dialog, RenderMessage, 0, 0) != FALSE;
         if (!state.scheduled)
@@ -670,19 +672,21 @@ int ScrollPosition(HWND canvas, int bar)
     return info.nPos;
 }
 
-void SetScrollExtent(HWND canvas, int bar, int length, int visible)
+void SetScrollExtent(HWND canvas, int bar, int length, int visible, bool reset = true)
 {
-    SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE | SIF_POS | SIF_DISABLENOSCROLL};
+    SCROLLINFO info{sizeof(info), SIF_RANGE | SIF_PAGE | SIF_DISABLENOSCROLL};
+    if (reset)
+        info.fMask |= SIF_POS;
     info.nMax = (std::max)(0, length - 1);
     info.nPage = static_cast<UINT>((std::max)(0, visible));
     SetScrollInfo(canvas, bar, &info, TRUE);
 }
 
-void Scroll(HWND canvas, int bar, int code, int wheelDelta = 0)
+bool Scroll(HWND canvas, int bar, int code, int wheelDelta = 0)
 {
     SCROLLINFO info{sizeof(info), SIF_ALL};
     if (!GetScrollInfo(canvas, bar, &info))
-        return;
+        return false;
     int position = info.nPos;
     switch (code) {
     case SB_LINEUP: position -= 24; break;
@@ -693,12 +697,12 @@ void Scroll(HWND canvas, int bar, int code, int wheelDelta = 0)
     case SB_TOP: position = info.nMin; break;
     case SB_BOTTOM: position = info.nMax; break;
     case -1: position -= 48 * wheelDelta / WHEEL_DELTA; break;
-    default: return;
+    default: return false;
     }
+    const int previous = info.nPos;
     info.fMask = SIF_POS;
     info.nPos = position;
-    SetScrollInfo(canvas, bar, &info, TRUE);
-    InvalidateRect(canvas, nullptr, FALSE);
+    return SetScrollInfo(canvas, bar, &info, TRUE) != previous;
 }
 
 void Paint(HWND canvas, const DialogState& state)
@@ -709,8 +713,6 @@ void Paint(HWND canvas, const DialogState& state)
     GetClientRect(canvas, &area);
     FillRect(dc, &area, GetSysColorBrush(COLOR_APPWORKSPACE));
     if (state.rendered) {
-        const int x = static_cast<int>((std::max)(0L, (area.right - state.extent.cx) / 2)) - ScrollPosition(canvas, SB_HORZ);
-        const int y = static_cast<int>((std::max)(0L, (area.bottom - state.extent.cy) / 2)) - ScrollPosition(canvas, SB_VERT);
         for (std::size_t i = 0; i < state.tiles.size(); ++i) {
             const auto& bitmap = state.tiles[i];
             if (bitmap.pixels.empty())
@@ -721,7 +723,7 @@ void Paint(HWND canvas, const DialogState& state)
             info.bmiHeader.biHeight = -static_cast<LONG>(bitmap.height);
             info.bmiHeader.biPlanes = 1;
             info.bmiHeader.biBitCount = 32;
-            SetDIBitsToDevice(dc, x + state.frames[i].left, y + state.frames[i].top, bitmap.width,
+            SetDIBitsToDevice(dc, state.tileOrigins[i].x, state.tileOrigins[i].y, bitmap.width,
                 bitmap.height, 0, 0, 0, bitmap.height, bitmap.pixels.data(), &info, DIB_RGB_COLORS);
         }
     } else if (FAILED(state.error)) {
@@ -736,22 +738,27 @@ void Paint(HWND canvas, const DialogState& state)
 LRESULT CALLBACK CanvasProc(HWND canvas, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data)
 {
     auto& state = *reinterpret_cast<DialogState*>(data);
+    const auto scroll = [&](int bar, int code, int wheelDelta = 0) {
+        if (Scroll(canvas, bar, code, wheelDelta))
+            QueueRender(GetParent(canvas), state, true);
+    };
     switch (message) {
     case WM_PAINT: Paint(canvas, state); return 0;
     case WM_ERASEBKGND: return 1;
-    case WM_HSCROLL: Scroll(canvas, SB_HORZ, LOWORD(wParam)); return 0;
-    case WM_VSCROLL: Scroll(canvas, SB_VERT, LOWORD(wParam)); return 0;
-    case WM_MOUSEWHEEL: Scroll(canvas, SB_VERT, -1, GET_WHEEL_DELTA_WPARAM(wParam)); return 0;
+    case WM_HSCROLL: scroll(SB_HORZ, LOWORD(wParam)); return 0;
+    case WM_VSCROLL: scroll(SB_VERT, LOWORD(wParam)); return 0;
+    case WM_MOUSEWHEEL: scroll(SB_VERT, -1, GET_WHEEL_DELTA_WPARAM(wParam)); return 0;
+    case WM_SIZE: QueueRender(GetParent(canvas), state, true); break;
     case WM_GETDLGCODE: return DLGC_WANTARROWS;
     case WM_LBUTTONDOWN: SetFocus(canvas); return 0;
     case WM_KEYDOWN:
         switch (wParam) {
-        case VK_LEFT: Scroll(canvas, SB_HORZ, SB_LINELEFT); return 0;
-        case VK_RIGHT: Scroll(canvas, SB_HORZ, SB_LINERIGHT); return 0;
-        case VK_UP: Scroll(canvas, SB_VERT, SB_LINEUP); return 0;
-        case VK_DOWN: Scroll(canvas, SB_VERT, SB_LINEDOWN); return 0;
-        case VK_PRIOR: Scroll(canvas, SB_VERT, SB_PAGEUP); return 0;
-        case VK_NEXT: Scroll(canvas, SB_VERT, SB_PAGEDOWN); return 0;
+        case VK_LEFT: scroll(SB_HORZ, SB_LINELEFT); return 0;
+        case VK_RIGHT: scroll(SB_HORZ, SB_LINERIGHT); return 0;
+        case VK_UP: scroll(SB_VERT, SB_LINEUP); return 0;
+        case VK_DOWN: scroll(SB_VERT, SB_LINEDOWN); return 0;
+        case VK_PRIOR: scroll(SB_VERT, SB_PAGEUP); return 0;
+        case VK_NEXT: scroll(SB_VERT, SB_PAGEDOWN); return 0;
         }
         break;
     case WM_NCDESTROY: RemoveWindowSubclass(canvas, CanvasProc, id); break;
@@ -785,28 +792,41 @@ HRESULT Render(HWND dialog, DialogState& state)
     if (state.zoom)
         scale = state.zoom * static_cast<double>(FbeWin32::WindowDpi(state.canvas)) / 7200.0;
     if (!std::isfinite(scale) || scale <= 0 ||
-        std::ceil(width * scale) * std::ceil(height * scale) > 16000000)
+        std::ceil(width * scale) > LONG_MAX - 2 * Padding - Gutter - 2 ||
+        std::ceil(height * scale) > LONG_MAX - 2 * Padding)
         return HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE);
-    state.tiles = {};
-    state.frames = {};
-    int x = Padding;
-    int maxHeight = 0;
+    std::array<SIZE, 2> pages{};
+    state.extent = {2 * Padding + gap, 0};
     for (std::size_t i = 0; i < slots; ++i) {
-        const auto pixelsWide = static_cast<int>(std::ceil(paper[i].width * scale));
-        const auto pixelsHigh = static_cast<int>(std::ceil(paper[i].height * scale));
-        state.frames[i] = {x, Padding, x + pixelsWide, Padding + pixelsHigh};
-        maxHeight = (std::max)(maxHeight, pixelsHigh);
-        if (state.pages[i]) {
-            const auto hr = RenderPrintPreview(state.plan, *state.pages[i], scale,
-                state.margins, state.tiles[i], state.cancelled);
-            if (FAILED(hr))
-                return hr;
-        }
-        x += pixelsWide + (i + 1 < slots ? gap : 0);
+        pages[i] = {static_cast<LONG>(std::ceil(paper[i].width * scale)),
+                    static_cast<LONG>(std::ceil(paper[i].height * scale))};
+        state.extent.cx += pages[i].cx;
+        state.extent.cy = (std::max)(state.extent.cy, pages[i].cy);
     }
-    state.extent = {x + Padding, maxHeight + 2 * Padding};
-    SetScrollExtent(state.canvas, SB_HORZ, state.extent.cx, area.right);
-    SetScrollExtent(state.canvas, SB_VERT, state.extent.cy, area.bottom);
+    state.extent.cy += 2 * Padding;
+    SetScrollExtent(state.canvas, SB_HORZ, state.extent.cx, area.right, state.resetScroll);
+    SetScrollExtent(state.canvas, SB_VERT, state.extent.cy, area.bottom, state.resetScroll);
+    state.resetScroll = false;
+
+    LONG x = Padding + (std::max)(0L, (area.right - state.extent.cx) / 2) - ScrollPosition(state.canvas, SB_HORZ);
+    const LONG y = Padding + (std::max)(0L, (area.bottom - state.extent.cy) / 2) - ScrollPosition(state.canvas, SB_VERT);
+    state.tiles = {};
+    for (std::size_t i = 0; i < slots; ++i) {
+        if (state.pages[i]) {
+            const RECT page{x, y, x + pages[i].cx, y + pages[i].cy};
+            RECT visible{};
+            if (IntersectRect(&visible, &area, &page)) {
+                state.tileOrigins[i] = {visible.left, visible.top};
+                OffsetRect(&visible, -x, -y);
+                const auto hr = RenderPrintPreview(state.plan, *state.pages[i], scale,
+                    state.margins, state.tiles[i], state.cancelled, &visible);
+                if (FAILED(hr))
+                    return hr;
+            }
+        }
+        if (i + 1 < slots)
+            x += pages[i].cx + gap;
+    }
     return S_OK;
 }
 

@@ -1,4 +1,5 @@
 #include "../../src/export-pdf/PrintPreviewDialog.h"
+#include "../../src/export-pdf/PrintPreview.h"
 #include "../../src/export-pdf/PrintPdfWriter.h"
 #include "../../src/export-pdf/PreviewResources.h"
 #include "../../src/export-pdf/PrintProfile.h"
@@ -242,6 +243,27 @@ void CALLBACK CheckDialog(HWND, UINT, UINT_PTR, DWORD)
     }
 }
 
+bool CheckPreviewRegion(const FbePrint::PrintBookPlan& plan)
+{
+    FbePrint::PrintPreviewBitmap page, crop;
+    constexpr RECT region{24, 24, 214, 124};
+    if (FAILED(FbePrint::RenderPrintPreview(plan, 2, 1, true, page)) ||
+        FAILED(FbePrint::RenderPrintPreview(plan, 2, 1, true, crop, {}, &region)) ||
+        crop.width != 190 || crop.height != 100 || crop.stride != crop.width * 4)
+        return false;
+    for (unsigned row = 0; row < crop.height; ++row) {
+        const auto first = crop.pixels.begin() + row * crop.stride;
+        const auto expected = page.pixels.begin() + (row + region.top) * page.stride + region.left * 4;
+        if (!std::equal(first, first + crop.stride, expected))
+            return false;
+    }
+    constexpr RECT invalid{-1, 0, 4, 4};
+    return std::any_of(crop.pixels.begin(), crop.pixels.end(), [](auto channel) { return channel < 255; }) &&
+        FbePrint::RenderPrintPreview(plan, 2, 50, true, page) == HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE) &&
+        SUCCEEDED(FbePrint::RenderPrintPreview(plan, 2, 50, true, crop, {}, &region)) && crop.width == 190 &&
+        FbePrint::RenderPrintPreview(plan, 2, 1, true, crop, {}, &invalid) == E_INVALIDARG && crop.pixels.empty();
+}
+
 bool Exercise(const FbePrint::PrintNode& book, bool cancel)
 {
     DialogCheck current{cancel};
@@ -259,8 +281,15 @@ bool Exercise(const FbePrint::PrintNode& book, bool cancel)
     KillTimer(nullptr, timer);
     if (cancel)
         return current.passed && result == HRESULT_FROM_WIN32(ERROR_CANCELLED) && plan.pages.empty();
-    if (!current.passed || FAILED(result) || plan.pages.size() != 9 || plan.blocks.size() != 5)
+    if (!current.passed || FAILED(result) || plan.pages.size() != 9 || plan.blocks.size() != 5) {
+        std::fprintf(stderr, "Preview acceptance failed: step %u, HRESULT 0x%08lx, %zu pages, %zu blocks\n",
+            current.step, static_cast<unsigned long>(result), plan.pages.size(), plan.blocks.size());
         return false;
+    }
+    if (!CheckPreviewRegion(plan)) {
+        std::fputs("Visible preview region differs from the full-size reference\n", stderr);
+        return false;
+    }
     ATL::CComPtr<IDWriteFactory> factory;
     ATL::CComPtr<IDWriteFontCollection> collection;
     ATL::CComPtr<IDWriteFont> font;
@@ -294,6 +323,77 @@ bool Exercise(const FbePrint::PrintNode& book, bool cancel)
         plan.metadata.title == L"Тестовая книга" && plan.pages[1].blank && plan.pages[3].blank &&
         std::abs(plan.pages[0].geometry.paper.width - FbePrint::MillimetersToPoints(148)) < 0.01 &&
         std::abs(plan.pages[0].geometry.paper.height - FbePrint::MillimetersToPoints(105)) < 0.01;
+}
+
+void CALLBACK CheckLargePreview(HWND, UINT, UINT_PTR, DWORD)
+{
+    HWND dialog = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), FindPreview, reinterpret_cast<LPARAM>(&dialog));
+    if (++check->ticks > 120) {
+        std::fprintf(stderr, "Large preview timed out at step %u\n", check->step);
+        if (dialog)
+            EndDialog(dialog, IDCANCEL);
+        return;
+    }
+    if (!dialog || !IsWindowEnabled(GetDlgItem(dialog, IDOK)))
+        return;
+    const auto canvas = GetDlgItem(dialog, IDC_PDF_CANVAS);
+    if (check->step++ == 0) {
+        SendDlgItemMessageW(dialog, IDC_PDF_ZOOM, CB_SETCURSEL, 6, 0);
+        SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_PDF_ZOOM, CBN_SELCHANGE), 0);
+        CheckDlgButton(dialog, IDC_PDF_SPREAD, BST_CHECKED);
+        SendMessageW(dialog, WM_COMMAND, IDC_PDF_SPREAD, 0);
+        SendMessageW(dialog, WM_COMMAND, IDC_PDF_NEXT, 0);
+        return;
+    }
+    SCROLLINFO horizontal{sizeof(horizontal), SIF_RANGE | SIF_PAGE | SIF_POS};
+    SCROLLINFO vertical = horizontal;
+    if (!GetScrollInfo(canvas, SB_HORZ, &horizontal) || !GetScrollInfo(canvas, SB_VERT, &vertical) ||
+        static_cast<long long>(horizontal.nMax) * vertical.nMax < 16000000 ||
+        horizontal.nMax <= static_cast<int>(horizontal.nPage) ||
+        vertical.nMax <= static_cast<int>(vertical.nPage)) {
+        std::fprintf(stderr, "Large preview did not expose its scroll range: %ld x %ld, viewport %u x %u\n",
+            static_cast<long>(horizontal.nMax), static_cast<long>(vertical.nMax), horizontal.nPage, vertical.nPage);
+        EndDialog(dialog, IDCANCEL);
+        return;
+    }
+    if (check->step == 2) {
+        SendMessageW(canvas, WM_HSCROLL, SB_RIGHT, 0);
+        SendMessageW(canvas, WM_VSCROLL, SB_BOTTOM, 0);
+        return;
+    }
+    check->passed = horizontal.nPos == horizontal.nMax - static_cast<int>(horizontal.nPage) + 1 &&
+        vertical.nPos == vertical.nMax - static_cast<int>(vertical.nPage) + 1;
+    if (!check->passed)
+        std::fprintf(stderr, "Large preview did not scroll to the end of the spread: %d / %d, %d / %d\n",
+            horizontal.nPos, horizontal.nMax - static_cast<int>(horizontal.nPage) + 1,
+            vertical.nPos, vertical.nMax - static_cast<int>(vertical.nPage) + 1);
+    SendMessageW(dialog, WM_COMMAND, IDOK, 0);
+}
+
+bool ExerciseLargePreview(const FbePrint::PrintNode& book)
+{
+    DialogCheck current{};
+    const auto timer = SetTimer(nullptr, 0, 50, CheckLargePreview);
+    if (!timer)
+        return false;
+    check = &current;
+    auto options = FbePrint::DefaultBookLayout();
+    options.page.format = FbePrint::PageFormat::Custom;
+    options.page.custom = {800, 1200};
+    options.chapterBreak = FbePrint::BreakBefore::NewPage;
+    FbePrint::PrintBookPlan plan;
+    FbePrint::PrintSettings settings;
+    const auto result = FbePrint::ShowPrintPreviewDialog(GetModuleHandleW(nullptr), nullptr, book, options, plan, settings);
+    KillTimer(nullptr, timer);
+    check = nullptr;
+    const bool passed = current.passed && SUCCEEDED(result) && plan.pages.size() >= 3 &&
+        std::abs(plan.pages.front().geometry.paper.width - FbePrint::MillimetersToPoints(800)) < 0.01 &&
+        std::abs(plan.pages.front().geometry.paper.height - FbePrint::MillimetersToPoints(1200)) < 0.01;
+    if (!passed)
+        std::fprintf(stderr, "Large preview acceptance failed: step %u, HRESULT 0x%08lx, %zu pages\n",
+            current.step, static_cast<unsigned long>(result), plan.pages.size());
+    return passed;
 }
 
 void CALLBACK CheckNavigationDialog(HWND, UINT, UINT_PTR, DWORD)
@@ -924,7 +1024,8 @@ int wmain(int argc, wchar_t** argv)
         reloaded.navigation.includeAnnotation && reloaded.navigation.includeSeries &&
         reloaded.navigation.includePublicationInfo &&
         reloaded.images.quality == FbePrint::PrintImageQuality::Balanced &&
-        reloaded.images.grayscale && reloaded.images.whiteBackground && ExerciseNavigation(book) && CheckResultDialog();
+        reloaded.images.grayscale && reloaded.images.whiteBackground && ExerciseNavigation(book) &&
+        ExerciseLargePreview(book) && CheckResultDialog();
     SetThreadDesktop(original);
     CloseDesktop(desktop);
     if (!passed)
