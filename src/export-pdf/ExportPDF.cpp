@@ -257,11 +257,20 @@ try {
             return Report(*host, hr, L"export-pdf-directwrite",
                 text.Get(L"fbe.export_pdf.report.directwrite", L"Could not initialize DirectWrite."));
         hr = FbePrint::LayoutPrintBook(*factory, nullptr, *parsed.book, options, plan, cancelled);
+        if (SUCCEEDED(hr))
+            hr = FbePrint::CheckPrintFontEmbedding(*factory, plan, cancelled);
     }
     if (FAILED(cancellation))
         return cancellation;
     if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
         return hr;
+    if (hr == FbePrint::PrintFontCannotEmbed) {
+        std::wstring message = text.Get(L"fbe.export_pdf.report.font_embedding",
+            L"A required font cannot be embedded as a PDF subset.");
+        if (!plan.rejectedFontNames.empty())
+            message += L" " + plan.rejectedFontNames;
+        return Report(*host, hr, L"export-pdf-font-embedding", message.c_str());
+    }
     if (FAILED(hr))
         return Report(*host, hr, L"export-pdf-layout", LayoutError(text, hr));
     if (interactive) {
@@ -280,7 +289,7 @@ try {
     if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
         return hr;
     if (FAILED(hr))
-        return Report(*host, hr, L"export-pdf-write", hr == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ?
+        return Report(*host, hr, L"export-pdf-write", hr == FbePrint::PrintFontCannotEmbed ?
             text.Get(L"fbe.export_pdf.report.font_embedding", L"A required font cannot be embedded as a PDF subset.") :
             text.Get(L"fbe.export_pdf.report.write_failed", L"Could not publish the PDF file."));
     for (const auto& id : plan.lowResolutionImages) {

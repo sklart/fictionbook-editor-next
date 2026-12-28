@@ -1,4 +1,5 @@
 #include "../../src/export-pdf/PrintPreviewDialog.h"
+#include "../../src/export-pdf/PrintPdfWriter.h"
 #include "../../src/export-pdf/PreviewResources.h"
 #include "../../src/export-pdf/PrintProfile.h"
 #include "../../src/export-pdf/PrintResultDialog.h"
@@ -638,8 +639,70 @@ bool CheckResultDialog()
 
 }
 
+static bool CheckFontEmbedding(const wchar_t* restricted, const wchar_t* printable,
+    const std::filesystem::path& output)
+{
+    using namespace FbePrint;
+    ATL::CComPtr<IDWriteFactory> factory;
+    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_ISOLATED, __uuidof(IDWriteFactory),
+        reinterpret_cast<IUnknown**>(&factory.p))))
+        return false;
+    PrintBookPlan plan;
+    for (const auto* path : {printable, restricted}) {
+        ATL::CComPtr<IDWriteFontFile> file;
+        PrintGlyphRun run{};
+        if (FAILED(factory->CreateFontFileReference(path, nullptr, &file)))
+            return false;
+        IDWriteFontFile* files[] = {file};
+        if (FAILED(factory->CreateFontFace(DWRITE_FONT_FACE_TYPE_TRUETYPE, 1, files, 0,
+            DWRITE_FONT_SIMULATIONS_NONE, &run.font)))
+            return false;
+        const UINT32 codePoint = L'A';
+        UINT16 glyph = 0;
+        if (FAILED(run.font->GetGlyphIndices(&codePoint, 1, &glyph)) || !glyph)
+            return false;
+        run.points = 12;
+        run.utf8 = "A";
+        run.glyphs.push_back({glyph, 0, 0});
+        run.clusters.push_back({1, 1});
+        PrintContentBlock block{};
+        block.lines.push_back({0, 1, 0, 0, 12, 16, false});
+        block.glyphs.push_back({std::move(run)});
+        const auto geometry = MakePageGeometry({}, plan.pages.size() + 1);
+        plan.pages.push_back({*geometry, false, {{plan.blocks.size(), 0, 1, geometry->top, 16}}, {}});
+        plan.blocks.push_back(std::move(block));
+    }
+
+    const std::string sentinel = "prior PDF";
+    {
+        std::ofstream file(output, std::ios::binary);
+        if (!(file << sentinel))
+            return false;
+    }
+    if (CheckPrintFontEmbedding(*factory, plan) != PrintFontCannotEmbed ||
+        WritePrintPdf(plan, output.c_str(), true) != PrintFontCannotEmbed)
+        return false;
+    {
+        std::ifstream file(output, std::ios::binary);
+        const std::string contents{std::istreambuf_iterator<char>(file), {}};
+        if (contents != sentinel)
+            return false;
+    }
+    plan.pages.pop_back();
+    return CheckPrintFontEmbedding(*factory, plan) == S_OK &&
+        WritePrintPdf(plan, output.c_str(), true) == S_OK;
+}
+
 int wmain(int argc, wchar_t** argv)
 {
+    if (argc == 5 && std::wstring_view(argv[1]) == L"--embedding") {
+        if (!CheckFontEmbedding(argv[2], argv[3], argv[4])) {
+            std::fputs("Print PDF font embedding check failed\n", stderr);
+            return 1;
+        }
+        std::puts("PDF font embedding, late-page rejection and destination preservation: PASS");
+        return 0;
+    }
     if (argc == 2 && std::wstring_view(argv[1]) == L"--installed") {
         if (!CheckInstalledSettings()) {
             std::fputs("Isolated installed PDF settings check failed\n", stderr);

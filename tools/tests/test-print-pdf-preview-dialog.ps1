@@ -3,7 +3,9 @@
 param(
     [ValidateSet('Win32', 'x64')][string]$Platform = 'Win32',
     [string]$CairoSdk,
-    [string]$WorkRoot
+    [string]$WorkRoot,
+    [string]$RestrictedFont,
+    [string]$PrintableFont
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +38,13 @@ $compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2
 if ($LASTEXITCODE) { throw "Preview test failed to compile: $LASTEXITCODE." }
 & $exe
 if ($LASTEXITCODE) { throw "Preview test failed: $LASTEXITCODE. Work directory: $work" }
+if ($RestrictedFont -or $PrintableFont) {
+    if (!$RestrictedFont -or !$PrintableFont) { throw 'Supply both font fixtures.' }
+    $restricted = (Resolve-Path -LiteralPath $RestrictedFont).Path
+    $printable = (Resolve-Path -LiteralPath $PrintableFont).Path
+    & $exe --embedding $restricted $printable "$work/embedding.pdf"
+    if ($LASTEXITCODE) { throw "Font embedding test failed: $LASTEXITCODE. Work directory: $work" }
+}
 
 $installedName = "fr-$([Guid]::NewGuid().ToString('N'))"
 $installed = Join-Path $work $installedName

@@ -1,6 +1,7 @@
 #include "PrintPreviewDialog.h"
 #include "PrintPreview.h"
 #include "PrintLayoutWorker.h"
+#include "PrintPdfWriter.h"
 #include "PrintFrontMatter.h"
 #include "PrintProfile.h"
 #include "PrintSettings.h"
@@ -578,6 +579,14 @@ void PollLayout(HWND dialog, DialogState& state)
     if (state.pending) {
         if (auto result = state.worker.Take(state.revision)) {
             state.pending = false;
+            if (result->status == PrintFontCannotEmbed) {
+                std::wstring message = Text(state, L"fbe.export_pdf.report.font_embedding",
+                    L"A required font cannot be embedded as a PDF subset.");
+                if (!result->plan.rejectedFontNames.empty())
+                    message += L" " + result->plan.rejectedFontNames;
+                SetDlgItemTextW(dialog, IDC_PDF_STATUS, message.c_str());
+                return;
+            }
             if (FAILED(result->status) || result->plan.pages.empty()) {
                 const auto message = result->status == DWRITE_E_NOFONT ?
                     Text(state, L"fbe.export_pdf.layout_font_missing", L"The font or a required glyph is unavailable.") :

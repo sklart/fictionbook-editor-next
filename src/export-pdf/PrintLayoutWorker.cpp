@@ -1,4 +1,5 @@
 #include "PrintLayoutWorker.h"
+#include "PrintPdfWriter.h"
 
 #include <new>
 
@@ -75,6 +76,8 @@ void PrintLayoutWorker::Run()
         if (SUCCEEDED(ready) && !cancelled()) {
             try {
                 result.status = LayoutPrintBook(*factory, nullptr, book_, request.options, result.plan, cancelled);
+                if (SUCCEEDED(result.status))
+                    result.status = CheckPrintFontEmbedding(*factory, result.plan, cancelled);
             } catch (const std::bad_alloc&) {
                 result.status = E_OUTOFMEMORY;
             } catch (const ATL::CAtlException& error) {

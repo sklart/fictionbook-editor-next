@@ -89,6 +89,7 @@ struct PrintBookPlan {
     std::size_t invalidLinkTargets = 0;
     std::vector<std::optional<PrintFolio>> folios;
     std::vector<std::optional<PrintFolio>> runningHeaders;
+    std::wstring rejectedFontNames;
     bool includeBookmarks = true;
 };
 

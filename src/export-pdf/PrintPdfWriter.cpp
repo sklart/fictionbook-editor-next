@@ -12,6 +12,7 @@
 #include <memory>
 #include <new>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace FbePrint {
 namespace {
@@ -33,10 +34,33 @@ bool CanSubset(IDWriteFontFace& face)
     const auto* flags = static_cast<const unsigned char*>(os2);
     // Installable, preview/print and editable permissions permit this subset.
     // Restricted, no-subsetting, bitmap-only and unrecognized flags fail closed.
-    const bool allowed = bytes >= 10 && flags[8] == 0 &&
+    const bool allowed = flags && bytes >= 10 && flags[8] == 0 &&
         (flags[9] == 0 || flags[9] == 4 || flags[9] == 8);
     face.ReleaseFontTable(table);
     return allowed;
+}
+
+std::wstring FontFamilyName(IDWriteFontCollection* collection, IDWriteFontFace& face)
+{
+    ATL::CComPtr<IDWriteFont> font;
+    ATL::CComPtr<IDWriteFontFamily> family;
+    ATL::CComPtr<IDWriteLocalizedStrings> names;
+    if (!collection || FAILED(collection->GetFontFromFontFace(&face, &font)) ||
+        FAILED(font->GetFontFamily(&family)) || FAILED(family->GetFamilyNames(&names)) ||
+        !names->GetCount())
+        return {};
+    UINT32 index = 0;
+    BOOL exists = FALSE;
+    if (FAILED(names->FindLocaleName(L"en-us", &index, &exists)) || !exists)
+        index = 0;
+    UINT32 length = 0;
+    if (FAILED(names->GetStringLength(index, &length)) || !length || length > 256)
+        return {};
+    std::wstring name(length + 1, L'\0');
+    if (FAILED(names->GetString(index, name.data(), length + 1)))
+        return {};
+    name.resize(length);
+    return name;
 }
 
 HRESULT SetFace(cairo_t* context, IDWriteFontFace* font, std::unordered_map<IDWriteFontFace*, Face>& fonts)
@@ -46,7 +70,7 @@ HRESULT SetFace(cairo_t* context, IDWriteFontFace* font, std::unordered_map<IDWr
     auto it = fonts.find(font);
     if (it == fonts.end()) {
         if (!CanSubset(*font))
-            return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+            return PrintFontCannotEmbed;
         Face face(cairo_dwrite_font_face_create_for_dwrite_fontface(font), cairo_font_face_destroy);
         if (cairo_font_face_status(face.get()) != CAIRO_STATUS_SUCCESS)
             return E_FAIL;
@@ -436,6 +460,71 @@ HRESULT Render(FILE* output, const PrintBookPlan& plan, const std::function<bool
     return cairo_surface_status(pdf.get()) == CAIRO_STATUS_SUCCESS ? S_OK : STG_E_WRITEFAULT;
 }
 
+}
+
+HRESULT CheckPrintFontEmbedding(IDWriteFactory& factory, PrintBookPlan& plan,
+    const std::function<bool()>& cancelled)
+{
+    plan.rejectedFontNames.clear();
+    std::vector<IDWriteFontFace*> rejected;
+    std::unordered_set<IDWriteFontFace*> checked;
+    const auto checkRuns = [&](const std::vector<PrintGlyphRun>& runs) {
+        for (const auto& run : runs) {
+            if (run.font && checked.insert(run.font).second && !CanSubset(*run.font))
+                rejected.push_back(run.font);
+        }
+    };
+    for (const auto& page : plan.pages) {
+        for (const auto& fragment : page.fragments) {
+            if (cancelled && cancelled())
+                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            if (fragment.block >= plan.blocks.size())
+                return E_INVALIDARG;
+            const auto& block = plan.blocks[fragment.block];
+            if (block.illustration) {
+                for (const auto& line : block.glyphs)
+                    checkRuns(line);
+                continue;
+            }
+            const bool table = !block.tableRows.empty();
+            const auto count = table ? block.tableRows.size() : block.glyphs.size();
+            if (!table && !count)
+                continue;
+            if (fragment.firstLine > count || fragment.lineCount > count - fragment.firstLine)
+                return E_INVALIDARG;
+            const auto end = fragment.firstLine + fragment.lineCount;
+            for (auto line = fragment.firstLine; line < end; ++line) {
+                if (table) {
+                    for (const auto& cell : block.tableRows[line])
+                        for (const auto& glyphs : cell.glyphs)
+                            checkRuns(glyphs);
+                } else {
+                    checkRuns(block.glyphs[line]);
+                    if (block.toc && line + 1 == count)
+                        checkRuns(block.toc->number);
+                }
+            }
+        }
+    }
+    for (const auto* labels : {&plan.runningHeaders, &plan.folios})
+        for (const auto& label : *labels)
+            if (label)
+                checkRuns(label->glyphs);
+    if (rejected.empty())
+        return S_OK;
+
+    ATL::CComPtr<IDWriteFontCollection> collection;
+    factory.GetSystemFontCollection(&collection);
+    std::unordered_set<std::wstring> listed;
+    for (auto* face : rejected) {
+        auto name = FontFamilyName(collection, *face);
+        if (name.empty() || !listed.insert(name).second)
+            continue;
+        if (!plan.rejectedFontNames.empty())
+            plan.rejectedFontNames += L", ";
+        plan.rejectedFontNames += name;
+    }
+    return PrintFontCannotEmbed;
 }
 
 HRESULT WritePrintPdf(const PrintBookPlan& plan, const wchar_t* destination, bool overwrite,
