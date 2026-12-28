@@ -1,3 +1,6 @@
-body{ font-size:9pt; font-family: "tahoma"; padding:0; margin:0; }
-a.menu_href {font-size:13px; text-decoration:underline; padding:0; margin:0;}
-span.menu_text {font-size:13px;}
+body { font: 9pt "Segoe UI", Tahoma, sans-serif; padding: 0; margin: 0;
+       color: WindowText; background: Window; }
+input { vertical-align: middle; }
+a.menu_href {font-size:13px; color:WindowText; text-decoration:underline; padding:0; margin:0;}
+a.menu_href:hover, a.menu_href:focus {color:HighlightText; background:Highlight;}
+label.menu_text {font-size:13px;}

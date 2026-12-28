@@ -1,11 +1,11 @@
 /* Тело фрейма с деревом */
-body { font-size:12pt; font-family: Tahoma; padding:0; margin:0; border: none;}
+body { font-size:12pt; font-family: Tahoma; padding:0; margin:0; border:none; color:WindowText; background:Window;}
 /* Текстовая часть элемента дерева */
 div.item { line-height:normal; font-family: "tahoma"; font-size: 13px; border: none; border-color: #dddddd; margin:1px; padding-top:1px; padding-bottom:1px; text-indent:5px; padding-right:3px;}
 /* Текстовая часть выделенного элемента дерева */
-div.item_highlighted { text-indent:5px; font-size: 13px; border: none; border-color: #dddddd; background: yellow; margin:1px; padding-top:1px; padding-bottom:1px; padding-right:3px;}
+div.item_highlighted { text-indent:5px; font-size: 13px; border: none; border-color: WindowText; background:Highlight; color:HighlightText; margin:1px; padding-top:1px; padding-bottom:1px; padding-right:3px;}
 /* Текстовая часть выделенного и активного элемента дерева */
-div.item_highlighted_and_active { text-indent:5px; font-size: 13px; border: 1px; border-color: black; background: yellow; margin:0px; border-style:dashed; padding-top:1px; padding-bottom:1px; padding-right:3px;}
+div.item_highlighted_and_active { text-indent:5px; font-size: 13px; border: 1px; border-color: WindowText; background:Highlight; color:HighlightText; margin:0px; border-style:dashed; padding-top:1px; padding-bottom:1px; padding-right:3px;}
 /* Абзац заголовка (выводится для элементов, соответствующих секции или боди */
 div.title p { line-height:normal;}
 div.drag {position:absolute;}
@@ -26,9 +26,9 @@ span.loading { background-color:red; color:white; }
 /* Абзац заголовка */
 div.title p { line-height:normal; font-family: "tahoma";}
 /*ссылка*/
-a {color:blue; border:0; font-size:13px}
-a:hover {color:blue; border:0}
-a:active {color:blue; border:0}
+a {color:WindowText; border:0; font-size:13px}
+a:hover {color:HighlightText; background:Highlight; border:0}
+a:active {color:HighlightText; background:Highlight; border:0}
 a.note {vertical-align:super}
 
 /* Форматирование для любого элемента дерева */

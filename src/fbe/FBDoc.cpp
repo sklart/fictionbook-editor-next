@@ -524,13 +524,15 @@ void Doc::FinalizeNativeSave(bool changed, const _bstr_t& verifiedBody, const CS
 	ProtectSavedBinaries(persistedBinaries);
 }
 
-void Doc::ReconcileDescriptionSavepoint() {
+void Doc::ReconcileDescriptionSavepoint(bool sectionStructureUndo) {
 	if (!DocChanged() || !m_hasDescriptionSavepoint || m_binaryLegacyDepth) return;
+	if (sectionStructureUndo && m_script_encoding_override && m_encoding.CompareNoCase(m_saved_script_encoding) != 0) return;
+	// Only the native Undo unit for the structural edit may cross the legacy
+	// script epoch. The persisted body, description and binary data must still match.
+	if (m_savedLegacyEpoch != m_binaryLegacyEpoch && !sectionStructureUndo) return;
 	try { ReconcileBinaryStore(); } catch (...) { return; }
-	// A script can replace legacy binary properties outside the catalog. Do not
-	// infer a clean state across script execution or a payload revision change.
 	if (m_binaryStore.Dirty() || !SavedBinaryMatches() ||
-		m_savedBinaryRevision != m_binaryStore.payloads.Revision() || m_savedLegacyEpoch != m_binaryLegacyEpoch) return;
+		m_savedBinaryRevision != m_binaryStore.payloads.Revision()) return;
 	_bstr_t body;
 	CString description;
 	if (!m_hasSavedBodyHtml || !CaptureBodyHtml(body) || !SameCapturedBodyHtml(body, m_savedBodyHtml) ||
