@@ -31,6 +31,24 @@ namespace {
 class ImportMOBIModule final : public CAtlDllModuleT<ImportMOBIModule> {};
 ImportMOBIModule module;
 
+class ImportText {
+public:
+    const wchar_t* Get(const wchar_t* key, const wchar_t* fallback)
+    {
+        if (!loaded_) {
+            loaded_ = true;
+            FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(
+                _AtlBaseModule.GetModuleInstance(), L"fbe.json", strings_);
+        }
+        const auto found = strings_.find(key);
+        return found == strings_.end() ? fallback : found->second.GetString();
+    }
+
+private:
+    bool loaded_ = false;
+    std::map<std::wstring, ATL::CStringW> strings_;
+};
+
 void ShowImportNotice(HWND owner, const wchar_t* title, const wchar_t* message, const wchar_t* close)
 {
     struct Notice { const wchar_t* title; const wchar_t* message; const wchar_t* close; } notice{title, message, close};
@@ -53,7 +71,7 @@ void ShowImportNotice(HWND owner, const wchar_t* title, const wchar_t* message, 
         dialog, reinterpret_cast<LPARAM>(&notice));
 }
 
-HRESULT SelectSource(IFBEPluginHost& host, std::filesystem::path& source, BOOL& showOptions, HWND& owner)
+HRESULT SelectSource(IFBEPluginHost& host, std::filesystem::path& source, BOOL& showOptions, HWND& owner, ImportText& text)
 {
     CComBSTR supplied;
     const auto hr = FbeConversion::ReadImportSource(&host, supplied, showOptions);
@@ -75,19 +93,12 @@ HRESULT SelectSource(IFBEPluginHost& host, std::filesystem::path& source, BOOL& 
         return S_OK;
     }
 
-    std::map<std::wstring, ATL::CStringW> strings;
-    FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(
-        _AtlBaseModule.GetModuleInstance(), L"fbe.json", strings);
-    const auto label = [&](const wchar_t* key, const wchar_t* fallback) {
-        const auto found = strings.find(key);
-        return found == strings.end() ? fallback : found->second.GetString();
-    };
     const COMDLG_FILTERSPEC filters[] = {
-        {label(L"fbe.import_mobi.books", L"Mobipocket, Kindle, PalmDOC"), L"*.mobi;*.azw;*.azw3;*.prc;*.pdb"},
+        {text.Get(L"fbe.import_mobi.books", L"Mobipocket, Kindle, PalmDOC"), L"*.mobi;*.azw;*.azw3;*.prc;*.pdb"},
         {L"Mobipocket (*.mobi)", L"*.mobi"},
         {L"Kindle (*.azw, *.azw3)", L"*.azw;*.azw3"},
-        {L"Palm (*.prc, *.pdb)", L"*.prc;*.pdb"},
-        {label(L"fbe.import_mobi.all_files", L"All files"), L"*.*"},
+        {L"PalmDOC (*.prc, *.pdb)", L"*.prc;*.pdb"},
+        {text.Get(L"fbe.import_mobi.all_files", L"All files"), L"*.*"},
     };
     ModernFileDialog::Request request;
     request.filters = filters;
@@ -160,68 +171,66 @@ HRESULT XmlStream(const CComBSTR& xml, CComPtr<IStream>& result)
     return result->Seek({}, STREAM_SEEK_SET, nullptr);
 }
 
-void ReportFailure(IFBEPluginHost& host, const FbeMobi::PackageResult& result, const CComBSTR& details)
+void ReportFailure(IFBEPluginHost& host, ImportText& text, const FbeMobi::PackageResult& result, const CComBSTR& details)
 {
     using FbeMobi::PackageStatus;
     using FbeMobi::ProbeStatus;
+    const auto error = [&](const wchar_t* code, const wchar_t* key, const wchar_t* fallback) {
+        host.ReportMessage(2, CComBSTR(code), CComBSTR(text.Get(key, fallback)));
+    };
     if (result.probeStatus == ProbeStatus::Protected) {
-        host.ReportMessage(2, CComBSTR(L"mobi-protected"), CComBSTR(L"The book is protected."));
+        error(L"mobi-protected", L"fbe.import_mobi.protected", L"The book is protected.");
         return;
     }
     if (result.status == PackageStatus::SizeLimit) {
-        host.ReportMessage(2, CComBSTR(L"mobi-size-limit"), CComBSTR(L"The book exceeds the import size limit."));
+        error(L"mobi-size-limit", L"fbe.import_mobi.report.size_limit", L"The book exceeds the import size limit.");
         return;
     }
     if (result.status == PackageStatus::PalmTextLengthMismatch) {
-        host.ReportMessage(2, CComBSTR(L"mobi-palmdoc-text-length"),
-            CComBSTR(L"The decoded PalmDOC text length does not match the book header."));
+        error(L"mobi-palmdoc-text-length", L"fbe.import_mobi.report.palmdoc_length",
+            L"The decoded PalmDOC text length does not match the book header.");
         return;
     }
     if (result.status == PackageStatus::FormatRejected || result.status == PackageStatus::UnsupportedContent) {
-        host.ReportMessage(2, CComBSTR(L"mobi-unsupported"), CComBSTR(L"Unsupported or invalid Mobipocket book."));
+        error(L"mobi-unsupported", L"fbe.import_mobi.report.unsupported", L"Unsupported or invalid Mobipocket book.");
         return;
     }
     if (details.Length())
         host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), details);
     else
-        host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), CComBSTR(L"Could not convert the book to FB2."));
+        error(L"mobi-import-failed", L"fbe.import_mobi.report.convert_failed", L"Could not convert the book to FB2.");
 }
 
-void ReportContentOptions(IFBEPluginHost& host, const FbeMobi::ImportOptions& options, FbeMobi::BookKind kind)
+void ReportContentOptions(IFBEPluginHost& host, ImportText& text, const FbeMobi::ImportOptions& options, FbeMobi::BookKind kind)
 {
-    const auto report = [&](const wchar_t* code, const wchar_t* message) {
-        host.ReportMessage(0, CComBSTR(code), CComBSTR(message));
+    const auto report = [&](const wchar_t* code, const wchar_t* key, const wchar_t* fallback) {
+        host.ReportMessage(0, CComBSTR(code), CComBSTR(text.Get(key, fallback)));
     };
     if (kind != FbeMobi::BookKind::PalmDoc) {
-        if (!options.cover) report(L"mobi-skip-cover", L"Cover import disabled.");
-        if (!options.images) report(L"mobi-skip-images", L"Illustration import disabled.");
-        if (!options.notes) report(L"mobi-skip-notes", L"Note import disabled.");
-        if (!options.links) report(L"mobi-skip-links", L"Link preservation disabled.");
+        if (!options.cover) report(L"mobi-skip-cover", L"fbe.import_mobi.report.skip_cover", L"Cover import disabled.");
+        if (!options.images) report(L"mobi-skip-images", L"fbe.import_mobi.report.skip_images", L"Illustration import disabled.");
+        if (!options.notes) report(L"mobi-skip-notes", L"fbe.import_mobi.report.skip_notes", L"Note import disabled.");
+        if (!options.links) report(L"mobi-skip-links", L"fbe.import_mobi.report.skip_links", L"Link preservation disabled.");
         if ((options.cover || options.images) && options.svg == FbeMobi::SvgMode::Skip)
-            report(L"mobi-skip-svg", L"SVG import disabled.");
+            report(L"mobi-skip-svg", L"fbe.import_mobi.report.skip_svg", L"SVG import disabled.");
     }
-    if (!options.metadata) report(L"mobi-skip-metadata", L"Source metadata import disabled.");
+    if (!options.metadata)
+        report(L"mobi-skip-metadata", L"fbe.import_mobi.report.skip_metadata", L"Source metadata import disabled.");
 }
 
-void ReportDiagnosticFiles(IFBEPluginHost& host, BOOL showOptions, HWND owner, HRESULT status,
+void ReportDiagnosticFiles(IFBEPluginHost& host, ImportText& text, BOOL showOptions, HWND owner, HRESULT status,
     const std::wstring& writtenFiles) noexcept
 try {
-    std::map<std::wstring, ATL::CStringW> strings;
-    FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(_AtlBaseModule.GetModuleInstance(), L"fbe.json", strings);
-    const auto text = [&](const wchar_t* key, const wchar_t* fallback) {
-        const auto found = strings.find(key);
-        return found == strings.end() ? fallback : found->second.GetString();
-    };
     const bool saved = SUCCEEDED(status);
-    std::wstring message = saved ? text(L"fbe.import_mobi.diagnostics_saved", L"Saved import diagnostic files.") :
-        text(L"fbe.import_mobi.diagnostics_failed", L"Could not save the requested import diagnostic files.");
+    std::wstring message = saved ? text.Get(L"fbe.import_mobi.diagnostics_saved", L"Saved import diagnostic files.") :
+        text.Get(L"fbe.import_mobi.diagnostics_failed", L"Could not save the requested import diagnostic files.");
     if (saved)
         message += L"\r\n\r\n" + writtenFiles;
     host.ReportMessage(saved ? 0 : 1, CComBSTR(saved ? L"mobi-diagnostics-saved" : L"mobi-diagnostics-failed"),
         CComBSTR(message.c_str()));
     if (showOptions)
-        ShowImportNotice(owner, text(L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"),
-            message.c_str(), text(L"fbe.messagebox.close", L"Close"));
+        ShowImportNotice(owner, text.Get(L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"),
+            message.c_str(), text.Get(L"fbe.messagebox.close", L"Close"));
 } catch (...) { }
 
 bool ReadContentOption(const std::wstring& name, const std::wstring& value, FbeMobi::ImportOptions& options)
@@ -358,11 +367,13 @@ try {
     };
     if (cancelled())
         return FAILED(cancelStatus) ? cancelStatus : HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    ImportText text;
     FbeMobi::ImportOptions options;
     FbeMobi::MobiSettings settings;
     hr = settings.Load(options);
     if (FAILED(hr)) {
-        host->ReportMessage(2, CComBSTR(L"mobi-settings-read"), CComBSTR(L"Could not read the saved MOBI settings."));
+        host->ReportMessage(2, CComBSTR(L"mobi-settings-read"), CComBSTR(text.Get(
+            L"fbe.import_mobi.report.settings_read", L"Could not read the saved MOBI settings.")));
         return hr;
     }
     CComBSTR profile;
@@ -371,13 +382,14 @@ try {
         return hr;
     if (hr == S_OK && (!profile.Length() ||
         !ReadMobiOptions(std::wstring(profile.m_str, profile.Length()), options))) {
-        host->ReportMessage(2, CComBSTR(L"mobi-profile"), CComBSTR(L"Invalid or unsupported MOBI settings."));
+        host->ReportMessage(2, CComBSTR(L"mobi-profile"), CComBSTR(text.Get(
+            L"fbe.import_mobi.report.invalid_profile", L"Invalid or unsupported MOBI settings.")));
         return E_INVALIDARG;
     }
     std::filesystem::path source;
     BOOL showOptions = FALSE;
     HWND owner = nullptr;
-    hr = SelectSource(*host, source, showOptions, owner);
+    hr = SelectSource(*host, source, showOptions, owner, text);
     if (FAILED(hr))
         return hr;
     if (showOptions) {
@@ -403,14 +415,14 @@ try {
         const auto status = FbeMobi::SaveMobiDiagnostics(options, started, ::GetTickCount64(),
             result, importResult, stream, cancelled, writtenFiles);
         if (status != S_FALSE && status != HRESULT_FROM_WIN32(ERROR_CANCELLED))
-            ReportDiagnosticFiles(*host, showOptions, owner, status, writtenFiles);
+            ReportDiagnosticFiles(*host, text, showOptions, owner, status, writtenFiles);
         return status == HRESULT_FROM_WIN32(ERROR_CANCELLED) ? status : importResult;
     };
     const auto importer = LoadEpubImporter();
     const auto convert = ReadEpubApi(importer.get());
     if (!convert) {
-        host->ReportMessage(2, CComBSTR(L"mobi-epub-unavailable"),
-            CComBSTR(L"Cannot load the installed EPUB conversion component."));
+        host->ReportMessage(2, CComBSTR(L"mobi-epub-unavailable"), CComBSTR(text.Get(
+            L"fbe.import_mobi.report.epub_unavailable", L"Cannot load the installed EPUB conversion component.")));
         return saveDiagnostics(E_NOINTERFACE);
     }
     wchar_t temporary[MAX_PATH]{};
@@ -445,7 +457,7 @@ try {
     if (FAILED(hr)) {
         if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
             return hr;
-        ReportFailure(*host, result, details);
+        ReportFailure(*host, text, result, details);
         return saveDiagnostics(hr);
     }
     CComPtr<IStream> stream;
@@ -461,24 +473,17 @@ try {
     if (details.Length())
         host->ReportMessage(1, CComBSTR(L"mobi-content-warning"), details);
     if (result.usedKf7Fallback) {
-        std::map<std::wstring, ATL::CStringW> strings;
-        FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(
-            _AtlBaseModule.GetModuleInstance(), L"fbe.json", strings);
-        const auto warning = strings.find(L"fbe.import_mobi.kf7_fallback_used");
-        const auto* message = warning == strings.end() ? L"KF8 text could not be decoded. Imported the KF7 part." :
-            warning->second.GetString();
+        const auto* message = text.Get(L"fbe.import_mobi.kf7_fallback_used",
+            L"KF8 text could not be decoded. Imported the KF7 part.");
         host->ReportMessage(1, CComBSTR(L"mobi-kf7-fallback"), CComBSTR(message));
-        if (showOptions) {
-            const auto close = strings.find(L"fbe.messagebox.close");
-            const auto title = strings.find(L"fbe.import_mobi.options_title");
-            ShowImportNotice(owner, title == strings.end() ? L"Import Mobipocket / Kindle" : title->second.GetString(),
-                message, close == strings.end() ? L"Close" : close->second.GetString());
-        }
+        if (showOptions)
+            ShowImportNotice(owner, text.Get(L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"),
+                message, text.Get(L"fbe.messagebox.close", L"Close"));
     }
     if (options.metadata && result.asin.front())
         host->ReportMessage(0, CComBSTR(L"mobi-source-asin"),
             CComBSTR((std::wstring(L"ASIN: ") + result.asin.data()).c_str()));
-    ReportContentOptions(*host, options, result.kind);
+    ReportContentOptions(*host, text, options, result.kind);
     if (progress)
         progress->Report(3, 3, CComBSTR(L"mobi-complete"));
     *suggestedFileName = name.Detach();

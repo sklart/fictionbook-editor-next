@@ -3,6 +3,7 @@
 import argparse
 from hashlib import sha256
 import json
+from os import environ
 from pathlib import Path
 import shutil
 import subprocess
@@ -73,6 +74,38 @@ def verify_diagnostic_files(run, output, runtime, fixtures, schema):
     assert "Could not save the requested import diagnostic files." in unavailable_report.read_text(encoding="utf-8-sig")
     schema.assertValid(etree.parse(target))
     assert diagnostics.read_bytes() == b"sentinel" and source.read_bytes() == original
+
+
+def verify_localized_reports(cli, output, fixtures):
+    languages = ("en-US", "ru-RU", "uk-UA", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-PT", "nl-NL", "cs-CZ", "bg-BG")
+    protected = (fixtures / "marker.mobi").resolve(strict=True)
+    source = (fixtures / "cover.mobi").resolve(strict=True)
+    source_bytes, protected_bytes = source.read_bytes(), protected.read_bytes()
+    for locale in languages:
+        localized = output / locale
+        localized.mkdir(parents=True)
+        strings = json.loads((cli.parent / "Lang" / locale / "fbe.json").read_text(encoding="utf-8-sig"))["strings"]
+        environment = dict(environ, FBE_NEXT_UI_LOCALE=locale)
+
+        def import_book(book, name, *settings):
+            target = localized / f"{name}.fb2"
+            report = localized / f"{name}.json"
+            result = subprocess.run([cli, "import", book, target, "--format", "mobi", "--report", report, *settings],
+                                    cwd=localized, env=environment, capture_output=True, timeout=30)
+            [job] = json.loads(report.read_text(encoding="utf-8-sig"))["jobs"]
+            return result.returncode, job["message"], target
+
+        status, message, target = import_book(protected, "protected")
+        assert status == 5 and not target.exists() and strings["fbe.import_mobi.protected"] in message, (locale, message)
+        status, message, target = import_book(source, "invalid-profile", "--set", "import-mobi.SvgMode=invalid")
+        assert status == 5 and not target.exists() and strings["fbe.import_mobi.report.invalid_profile"] in message, (locale, message)
+        status, message, target = import_book(source, "options", "--set", "import-mobi.ImportCover=0",
+                                               "--set", "import-mobi.ImportNotes=0", "--set", "import-mobi.PreserveLinks=0",
+                                               "--set", "import-mobi.SvgMode=skip")
+        assert status == 0 and target.is_file(), (locale, message)
+        assert all(strings[f"fbe.import_mobi.report.skip_{group}"] in message
+                   for group in ("cover", "notes", "links", "svg")), (locale, message)
+    assert source.read_bytes() == source_bytes and protected.read_bytes() == protected_bytes
 
 
 def verify(arguments):
@@ -246,6 +279,10 @@ def verify(arguments):
     assert result.returncode != 0 and text_only.read_bytes() == previous
     assert b"A dependency of the conversion plug-in is missing" in result.stdout + result.stderr
     (output / "without-decoder.log").write_bytes(result.stdout + result.stderr)
+    if arguments.runtime_lang:
+        localized = isolated_runtime("localized-runtime")
+        shutil.copytree(arguments.runtime_lang, localized.parent / "Lang")
+        verify_localized_reports(localized, output / "localized-reports", arguments.fixtures)
     (output / "observations.json").write_text(json.dumps(cases, indent=2), encoding="utf-8")
 
 
@@ -253,4 +290,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("cli", "schema", "fixtures", "output"):
         parser.add_argument(f"--{option}", type=Path, required=True)
+    parser.add_argument("--runtime-lang", type=Path, help="Generated Lang directory for report localization checks")
     verify(parser.parse_args())
