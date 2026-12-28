@@ -139,6 +139,21 @@ def verify(arguments):
 
     verify_diagnostic_files(run, output, cli.parent, arguments.fixtures, schema)
 
+    damaged = (arguments.fixtures / "hybrid-damaged-kf8.mobi").resolve(strict=True)
+    damaged_bytes = damaged.read_bytes()
+    fallback = output / "hybrid-kf7.fb2"
+    fallback.write_bytes(b"Previous output")
+    refused = run("import", damaged, fallback, "--format", "mobi", "--overwrite", "--no-report")
+    assert refused.returncode == 5 and fallback.read_bytes() == b"Previous output"
+    fallback_report = output / "hybrid-kf7.json"
+    allowed = run("import", damaged, fallback, "--format", "mobi", "--overwrite", "--report", fallback_report,
+                  "--set", "import-mobi.AllowKf7Fallback=1")
+    assert allowed.returncode == 1, (allowed.stdout, allowed.stderr)
+    schema.assertValid(etree.parse(fallback))
+    text = etree.parse(fallback).xpath("//fb:body//fb:section/fb:p/text()", namespaces=FB2)
+    assert text == EXPECTED["kf7.mobi"] and damaged.read_bytes() == damaged_bytes
+    assert "KF8 text could not be decoded. Imported the KF7 part." in fallback_report.read_text(encoding="utf-8-sig")
+
     cover = (arguments.fixtures / "cover.mobi").resolve(strict=True)
     original = etree.parse(output / "cover.fb2")
     assert original.xpath("//fb:image", namespaces=FB2)

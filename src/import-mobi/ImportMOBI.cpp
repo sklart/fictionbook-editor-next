@@ -14,6 +14,7 @@
 #include "MobiConversion.h"
 #include "MobiDiagnostics.h"
 #include "MobiOptionsDialog.h"
+#include "MobiOptionsResource.h"
 #include "MobiProgressDialog.h"
 #include "MobiSettings.h"
 #include "../common/ModernFileDialog.h"
@@ -29,6 +30,28 @@ namespace {
 
 class ImportMOBIModule final : public CAtlDllModuleT<ImportMOBIModule> {};
 ImportMOBIModule module;
+
+void ShowImportNotice(HWND owner, const wchar_t* title, const wchar_t* message, const wchar_t* close)
+{
+    struct Notice { const wchar_t* title; const wchar_t* message; const wchar_t* close; } notice{title, message, close};
+    const auto dialog = [](HWND window, UINT id, WPARAM wParam, LPARAM lParam) -> INT_PTR {
+        if (id == WM_INITDIALOG) {
+            const auto& text = *reinterpret_cast<const Notice*>(lParam);
+            SetWindowTextW(window, text.title);
+            SetDlgItemTextW(window, IDC_MOBI_NOTICE_TEXT, text.message);
+            SetDlgItemTextW(window, IDOK, text.close);
+            SetFocus(GetDlgItem(window, IDOK));
+            return FALSE;
+        }
+        if (id == WM_CLOSE || (id == WM_COMMAND && (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL))) {
+            EndDialog(window, IDOK);
+            return TRUE;
+        }
+        return FALSE;
+    };
+    DialogBoxParamW(_AtlBaseModule.GetModuleInstance(), MAKEINTRESOURCEW(IDD_MOBI_NOTICE), owner,
+        dialog, reinterpret_cast<LPARAM>(&notice));
+}
 
 HRESULT SelectSource(IFBEPluginHost& host, std::filesystem::path& source, BOOL& showOptions, HWND& owner)
 {
@@ -197,8 +220,8 @@ try {
     host.ReportMessage(saved ? 0 : 1, CComBSTR(saved ? L"mobi-diagnostics-saved" : L"mobi-diagnostics-failed"),
         CComBSTR(message.c_str()));
     if (showOptions)
-        ::MessageBoxW(owner, message.c_str(), text(L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"),
-            MB_OK | (saved ? MB_ICONINFORMATION : MB_ICONWARNING));
+        ShowImportNotice(owner, text(L"fbe.import_mobi.options_title", L"Import Mobipocket / Kindle"),
+            message.c_str(), text(L"fbe.messagebox.close", L"Close"));
 } catch (...) { }
 
 bool ReadContentOption(const std::wstring& name, const std::wstring& value, FbeMobi::ImportOptions& options)
@@ -442,9 +465,15 @@ try {
         FbeRuntimeLocalization::LoadBundledPluginRuntimeStringFiles(
             _AtlBaseModule.GetModuleInstance(), L"fbe.json", strings);
         const auto warning = strings.find(L"fbe.import_mobi.kf7_fallback_used");
-        host->ReportMessage(1, CComBSTR(L"mobi-kf7-fallback"),
-            CComBSTR(warning == strings.end() ? L"KF8 text could not be decoded. Imported the KF7 part." :
-                warning->second.GetString()));
+        const auto* message = warning == strings.end() ? L"KF8 text could not be decoded. Imported the KF7 part." :
+            warning->second.GetString();
+        host->ReportMessage(1, CComBSTR(L"mobi-kf7-fallback"), CComBSTR(message));
+        if (showOptions) {
+            const auto close = strings.find(L"fbe.messagebox.close");
+            const auto title = strings.find(L"fbe.import_mobi.options_title");
+            ShowImportNotice(owner, title == strings.end() ? L"Import Mobipocket / Kindle" : title->second.GetString(),
+                message, close == strings.end() ? L"Close" : close->second.GetString());
+        }
     }
     if (options.metadata && result.asin.front())
         host->ReportMessage(0, CComBSTR(L"mobi-source-asin"),

@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][string]$EvidenceDirectory,
     [ValidateSet('portable', 'installed')][string[]]$Mode = @('portable', 'installed'),
     [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source', 'fb2-body', 'archive-body',
-                 'mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-mixed-source', 'mobi-folder')]
+                 'mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-mixed-source', 'mobi-folder',
+                 'mobi-hybrid-fallback')]
     [string[]]$Case = @('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source'),
     [string]$DriverExe,
     [string]$MobiFixtureDirectory,
@@ -16,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 . (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
 if (!$DriverPlatform) { $DriverPlatform = $Platform }
-$mobiSingles = @('mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body')
+$mobiSingles = @('mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-hybrid-fallback')
 $mobiCases = $mobiSingles + @('mobi-mixed-source', 'mobi-folder')
 $runMobi = @($Case | Where-Object { $_ -in $mobiCases }).Count -gt 0
 if ($runMobi) {
@@ -35,7 +36,7 @@ if (!$DriverExe) {
     . (Join-Path $PSScriptRoot '../build/Import-VsDevEnvironment.ps1') -Arch $arch -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
     $DriverExe = Join-Path $evidence 'ImportDropOleDriver.exe'
     $object = Join-Path $evidence 'ImportDropOleDriver.obj'
-    & cl.exe /nologo /std:c++17 /EHsc /W4 /WX "/Fo$object" (
+    & cl.exe /nologo /std:c++17 /EHsc /utf-8 /W4 /WX "/Fo$object" (
         Join-Path $PSScriptRoot 'ImportDropOleDriver.cpp'
     ) /link ole32.lib shell32.lib user32.lib uuid.lib "/OUT:$DriverExe"
     if ($LASTEXITCODE) { throw 'Could not build the shell drop driver.' }
@@ -78,12 +79,20 @@ foreach ($deployment in $Mode) {
             $azw3 = Join-Path $inputDirectory 'kf8.azw3'
             $prc = Join-Path $inputDirectory $palmFixture[0].Name
             $pdb = Join-Path $inputDirectory 'palm.pdb'
+            if ('mobi-hybrid-fallback' -in $Case) {
+                $hybrid = Join-Path $inputDirectory 'hybrid-damaged-kf8.mobi'
+                Copy-Item -LiteralPath (Join-Path $mobiFixtures 'hybrid-damaged-kf8.mobi') -Destination $hybrid
+            }
             $mobiFolder = Join-Path $isolation.Root 'mobi-imports'
             New-Item -ItemType Directory -Path $mobiFolder | Out-Null
             Copy-Item -LiteralPath $mobi, $azw, $azw3, $prc, $pdb -Destination $mobiFolder
         }
         $settings = New-IsolatedFbeSettingsSeed $isolation
         $seed = [IO.File]::ReadAllText($settings).Replace('</Settings>', '<CheckScriptsOnStartup>false</CheckScriptsOnStartup></Settings>')
+        if ('mobi-hybrid-fallback' -in $Case) {
+            $russian = [int]0xFBE002
+            $seed = $seed.Replace('</Settings>', "<IntefaceLangID>$russian</IntefaceLangID></Settings>")
+        }
         [IO.File]::WriteAllText($settings, $seed)
         if ($deployment -eq 'installed') { Remove-Item -LiteralPath (Join-Path $isolation.Runtime 'portable.ini') }
 
@@ -106,6 +115,7 @@ foreach ($deployment in $Mode) {
                 'fb2-body' { $fb2 }
                 'archive-body' { $archive }
                 'mobi-body' { $mobi }
+                'mobi-hybrid-fallback' { $hybrid }
                 'azw-body' { $azw }
                 'azw3-description' { $azw3 }
                 'prc-source' { $prc }
@@ -141,16 +151,28 @@ foreach ($deployment in $Mode) {
             }
             if (!(Test-Path -LiteralPath "$report.ready")) { throw "Editor did not become ready for $deployment/$name." }
             $arguments = [string[]](@([string]$editor.Id, $target, $transport) + $paths)
-            $driverEnvironment = if ($confirmMobi) { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '1' } } else { @{} }
+            $driverEnvironment = if ($name -eq 'mobi-hybrid-fallback') { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '2' } }
+                elseif ($confirmMobi) { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '1' } } else { @{} }
             $driver = $desktop.Start($DriverExe, $evidence, $arguments, $driverEnvironment)
             $null = $driver.Handle
-            if (!$driver.WaitForExit(15000)) {
+            $driverTimeout = if ($name -eq 'mobi-hybrid-fallback') { 25000 } else { 15000 }
+            if (!$driver.WaitForExit($driverTimeout)) {
                 $driver.Kill()
                 $driver.WaitForExit()
                 throw "OLE timed out in $deployment/$name."
             }
             $code = Wait-IsolatedFbeProcess -Process $editor -Isolation $isolation -Scenario $name -Report $report -TimeoutSeconds 18
             $passed = $driver.ExitCode -eq 0 -and $code -eq 0 -and (Get-Content -LiteralPath $report -Raw) -match '(?m)^result=PASS$'
+            if ($passed -and $name -eq 'mobi-hybrid-fallback') {
+                $data = if ($deployment -eq 'portable') { $isolation.DataPath } else { Join-Path $isolation.DataPath 'Settings' }
+                $diagnostics = Join-Path $data 'Diagnostics/ImportMOBI'
+                $logs = @(Get-ChildItem -LiteralPath $diagnostics -Filter '*.ImportMOBI.log' -File)
+                $copies = @(Get-ChildItem -LiteralPath $diagnostics -Filter '*.imported.fb2' -File)
+                $passed = $logs.Count -eq 1 -and $copies.Count -eq 1 -and
+                    (Get-Content -LiteralPath $logs[0].FullName -Raw).Contains('kf7_fallback_used=1') -and
+                    (Get-Content -LiteralPath $copies[0].FullName -Raw -Encoding utf8).Contains('KF7: Ёж и café.')
+                if ($passed) { Copy-Item -LiteralPath $logs[0].FullName, $copies[0].FullName -Destination $evidence }
+            }
             $result = [pscustomobject]@{ mode = $deployment; scenario = $name; target = $target; ole = $driver.ExitCode; editor = $code; passed = $passed }
             $results.Add($result)
             Write-Host ($result | ConvertTo-Json -Compress)

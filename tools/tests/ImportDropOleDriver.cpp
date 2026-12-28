@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cwchar>
 #include <memory>
+#include <string_view>
 #include <thread>
 #include <vector>
 #include "../../src/import-mobi/MobiOptionsResource.h"
@@ -136,7 +137,7 @@ HRESULT Drop(IDataObject* files, HWND target, POINT screenPoint, DWORD& effect)
     return result == DRAGDROP_S_DROP && !source.hitTarget ? E_UNEXPECTED : result;
 }
 
-bool ConfirmMobiOptions(HWND owner)
+bool ConfirmMobiOptions(HWND owner, bool fallback)
 {
     const DWORD thread = GetWindowThreadProcessId(owner, nullptr);
     const auto deadline = GetTickCount64() + 8000;
@@ -154,8 +155,47 @@ bool ConfirmMobiOptions(HWND owner)
             probe.match = window;
             return FALSE;
         }, reinterpret_cast<LPARAM>(&dialog));
-        if (dialog.match)
+        if (dialog.match) {
+            if (fallback) {
+                for (const int id : {IDC_MOBI_KF7_FALLBACK, IDC_MOBI_WRITE_LOG, IDC_MOBI_SAVE_COPY}) {
+                    const auto option = GetDlgItem(dialog.match, id);
+                    if (!IsWindowEnabled(option) || SendMessageW(option, BM_GETCHECK, 0, 0) != BST_UNCHECKED)
+                        return false;
+                    SendMessageW(option, BM_SETCHECK, BST_CHECKED, 0);
+                }
+            }
             return PostMessageW(dialog.match, WM_COMMAND, IDOK, 0) != FALSE;
+        }
+        Sleep(25);
+    } while (GetTickCount64() < deadline);
+    return false;
+}
+
+bool ConfirmMobiNotice(HWND owner, bool diagnostics)
+{
+    const auto thread = GetWindowThreadProcessId(owner, nullptr);
+    const auto deadline = GetTickCount64() + 8000;
+    do {
+        struct Notice { HWND owner; bool diagnostics; HWND window = nullptr; } notice{owner, diagnostics};
+        EnumThreadWindows(thread, [](HWND window, LPARAM data) -> BOOL {
+            auto& target = *reinterpret_cast<Notice*>(data);
+            const auto field = GetDlgItem(window, IDC_MOBI_NOTICE_TEXT);
+            if (!field || GetAncestor(window, GA_ROOTOWNER) != target.owner || !IsWindowVisible(window))
+                return TRUE;
+            wchar_t text[1024]{};
+            SendMessageW(field, WM_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+            const std::wstring_view message(text);
+            const bool matches = target.diagnostics ?
+                message.find(L"Диагностические файлы импорта сохранены.") == 0 &&
+                    message.find(L".ImportMOBI.log") != message.npos && message.find(L".imported.fb2") != message.npos :
+                message == L"Текст KF8 не удалось декодировать. Импортирована часть KF7.";
+            if (!matches)
+                return TRUE;
+            target.window = window;
+            return FALSE;
+        }, reinterpret_cast<LPARAM>(&notice));
+        if (notice.window)
+            return PostMessageW(notice.window, WM_COMMAND, IDOK, 0) != FALSE;
         Sleep(25);
     } while (GetTickCount64() < deadline);
     return false;
@@ -188,11 +228,23 @@ int Run(int count, wchar_t** arguments)
     if (result != DRAGDROP_S_DROP || effect != DROPEFFECT_COPY)
         return 7;
     wchar_t accept[2]{};
-    if (GetEnvironmentVariableW(L"FBE_NEXT_TEST_CONFIRM_MOBI", accept, _countof(accept)) == 1 && accept[0] == L'1') {
-        const bool confirmed = ConfirmMobiOptions(frame.window);
+    if (GetEnvironmentVariableW(L"FBE_NEXT_TEST_CONFIRM_MOBI", accept, _countof(accept)) == 1 &&
+        (accept[0] == L'1' || accept[0] == L'2')) {
+        const bool fallback = accept[0] == L'2';
+        const bool confirmed = ConfirmMobiOptions(frame.window, fallback);
         wprintf(L"mobi-options=%ls\n", confirmed ? L"confirmed" : L"missing");
         if (!confirmed)
             return 8;
+        if (fallback) {
+            const bool diagnostics = ConfirmMobiNotice(frame.window, true);
+            wprintf(L"mobi-diagnostic-notice=%ls\n", diagnostics ? L"confirmed" : L"missing");
+            if (!diagnostics)
+                return 9;
+            const bool warned = ConfirmMobiNotice(frame.window, false);
+            wprintf(L"mobi-kf7-warning=%ls\n", warned ? L"confirmed" : L"missing");
+            if (!warned)
+                return 10;
+        }
     }
     return 0;
 }
