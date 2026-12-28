@@ -125,6 +125,102 @@ bool NeedsMbpNamespace(std::string_view root)
     return next != root.npos && root[next] == '>';
 }
 
+bool StartsWithOpenTag(std::string_view text, std::string_view name)
+{
+    return text.size() > name.size() && StartsWithAsciiNoCase(text, name) &&
+        (text[name.size()] == '>' || MarkupSpace.find(text[name.size()]) != text.npos);
+}
+
+std::size_t AfterTag(std::string_view text)
+{
+    char quote = 0;
+    for (std::size_t i = 1; i < text.size(); ++i) {
+        const char ch = text[i];
+        if (quote) {
+            if (ch == quote)
+                quote = 0;
+        } else if (ch == '\'' || ch == '"') {
+            quote = ch;
+        } else if (ch == '>') {
+            return i + 1;
+        }
+    }
+    return text.npos;
+}
+
+std::string_view AfterHead(std::string_view head)
+{
+    auto next = AfterTag(head);
+    while (next != head.npos && (next = head.find('<', next)) != head.npos) {
+        const auto token = head.substr(next);
+        std::string_view terminator;
+        std::size_t prefix = 0;
+        if (token.substr(0, 4) == "<!--") {
+            terminator = "-->";
+            prefix = 4;
+        } else if (token.substr(0, 9) == "<![CDATA[") {
+            terminator = "]]>";
+            prefix = 9;
+        } else if (token.substr(0, 2) == "<?") {
+            terminator = "?>";
+            prefix = 2;
+        }
+        if (!terminator.empty()) {
+            const auto end = head.find(terminator, next + prefix);
+            next = end == head.npos ? end : end + terminator.size();
+            continue;
+        }
+        const auto length = AfterTag(token);
+        if (length == head.npos)
+            break;
+        if (StartsWithOpenTag(token, "</head") && token.find_first_not_of(MarkupSpace, 6) == length - 1)
+            return head.substr(next + length);
+        next += length;
+    }
+    return {};
+}
+
+struct FrontFileposAnchors
+{
+    std::string_view anchors;
+    std::size_t afterBody = 0;
+};
+
+FrontFileposAnchors FindFrontFileposAnchors(std::string_view root)
+{
+    // libmobi inserts a ten-digit KF7 filepos marker at its original byte
+    // offset, which can be immediately before the opening body tag.
+    constexpr std::string_view prefix = "<a id=\"";
+    constexpr std::string_view suffix = "\"></a>";
+    constexpr auto markerSize = prefix.size() + 10 + suffix.size();
+    if (!StartsWithOpenTag(root, HtmlRoot))
+        return {};
+    const auto htmlEnd = AfterTag(root);
+    if (htmlEnd == root.npos)
+        return {};
+    auto text = SkipMarkupProlog(root.substr(htmlEnd));
+    if (StartsWithOpenTag(text, "<head"))
+        text = SkipMarkupProlog(AfterHead(text));
+    const auto first = text;
+    std::size_t length = 0;
+    while (text.substr(0, prefix.size()) == prefix && text.size() >= markerSize &&
+        text.substr(prefix.size() + 10, suffix.size()) == suffix &&
+        text.substr(prefix.size(), 10).find_first_not_of("0123456789") == text.npos) {
+        length = static_cast<std::size_t>(text.data() - first.data()) + markerSize;
+        text.remove_prefix(markerSize);
+        const auto next = text.find_first_not_of(MarkupSpace);
+        if (next == text.npos)
+            return {};
+        text.remove_prefix(next);
+    }
+    if (!length || !StartsWithOpenTag(text, "<body"))
+        return {};
+    const auto end = AfterTag(text);
+    if (end == text.npos || text[end - 2] == '/')
+        return {};
+    return {first.substr(0, length), static_cast<std::size_t>(text.data() - root.data()) + end};
+}
+
 bool HasUnprocessedMedia(const MOBIData& book)
 {
     for (auto record = book.rec; record; record = record->next) {
@@ -276,7 +372,7 @@ bool HasOnlyStylesheetReferences(const MOBIRawml& raw, std::string_view filename
     return found;
 }
 
-PackageStatus EmitEntries(const MOBIRawml& raw, const PackageLimits& limits,
+PackageStatus EmitEntries(const MOBIRawml& raw, bool kf8, const PackageLimits& limits,
     const PackageEntrySink& sink, const IsCancelled& cancelled)
 {
     using Status = PackageStatus;
@@ -315,7 +411,8 @@ PackageStatus EmitEntries(const MOBIRawml& raw, const PackageLimits& limits,
         const auto declaration = FindSimpleHtmlDoctype(afterProlog);
         const auto root = SkipMarkupProlog(afterProlog.substr(declaration.size()));
         const bool bindMbp = NeedsMbpNamespace(root);
-        if (declaration.empty() && !bindMbp) {
+        const auto front = kf8 ? FrontFileposAnchors{} : FindFrontFileposAnchors(root);
+        if (declaration.empty() && !bindMbp && front.anchors.empty()) {
             status = add(path, bytes);
         } else {
             const auto bodySize = bytes.size() - declaration.size();
@@ -324,9 +421,15 @@ PackageStatus EmitEntries(const MOBIRawml& raw, const PackageLimits& limits,
             const auto first = static_cast<std::size_t>(afterProlog.data() - bytes.data());
             std::string xhtml(bytes.substr(0, first));
             xhtml.append(bytes.substr(first + declaration.size()));
+            const auto rootOffset = root.empty() ? 0 :
+                static_cast<std::size_t>(root.data() - bytes.data()) - declaration.size();
+            if (!front.anchors.empty()) {
+                xhtml.erase(static_cast<std::size_t>(front.anchors.data() - bytes.data()) - declaration.size(),
+                    front.anchors.size());
+                xhtml.insert(rootOffset + front.afterBody - front.anchors.size(), front.anchors);
+            }
             if (bindMbp) {
-                const auto offset = static_cast<std::size_t>(root.data() - bytes.data());
-                xhtml.insert(offset + HtmlRoot.size() - declaration.size(), MbpNamespace);
+                xhtml.insert(rootOffset + HtmlRoot.size(), MbpNamespace);
             }
             status = add(path, xhtml);
         }
@@ -540,7 +643,7 @@ try {
     }
     if (parse != MOBI_SUCCESS)
         return result(LibraryFailure(parse));
-    auto emitted = result(EmitEntries(*raw, limits, sink, cancelled));
+    auto emitted = result(EmitEntries(*raw, mobi_is_kf8(book.get()), limits, sink, cancelled));
     if (emitted.status == Status::Ok) {
         emitted.asin = ReadAsin(*book);
         emitted.title.swap(fallback ? metadata.kf7Title : metadata.title);

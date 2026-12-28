@@ -126,7 +126,7 @@ def main(cli, fixtures, output):
     reports = {}
     with TemporaryDirectory(prefix="fbe-mobi-fidelity-") as directory:
         environment = dict(os.environ, TEMP=directory, TMP=directory, FBE_NEXT_UI_LOCALE="en-US")
-        for name in ("compressed.pdb", "short-palmdoc.pdb", "legacy-filepos.prc", "flows.azw3",
+        for name in ("compressed.pdb", "short-palmdoc.pdb", "legacy-filepos.prc", "legacy-start-filepos.prc", "flows.azw3",
                      "flows-legacy-css.azw3", "flows-unknown-image.azw3"):
             source = fixtures / name
             fingerprint = sha256(source.read_bytes()).hexdigest()
@@ -159,6 +159,14 @@ def main(cli, fixtures, output):
             elif name == "legacy-filepos.prc":
                 assert job["status"] == "success", job
                 reports[name] = confirm_kf7(book)
+            elif name == "legacy-start-filepos.prc":
+                assert job["status"] == "success", job
+                link, = book.xpath("//f:a[text()='В начало книги']", namespaces=FB)
+                target, = book.xpath("//*[@id=$target]", target=link.attrib[HREF][1:])
+                first, = book.xpath("//f:p[text()='Первый абзац.']", namespaces=FB)
+                elements = list(book.iter())
+                assert elements.index(target) < elements.index(first) < elements.index(link)
+                reports[name] = {"start_target": target.attrib["id"]}
             else:
                 assert job["status"] == "success", job
                 reports[name] = confirm_kf8(book, fixtures)
