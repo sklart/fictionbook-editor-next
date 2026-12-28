@@ -126,6 +126,28 @@ def verify_localized_reports(cli, output, fixtures):
     assert all(path.read_bytes() == original for path, original in image_sources.items())
 
 
+def verify_mixed_mobi_batch(run, fixtures, output, schema):
+    names = ("kf7.mobi", "truncated.mobi", "kf7-cp1252.azw", "kf8.azw3", "palm-копия книги.prc", "palm.pdb")
+    sources = [(fixtures / name).resolve(strict=True) for name in names]
+    original = {source: sha256(source.read_bytes()).digest() for source in sources}
+    report = output / "mixed-mobi-batch.json"
+    destination = output / "mixed-mobi-batch"
+    result = run("import", *sources, "--output", destination, "--report", report)
+    assert result.returncode == 2, (result.stdout, result.stderr)
+    jobs = json.loads(report.read_text(encoding="utf-8-sig"))["jobs"]
+    assert len(jobs) == len(sources) and {Path(job["source"]) for job in jobs} == set(sources)
+    assert [Path(job["source"]).name for job in jobs if job["status"] == "error"] == ["truncated.mobi"]
+    assert not (destination / "truncated.fb2").exists()
+    for source in sources:
+        assert sha256(source.read_bytes()).digest() == original[source]
+        if source.name not in EXPECTED:
+            continue
+        book = etree.parse(destination / source.with_suffix(".fb2").name)
+        schema.assertValid(book)
+        paragraphs = book.xpath("./fb:body//fb:section/fb:p", namespaces=FB2)
+        assert ["".join(node.itertext()) for node in paragraphs] == EXPECTED[source.name]
+
+
 def verify(arguments):
     arguments.output.mkdir(parents=True)
     original_cli = arguments.cli.resolve(strict=True)
@@ -189,6 +211,7 @@ def verify(arguments):
         cases.append({"source": name, "cliExit": result.returncode})
 
     verify_diagnostic_files(run, output, cli.parent, arguments.fixtures, schema)
+    verify_mixed_mobi_batch(run, arguments.fixtures, output, schema)
 
     damaged = (arguments.fixtures / "hybrid-damaged-kf8.mobi").resolve(strict=True)
     damaged_bytes = damaged.read_bytes()
