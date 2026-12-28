@@ -6,6 +6,7 @@ from hashlib import file_digest, sha256
 import json
 import os
 from pathlib import Path
+from shutil import disk_usage
 import subprocess
 from tempfile import TemporaryDirectory
 from time import perf_counter, sleep
@@ -101,7 +102,29 @@ def check_book(destination, fixture, schema):
             "unique_images_including_cover": len(resources)}
 
 
-def main(cli, fixture, output):
+def check_low_space(cli, source, destination, temporary_parent):
+    observed_free = disk_usage(temporary_parent).free
+    if observed_free >= 256 * 1024 * 1024:
+        raise ValueError("The chosen temporary volume is above ImportEPUB's free-space reserve.")
+    original_destination = file_hash(destination)
+    report = destination.parent / "low-space-conversion.json"
+    with TemporaryDirectory(prefix="fbe-mobi-low-space-", dir=temporary_parent) as directory:
+        environment = dict(os.environ, TEMP=directory, TMP=directory)
+        converted = subprocess.run(
+            [cli, "import", source, destination, "--overwrite", "--report", report],
+            cwd=destination.parent, env=environment, capture_output=True, timeout=30,
+        )
+        log = destination.parent / "low-space-cli.txt"
+        log.write_bytes(converted.stdout + converted.stderr)
+        assert converted.returncode != 0, "Conversion unexpectedly succeeded."
+        assert not list(Path(directory).iterdir()), "The failed import left temporary files."
+    job, = json.loads(report.read_text(encoding="utf-8-sig"))["jobs"]
+    assert job["status"] == "error" and "Insufficient free space" in job["message"], job
+    assert file_hash(destination) == original_destination, "The failed import changed the previous FB2."
+    return {"free_bytes": observed_free, "cli_exit": converted.returncode, "message": job["message"]}
+
+
+def main(cli, fixture, output, low_space_temp):
     source = fixture / "large-book.mobi"
     original_hash = file_hash(source)
     output.mkdir(parents=True)
@@ -117,6 +140,9 @@ def main(cli, fixture, output):
     }
     results = {"source_bytes": source.stat().st_size, "source_sha256": original_hash,
                "fb2_bytes": destination.stat().st_size, "runtime_sha256": provenance, **measurements, **counts}
+    if low_space_temp is not None:
+        results["low_space"] = check_low_space(cli, source, destination, low_space_temp.resolve(strict=True))
+        assert file_hash(source) == original_hash, "The failed conversion changed the source."
     (output / "measurements.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(results, indent=2))
 
@@ -125,5 +151,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ("cli", "fixture", "output"):
         parser.add_argument(f"--{argument}", type=Path, required=True)
+    parser.add_argument("--low-space-temp", type=Path, help="Check a temporary volume below the EPUB reserve.")
     options = parser.parse_args()
-    main(options.cli.resolve(strict=True), options.fixture.resolve(strict=True), options.output.resolve())
+    main(options.cli.resolve(strict=True), options.fixture.resolve(strict=True), options.output.resolve(),
+         options.low_space_temp)

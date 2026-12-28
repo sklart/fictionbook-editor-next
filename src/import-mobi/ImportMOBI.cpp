@@ -136,7 +136,7 @@ HRESULT XmlStream(const CComBSTR& xml, CComPtr<IStream>& result)
     return result->Seek({}, STREAM_SEEK_SET, nullptr);
 }
 
-void ReportFailure(IFBEPluginHost& host, const FbeMobi::PackageResult& result)
+void ReportFailure(IFBEPluginHost& host, const FbeMobi::PackageResult& result, const CComBSTR& details)
 {
     using FbeMobi::PackageStatus;
     using FbeMobi::ProbeStatus;
@@ -152,7 +152,10 @@ void ReportFailure(IFBEPluginHost& host, const FbeMobi::PackageResult& result)
         host.ReportMessage(2, CComBSTR(L"mobi-unsupported"), CComBSTR(L"Unsupported or invalid Mobipocket book."));
         return;
     }
-    host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), CComBSTR(L"Could not convert the book to FB2."));
+    if (details.Length())
+        host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), details);
+    else
+        host.ReportMessage(2, CComBSTR(L"mobi-import-failed"), CComBSTR(L"Could not convert the book to FB2."));
 }
 
 void ReportContentOptions(IFBEPluginHost& host, const FbeMobi::ImportOptions& options)
@@ -368,7 +371,7 @@ try {
         return cancelStatus;
     if (FAILED(hr)) {
         if (hr != HRESULT_FROM_WIN32(ERROR_CANCELLED))
-            ReportFailure(*host, result);
+            ReportFailure(*host, result, details);
         return hr;
     }
     CComPtr<IStream> stream;
@@ -379,8 +382,7 @@ try {
     if (!name)
         return E_OUTOFMEMORY;
     if (details.Length())
-        host->ReportMessage(1, CComBSTR(L"mobi-content-warning"),
-            CComBSTR(L"The conversion reported fidelity warnings."));
+        host->ReportMessage(1, CComBSTR(L"mobi-content-warning"), details);
     ReportContentOptions(*host, options);
     if (progress)
         progress->Report(3, 3, CComBSTR(L"mobi-complete"));
