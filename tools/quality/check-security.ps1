@@ -117,7 +117,25 @@ foreach ($component in $catalog | Where-Object Kind -ne 'GitSubmodule') {
         status='unrecognized'; issues=@()
         reason='No verified Git revision or matching OSV package identity for this vendored snapshot.'
     }
-    if ($pin) {
+    if ($component.Kind -eq 'PinnedArchive') {
+        $record.method = 'Pinned source archive inventory'
+        $record.reason = 'No verified upstream Git revision for the pinned archive.'
+        try {
+            $archive = Get-Content -LiteralPath $component.LocalPath -Raw | ConvertFrom-Json
+            if (!$version -or $archive.url -notmatch '^https://' -or $archive.sha256 -notmatch '^[0-9a-f]{64}$') {
+                throw "Invalid source archive pin for $($component.DisplayName)."
+            }
+            $record.upstream = $archive.url
+            $record.archiveSha256 = $archive.sha256
+            if ($archive.revision -match '^[0-9a-f]{40}$') {
+                $record.revision = $archive.revision
+                $record.method = 'OSV API exact upstream Git revision (pinned source archive)'
+                $record.status = 'not checked'
+                $record.reason = $null
+                $gitchecks.Add($record)
+            }
+        } catch { $errors.Add($_.Exception.Message) }
+    } elseif ($pin) {
         $record.revision = $pin.revision
         $record.method = 'OSV API exact upstream Git revision (verified vendor tree)'
         $record.status = 'not checked'

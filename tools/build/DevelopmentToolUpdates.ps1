@@ -12,6 +12,7 @@ function Get-DevelopmentToolCatalog {
     $resources = Get-Content -Raw (Join-Path $PSScriptRoot 'toolbar-hidpi-tools.json') | ConvertFrom-Json
     $lock = Get-Content -Raw (Join-Path $root 'package-lock.json') | ConvertFrom-Json -AsHashtable
     $pvs = Get-Content -Raw (Join-Path $root 'tools/quality/pvs-studio.json') | ConvertFrom-Json
+    $pdf = Get-Content -Raw (Join-Path $PSScriptRoot 'pdf-build-tools.json') | ConvertFrom-Json
     if ($quality.'tracy-tools'.version -cne $quality.'tracy-source'.version) { throw 'Tracy source and capture tool pins disagree.' }
 
     New-DevelopmentToolEntry llvm-static 'LLVM (Clang-Tidy)' $quality.llvm.version github 'llvm/llvm-project' -Requirements 'Windows x64 Clang-Tidy and compile database compatibility'
@@ -20,6 +21,7 @@ function Get-DevelopmentToolCatalog {
     New-DevelopmentToolEntry osv-scanner OSV-Scanner $quality.osv.version github 'google/osv-scanner' -Requirements 'Windows x64 CLI, canary and exit codes'
     New-DevelopmentToolEntry tracy 'Tracy Profiler' $quality.'tracy-tools'.version github 'wolfpld/tracy' -Requirements 'Matching capture utilities and Win32 client'
     New-DevelopmentToolEntry pvs-studio PVS-Studio $pvs.release pvs $pvs.releasePage -Requirements 'Official Windows package and CompilerCommandsAnalyzer CLI'
+    New-DevelopmentToolEntry meson Meson $pdf.meson pypi meson -Requirements 'MSVC Cairo and Pixman builds'
     New-DevelopmentToolEntry pillow Pillow $resources.pillow pypi Pillow ResourceTool 'Python and reproducible raster output'
     New-DevelopmentToolEntry resvg-py resvg-py $resources.'resvg-py' pypi resvg-py ResourceTool 'Python and reproducible SVG rendering'
     New-DevelopmentToolEntry oxipng OxiPNG $resources.oxipng github 'shssoichiro/oxipng' ResourceTool 'Windows CLI and lossless optimization flags'

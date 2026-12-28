@@ -7,7 +7,7 @@ $build = Join-Path $root 'tools/build'
 . (Join-Path $build 'ThirdPartySources.ps1')
 . (Join-Path $build 'DevelopmentToolUpdates.ps1')
 $catalog = @(Get-DevelopmentToolCatalog)
-if ($catalog.Count -ne 10 -or ($catalog.Name | Select-Object -Unique).Count -ne 10) { throw 'Unexpected monitored tool inventory.' }
+if ($catalog.Count -ne 11 -or ($catalog.Name | Select-Object -Unique).Count -ne 11) { throw 'Unexpected monitored tool inventory.' }
 if (@(Get-DependencyCatalog | Where-Object Name -in $catalog.Name).Count) { throw 'Development tools leaked into the runtime catalog.' }
 
 $requests = @{}
@@ -28,6 +28,7 @@ function Invoke-WebRequest {
             ) -Compress -Depth 6
         }
         'https://pypi.org/pypi/Pillow/json' { '{"releases":{"13.0.0":[{"yanked":true}],"12.5.0":[{"yanked":false}],"14.0.0rc1":[{"yanked":false}]}}' }
+        'https://pypi.org/pypi/meson/json' { '{"releases":{"1.10.0":[{"yanked":false}],"1.11.0rc1":[{"yanked":false}]}}' }
         'https://pvs-studio.com/*' { '<h1 class="heading-2">What&#x27;s new in PVS-Studio 8.10</h1>' }
         'https://registry.npmjs.org/eslint' {
             @{ versions = @{ $pinnedEslint = @{}; '99.0.0-rc.1' = @{} }; time = @{ $pinnedEslint = '2026-01-01'; '99.0.0-rc.1' = '2026-01-01' } } |
@@ -44,11 +45,11 @@ $report = Join-Path $scratch 'summary.json'
 $previousSummary = $env:GITHUB_STEP_SUMMARY
 $env:GITHUB_STEP_SUMMARY = Join-Path $scratch 'summary.md'
 try {
-    & $check -Dependency llvm-static,llvm-runtime,pvs-studio,pillow,eslint -FailOnUpdate -ReportPath $report | Out-Null
+    & $check -Dependency llvm-static,llvm-runtime,pvs-studio,pillow,eslint,meson -FailOnUpdate -ReportPath $report | Out-Null
     if ($LASTEXITCODE -ne 2) { throw 'Update checks must return 2 with FailOnUpdate.' }
     $summary = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
-    if ($summary.revision -notmatch '^[0-9a-f]{40}$' -or !$summary.checkedAt -or $summary.exitCode -ne 2 -or $summary.results.Count -ne 5) { throw 'Invalid monitor JSON contract.' }
-    foreach ($pair in @(@('llvm-static','UpToDate'), @('llvm-runtime','UpToDate'), @('pvs-studio','UpdateAvailable'), @('pillow','LocalNewer'), @('eslint','UpToDate'))) {
+    if ($summary.revision -notmatch '^[0-9a-f]{40}$' -or !$summary.checkedAt -or $summary.exitCode -ne 2 -or $summary.results.Count -ne 6) { throw 'Invalid monitor JSON contract.' }
+    foreach ($pair in @(@('llvm-static','UpToDate'), @('llvm-runtime','UpToDate'), @('pvs-studio','UpdateAvailable'), @('pillow','LocalNewer'), @('eslint','UpToDate'), @('meson','UpToDate'))) {
         if (($summary.results | Where-Object Name -eq $pair[0]).Status -ne $pair[1]) { throw "Unexpected status for $($pair[0])." }
     }
     if ($requests['https://api.github.com/repos/llvm/llvm-project/releases?per_page=100'] -ne 1) { throw 'LLVM lookups must share the same response.' }

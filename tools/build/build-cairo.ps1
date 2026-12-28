@@ -12,11 +12,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $area = Join-Path $root 'build/cairo'
-$cairoVersion = '1.18.6'
-$pixmanVersion = '0.46.4'
-$mesonVersion = '1.10.0'
-$cairoHash = '1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4'
-$pixmanHash = 'd09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c'
+$cairoPin = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'cairo-source.json') -Raw | ConvertFrom-Json
+$pixmanPin = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'pixman-source.json') -Raw | ConvertFrom-Json
+$mesonVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'pdf-build-tools.json') -Raw | ConvertFrom-Json).meson
+$cairoVersion = $cairoPin.version
+$pixmanVersion = $pixmanPin.version
 
 function Invoke-PdfBuildCommand {
     param([string]$Program, [string[]]$Arguments)
@@ -25,7 +25,8 @@ function Invoke-PdfBuildCommand {
 }
 
 function Resolve-PdfSourceArchive {
-    param([string]$Path, [string]$Name, [string]$Digest)
+    param([string]$Path, $Pin)
+    $name = $Pin.archive
     if (!$Path) {
         $cache = Join-Path $area 'downloads'
         $Path = Join-Path $cache $Name
@@ -33,8 +34,8 @@ function Resolve-PdfSourceArchive {
             New-Item -ItemType Directory -Force $cache | Out-Null
             $temporary = Join-Path $cache ([Guid]::NewGuid().ToString('N'))
             try {
-                Invoke-WebRequest -Uri "https://www.cairographics.org/releases/$Name" -OutFile $temporary -TimeoutSec 120
-                if ((Get-FileHash -LiteralPath $temporary -Algorithm SHA256).Hash -ne $Digest) {
+                Invoke-WebRequest -Uri $Pin.url -OutFile $temporary -TimeoutSec 120
+                if ((Get-FileHash -LiteralPath $temporary -Algorithm SHA256).Hash -ne $Pin.sha256) {
                     throw "SHA256 mismatch for downloaded $Name."
                 }
                 [IO.File]::Move($temporary, $Path, $true)
@@ -45,14 +46,14 @@ function Resolve-PdfSourceArchive {
         }
     }
     $resolved = (Resolve-Path -LiteralPath $Path).Path
-    if ((Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash -ne $Digest) {
+    if ((Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash -ne $Pin.sha256) {
         throw "SHA256 mismatch for $Name ($resolved)."
     }
     return $resolved
 }
 
-$cairo = Resolve-PdfSourceArchive $CairoArchive "cairo-$cairoVersion.tar.xz" $cairoHash
-$pixman = Resolve-PdfSourceArchive $PixmanArchive "pixman-$pixmanVersion.tar.gz" $pixmanHash
+$cairo = Resolve-PdfSourceArchive $CairoArchive $cairoPin
+$pixman = Resolve-PdfSourceArchive $PixmanArchive $pixmanPin
 $zlib = if ($ZlibSource) { (Resolve-Path -LiteralPath $ZlibSource).Path } else { Join-Path $root 'third_party/zlib' }
 if (!(Test-Path -LiteralPath (Join-Path $zlib 'CMakeLists.txt') -PathType Leaf)) {
     throw 'The pinned zlib submodule must be available.'
@@ -76,7 +77,7 @@ $vs = & (Join-Path $PSScriptRoot 'Resolve-VsCmake.ps1') -PlatformToolset v143
 $ninja = Join-Path $env:VSINSTALLDIR 'Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe'
 if (!(Test-Path -LiteralPath $ninja -PathType Leaf)) { throw "Visual Studio Ninja not found: $ninja" }
 
-$sourcePin = "$($cairoHash.Substring(0,6))-$($pixmanHash.Substring(0,6))-$($zlibPin.Substring(0,6))"
+$sourcePin = "$($cairoPin.sha256.Substring(0,6))-$($pixmanPin.sha256.Substring(0,6))-$($zlibPin.Substring(0,6))"
 $work = Join-Path $area "$Platform/$sourcePin"
 $source = Join-Path $work "cairo-$cairoVersion"
 $build = Join-Path $work "msvc-$env:VCToolsVersion"

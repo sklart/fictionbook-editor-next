@@ -7,6 +7,28 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 . (Join-Path $root 'tools\build\ThirdPartySources.ps1')
 . (Join-Path $root 'tools\build\DictionarySources.ps1')
 
+& {
+    function Get-RemoteTextContent {
+        param($Uri)
+        if ($Uri -ne 'https://www.cairographics.org/releases/') { throw 'Unexpected archive index.' }
+        @'
+<a href="cairo-1.18.6.tar.xz">current Cairo</a>
+<a href="cairo-1.18.10.tar.xz">newer Cairo</a>
+<a href="cairo-1.19.2.tar.xz">development Cairo</a>
+<a href="cairo-1.20.0.tar.xz.sha256sum">checksum only</a>
+<a href="pixman-0.46.4.tar.gz">current Pixman</a>
+<a href="pixman-0.48.0-rc1.tar.gz">prerelease Pixman</a>
+'@
+    }
+    $cairo = Get-DependencyUpdateInfo -Dependency (Get-DependencyEntry -Name cairo)
+    $pixman = Get-DependencyUpdateInfo -Dependency (Get-DependencyEntry -Name pixman)
+    if ($cairo.RemoteVersion -ne '1.18.10' -or $cairo.Status -ne 'UpdateAvailable' -or
+        $pixman.RemoteVersion -ne '0.46.4' -or $pixman.Status -ne 'UpToDate' -or
+        $cairo.UpdateMode -ne 'Manual' -or $pixman.UpdateMode -ne 'Manual') {
+        throw 'Archive update reporting did not use the build pins and stable releases.'
+    }
+}
+
 foreach ($entry in @((Get-DependencyCatalog)) + @((Get-DictionaryCatalog))) {
     if (-not (Get-ThirdPartyUpdatesPage -Item $entry)) { throw "Missing update page for $($entry.Name)." }
 }
