@@ -1,10 +1,12 @@
 #include "../../src/export-pdf/PrintPreviewDialog.h"
 #include "../../src/export-pdf/PreviewResources.h"
 #include "../../src/export-pdf/PrintProfile.h"
+#include "../../src/export-pdf/PrintResultDialog.h"
 #include "../../src/export-pdf/PrintSettings.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cmath>
 #include <cwchar>
 #include <filesystem>
@@ -594,6 +596,46 @@ bool CheckInstalledSettings()
         !std::filesystem::exists(std::filesystem::path(DeploymentContext::SettingsDirectory()) / L"Plugins/export-pdf.json");
 }
 
+bool CheckResultDialog()
+{
+    using FbePrint::PrintResultAction;
+    constexpr struct { int command; PrintResultAction action; } cases[]{
+        {IDCANCEL, PrintResultAction::Close},
+        {IDC_PDF_RESULT_OPEN_PDF, PrintResultAction::OpenPdf},
+        {IDC_PDF_RESULT_OPEN_FOLDER, PrintResultAction::OpenFolder},
+    };
+    const std::filesystem::path destination = L"C:\\Проверка пути\\готовая книга.pdf";
+    static int command = 0;
+    static bool valid = false;
+    static unsigned ticks = 0;
+    for (const auto& test : cases) {
+        command = test.command;
+        valid = false;
+        ticks = 0;
+        const auto timer = SetTimer(nullptr, 0, 50, [](HWND, UINT, UINT_PTR, DWORD) {
+            if (++ticks > 120)
+                std::exit(3);
+            const auto dialog = FindWindowW(L"#32770", L"PDF сохранён");
+            if (!dialog)
+                return;
+            wchar_t path[256]{};
+            GetDlgItemTextW(dialog, IDC_PDF_RESULT_PATH, path, _countof(path));
+            valid = std::wcscmp(path, L"C:\\Проверка пути\\готовая книга.pdf") == 0 &&
+                LOWORD(SendMessageW(dialog, DM_GETDEFID, 0, 0)) == IDCANCEL &&
+                IsWindowEnabled(GetDlgItem(dialog, IDC_PDF_RESULT_OPEN_PDF)) &&
+                IsWindowEnabled(GetDlgItem(dialog, IDC_PDF_RESULT_OPEN_FOLDER));
+            SendMessageW(dialog, WM_COMMAND, static_cast<WPARAM>(command), 0);
+        });
+        if (!timer)
+            return false;
+        const auto action = FbePrint::ChoosePrintResultAction(GetModuleHandleW(nullptr), nullptr, destination);
+        KillTimer(nullptr, timer);
+        if (!valid || action != test.action)
+            return false;
+    }
+    return true;
+}
+
 }
 
 int wmain(int argc, wchar_t** argv)
@@ -650,7 +692,7 @@ int wmain(int argc, wchar_t** argv)
         reloaded.navigation.includeAnnotation && reloaded.navigation.includeSeries &&
         reloaded.navigation.includePublicationInfo &&
         reloaded.images.quality == FbePrint::PrintImageQuality::Balanced &&
-        reloaded.images.grayscale && reloaded.images.whiteBackground && ExerciseNavigation(book);
+        reloaded.images.grayscale && reloaded.images.whiteBackground && ExerciseNavigation(book) && CheckResultDialog();
     SetThreadDesktop(original);
     CloseDesktop(desktop);
     if (!passed)

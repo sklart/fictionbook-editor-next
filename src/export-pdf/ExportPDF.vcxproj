@@ -60,6 +60,7 @@
     <ClCompile Include="PrintPdfWriter.cpp" />
     <ClCompile Include="PrintPreviewDialog.cpp" />
     <ClCompile Include="PrintProfile.cpp" />
+    <ClCompile Include="PrintResultDialog.cpp" />
     <ClCompile Include="PrintTextLayout.cpp" />
     <ClCompile Include="..\common\fb2\Fb2BinaryInspector.cpp" />
     <ClInclude Include="PrintBookLayout.h" />
@@ -77,6 +78,7 @@
     <ClInclude Include="PrintPreviewDialog.h" />
     <ClInclude Include="PreviewResources.h" />
     <ClInclude Include="PrintProfile.h" />
+    <ClInclude Include="PrintResultDialog.h" />
     <ClInclude Include="PrintSettings.h" />
     <ClInclude Include="PrintTextLayout.h" />
     <None Include="ExportPDF.def" />

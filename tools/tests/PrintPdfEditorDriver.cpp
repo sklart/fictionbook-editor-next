@@ -88,6 +88,34 @@ HWND WaitForExportDialog(HWND frame, bool preview)
     return ready ? dialog : nullptr;
 }
 
+bool ClosePrintResult(HWND frame, const std::filesystem::path& pdf)
+{
+    HWND result = nullptr;
+    if (!WaitFor([&] {
+        EnumThreadWindows(GetWindowThreadProcessId(frame, nullptr), [](HWND window, LPARAM data) -> BOOL {
+            if (!IsWindowVisible(window) || !GetDlgItem(window, IDC_PDF_RESULT_PATH))
+                return TRUE;
+            *reinterpret_cast<HWND*>(data) = window;
+            return FALSE;
+        }, reinterpret_cast<LPARAM>(&result));
+        return result != nullptr;
+    }) || GetWindow(result, GW_OWNER) != frame || !std::filesystem::is_regular_file(pdf))
+        return false;
+    const auto pathField = GetDlgItem(result, IDC_PDF_RESULT_PATH);
+    std::wstring path(pdf.native().size() + 1, L'\0');
+    const auto length = SendMessageW(pathField, WM_GETTEXT, path.size(), reinterpret_cast<LPARAM>(path.data()));
+    if (length <= 0 || !IsWindowEnabled(GetDlgItem(result, IDC_PDF_RESULT_OPEN_PDF)) ||
+        !IsWindowEnabled(GetDlgItem(result, IDC_PDF_RESULT_OPEN_FOLDER)) ||
+        LOWORD(SendMessageW(result, DM_GETDEFID, 0, 0)) != IDCANCEL)
+        return false;
+    path.resize(static_cast<std::size_t>(length));
+    if (CompareStringOrdinal(path.c_str(), -1, pdf.c_str(), -1, TRUE) != CSTR_EQUAL)
+        return false;
+    PostMessageW(result, WM_COMMAND, IDCANCEL, 0);
+    std::puts("pdf-result-dialog=closed");
+    return true;
+}
+
 struct ReplacePrompt {
     HWND window = nullptr;
     HWND yes = nullptr;
@@ -244,6 +272,8 @@ bool RunSource(DWORD process, UINT command, const std::filesystem::path& pdf)
                 PostMessageW(save, WM_COMMAND, IDCANCEL, 0);
             }
         }
+        if ((action == ExportAction::SaveNew || confirm) && !ClosePrintResult(frame, pdf))
+            return false;
         if (!WaitFor([&] {
             return !IsWindow(save) && IsWindowEnabled(frame) && std::filesystem::exists(pdf);
         }) || !unchanged())
@@ -391,7 +421,8 @@ bool RunVisual(DWORD process, UINT command, const std::filesystem::path& pdf)
     if (!save)
         return false;
     PostMessageW(save, WM_COMMAND, IDOK, 0);
-    if (!WaitFor([&] { return !IsWindow(save) && IsWindowEnabled(frame) && std::filesystem::exists(pdf); }) ||
+    if (!ClosePrintResult(frame, pdf) ||
+        !WaitFor([&] { return !IsWindow(save) && IsWindowEnabled(frame) && std::filesystem::exists(pdf); }) ||
         ElementText(*content) != edited || !FrameModified(frame) || !IsWindowVisible(editor))
         return false;
     if (!selectionUnchanged()) {

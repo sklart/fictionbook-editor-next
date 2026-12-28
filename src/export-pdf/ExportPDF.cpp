@@ -7,6 +7,7 @@
 #include "PrintPdfWriter.h"
 #include "PrintPreviewDialog.h"
 #include "PrintProfile.h"
+#include "PrintResultDialog.h"
 #include "PrintSettings.h"
 #include "../common/ModernFileDialog.h"
 #include "../common/conversion/ConversionProfile.h"
@@ -240,6 +241,8 @@ try {
     }
     if (progress)
         progress->Report(3, 3, CComBSTR(L"PDF"));
+    if (interactive)
+        FbePrint::PresentPrintResult(ATL::_AtlBaseModule.GetModuleInstance(), owner, destination);
     return S_OK;
 } catch (const ATL::CAtlException& error) {
     return error.m_hr;

@@ -25,7 +25,7 @@ $source = Join-Path $root 'src/export-pdf'
 if ($LASTEXITCODE) { throw "Preview resources failed to compile: $LASTEXITCODE." }
 $pdfSources = @('PrintBookLayout', 'PrintDocument', 'PrintFrontMatter', 'PrintGlyphRuns', 'PrintImage',
     'PrintLayoutWorker', 'PrintLinks', 'PrintNotes', 'PrintPageGeometry', 'PrintPagination', 'PrintPdfWriter',
-    'PrintPreviewDialog', 'PrintProfile', 'PrintTextLayout') | ForEach-Object { "$source/$_.cpp" }
+    'PrintPreviewDialog', 'PrintProfile', 'PrintResultDialog', 'PrintTextLayout') | ForEach-Object { "$source/$_.cpp" }
 $compilerArgs = @('/nologo', '/std:c++17', '/EHsc', '/utf-8', '/W4', '/WX', '/O2', '/MD', '/DUNICODE', '/D_UNICODE',
     "/I$sdk/include", "/Fo$work\", "/Fe$exe") + $pdfSources + @(
     (Join-Path $root 'src/common/fb2/Fb2BinaryInspector.cpp'),
