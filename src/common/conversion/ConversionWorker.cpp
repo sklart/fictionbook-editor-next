@@ -39,9 +39,9 @@ void RemoveStaging(const fs::path& directory)
 }
 
 struct Staging {
-    fs::path directory, payload, output, message;
+    fs::path directory, payload, output, message, scratch;
 
-    explicit Staging(const fs::path& destination)
+    explicit Staging(const fs::path& destination, bool isolateTemp)
     {
         GUID id{};
         wchar_t tag[40]{};
@@ -66,6 +66,16 @@ struct Staging {
         }
         const auto data = directory / L"files";
         if (!::CreateDirectoryW(data.c_str(), nullptr)) return;
+        if (isolateTemp) {
+            // The parent must be able to remove the importer's intermediate
+            // files even when cancellation terminates the worker immediately.
+            wchar_t temporary[MAX_PATH]{};
+            const auto length = ::GetTempPathW(_countof(temporary), temporary);
+            if (!length || length >= _countof(temporary)) return;
+            const auto path = fs::path(temporary) / (name + L"-temp");
+            if (!::CreateDirectoryW(path.c_str(), nullptr)) return;
+            scratch = path;
+        }
         payload = data;
         output = payload / destination.filename();
         message = directory / L"result-message";
@@ -73,6 +83,7 @@ struct Staging {
 
     ~Staging()
     {
+        if (!scratch.empty()) RemoveStaging(scratch);
         if (!directory.empty()) RemoveStaging(directory);
     }
 };
@@ -208,7 +219,7 @@ JobResult RunIsolatedConversion(const fs::path& worker, const Job& job, bool rep
     std::error_code error;
     fs::create_directories(job.destination.parent_path(), error);
     if (error) return {Outcome::Error, L"Could not create the output directory"};
-    const Staging staging(job.destination);
+    const Staging staging(job.destination, job.sourceFormat == L"mobi");
     if (staging.payload.empty()) return {Outcome::Error, L"Could not create the staging directory"};
     fs::path settings;
     if (!profile.empty()) {
@@ -220,6 +231,7 @@ JobResult RunIsolatedConversion(const fs::path& worker, const Job& job, bool rep
         + QuoteArgument(job.source.native()) + L" " + QuoteArgument(staging.output.native())
         + L" " + QuoteArgument(job.sourceFormat) + L" " + QuoteArgument(job.targetFormat)
         + L" " + QuoteArgument(staging.message.native()) + L" " + QuoteArgument(settings.native());
+    if (!staging.scratch.empty()) command += L" " + QuoteArgument(staging.scratch.native());
 
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);

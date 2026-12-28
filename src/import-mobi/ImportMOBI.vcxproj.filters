@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{5B417CD9-8581-469B-8858-406DFD77CCC8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{8E0C3891-03A8-4D47-855B-407D5E5AD4AF}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="ImportMOBI.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="MobiConversion.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="MobiDiagnostics.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="MobiFormatProbe.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="MobiOptionsDialog.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="MobiProgressDialog.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="MobiPackage.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClInclude Include="MobiConversion.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="MobiDiagnostics.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="MobiFormatProbe.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="MobiOptionsDialog.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="MobiOptionsResource.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="MobiProgressDialog.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="MobiPackage.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="MobiSettings.h"><Filter>Header Files</Filter></ClInclude>
+    <None Include="ImportMOBI.def"><Filter>Source Files</Filter></None>
+    <ResourceCompile Include="ImportMOBI.rc" />
+  </ItemGroup>
+</Project>

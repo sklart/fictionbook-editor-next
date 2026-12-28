@@ -7,6 +7,22 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 . (Join-Path $root 'tools\build\ThirdPartySources.ps1')
 . (Join-Path $root 'tools\build\DictionarySources.ps1')
 
+& {
+    function Get-GitRemoteTagRecords {
+        param($RepositoryUrl)
+        if ($RepositoryUrl -ne 'https://github.com/bfabiszewski/libmobi.git') { throw 'Unexpected libmobi repository.' }
+        [pscustomobject]@{ Tag='v0.13'; Commit='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }
+        [pscustomobject]@{ Tag='v0.14-rc1'; Commit='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' }
+    }
+    $entry = Get-DependencyEntry -Name libmobi
+    $pin = Get-Content -LiteralPath $entry.LocalPath -Raw | ConvertFrom-Json
+    $item = Get-DependencyUpdateInfo -Dependency $entry
+    if ($item.LocalVersion -ne $pin.version -or $item.RemoteTag -ne 'v0.13' -or
+        $item.Status -ne 'UpdateAvailable' -or $item.UpdateMode -ne 'Manual') {
+        throw 'libmobi update reporting did not use the build pin and stable tag.'
+    }
+}
+
 foreach ($entry in @((Get-DependencyCatalog)) + @((Get-DictionaryCatalog))) {
     if (-not (Get-ThirdPartyUpdatesPage -Item $entry)) { throw "Missing update page for $($entry.Name)." }
 }

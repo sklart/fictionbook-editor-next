@@ -1483,6 +1483,22 @@ Write-Output 'Independent FB2 XSD validation: PASS'
             self.assertIsNone(paragraph.find('.//f:strong', NS))
             self.assertIsNone(paragraph.find('.//f:emphasis', NS))
 
+    def test_inline_style_discovery_is_scoped_to_each_spine_document(self):
+        extra = {
+            'Text/styled.xhtml': ('styled', 'application/xhtml+xml',
+                                 '<div style="font-style: italic"><p>Inherited in chapter '
+                                 '<span style="font-style: normal">Explicit reset</span></p></div>'),
+            'Text/plain.xhtml': ('plain', 'application/xhtml+xml', '<p>Plain in last chapter.</p>'),
+        }
+        root = self.convert('<p><em>Semantic emphasis</em> in first chapter.</p>', extra=extra,
+                            spine=['chapter', 'styled', 'plain'], navigation=False)
+        emphasis = ' '.join(self.text(node) for node in root.findall('.//f:body//f:emphasis', NS))
+        self.assertIn('Semantic emphasis', emphasis)
+        self.assertIn('Inherited in chapter', emphasis)
+        self.assertNotIn('Explicit reset', emphasis)
+        self.assertNotIn('Plain in last chapter', emphasis)
+        self.assert_once(root, 'Explicit reset', 'Plain in last chapter.')
+
     def test_css_inherit_initial_and_unset_use_parent_values(self):
         root = self.convert('<div style="font-style: italic; font-weight: bold"><p>'
                             '<span class="reset" style="font-style: inherit; font-weight: unset">Inherited</span> '
@@ -3017,6 +3033,82 @@ Write-Output 'Independent FB2 XSD validation: PASS'
 
     def test_invalid_xhtml_reports_failed_normalization_stage(self):
         self.convert('<p>&nbsp;<b>Unclosed</p>', navigation=False, fail=True)
+        self.assertIn('html fallback:', self.diagnostics.lower())
+
+    def test_unquoted_html_attributes_keep_internal_links_and_void_elements(self):
+        root = self.convert(
+            '<!-- > <a href=#fake> -->'
+            '<p><a title="label=x" href=#target>Jump</a><br clear=all />After break.</p>'
+            '<p id = target>Target <![CDATA[<a href=#literal>]]> remains.</p>',
+            navigation=False,
+        )
+        self.assertIn('After break.', self.text(root))
+        self.assertIn('<a href=#literal>', self.text(root))
+        self.assertEqual([link.get(HREF) for link in root.findall('.//f:a', NS)], ['#target'])
+        self.assertIn('Recovered malformed XHTML', self.diagnostics)
+
+    def test_invalid_unquoted_html_attribute_is_not_rewritten(self):
+        self.convert('<p><a href=#target=extra>Jump</a></p><p id="target">Target.</p>',
+                     navigation=False, fail=True)
+        self.assertIn('html fallback:', self.diagnostics.lower())
+
+    def test_legacy_font_closes_at_direct_paragraph_or_span_boundary(self):
+        root = self.convert('<p><font size="+1">First</p><p><span><font color="#123456">'
+                            'Second <a href="#target">jump</a></span> after span.</p>'
+                            '<p id="target">Target.</p>', navigation=False)
+        self.assertIn('First', self.text(root))
+        self.assertIn('Second jump after span.', self.text(root))
+        self.assertEqual([link.get(HREF) for link in root.findall('.//f:a', NS)], ['#target'])
+        self.assertIn('Recovered malformed XHTML', self.diagnostics)
+        self.assertNotIn('ignored unmatched closing html tag', self.diagnostics.lower())
+
+    def test_crossed_legacy_font_tags_are_still_rejected(self):
+        self.convert('<p><font size="+1">Only this paragraph</p></font><p>After.</p>',
+                     navigation=False, fail=True)
+        self.assertIn('html fallback:', self.diagnostics.lower())
+
+    def test_smart_tag_closing_name_uses_the_opening_tag_case(self):
+        root = self.convert('<p xmlns:st1="urn:schemas-microsoft-com:office:smarttags">'
+                            '<st1:PersonName>Example name</st1:personname> stays.</p>', navigation=False)
+        self.assertIn('Example name stays.', self.text(root))
+        self.assertIn('Recovered malformed XHTML', self.diagnostics)
+
+    def test_mismatched_smart_tag_names_are_not_rewritten(self):
+        self.convert('<p xmlns:st1="urn:schemas-microsoft-com:office:smarttags">'
+                     '<st1:PersonName>Example name</st1:place> stays.</p>', navigation=False, fail=True)
+        self.assertIn('html fallback:', self.diagnostics.lower())
+
+    def test_legacy_html_recovers_optional_ends_and_mixed_case_closers(self):
+        root = self.convert(
+            '<h2>Section heading</H2>'
+            '<div><p>First paragraph<p><b>Second paragraph</B> <a href="#target">Jump</A></div>'
+            '<ul><li>First item<li id="target">Second item</ul>'
+            '<p><i>After list</I></P>', navigation=False)
+        paragraphs = [''.join(p.itertext()) for p in root.findall('.//f:body//f:p', NS)]
+        text = self.text(root)
+        markers = ['Section heading', 'First paragraph', 'Second paragraph',
+                   'First item', 'Second item', 'After list']
+        self.assertEqual([text.count(marker) for marker in markers], [1] * len(markers))
+        self.assertEqual([text.index(marker) for marker in markers],
+                         sorted(text.index(marker) for marker in markers))
+        self.assertIn('First paragraph', paragraphs)
+        self.assertIn('Second paragraph Jump', paragraphs)
+        self.assertEqual([link.get(HREF) for link in root.findall('.//f:a', NS)], ['#target'])
+        self.assertIn('Recovered malformed XHTML', self.diagnostics)
+
+    def test_legacy_html_finishes_font_scopes_at_paragraph_and_body_boundaries(self):
+        root = self.convert(
+            '<p>Before block</p><blockquote><p><font size="+1">First font paragraph'
+            '<p><font size="+2">Second font paragraph', navigation=False)
+        paragraphs = [''.join(p.itertext()) for p in root.findall('.//f:body//f:p', NS)]
+        self.assertIn('Before block', paragraphs)
+        self.assertIn('First font paragraph', paragraphs)
+        self.assertIn('Second font paragraph', paragraphs)
+        self.assertIn('Recovered malformed XHTML', self.diagnostics)
+
+    def test_legacy_html_does_not_match_case_in_foreign_xml_namespace(self):
+        self.convert('<div xmlns="urn:example:custom"><p>Foreign markup</P></div>',
+                     navigation=False, fail=True)
         self.assertIn('html fallback:', self.diagnostics.lower())
 
     def test_dedication_paragraph_preserves_inline_font_and_normal_neighbors(self):

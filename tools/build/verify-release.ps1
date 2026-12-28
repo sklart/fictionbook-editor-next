@@ -71,8 +71,8 @@ $batchOutputDir = if ($BatchOutputDirectory) {
     $outputDir
 }
 $batchNames = @("FBEConvertCLI.exe", "FBEConvertCLI.pdb")
-$pluginDllNames = @("ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportFB3.dll", "ExportFB3.dll")
-$pluginSymbolNames = @("ExportHTML.pdb", "ExportDOCX.pdb", "ExportEPUB.pdb", "ImportEPUB.pdb", "ImportEPUBLunaSVG.pdb", "ImportFB3.pdb", "ExportFB3.pdb")
+$pluginDllNames = @("ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportFB3.dll", "ExportFB3.dll", "ImportMOBI.dll", "mobi.dll")
+$pluginSymbolNames = @("ExportHTML.pdb", "ExportDOCX.pdb", "ExportEPUB.pdb", "ImportEPUB.pdb", "ImportEPUBLunaSVG.pdb", "ImportFB3.pdb", "ExportFB3.pdb", "ImportMOBI.pdb")
 function Get-ReleaseOutputPath([string]$Name) {
     $directory = if ($Name -in $batchNames) { $batchOutputDir } elseif ($Name -in ($pluginDllNames + $pluginSymbolNames)) { Join-Path $outputDir 'Plugins' } else { $outputDir }
     return Join-Path $directory $Name
@@ -118,6 +118,8 @@ $requiredFiles = @(
     "ExportEPUB.dll",
     "ImportEPUB.dll",
     "ImportEPUBLunaSVG.dll",
+    "ImportMOBI.dll",
+    "mobi.dll",
     "ImportFB3.dll",
     "ExportFB3.dll",
     "FBEConvertCLI.exe",
@@ -141,6 +143,7 @@ $requiredSymbols = @(
     "ExportEPUB.pdb",
     "ImportEPUB.pdb",
     "ImportEPUBLunaSVG.pdb",
+    "ImportMOBI.pdb",
     "ImportFB3.pdb",
     "ExportFB3.pdb",
     "FBEConvertCLI.pdb",
@@ -572,6 +575,8 @@ if ($AllowUserComRegistration) {
 
 if ($FullValidation) {
     Write-Host 'Running FULL GUI, production, stress and benchmark validation.'
+    & (Join-Path $repoRoot 'tools\tests\test-import-mobi-options-dialog.ps1') -Platform $Platform -WorkRoot (Join-Path $repoRoot "$outputPrefix/tests/mobi-options")
+    if ($LASTEXITCODE -ne 0) { throw "ImportMOBI options test failed (exit $LASTEXITCODE)." }
     & (Join-Path $repoRoot 'tools\tests\test-fbe-small-defects-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case before
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case after
@@ -660,7 +665,8 @@ if ($FullValidation) {
 & (Join-Path $repoRoot "tools\tests\test-win7-import-input-coverage.ps1") -Platform $Platform
 $sharedReleaseFiles = @(
     "FBE.exe", "FBV.exe", "Plugins\ExportHTML.dll", "Plugins\ExportDOCX.dll", "Plugins\ExportEPUB.dll",
-    "Plugins\ImportEPUB.dll", "Plugins\ImportEPUBLunaSVG.dll", "Plugins\ImportFB3.dll", "Plugins\ExportFB3.dll", "FBShell.dll"
+    "Plugins\ImportEPUB.dll", "Plugins\ImportEPUBLunaSVG.dll", "Plugins\ImportFB3.dll", "Plugins\ExportFB3.dll",
+    "Plugins\ImportMOBI.dll", "Plugins\mobi.dll", "FBShell.dll"
 )
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") -Configuration $Configuration -OutputDirectory $outputDir -IncludeNames $sharedReleaseFiles
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") -Configuration $Configuration -OutputDirectory (Join-Path $repoRoot "out\$Configuration") -IncludeNames @("Lang\Shell\FBVVerbResources.dll")
@@ -790,7 +796,7 @@ foreach ($name in $requiredSymbols) {
     }
 }
 
-foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "FBEConvertCLI.exe", "FBShell.dll")) {
+foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportMOBI.dll", "FBEConvertCLI.exe", "FBShell.dll")) {
     $path = Get-ReleaseOutputPath $name
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
 
@@ -811,6 +817,7 @@ $requiredFileDescriptions = @{
     "ExportEPUB.dll" = "FictionBook Editor EPUB export plugin"
     "ImportEPUB.dll" = "FictionBook Editor EPUB import plugin"
     "ImportEPUBLunaSVG.dll" = "FictionBook Editor EPUB SVG cover converter"
+    "ImportMOBI.dll" = "FictionBook Editor Mobipocket import plugin"
     "FBEConvertCLI.exe" = "FictionBook Editor Next command-line converter"
     "FBShell.dll" = "FictionBook Editor shell property handler"
 }

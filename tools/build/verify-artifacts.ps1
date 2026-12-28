@@ -143,7 +143,7 @@ try {
     $symbolEntries = @($symbolArchive.Entries | ForEach-Object { $_.FullName.Replace('/', '\').TrimStart('\') })
     $requiredSymbols = @(
         'FBE.pdb', 'FBV.pdb', 'ExportHTML.pdb', 'ExportDOCX.pdb', 'ExportEPUB.pdb',
-        'ImportEPUB.pdb', 'ImportEPUBLunaSVG.pdb', 'FBEConvertCLI.pdb',
+        'ImportEPUB.pdb', 'ImportEPUBLunaSVG.pdb', 'ImportMOBI.pdb', 'FBEConvertCLI.pdb',
         'ImportFB3.pdb', 'ExportFB3.pdb',
         'FBShell.propertyhandler.win32.pdb', 'FBShell.propertyhandler.x64.pdb'
     )
@@ -191,6 +191,7 @@ $symbolsToBinaries = [ordered]@{
     'ExportDOCX.pdb' = 'Plugins\ExportDOCX.dll'
     'ExportEPUB.pdb' = 'Plugins\ExportEPUB.dll'
     'ImportEPUB.pdb' = 'Plugins\ImportEPUB.dll'
+    'ImportMOBI.pdb' = 'Plugins\ImportMOBI.dll'
     'ImportEPUBLunaSVG.pdb' = 'Plugins\ImportEPUBLunaSVG.dll'
     'ImportFB3.pdb' = 'Plugins\ImportFB3.dll'
     'ExportFB3.pdb' = 'Plugins\ExportFB3.dll'

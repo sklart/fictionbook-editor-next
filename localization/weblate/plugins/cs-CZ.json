@@ -514,6 +514,8 @@
   "import_epub.runtime.image_placeholder": "[Obrázek]",
   "import_epub.runtime.image_placeholder_open": "[Obrázek: ",
   "import_epub.runtime.image_prepare_failed": "Nepodařilo se připravit obrázek: ",
+  "import_epub.runtime.image_resource_missing": "Soubor obrázku chybí: ",
+  "import_epub.runtime.image_resource_unresolved": "Zdroj obrázku se nepodařilo najít: ",
   "import_epub.runtime.image_spacing_skipped": "Odstup obrázku vynechán: pořadí prvků FB2 by bylo neplatné.",
   "import_epub.runtime.import_warnings_title": "      <title><p>Varování importu EPUB</p></title>\\r\\n",
   "import_epub.runtime.internal_link_missing_id": "Interní odkaz ukazuje na chybějící id: ",

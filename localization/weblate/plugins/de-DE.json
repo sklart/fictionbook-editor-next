@@ -514,6 +514,8 @@
   "import_epub.runtime.image_placeholder": "[Bild]",
   "import_epub.runtime.image_placeholder_open": "[Bild: ",
   "import_epub.runtime.image_prepare_failed": "Bild konnte nicht vorbereitet werden: ",
+  "import_epub.runtime.image_resource_missing": "Bilddatei fehlt: ",
+  "import_epub.runtime.image_resource_unresolved": "Bildressource konnte nicht gefunden werden: ",
   "import_epub.runtime.image_spacing_skipped": "Bildabstand ausgelassen: Die Reihenfolge der FB2-Elemente wäre ungültig.",
   "import_epub.runtime.import_warnings_title": "      <title><p>Warnungen beim EPUB-Import</p></title>\\r\\n",
   "import_epub.runtime.internal_link_missing_id": "Interner Link verweist auf fehlende id: ",

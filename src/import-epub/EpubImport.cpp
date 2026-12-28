@@ -14,7 +14,9 @@
 #include <set>
 #include <algorithm>
 #include <cwctype>
+#include <initializer_list>
 #include <new>
+#include <string_view>
 #include <zlib.h>
 #include <shlwapi.h>
 #include <gdiplus.h>
@@ -22,8 +24,8 @@
 namespace
 {
     void CheckError(HRESULT result) {if (FAILED(result)) _com_issue_error(result);}
-    EpubImportOptions g_options;
-    EpubImportRuntimeStats g_runtimeStats;
+    thread_local EpubImportOptions g_options;
+    thread_local EpubImportRuntimeStats g_runtimeStats;
     thread_local CStringW g_bookRoot;
     thread_local LPCWSTR g_importStage = L"initialization";
     thread_local wchar_t g_imageStageDetail[256] = {};
@@ -92,6 +94,20 @@ namespace
         {
         }
     };
+
+    void OmitSourceMetadata(EpubPackage& package)
+    {
+        for (auto* field : {&package.title, &package.titleSort, &package.language, &package.originalLanguage,
+                            &package.description, &package.identifier, &package.isbn, &package.date,
+                            &package.dateEvent, &package.publisher, &package.source, &package.rights,
+                            &package.modifiedDate, &package.accessibilitySummary, &package.seriesName,
+                            &package.seriesNumber})
+            field->Empty();
+        package.datedEvents.clear();
+        package.creators.clear();
+        package.contributors.clear();
+        package.subjects.clear();
+    }
 
     // Per-import bookkeeping; none of these details cross the plug-in ABI.
     struct ContentInventory
@@ -653,7 +669,68 @@ namespace
         return -1;
     }
 
-    CStringW SelfCloseHtmlVoidTagsForXml(const CStringW& html)
+    void QuoteHtmlAttributeValues(CStringW& tag, int offset)
+    {
+        const auto isSpace = [](wchar_t ch) {
+            return ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n' || ch == L'\f';
+        };
+        const int end = tag.GetLength() - 1;
+        CStringW quoted;
+        int copied = 0;
+        while (offset < end)
+        {
+            if (!isSpace(tag[offset]))
+                break;
+            while (offset < end && isSpace(tag[offset])) ++offset;
+            const int nameStart = offset;
+            while (offset < end && (iswalnum(tag[offset]) ||
+                tag[offset] == L':' || tag[offset] == L'_' || tag[offset] == L'-' || tag[offset] == L'.'))
+                ++offset;
+            if (offset == nameStart)
+                break;
+
+            const int nameEnd = offset;
+            while (offset < end && isSpace(tag[offset])) ++offset;
+            if (offset == end || tag[offset] != L'=')
+            {
+                offset = nameEnd;
+                continue;
+            }
+            ++offset;
+            while (offset < end && isSpace(tag[offset])) ++offset;
+            if (offset == end)
+                break;
+            if (tag[offset] == L'\'' || tag[offset] == L'"')
+            {
+                const int closing = tag.Find(tag[offset], offset + 1);
+                if (closing < 0 || closing >= end)
+                    return;
+                offset = closing + 1;
+                continue;
+            }
+
+            const int valueStart = offset;
+            while (offset < end && !isSpace(tag[offset]))
+            {
+                const wchar_t ch = tag[offset];
+                if (ch == L'<' || ch == L'=' || ch == L'\'' || ch == L'"' || ch == L'`')
+                    return;
+                ++offset;
+            }
+            quoted.Append(tag.GetString() + copied, valueStart - copied);
+            quoted += L'"';
+            quoted.Append(tag.GetString() + valueStart, offset - valueStart);
+            quoted += L'"';
+            copied = offset;
+        }
+        if (copied)
+        {
+            quoted.Append(tag.GetString() + copied, tag.GetLength() - copied);
+            tag = quoted;
+        }
+    }
+
+    CStringW NormalizeHtmlTagsForXml(const CStringW& html)
     {
         CStringW out;
         out.Preallocate(html.GetLength() + 64);
@@ -679,7 +756,24 @@ namespace
             wchar_t next = html[tagStart + 1];
             if (next == L'/' || next == L'!' || next == L'?')
             {
-                int tagEnd = FindHtmlTagEnd(html, tagStart);
+                int tagEnd = -1;
+                if (html.Mid(tagStart, 4) == L"<!--")
+                {
+                    const int end = html.Find(L"-->", tagStart + 4);
+                    if (end >= 0) tagEnd = end + 2;
+                }
+                else if (html.Mid(tagStart, 9) == L"<![CDATA[")
+                {
+                    const int end = html.Find(L"]]>", tagStart + 9);
+                    if (end >= 0) tagEnd = end + 2;
+                }
+                else if (next == L'?')
+                {
+                    const int end = html.Find(L"?>", tagStart + 2);
+                    if (end >= 0) tagEnd = end + 1;
+                }
+                else
+                    tagEnd = FindHtmlTagEnd(html, tagStart);
                 if (tagEnd < 0)
                 {
                     out += html.Mid(tagStart);
@@ -721,6 +815,8 @@ namespace
             }
 
             CStringW tag = html.Mid(tagStart, tagEnd - tagStart + 1);
+            if (nameEnd > nameStart)
+                QuoteHtmlAttributeValues(tag, nameEnd - tagStart);
             if (IsHtmlVoidElementName(name))
             {
                 int last = tag.GetLength() - 2;
@@ -774,19 +870,66 @@ namespace
         xml = ReplaceKnownHtmlEntities(xml);
         xml = EscapeUnsupportedAmpersands(xml);
         if (htmlMode)
-            xml = SelfCloseHtmlVoidTagsForXml(xml);
+            xml = NormalizeHtmlTagsForXml(xml);
         return xml;
     }
 
-    // Repair only unmatched closing a/div tags when every other tag is
-    // properly nested. Do not infer missing open tags or restructure content.
-    bool RemoveOrphanHtmlClosingTags(const CStringW& input, CStringW& output)
+    bool HtmlNameIs(const CStringW& name, std::initializer_list<LPCWSTR> allowed)
     {
-        std::vector<CStringW> stack;
-        std::vector<std::pair<int, int>> removals;
+        return std::any_of(allowed.begin(), allowed.end(),
+            [&](LPCWSTR item) { return name.CompareNoCase(item) == 0; });
+    }
+
+    bool HasHtmlDefaultNamespace(std::wstring_view attributes)
+    {
+        constexpr std::wstring_view space = L" \t\r\n";
+        for (auto pos = attributes.find(L"xmlns"); pos != attributes.npos;
+             pos = attributes.find(L"xmlns", pos + 5))
+        {
+            if (pos == 0 || space.find(attributes[pos - 1]) == space.npos) continue;
+            const auto equals = attributes.find_first_not_of(space, pos + 5);
+            if (equals == attributes.npos || attributes[equals] != L'=') continue;
+            const auto first = attributes.find_first_not_of(space, equals + 1);
+            if (first == attributes.npos || (attributes[first] != L'\'' && attributes[first] != L'"'))
+                return false;
+            const auto last = attributes.find(attributes[first], first + 1);
+            if (last == attributes.npos) return false;
+            const auto uri = attributes.substr(first + 1, last - first - 1);
+            return uri.empty() || uri == L"http://www.w3.org/1999/xhtml";
+        }
+        return true;
+    }
+
+    // Keep the original recovery as the first pass. The HTML pass additionally
+    // recognizes optional paragraph/list ends and a short list of legacy tag
+    // cases. Every edit must still leave a balanced document.
+    bool RepairLegacyHtmlTagNesting(const CStringW& input, CStringW& output, bool& removedOrphan,
+        bool optionalHtmlEnds = false)
+    {
+        struct OpenTag
+        {
+            CStringW name;
+            bool html;
+        };
+        std::vector<OpenTag> stack;
+        struct Edit
+        {
+            int start, end;
+            CStringW replacement;
+        };
+        std::vector<Edit> edits;
+        const std::size_t maxEdits = optionalHtmlEnds ? 16384 : 1024;
+        std::size_t orphanCount = 0;
+        bool inferredParagraphEnd = false;
+        const auto closeTop = [&](int position) {
+            edits.push_back({position, position, CStringW(L"</") + stack.back().name + L">"});
+            inferredParagraphEnd = inferredParagraphEnd || HtmlNameIs(stack.back().name, {L"p"});
+            stack.pop_back();
+        };
         int pos = 0;
         while (pos < input.GetLength())
         {
+            if (edits.size() > maxEdits) return false;
             const int start = input.Find(L'<', pos);
             if (start < 0) break;
             if (input.Mid(start, 4) == L"<!--" || input.Mid(start, 9) == L"<![CDATA[")
@@ -822,34 +965,113 @@ namespace
             }
             if (nameEnd == nameStart) return false;
             const CStringW name = input.Mid(nameStart, nameEnd - nameStart);
+            const bool htmlParent = optionalHtmlEnds && !stack.empty() && stack.back().html;
             if (closing)
             {
                 for (int i = nameEnd; i < end; ++i) if (!iswspace(input[i])) return false;
-                if (!stack.empty() && stack.back() == name) stack.pop_back();
+                if (!stack.empty() && stack.back().name == name) stack.pop_back();
                 else
                 {
-                    if (name != L"a" && name != L"div") return false;
-                    if (std::find(stack.begin(), stack.end(), name) != stack.end() || removals.size() >= 32) return false;
-                    removals.emplace_back(start, end + 1);
+                    if ((name == L"p" || name == L"span") && stack.size() >= 2 &&
+                        stack.back().name == L"font" && stack[stack.size() - 2].name == name)
+                    {
+                        stack.pop_back();
+                        stack.pop_back();
+                        edits.push_back({start, start, L"</font>"});
+                    }
+                    else if (name.Left(4) == L"st1:" && !stack.empty() &&
+                        stack.back().name.Left(4) == L"st1:" && stack.back().name.CompareNoCase(name) == 0)
+                    {
+                        edits.push_back({nameStart, nameEnd, stack.back().name});
+                        stack.pop_back();
+                    }
+                    else if (htmlParent && stack.back().name.CompareNoCase(name) == 0 &&
+                        HtmlNameIs(name, {L"a", L"b", L"big", L"blockquote", L"center", L"div", L"em",
+                            L"font", L"h1", L"h2", L"h3", L"h4", L"h5", L"h6", L"i", L"li", L"p", L"pre",
+                            L"small", L"span", L"strong", L"sub", L"sup", L"u"}))
+                    {
+                        edits.push_back({nameStart, nameEnd, stack.back().name});
+                        stack.pop_back();
+                    }
+                    else
+                    {
+                        if (htmlParent && HtmlNameIs(name, {L"body"}))
+                        {
+                            // At the end of body there is no following content
+                            // over which a still-open legacy style could extend.
+                            while (!stack.empty() && stack.back().html &&
+                                HtmlNameIs(stack.back().name, {L"blockquote", L"font", L"p"}))
+                                closeTop(start);
+                        }
+                        if (htmlParent && stack.size() >= 2 && stack[stack.size() - 2].name == name &&
+                            ((HtmlNameIs(stack.back().name, {L"p"}) &&
+                              HtmlNameIs(name, {L"blockquote", L"body", L"div", L"li", L"td", L"th"})) ||
+                             (HtmlNameIs(stack.back().name, {L"li"}) && HtmlNameIs(name, {L"ol", L"ul"}))))
+                            closeTop(start);
+                        if (!stack.empty() && stack.back().name == name)
+                            stack.pop_back();
+                        else
+                        {
+                            const bool redundantParagraph = htmlParent && inferredParagraphEnd && HtmlNameIs(name, {L"p"});
+                            if ((!redundantParagraph && name != L"a" && name != L"div") || orphanCount == 32 ||
+                                std::any_of(stack.begin(), stack.end(), [&](const OpenTag& item) {
+                                    return redundantParagraph ? HtmlNameIs(item.name, {L"p"}) : item.name == name;
+                                })) return false;
+                            edits.push_back({start, end + 1, CStringW()});
+                            ++orphanCount;
+                        }
+                    }
                 }
             }
             else
             {
+                const std::wstring_view attributes(input.GetString() + nameEnd, end - nameEnd);
+                const bool html = optionalHtmlEnds && (htmlParent || (stack.empty() && HtmlNameIs(name, {L"html"}))) &&
+                    !HtmlNameIs(name, {L"math", L"svg"}) && name.Find(L':') < 0 && HasHtmlDefaultNamespace(attributes);
+                if (html && HtmlNameIs(name, {L"blockquote", L"center", L"div", L"dl", L"form", L"h1", L"h2",
+                    L"h3", L"h4", L"h5", L"h6", L"hr", L"li", L"ol", L"p", L"pre", L"section", L"table", L"ul"}))
+                {
+                    if (stack.size() >= 2 && HtmlNameIs(name, {L"p"}) && HtmlNameIs(stack.back().name, {L"font"}) &&
+                        stack[stack.size() - 2].html && HtmlNameIs(stack[stack.size() - 2].name, {L"p"}))
+                    {
+                        // The next paragraph starts its own formatting or a
+                        // block. Keep the previous font inside its paragraph.
+                        std::wstring_view following(input.GetString() + end + 1, input.GetLength() - end - 1);
+                        const auto next = following.find_first_not_of(L" \t\r\n");
+                        if (next != following.npos && following[next] == L'<')
+                        {
+                            following.remove_prefix(next + 1);
+                            const auto boundary = following.find_first_of(L" \t\r\n>/");
+                            if (boundary <= std::wstring_view(L"blockquote").size() && HtmlNameIs(CStringW(following.data(),
+                                static_cast<int>(boundary)), {L"font", L"blockquote", L"div"}))
+                                closeTop(start);
+                        }
+                    }
+                    if (!stack.empty() && HtmlNameIs(stack.back().name, {L"p"})) closeTop(start);
+                    if (stack.size() >= 2 && HtmlNameIs(name, {L"li"}) && HtmlNameIs(stack.back().name, {L"li"}) &&
+                        HtmlNameIs(stack[stack.size() - 2].name, {L"ol", L"ul"})) closeTop(start);
+                }
                 int last = end - 1;
                 while (last > nameEnd && iswspace(input[last])) --last;
                 if (input[last] != L'/')
                 {
                     if (stack.size() >= 1024) return false;
-                    stack.push_back(name);
+                    stack.push_back({name, html});
                 }
             }
             pos = end + 1;
         }
-        if (!stack.empty() || removals.empty()) return false;
+        if (!stack.empty() || edits.empty() || edits.size() > maxEdits) return false;
         output.Empty(); output.Preallocate(input.GetLength());
         pos = 0;
-        for (const auto& range : removals) { output += input.Mid(pos, range.first - pos); pos = range.second; }
+        for (const auto& edit : edits)
+        {
+            output += input.Mid(pos, edit.start - pos);
+            output += edit.replacement;
+            pos = edit.end;
+        }
         output += input.Mid(pos);
+        removedOrphan = orphanCount != 0;
         return true;
     }
 
@@ -873,12 +1095,14 @@ namespace
         if ((FAILED(loadHr) || loaded != VARIANT_TRUE) && htmlMode)
         {
             CStringW repaired;
-            if (RemoveOrphanHtmlClosingTags(xml, repaired))
+            bool removedOrphan = false;
+            if (RepairLegacyHtmlTagNesting(xml, repaired, removedOrphan) ||
+                RepairLegacyHtmlTagNesting(xml, repaired, removedOrphan, true))
             {
                 CComBSTR repairedText(static_cast<LPCWSTR>(repaired));
                 loaded = VARIANT_FALSE;
                 loadHr = dom->loadXML(repairedText, &loaded);
-                if (SUCCEEDED(loadHr) && loaded == VARIANT_TRUE &&
+                if (SUCCEEDED(loadHr) && loaded == VARIANT_TRUE && removedOrphan &&
                     g_content.warnedOrphanClosingTags.emplace(path.GetString()).second)
                     g_content.warnings += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_UNMATCHED_HTML_TAG,
                         L"Ignored unmatched closing HTML tag in:") + L" " + path + L"\r\n";
@@ -1843,13 +2067,8 @@ namespace
         if (LocalName(node).CompareNoCase(localName) == 0)
             out.push_back(node);
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
-            CollectElementsByLocalName(MsxmlGetNodeListItem(children, i), localName, out);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            CollectElementsByLocalName(child, localName, out);
     }
 
     bool LocateOpfFile(const CStringW& extractDir, CStringW& opfPath, CStringW& errorText)
@@ -3073,7 +3292,8 @@ namespace
         if (!item)
         {
             ++g_content.skippedImages;
-            g_content.warnings += L"Unresolved image resource: " + ctx.currentXhtmlPath + L" -> " + href + L"\r\n";
+            g_content.warnings += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_IMAGE_RESOURCE_UNRESOLVED,
+                L"Unresolved image resource: ") + ctx.currentXhtmlPath + L" -> " + href + L"\r\n";
             return CStringW();
         }
         if (IsSvgImage(*item) && g_options.svgConversionMode == SVG_IMPORT_SKIP)
@@ -3084,7 +3304,8 @@ namespace
         if (!FileExists(item->absPath))
         {
             ++g_content.skippedImages;
-            g_content.warnings += L"Missing image resource: " + item->href + L"\r\n";
+            g_content.warnings += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_IMAGE_RESOURCE_MISSING,
+                L"Missing image resource: ") + item->href + L"\r\n";
             return CStringW();
         }
 
@@ -3285,6 +3506,12 @@ namespace
     thread_local const std::vector<CssFontRule>* g_cssFontRules = nullptr;
     thread_local bool g_cssHasVerticalRules = false;
     thread_local bool g_cssHasUnsupportedRules = false;
+    thread_local bool g_cssHasInlineStyles = true;
+
+    CStringW InlineStyle(const MSXML2::IXMLDOMNodePtr& node)
+    {
+        return g_cssHasInlineStyles ? Attr(node, L"style") : CStringW();
+    }
     CStringW SupportedCssFontDeclarations(CStringW declarations, CStringW& warning, bool* hasFont = nullptr);
 
     bool ParseCssNumericWeight(const CStringW& value, int& weight)
@@ -3515,7 +3742,7 @@ namespace
         CStringW name = LocalName(node);
         if (name.CompareNoCase(L"em") == 0 || name.CompareNoCase(L"i") == 0) font.italic = true;
         if (name.CompareNoCase(L"strong") == 0 || name.CompareNoCase(L"b") == 0) font.bold = true;
-        const CStringW inlineStyle = Attr(node, L"style");
+        const CStringW inlineStyle = InlineStyle(node);
         CStringW supported;
         if (!inlineStyle.IsEmpty())
         {
@@ -3559,7 +3786,7 @@ namespace
     {
         int vertical = 0;
         bool specified = false;
-        const CStringW inlineStyle = Attr(node, L"style");
+        const CStringW inlineStyle = InlineStyle(node);
         if (!g_cssHasVerticalRules && inlineStyle.IsEmpty())
         {
             if (hasValue) *hasValue = false;
@@ -3935,11 +4162,13 @@ namespace
         const std::vector<CssFontRule>* previous_;
         bool previousHasVertical_;
         bool previousHasUnsupported_;
+        bool previousHasInlineStyles_;
         std::vector<CssFontRule> rules_;
     public:
         ScopedCssFontRules(const MSXML2::IXMLDOMDocument2Ptr& doc, const CStringW& path,
             const ConvertContext& ctx, CStringW& warning, bool reportDeclarations = true)
-            : previous_(g_cssFontRules), previousHasVertical_(g_cssHasVerticalRules), previousHasUnsupported_(g_cssHasUnsupportedRules)
+            : previous_(g_cssFontRules), previousHasVertical_(g_cssHasVerticalRules),
+              previousHasUnsupported_(g_cssHasUnsupportedRules), previousHasInlineStyles_(g_cssHasInlineStyles)
         {
             const auto head = FindFirstElementByLocalName(MsxmlGetDocumentElement(doc), L"head");
             const auto children = MsxmlGetChildNodes(head);
@@ -3981,17 +4210,28 @@ namespace
             std::stable_sort(rules_.begin(), rules_.end(), [](const CssFontRule& a, const CssFontRule& b) {
                 return a.classSpecificity != b.classSpecificity ? a.classSpecificity < b.classSpecificity : a.elementSpecificity < b.elementSpecificity;
             });
+            // Source DOMs are read-only in this scope. Avoid repeatedly
+            // looking up a missing style attribute on a wide ancestor.
+            CComPtr<IXMLDOMNode> style;
+            const HRESULT styleSearch = doc->selectSingleNode(CComBSTR(L"//*[@style]"), &style);
             g_cssFontRules = &rules_;
             g_cssHasVerticalRules = std::any_of(rules_.begin(), rules_.end(), [](const CssFontRule& rule) { return rule.hasVertical; });
             g_cssHasUnsupportedRules = std::any_of(rules_.begin(), rules_.end(), [](const CssFontRule& rule) { return rule.unsupportedFont; });
+            g_cssHasInlineStyles = FAILED(styleSearch) || style;
         }
-        ~ScopedCssFontRules() { g_cssFontRules = previous_; g_cssHasVerticalRules = previousHasVertical_; g_cssHasUnsupportedRules = previousHasUnsupported_; }
+        ~ScopedCssFontRules()
+        {
+            g_cssFontRules = previous_;
+            g_cssHasVerticalRules = previousHasVertical_;
+            g_cssHasUnsupportedRules = previousHasUnsupported_;
+            g_cssHasInlineStyles = previousHasInlineStyles_;
+        }
     };
 
     bool CssComputedHidden(const MSXML2::IXMLDOMNodePtr& node)
     {
         bool displayHidden = false, visibilityHidden = false;
-        const CStringW inlineStyle = Attr(node, L"style");
+        const CStringW inlineStyle = InlineStyle(node);
         for (int priority = 0; priority != 2; ++priority)
         {
             if (g_cssFontRules) for (const auto& rule : *g_cssFontRules)
@@ -4008,7 +4248,7 @@ namespace
     {
         bool inlineSet = false, inlineImportant = false;
         CStringW inlineHref;
-        ParseCssBackground(Attr(node, L"style"), inlineSet, inlineImportant, inlineHref);
+        ParseCssBackground(InlineStyle(node), inlineSet, inlineImportant, inlineHref);
         href.Empty(); directory.Empty();
         for (int priority = 0; priority != 2; ++priority)
         {
@@ -4042,7 +4282,7 @@ namespace
         for (auto it = ancestors.rbegin(); it != ancestors.rend(); ++it)
         {
             CssListImage inlineImage;
-            ParseCssListImage(Attr(*it, L"style"), inlineImage);
+            ParseCssListImage(InlineStyle(*it), inlineImage);
             inlineImage.directory = ctx.currentXhtmlDir;
             CssListImage local;
             for (int priority = 0; priority != 2; ++priority)
@@ -4150,7 +4390,7 @@ namespace
     CStringW InlineToFb2Impl(const MSXML2::IXMLDOMNodePtr& node, const ConvertContext& ctx, InlineFontState font, bool applyVertical);
     void RecordUnsupportedInlineStyle(const MSXML2::IXMLDOMNodePtr& node, const ConvertContext& ctx)
     {
-        const CStringW style = Attr(node, L"style");
+        const CStringW style = InlineStyle(node);
         CStringW warning;
         if (!style.IsEmpty()) SupportedCssFontDeclarations(style, warning);
         if (warning.IsEmpty() && g_cssHasUnsupportedRules && g_cssFontRules)
@@ -4702,9 +4942,8 @@ namespace
             elements.emplace(identity.p, ordinal);
             identities.push_back(identity.p);
             ++g_content.indexedElements;
-            const auto children = MsxmlGetChildNodes(node);
-            const long count = children ? MsxmlGetNodeListLength(children) : 0;
-            for (long i = 0; i < count; ++i) Index(MsxmlGetNodeListItem(children, i));
+            for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+                Index(child);
         }
     };
 
@@ -4988,10 +5227,8 @@ namespace
         if (!key.IsEmpty() && seenKeys.emplace(key.GetString()).second)
             ids.push_back(raw);
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        long count = children ? MsxmlGetNodeListLength(children) : 0;
-        for (long i = 0; i < count; ++i)
-            CollectRawAnchorIds(MsxmlGetNodeListItem(children, i), ids, seenKeys);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            CollectRawAnchorIds(child, ids, seenKeys);
     }
 
     std::vector<CStringW> CollectRawAnchorIds(const MSXML2::IXMLDOMNodePtr& node)
@@ -5386,7 +5623,7 @@ namespace
                 for (const auto& rule : *g_cssFontRules)
                     if (!rule.verseDeclarations.IsEmpty() && MatchesCssRule(node, rule))
                         read(rule.verseDeclarations, important);
-            read(Attr(node, L"style"), important);
+            read(InlineStyle(node), important);
         }
         return result;
     }
@@ -6043,7 +6280,7 @@ namespace
         const bool ordered = name.CompareNoCase(L"ol") == 0;
         int number = ordered ? ParsePositiveInt(Attr(node, L"start"), 1) : 1;
         CStringW listType = Attr(node, L"type");
-        CStringW listStyle = Attr(node, L"style");
+        CStringW listStyle = InlineStyle(node);
         const CStringW listId = OptionalIdAttribute(node, ctx);
         if (!listId.IsEmpty()) out += L"      <p" + listId + L"></p>\r\n";
 
@@ -7016,7 +7253,7 @@ namespace
             {
                 const auto child = MsxmlGetNodeListItem(lineChildren, i);
                 if (MsxmlGetNodeType(child) != MSXML2::NODE_ELEMENT) continue;
-                if (LocalName(child) != L"span" || !Attr(child, L"class").IsEmpty() || !Attr(child, L"style").IsEmpty())
+                if (LocalName(child) != L"span" || !Attr(child, L"class").IsEmpty() || !InlineStyle(child).IsEmpty())
                 { blank = false; break; }
                 const auto nested = MsxmlGetChildNodes(child);
                 const long nestedCount = nested ? MsxmlGetNodeListLength(nested) : 0;
@@ -7095,13 +7332,8 @@ namespace
         if (!containerIdAttr.IsEmpty())
             out += L"      <p" + containerIdAttr + L"></p>\r\n";
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
-            AppendBlockNode(MsxmlGetNodeListItem(children, i), out, ctx);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            AppendBlockNode(child, out, ctx);
     }
 
     MSXML2::IXMLDOMNodePtr FindFirstElementByLocalName(const MSXML2::IXMLDOMNodePtr& node, LPCWSTR localName)
@@ -7112,14 +7344,11 @@ namespace
         if (LocalName(node).CompareNoCase(localName) == 0)
             return node;
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return nullptr;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
+        // Indexed access to MSXML's live child list repeatedly walks the
+        // preceding siblings, which is expensive on a wide chapter.
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
         {
-            MSXML2::IXMLDOMNodePtr found = FindFirstElementByLocalName(MsxmlGetNodeListItem(children, i), localName);
+            auto found = FindFirstElementByLocalName(child, localName);
             if (found)
                 return found;
         }
@@ -7132,15 +7361,9 @@ namespace
         if (!node)
             return nullptr;
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return nullptr;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
         {
-            MSXML2::IXMLDOMNodePtr child = MsxmlGetNodeListItem(children, i);
-            if (child && MsxmlGetNodeType(child) == MSXML2::NODE_ELEMENT && IsHeadingName(LocalName(child)))
+            if (MsxmlGetNodeType(child) == MSXML2::NODE_ELEMENT && IsHeadingName(LocalName(child)))
                 return child;
         }
         return nullptr;
@@ -7259,13 +7482,8 @@ namespace
             }
         }
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(node);
-        if (!children)
-            return;
-
-        long count = MsxmlGetNodeListLength(children);
-        for (long i = 0; i < count; ++i)
-            CollectEndnoteElements(MsxmlGetNodeListItem(children, i), out, path, nowInsideNotesContainer);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            CollectEndnoteElements(child, out, path, nowInsideNotesContainer);
     }
 
     bool HasMainContent(const MSXML2::IXMLDOMNodePtr& node, const CStringW& path)
@@ -7279,9 +7497,8 @@ namespace
         if (type == MSXML2::NODE_TEXT || type == MSXML2::NODE_CDATA_SECTION) return !TrimString(NodeText(node)).IsEmpty();
         const CStringW name = LocalName(node);
         if (name == L"img" || name == L"image" || name == L"picture" || name == L"object" || name == L"video") return g_options.importImages;
-        const auto children = MsxmlGetChildNodes(node);
-        const long count = children ? MsxmlGetNodeListLength(children) : 0;
-        for (long i = 0; i < count; ++i) if (HasMainContent(MsxmlGetNodeListItem(children, i), path)) return true;
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            if (HasMainContent(child, path)) return true;
         return false;
     }
 
@@ -7292,9 +7509,8 @@ namespace
         const CStringW raw = RawAnchorId(node);
         if (!raw.IsEmpty() && !nodes.emplace(PathAnchorMapKey(path, raw).GetString(), node).second)
             g_content.warnings += L"Duplicate XHTML anchor: " + path + L"#" + raw + L"\r\n";
-        const auto children = MsxmlGetChildNodes(node);
-        const long count = children ? MsxmlGetNodeListLength(children) : 0;
-        for (long i = 0; i < count; ++i) IndexSourceNodes(MsxmlGetNodeListItem(children, i), path, nodes);
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
+            IndexSourceNodes(child, path, nodes);
     }
 
     bool HasTextBeforeInBlock(const MSXML2::IXMLDOMNodePtr& node, bool ignoreMarkerPunctuation = false)
@@ -8228,12 +8444,8 @@ namespace
         if (!g_options.splitSectionsByHeadings || !body)
             return false;
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(body);
-        long count = children ? MsxmlGetNodeListLength(children) : 0;
-
         bool sawHeading = false;
-        for (long i = 0; i < count && !sawHeading; ++i) {
-            const auto child = MsxmlGetNodeListItem(children, i);
+        for (auto child = MsxmlGetFirstChild(body); child && !sawHeading; child = MsxmlGetNextSibling(child)) {
             sawHeading = ChapterHeadingLevel(child) != 0 && !IsHiddenElement(child);
         }
         if (!sawHeading) return false;
@@ -8251,9 +8463,8 @@ namespace
             CStringW xml;AppendFb2Section(xml, section.title, section.content, section.id);
             if (stack.empty()) outSection += xml;else stack.back().content += xml;
         };
-        for (long i = 0; i < count; ++i)
+        for (auto child = MsxmlGetFirstChild(body); child; child = MsxmlGetNextSibling(child))
         {
-            MSXML2::IXMLDOMNodePtr child = MsxmlGetNodeListItem(children, i);
             const int headingLevel = ChapterHeadingLevel(child);
             if (headingLevel && !IsHiddenElement(child))
             {
@@ -8368,12 +8579,9 @@ namespace
             sectionIdAttr = OptionalIdAttributeFromRaw(FileNameOnly(xhtmlPath), ctx);
         AddDocumentHrefMap(ctx, IdFromAttributeText(sectionIdAttr));
 
-        MSXML2::IXMLDOMNodeListPtr children = MsxmlGetChildNodes(body);
-        long count = children ? MsxmlGetNodeListLength(children) : 0;
         bool titleTaken = false;
-        for (long i = 0; i < count; ++i)
+        for (auto child = MsxmlGetFirstChild(body); child; child = MsxmlGetNextSibling(child))
         {
-            MSXML2::IXMLDOMNodePtr child = MsxmlGetNodeListItem(children, i);
             if (!titleTaken && ChapterHeadingLevel(child) && !IsHiddenElement(child))
             {
                 CStringW headingExtraMarkers;
@@ -9255,7 +9463,7 @@ namespace
         return true;
     }
 
-    CStringW BuildDescriptionXml(const EpubPackage& package)
+    CStringW BuildDescriptionXml(const EpubPackage& package, bool preserveUnstructuredNames)
     {
         CStringW xml;
         xml += L"  <description>\r\n";
@@ -9278,8 +9486,13 @@ namespace
         }
         else
         {
-            for (size_t i = 0; i < package.creators.size(); ++i)
-                AppendPersonXml(xml, L"author", package.creators[i]);
+            for (const auto& creator : package.creators)
+            {
+                if (preserveUnstructuredNames)
+                    xml += L"      <author><nickname>" + XmlEscape(creator) + L"</nickname></author>\r\n";
+                else
+                    AppendPersonXml(xml, L"author", creator);
+            }
         }
 
         xml += L"      <book-title>" + XmlEscape(package.title) + L"</book-title>\r\n";
@@ -9310,8 +9523,9 @@ namespace
         if (fb2Lang.IsEmpty())
             fb2Lang = L"und";
         xml += L"      <lang>" + XmlEscape(fb2Lang) + L"</lang>\r\n";
-        for (size_t i = 0; i < package.contributors.size(); ++i)
-            AppendPersonXml(xml, L"translator", package.contributors[i]);
+        if (!preserveUnstructuredNames)
+            for (const auto& contributor : package.contributors)
+                AppendPersonXml(xml, L"translator", contributor);
         const CStringW seriesNumber = NormalizeFb2SeriesNumber(package.seriesNumber);
         if (!package.seriesName.IsEmpty())
         {
@@ -9342,6 +9556,9 @@ namespace
                 xml += L"      <isbn>" + XmlEscape(package.isbn) + L"</isbn>\r\n";
             xml += L"    </publish-info>\r\n";
         }
+        if (preserveUnstructuredNames)
+            for (const auto& contributor : package.contributors)
+                xml += L"    <custom-info info-type=\"Source contributor\">" + XmlEscape(contributor) + L"</custom-info>\r\n";
         if (!package.seriesNumber.IsEmpty() && (seriesNumber != package.seriesNumber || package.seriesName.IsEmpty()))
         {
             xml += L"    <custom-info info-type=\"EPUB series position\">" + XmlEscape(package.seriesNumber) + L"</custom-info>\r\n";
@@ -9620,10 +9837,7 @@ namespace
         CollectElementsByLocalName(body, L"section", sections);
         for (const auto& section : sections) {
             MSXML2::IXMLDOMNodePtr title;
-            const auto children = MsxmlGetChildNodes(section);
-            const long count = children ? MsxmlGetNodeListLength(children) : 0;
-            for (long i = 0; i < count; ++i) {
-                const auto child = MsxmlGetNodeListItem(children, i);
+            for (auto child = MsxmlGetFirstChild(section); child; child = MsxmlGetNextSibling(child)) {
                 if (MsxmlGetNodeType(child) != MSXML2::NODE_ELEMENT) continue;
                 const CStringW name = LocalName(child);
                 if (name == L"title") {
@@ -9846,12 +10060,9 @@ namespace
     void NormalizeSectionChildren(const MSXML2::IXMLDOMDocument2Ptr& dom, const MSXML2::IXMLDOMNodePtr& node, CStringW& warning)
     {
         std::vector<MSXML2::IXMLDOMNodePtr> children;
-        const auto list = MsxmlGetChildNodes(node);
-        const long count = list ? MsxmlGetNodeListLength(list) : 0;
         bool sections = false;
-        for (long i = 0; i < count; ++i)
+        for (auto child = MsxmlGetFirstChild(node); child; child = MsxmlGetNextSibling(child))
         {
-            const auto child = MsxmlGetNodeListItem(list, i);
             if (MsxmlGetNodeType(child) != MSXML2::NODE_ELEMENT) continue;
             NormalizeSectionChildren(dom, child, warning);
             children.push_back(child);sections = sections || LocalName(child) == L"section";
@@ -10680,6 +10891,10 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
         log.SaveIfRequested(epubPath, options.writeLogOnWarnings);
         return false;
     }
+    if (options.omitSourceMetadata)
+        OmitSourceMetadata(package);
+    if (!options.sourceTitle.IsEmpty())
+        package.title = options.sourceTitle;
     log.AddFormat(L"Title: %s", package.title);
     for(const auto& id:package.spine) {
         const auto item=package.manifest.find(std::wstring(id));
@@ -10946,7 +11161,8 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
     if (package.language.IsEmpty() || declaredLanguage == L"und")
     {
         package.language = detectedLanguage.IsEmpty() ? CStringW(L"und") : detectedLanguage;
-        if (detectedLanguage.IsEmpty()) warning += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_LANGUAGE_UNDETERMINED, L"Book language could not be determined from a sufficient body sample.") + L"\r\n";
+        if (detectedLanguage.IsEmpty() && !options.omitSourceMetadata)
+            warning += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_LANGUAGE_UNDETERMINED, L"Book language could not be determined from a sufficient body sample.") + L"\r\n";
     }
     else if (!detectedLanguage.IsEmpty() && (declaredLanguage == L"ru" || declaredLanguage == L"en") && declaredLanguage != detectedLanguage)
     {
@@ -10976,7 +11192,7 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
     CStringW binariesXml = BuildBinariesXml(package, imageOrder, warning,
         static_cast<unsigned long long>(body.GetLength()) + 1024ULL * 1024);
     g_importStage = L"FB2 assembly";
-    const CStringW descriptionXml = BuildDescriptionXml(package);
+    const CStringW descriptionXml = BuildDescriptionXml(package, options.preserveUnstructuredNames);
     warning += g_content.warnings;
     CStringW inventory;
     inventory.Format(L"Notes references: found=%d imported=%d lost=%d; images: references=%d used=%u imported=%d skipped=%d\r\n",
@@ -11150,26 +11366,35 @@ namespace
         result.importLists = source.importLists != 0;
         result.importPoemsEpigraphs = source.importPoemsEpigraphs != 0;
         result.importSubtitles = source.importSubtitles != 0;
-        if ((source.version >= IMPORT_EPUB_API_VERSION_2 && source.version <= IMPORT_EPUB_API_VERSION_6) && source.cbSize >= sizeof(ImportEpubOptionsV2))
+        if (source.version >= IMPORT_EPUB_API_VERSION_2)
             result.separatorSubtitles = reinterpret_cast<const ImportEpubOptionsV2&>(source).separatorSubtitles != 0;
-        if ((source.version >= IMPORT_EPUB_API_VERSION_3 && source.version <= IMPORT_EPUB_API_VERSION_6) && source.cbSize >= sizeof(ImportEpubOptionsV3))
+        if (source.version >= IMPORT_EPUB_API_VERSION_3)
             result.createTitleBlock = reinterpret_cast<const ImportEpubOptionsV3&>(source).createTitleBlock != 0;
-        if ((source.version >= IMPORT_EPUB_API_VERSION_4 && source.version <= IMPORT_EPUB_API_VERSION_6) && source.cbSize >= sizeof(ImportEpubOptionsV4))
+        if (source.version >= IMPORT_EPUB_API_VERSION_4)
         {
             const auto& extended = reinterpret_cast<const ImportEpubOptionsV4&>(source);
             result.unifyImageNames = extended.unifyImageNames != 0;
             result.separateCoverName = extended.separateCoverName != 0;
         }
-        if ((source.version == IMPORT_EPUB_API_VERSION_5 || source.version == IMPORT_EPUB_API_VERSION_6) && source.cbSize >= sizeof(ImportEpubOptionsV5))
+        if (source.version >= IMPORT_EPUB_API_VERSION_5)
             result.unifyNoteNumbers = reinterpret_cast<const ImportEpubOptionsV5&>(source).unifyNoteNumbers != 0;
-        if (source.version == IMPORT_EPUB_API_VERSION_6 && source.cbSize >= sizeof(ImportEpubOptionsV6))
+        if (source.version >= IMPORT_EPUB_API_VERSION_6)
         {
             const auto& extended = reinterpret_cast<const ImportEpubOptionsV6&>(source);
             result.blankBeforeImages = extended.blankBeforeImages != 0;
             result.blankAfterImages = extended.blankAfterImages != 0;
         }
         result.splitSectionsByHeadings = source.splitSectionsByHeadings != 0;
-        if (source.version == IMPORT_EPUB_API_VERSION_6) {
+        if (source.version >= IMPORT_EPUB_API_VERSION_7)
+        {
+            const auto& extended = reinterpret_cast<const ImportEpubOptionsV7&>(source);
+            result.preserveUnstructuredNames = extended.preserveUnstructuredNames != 0;
+            if (extended.sourceTitle)
+                result.sourceTitle = extended.sourceTitle;
+        }
+        if (source.version >= IMPORT_EPUB_API_VERSION_8)
+            result.omitSourceMetadata = reinterpret_cast<const ImportEpubOptionsV8&>(source).omitSourceMetadata != 0;
+        if (source.version >= IMPORT_EPUB_API_VERSION_6) {
             if (source.splitSectionsByHeadings == IMPORT_EPUB_SECTIONS_FLAT)
                 result.sectionMode = EpubSectionMode::Flat;
             else if (source.splitSectionsByHeadings == IMPORT_EPUB_SECTIONS_NAVIGATION)
@@ -11205,13 +11430,13 @@ extern "C" HRESULT WINAPI ImportEPUB_BuildFb2XmlW(
         return E_POINTER;
     *apiFb2Xml = nullptr;
     *apiErrorText = nullptr;
-    if (!epubPath || !*epubPath || (apiOptions && (apiOptions->cbSize < sizeof(ImportEpubOptionsV1) ||
-        (apiOptions->version < IMPORT_EPUB_API_VERSION || apiOptions->version > IMPORT_EPUB_API_VERSION_6) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_2 && apiOptions->cbSize < sizeof(ImportEpubOptionsV2)) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_3 && apiOptions->cbSize < sizeof(ImportEpubOptionsV3)) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_4 && apiOptions->cbSize < sizeof(ImportEpubOptionsV4)) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_5 && apiOptions->cbSize < sizeof(ImportEpubOptionsV5)) ||
-        (apiOptions->version == IMPORT_EPUB_API_VERSION_6 && apiOptions->cbSize < sizeof(ImportEpubOptionsV6)))) ||
+    constexpr DWORD optionSizes[] = {sizeof(ImportEpubOptionsV1), sizeof(ImportEpubOptionsV2),
+        sizeof(ImportEpubOptionsV3), sizeof(ImportEpubOptionsV4), sizeof(ImportEpubOptionsV5),
+        sizeof(ImportEpubOptionsV6), sizeof(ImportEpubOptionsV7), sizeof(ImportEpubOptionsV8)};
+    static_assert(_countof(optionSizes) == IMPORT_EPUB_API_VERSION_8);
+    if (!epubPath || !*epubPath || (apiOptions && (apiOptions->cbSize < optionSizes[0] ||
+        apiOptions->version < IMPORT_EPUB_API_VERSION || apiOptions->version > _countof(optionSizes) ||
+        apiOptions->cbSize < optionSizes[apiOptions->version - 1])) ||
         (apiRuntimeStats && apiRuntimeStats->cbSize < sizeof(ImportEpubRuntimeStatsV1)))
         return E_INVALIDARG;
 

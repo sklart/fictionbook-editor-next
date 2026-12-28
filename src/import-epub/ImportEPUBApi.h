@@ -15,6 +15,8 @@ extern "C" {
 #define IMPORT_EPUB_API_VERSION_4 4u
 #define IMPORT_EPUB_API_VERSION_5 5u
 #define IMPORT_EPUB_API_VERSION_6 6u
+#define IMPORT_EPUB_API_VERSION_7 7u
+#define IMPORT_EPUB_API_VERSION_8 8u
 #define IMPORT_EPUB_SVG_BACKEND_CCH 128u
 
 // Explicit modes for V6 callers. Values 0 and 1 retain the existing boolean
@@ -87,6 +89,24 @@ typedef struct ImportEpubOptionsV6
     DWORD blankBeforeImages;
     DWORD blankAfterImages;
 } ImportEpubOptionsV6;
+
+typedef struct ImportEpubOptionsV7
+{
+    ImportEpubOptionsV6 base;
+    // Keep creator names intact and retain unclassified contributors without
+    // inferring a translator role from an undifferentiated source field.
+    DWORD preserveUnstructuredNames;
+    // Optional source title, borrowed for the synchronous call.
+    LPCWSTR sourceTitle;
+} ImportEpubOptionsV7;
+
+typedef struct ImportEpubOptionsV8
+{
+    ImportEpubOptionsV7 base;
+    // Omit source bibliography while retaining the book structure, text,
+    // and independently selected illustration and cover data.
+    DWORD omitSourceMetadata;
+} ImportEpubOptionsV8;
 
 typedef struct ImportEpubRuntimeStatsV1
 {

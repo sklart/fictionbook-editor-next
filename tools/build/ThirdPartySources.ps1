@@ -381,6 +381,25 @@ function Get-DependencyCatalog {
 
     return @(
         [pscustomobject]@{
+            Name = 'libmobi'
+            DisplayName = 'libmobi'
+            Repository = 'https://github.com/bfabiszewski/libmobi.git'
+            RepositoryUrl = 'https://github.com/bfabiszewski/libmobi.git'
+            LocalPath = Join-Path $repoRoot 'tools/build/libmobi-source.json'
+            RelativePath = 'tools/build/libmobi-source.json'
+            Kind = 'PinnedArchive'
+            UpdateMode = 'Manual'
+            Optional = $false
+            VersionReader = {
+                param($entry)
+                (Get-Content -LiteralPath $entry.LocalPath -Raw | ConvertFrom-Json).version
+            }
+            RemoteInfoReader = {
+                param($entry)
+                Get-LatestStableGitRelease -RepositoryUrl $entry.RepositoryUrl -TagPattern '^v(\d+\.\d+(?:\.\d+)?)$'
+            }
+        }
+        [pscustomobject]@{
             Name = 'scintilla'
             DisplayName = 'Scintilla'
             Repository = 'https://www.scintilla.org/'

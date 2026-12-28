@@ -8,6 +8,7 @@
 | FB2 → DOCX | [ExportDOCX](export-docx.md) |
 | FB2 → EPUB 2/3 | [ExportEPUB](export-epub.md) |
 | EPUB 2/3 → FB2 | [ImportEPUB](import-epub.md) |
+| Mobipocket, Kindle и PalmDOC → FB2 | [ImportMOBI для FBE Next 3.2.0](import-mobi.md) |
 
 Штатные DLL размещаются в `Plugins`, пакетные EXE имеют отдельные точки запуска. Для обычной работы встроенных плагинов в portable не требуется вручную регистрировать каждую DLL как legacy COM-компонент.
 

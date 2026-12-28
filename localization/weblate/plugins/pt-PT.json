@@ -514,6 +514,8 @@
   "import_epub.runtime.image_placeholder": "[Imagem]",
   "import_epub.runtime.image_placeholder_open": "[Imagem: ",
   "import_epub.runtime.image_prepare_failed": "Não foi possível preparar a imagem: ",
+  "import_epub.runtime.image_resource_missing": "Ficheiro de imagem em falta: ",
+  "import_epub.runtime.image_resource_unresolved": "Não foi possível localizar o recurso de imagem: ",
   "import_epub.runtime.image_spacing_skipped": "Espaçamento da imagem ignorado: a ordem dos elementos FB2 seria inválida.",
   "import_epub.runtime.import_warnings_title": "      <title><p>Avisos de importação EPUB</p></title>\\r\\n",
   "import_epub.runtime.internal_link_missing_id": "A ligação interna aponta para um id em falta: ",

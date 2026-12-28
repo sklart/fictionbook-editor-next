@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32"><Configuration>Debug</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{01A2B997-306E-7F19-B196-B6015E1E4DCF}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(MSBuildThisFileDirectory)..\..\tools\msbuild\FBE.Common.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>$(FbePlatformToolset)</PlatformToolset>
+    <UseOfAtl>Static</UseOfAtl>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)' == 'Debug'">true</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeNativeOutputRoot)$(Configuration)\Plugins\</OutDir>
+    <OutDir Condition="'$(FbeSanitizer)' == 'Address'">$(FbeRepoRoot)\out\asan\$(FbeSanitizerPlatformDirectory)$(Configuration)\Plugins\</OutDir>
+    <OutDir Condition="'$(FbeSanitizer)' == 'Undefined'">$(FbeRepoRoot)\out\ubsan\$(FbeSanitizerPlatformDirectory)$(Configuration)\Plugins\</OutDir>
+    <IntDir Condition="'$(FbeSanitizer)' == 'None'">$(FbeRepoRoot)\build\obj\ImportMOBI\$(Platform)\$(Configuration)\</IntDir>
+    <FbeMobiSdk Condition="'$(FbeMobiSdk)' == ''">$(FbeRepoRoot)\build\libmobi\install\$(Platform)\Release\</FbeMobiSdk>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(FbeApiOutputDirectory);$(FbeMobiSdk)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <TreatWChar_tAsBuiltInType>false</TreatWChar_tAsBuiltInType>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(FbeMobiSdk)lib\mobi.lib;$(FbeMobiSdk)lib\libzs.lib;ole32.lib;oleaut32.lib;comdlg32.lib;comctl32.lib;uuid.lib;shell32.lib;shlwapi.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <ModuleDefinitionFile>ImportMOBI.def</ModuleDefinitionFile>
+      <RegisterOutput>false</RegisterOutput>
+      <SubSystem>Windows</SubSystem>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="ImportMOBI.cpp" />
+    <ClCompile Include="MobiConversion.cpp" />
+    <ClCompile Include="MobiDiagnostics.cpp" />
+    <ClCompile Include="MobiFormatProbe.cpp" />
+    <ClCompile Include="MobiOptionsDialog.cpp" />
+    <ClCompile Include="MobiProgressDialog.cpp" />
+    <ClCompile Include="MobiPackage.cpp" />
+    <ClInclude Include="MobiConversion.h" />
+    <ClInclude Include="MobiDiagnostics.h" />
+    <ClInclude Include="MobiFormatProbe.h" />
+    <ClInclude Include="MobiOptionsDialog.h" />
+    <ClInclude Include="MobiOptionsResource.h" />
+    <ClInclude Include="MobiProgressDialog.h" />
+    <ClInclude Include="MobiPackage.h" />
+    <ClInclude Include="MobiSettings.h" />
+    <None Include="ImportMOBI.def" />
+    <ResourceCompile Include="ImportMOBI.rc" />
+    <ProjectReference Include="..\contracts\FBEContracts.vcxproj">
+      <Project>{A6F27D46-6116-4A85-A1E5-8C68E79E5B4D}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CheckMobiSdk" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(FbeMobiSdk)bin\mobi.dll') Or !Exists('$(FbeMobiSdk)lib\mobi.lib') Or !Exists('$(FbeMobiSdk)lib\libzs.lib')"
+           Text="libmobi SDK missing at $(FbeMobiSdk). Run tools\build\build-libmobi.ps1 -Platform $(Platform) or the standard build." />
+  </Target>
+  <Target Name="StageMobiDecoder" AfterTargets="Build">
+    <Copy SourceFiles="$(FbeMobiSdk)bin\mobi.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(FbeMobiSdk)libmobi-COPYING.txt" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

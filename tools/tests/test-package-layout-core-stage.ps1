@@ -18,6 +18,7 @@ try {
     }
     foreach ($name in @('FBE.exe', 'FBV.exe', 'html.xsl', 'Resources\easter_egg.dll')) { Set-Content -LiteralPath (Join-Path $common $name) -Value $name -Encoding ascii }
     foreach ($name in @('ExportHTML.dll', 'ExportDOCX.dll', 'ExportEPUB.dll', 'ImportEPUB.dll', 'ImportEPUBLunaSVG.dll', 'ImportFB3.dll', 'ExportFB3.dll')) { Set-Content -LiteralPath (Join-Path $plugins $name) -Value $name -Encoding ascii }
+    foreach ($name in @('ImportMOBI.dll', 'mobi.dll', 'libmobi-COPYING.txt')) { Set-Content -LiteralPath (Join-Path $plugins $name) -Value $name -Encoding ascii }
     foreach ($name in @('Scintilla.dll', 'Lexilla.dll')) { Set-Content -LiteralPath (Join-Path $editorRuntime $name) -Value $name -Encoding ascii }
     Set-Content -LiteralPath (Join-Path $batch 'FBEConvertCLI.exe') -Value 'FBEConvertCLI.exe' -Encoding ascii
 
@@ -41,6 +42,9 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path $portable $relativePath))) { throw "Portable layout omitted: $relativePath" }
     }
     $license = 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt'
+    if (Test-Path -LiteralPath (Join-Path $portable 'THIRD-PARTY-LICENSES\THIRD-PARTY-LICENSES')) {
+        throw 'Portable package contains a duplicate nested license directory.'
+    }
     if (-not (Test-Path -LiteralPath (Join-Path $portable $license) -PathType Leaf)) { throw 'Portable package omitted the interface palette license.' }
     if ((Get-FileHash -LiteralPath (Join-Path $portable $license)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $repoRoot $license)).Hash) { throw 'Portable palette license differs from its source.' }
     $archiveLicense = 'THIRD-PARTY-LICENSES\libarchive.txt'
