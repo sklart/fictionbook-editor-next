@@ -5,7 +5,7 @@ param(
     [ValidateSet('portable', 'installed')][string[]]$Mode = @('portable', 'installed'),
     [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source', 'fb2-body', 'archive-body',
                  'mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-mixed-source', 'mobi-folder',
-                 'mobi-hybrid-fallback', 'mobi-missing-image')]
+                 'mobi-hybrid-fallback', 'mobi-missing-image', 'mobi-run-batch')]
     [string[]]$Case = @('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source'),
     [string]$DriverExe,
     [string]$MobiFixtureDirectory,
@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../build/PeBinaryMetrics.ps1')
 if (!$DriverPlatform) { $DriverPlatform = $Platform }
 $mobiSingles = @('mobi-body', 'azw-body', 'azw3-description', 'prc-source', 'pdb-body', 'mobi-hybrid-fallback', 'mobi-missing-image')
-$mobiCases = $mobiSingles + @('mobi-mixed-source', 'mobi-folder')
+$mobiCases = $mobiSingles + @('mobi-mixed-source', 'mobi-folder', 'mobi-run-batch')
 $runMobi = @($Case | Where-Object { $_ -in $mobiCases }).Count -gt 0
 if ($runMobi) {
     if (!$MobiFixtureDirectory) { throw 'MobiFixtureDirectory is required for MOBI drop scenarios.' }
@@ -47,6 +47,65 @@ if ((Get-FbePeMetrics -Path $DriverExe).machine -ne $driverMachine) { throw 'She
     editorSha256=(Get-FileHash -LiteralPath $FbeExe).Hash; driverSha256=(Get-FileHash -LiteralPath $DriverExe).Hash } |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'architecture.json') -Encoding utf8
 $results = [Collections.Generic.List[object]]::new()
+
+function Get-BatchFb2Content([string]$Path) {
+    $document = [Xml.XmlDocument]::new()
+    $document.Load($Path)
+    $namespaces = [Xml.XmlNamespaceManager]::new($document.NameTable)
+    $namespaces.AddNamespace('fb', 'http://www.gribuser.ru/xml/fictionbook/2.0')
+    foreach ($node in $document.SelectNodes('/fb:FictionBook/fb:description/fb:document-info/fb:id | /fb:FictionBook/fb:description/fb:document-info/fb:date', $namespaces)) {
+        $null = $node.ParentNode.RemoveChild($node)
+    }
+    return $document.DocumentElement.OuterXml
+}
+
+function Test-MobiBatchParity($isolation, [string[]]$paths, $sourceHashes, [string]$artifacts) {
+    New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
+    $cliReport = Join-Path $artifacts 'cli-report.json'
+    $cliOutput = Join-Path $artifacts 'cli'
+    $guiOutput = Join-Path $artifacts 'gui'
+    New-Item -ItemType Directory -Force -Path $guiOutput | Out-Null
+    $environment = @{
+        FBE_NEXT_TEST_MODE = '1'
+        FBE_NEXT_TEST_SETTINGS_DIRECTORY = Join-Path $isolation.DataPath 'Settings'
+    }
+    $previous = @{}
+    try {
+        foreach ($key in $environment.Keys) {
+            $previous[$key] = [Environment]::GetEnvironmentVariable($key)
+            [Environment]::SetEnvironmentVariable($key, $environment[$key])
+        }
+        & (Join-Path $isolation.Runtime 'FBEConvertCLI.exe') import @paths --output $cliOutput --report $cliReport
+        if ($LASTEXITCODE -ne 2) { throw 'Expected one failed batch job and successful imports.' }
+    } finally {
+        foreach ($key in $previous.Keys) {
+            [Environment]::SetEnvironmentVariable($key, $previous[$key])
+        }
+    }
+    $jobs = (Get-Content -LiteralPath $cliReport -Raw | ConvertFrom-Json).jobs
+    $failedJobs = @($jobs | Where-Object status -eq 'error')
+    if ($jobs.Count -ne $paths.Count -or $failedJobs.Count -ne 1 -or
+        (Split-Path -Leaf $failedJobs[0].source) -ne '02-damaged.mobi') {
+        throw 'Unexpected batch report or failed input.'
+    }
+    foreach ($source in $paths) {
+        if ((Get-FileHash -LiteralPath $source).Hash -cne $sourceHashes[$source]) {
+            throw "Source file changed: $source"
+        }
+        $guiPath = [IO.Path]::ChangeExtension($source, '.fb2')
+        $cliPath = Join-Path $cliOutput (Split-Path -Leaf $guiPath)
+        if ((Split-Path -Leaf $source) -eq '02-damaged.mobi') {
+            if ((Test-Path -LiteralPath $guiPath) -or (Test-Path -LiteralPath $cliPath)) {
+                throw 'The damaged book produced an FB2 file.'
+            }
+        } else {
+            if ((Get-BatchFb2Content $guiPath) -cne (Get-BatchFb2Content $cliPath)) {
+                throw "GUI and CLI produced different FB2 content for $source."
+            }
+            Copy-Item -LiteralPath $guiPath -Destination $guiOutput
+        }
+    }
+}
 
 foreach ($deployment in $Mode) {
     $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name "shell-drop-$deployment" -AbandonedRuntimeSweepDone
@@ -87,6 +146,24 @@ foreach ($deployment in $Mode) {
                 $missingImage = Join-Path $inputDirectory 'missing-image.mobi'
                 Copy-Item -LiteralPath (Join-Path $mobiFixtures 'missing-image.mobi') -Destination $missingImage
             }
+            if ('mobi-run-batch' -in $Case) {
+                $batchNames = [ordered]@{
+                    '01-reference.epub' = $epub
+                    '02-damaged.mobi' = Join-Path $mobiFixtures 'truncated.mobi'
+                    '03-книга.mobi' = $mobi
+                    '04-latin.azw' = $azw
+                    '05-kindle.azw3' = $azw3
+                    '06-palm.prc' = $prc
+                    '07-palm.pdb' = $pdb
+                }
+                $batchPaths = foreach ($file in $batchNames.Keys) {
+                    $destination = Join-Path $inputDirectory $file
+                    Copy-Item -LiteralPath $batchNames[$file] -Destination $destination
+                    $destination
+                }
+                $batchHashes = @{}
+                foreach ($file in $batchPaths) { $batchHashes[$file] = (Get-FileHash -LiteralPath $file).Hash }
+            }
             $mobiFolder = Join-Path $isolation.Root 'mobi-imports'
             New-Item -ItemType Directory -Path $mobiFolder | Out-Null
             Copy-Item -LiteralPath $mobi, $azw, $azw3, $prc, $pdb -Destination $mobiFolder
@@ -107,7 +184,7 @@ foreach ($deployment in $Mode) {
                 default { 'body' }
             }
             $target = switch ($name) {
-                { $_ -in 'folder-frame', 'mobi-folder' } { 'msctls_statusbar32' }
+                { $_ -in 'folder-frame', 'mobi-folder', 'mobi-run-batch' } { 'msctls_statusbar32' }
                 { $view -eq 'source' } { 'Scintilla' }
                 default { 'Internet Explorer_Server' }
             }
@@ -127,13 +204,14 @@ foreach ($deployment in $Mode) {
                 'pdb-body' { $pdb }
                 'mobi-mixed-source' { $fb2; $epub; $mobi; $azw; $azw3; $prc; $pdb }
                 'mobi-folder' { $mobiFolder }
+                'mobi-run-batch' { $batchPaths }
                 default { $epub }
             })
             $batch = $paths.Count -gt 1 -or $name -in 'folder-frame', 'mobi-folder'
             $confirmMobi = $name -in $mobiSingles
             $report = Join-Path $evidence "$deployment-$name.txt"
             $transport = Join-Path $evidence "$deployment-$name-ole.txt"
-            foreach ($artifact in $report, "$report.ready", $transport) {
+            foreach ($artifact in $report, "$report.ready", "$report.stage.txt", $transport) {
                 if (Test-Path -LiteralPath $artifact -PathType Leaf) { Remove-Item -LiteralPath $artifact }
             }
             $testEnvironment = @{
@@ -147,28 +225,53 @@ foreach ($deployment in $Mode) {
                 FBE_NEXT_TEST_SHELL_DROP_EPUB = if (!$batch -and $paths[0] -eq $epub) { '1' } else { '0' }
                 FBE_NEXT_TEST_SHELL_DROP_ROWS = if ($batch) { $paths -join '|' } else { '' }
             }
-            $editor = $desktop.Start($isolation.Exe, $isolation.Runtime,
-                [string[]]@("--$deployment", '-b', $report, $fixture), $testEnvironment)
+            $runQueue = $name -eq 'mobi-run-batch'
+            $launch = [string[]]@("--$deployment", '-b', $report, $fixture)
+            if ($runQueue) {
+                $testEnvironment.Remove('FBE_NEXT_TEST_SCENARIO')
+                $testEnvironment['FBE_NEXT_TEST_STARTUP_BREADCRUMB'] = "$report.stage.txt"
+                $launch = [string[]]@("--$deployment", $fixture)
+            }
+            $editor = $desktop.Start($isolation.Exe, $isolation.Runtime, $launch, $testEnvironment)
             $null = $editor.Handle
             $end = [DateTime]::UtcNow.AddSeconds(35)
-            while (!(Test-Path -LiteralPath "$report.ready") -and !$editor.HasExited -and [DateTime]::UtcNow -lt $end) {
+            $ready = $false
+            while (!$ready -and !$editor.HasExited -and [DateTime]::UtcNow -lt $end) {
+                $ready = if ($runQueue) {
+                    (Test-Path -LiteralPath "$report.stage.txt") -and
+                        (Get-Content -LiteralPath "$report.stage.txt" -Raw) -match '(?m)^run-message-loop-start\s*$'
+                } else { Test-Path -LiteralPath "$report.ready" }
+                if ($ready) { break }
                 Start-Sleep -Milliseconds 100
             }
-            if (!(Test-Path -LiteralPath "$report.ready")) { throw "Editor did not become ready for $deployment/$name." }
+            if (!$ready) { throw "Editor did not become ready for $deployment/$name." }
             $arguments = [string[]](@([string]$editor.Id, $target, $transport) + $paths)
             $driverEnvironment = if ($name -eq 'mobi-hybrid-fallback') { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '2' } }
                 elseif ($name -eq 'mobi-missing-image') { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '3' } }
+                elseif ($runQueue) { @{ FBE_NEXT_TEST_RUN_BATCH = '1' } }
                 elseif ($confirmMobi) { @{ FBE_NEXT_TEST_CONFIRM_MOBI = '1' } } else { @{} }
             $driver = $desktop.Start($DriverExe, $evidence, $arguments, $driverEnvironment)
             $null = $driver.Handle
-            $driverTimeout = if ($name -eq 'mobi-hybrid-fallback') { 25000 } else { 15000 }
+            $driverTimeout = if ($runQueue) { 35000 } elseif ($name -eq 'mobi-hybrid-fallback') { 25000 } else { 15000 }
             if (!$driver.WaitForExit($driverTimeout)) {
                 $driver.Kill()
                 $driver.WaitForExit()
-                throw "OLE timed out in $deployment/$name."
+                throw "Shell drop driver timed out in $deployment/$name."
+            }
+            if ($runQueue -and $driver.ExitCode -ne 0) {
+                if (!$editor.WaitForExit(2000)) { $null = Stop-IsolatedRuntimeProcess $editor }
+                throw "Batch driver exited with code $($driver.ExitCode): $(Get-Content -LiteralPath $transport -Raw)"
             }
             $code = Wait-IsolatedFbeProcess -Process $editor -Isolation $isolation -Scenario $name -Report $report -TimeoutSeconds 18
-            $passed = $driver.ExitCode -eq 0 -and $code -eq 0 -and (Get-Content -LiteralPath $report -Raw) -match '(?m)^result=PASS$'
+            $passed = $driver.ExitCode -eq 0 -and $code -eq 0
+            if ($passed -and $runQueue) {
+                $passed = (Get-Content -LiteralPath $transport -Raw) -match "(?m)^batch-results=$($paths.Count)\s*$"
+                if ($passed) {
+                    Test-MobiBatchParity $isolation $paths $batchHashes (Join-Path $evidence "$deployment-batch")
+                }
+            } elseif ($passed) {
+                $passed = (Get-Content -LiteralPath $report -Raw) -match '(?m)^result=PASS$'
+            }
             if ($passed -and $name -eq 'mobi-hybrid-fallback') {
                 $data = if ($deployment -eq 'portable') { $isolation.DataPath } else { Join-Path $isolation.DataPath 'Settings' }
                 $diagnostics = Join-Path $data 'Diagnostics/ImportMOBI'
@@ -194,3 +297,5 @@ foreach ($deployment in $Mode) {
 if ($results.Count -ne $Mode.Count * $Case.Count -or @($results | Where-Object { !$_.passed }).Count) {
     throw 'One or more shell OLE drag scenarios failed.'
 }
+# A partial CLI exit is expected in the mixed batch scenario and was checked above.
+$global:LASTEXITCODE = 0

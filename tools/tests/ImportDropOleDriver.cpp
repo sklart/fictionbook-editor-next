@@ -3,16 +3,19 @@
 #define STRICT_TYPED_ITEMIDS
 #include <windows.h>
 #include <windowsx.h>
+#include <commctrl.h>
 #include <shlobj.h>
 #include <atlbase.h>
 #include <atomic>
 #include <cstdio>
 #include <cwchar>
+#include <cstring>
 #include <memory>
 #include <string_view>
 #include <thread>
 #include <vector>
 #include "../../src/import-mobi/MobiOptionsResource.h"
+#include "../../src/fbe/resource.h"
 
 namespace {
 
@@ -56,6 +59,7 @@ struct Target {
     DWORD process;
     const wchar_t* windowClass;
     HWND window = nullptr;
+    bool allowHidden = false;
 
     static BOOL CALLBACK Find(HWND window, LPARAM value)
     {
@@ -66,8 +70,8 @@ struct Target {
         GetWindowThreadProcessId(window, &process);
         GetClassNameW(window, name, _countof(name));
         if (process != target.process || wcscmp(name, target.windowClass) != 0 ||
-            !IsWindowVisible(window) || !GetWindowRect(window, &area) ||
-            area.right - area.left < 10 || area.bottom - area.top < 10)
+            (!target.allowHidden && (!IsWindowVisible(window) || !GetWindowRect(window, &area) ||
+            area.right - area.left < 10 || area.bottom - area.top < 10)))
             return TRUE;
         target.window = window;
         return FALSE;
@@ -206,19 +210,124 @@ bool ConfirmMobiNotice(HWND owner, MobiNotice kind)
     return false;
 }
 
+bool RunBatchImport(HWND owner, int inputs)
+{
+    const auto thread = GetWindowThreadProcessId(owner, nullptr);
+    const auto deadline = GetTickCount64() + 20000;
+    HWND dialog = nullptr;
+    while (!dialog && GetTickCount64() < deadline) {
+        struct FindBatch { HWND owner; HWND result = nullptr; } probe{owner};
+        EnumThreadWindows(thread, [](HWND window, LPARAM data) -> BOOL {
+            auto& target = *reinterpret_cast<FindBatch*>(data);
+            if (GetWindow(window, GW_OWNER) != target.owner || !IsWindowVisible(window) ||
+                !GetDlgItem(window, IDC_CONVERT_BOOKS))
+                return TRUE;
+            target.result = window;
+            return FALSE;
+        }, reinterpret_cast<LPARAM>(&probe));
+        dialog = probe.result;
+        if (!dialog)
+            Sleep(25);
+    }
+    if (!dialog)
+        return false;
+    const auto list = GetDlgItem(dialog, IDC_CONVERT_BOOKS);
+    const auto rows = static_cast<int>(SendMessageW(list, LVM_GETITEMCOUNT, 0, 0));
+    wprintf(L"batch-inputs=%d\n", rows);
+    if (rows != inputs || !IsWindowEnabled(GetDlgItem(dialog, IDC_CONVERT_START)))
+        return false;
+    PostMessageW(dialog, WM_COMMAND, IDC_CONVERT_START, 0);
+    while (GetTickCount64() < deadline) {
+        if (IsWindowEnabled(GetDlgItem(dialog, IDC_CONVERT_SAVE))) {
+            wprintf(L"batch-results=%lld\n", static_cast<long long>(SendMessageW(list, LVM_GETITEMCOUNT, 0, 0)));
+            PostMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+            return true;
+        }
+        Sleep(25);
+    }
+    return false;
+}
+
+bool DropBatchFiles(HWND owner, int count, wchar_t** paths)
+{
+    // This scenario exercises the batch window after the file drop. The
+    // other scenarios exercise OLE drag transport on the private desktop.
+    std::size_t characters = 1;
+    for (int i = 0; i < count; ++i)
+        characters += wcslen(paths[i]) + 1;
+    const auto memory = GlobalAlloc(GHND, sizeof(DROPFILES) + characters * sizeof(wchar_t));
+    if (!memory)
+        return false;
+    auto* drop = static_cast<DROPFILES*>(GlobalLock(memory));
+    if (!drop) {
+        GlobalFree(memory);
+        return false;
+    }
+    drop->pFiles = sizeof(DROPFILES);
+    drop->fWide = TRUE;
+    auto* out = reinterpret_cast<wchar_t*>(drop + 1);
+    for (int i = 0; i < count; ++i) {
+        const auto entries = wcslen(paths[i]) + 1;
+        std::memcpy(out, paths[i], entries * sizeof(wchar_t));
+        out += entries;
+    }
+    GlobalUnlock(memory);
+    if (PostMessageW(owner, WM_DROPFILES, reinterpret_cast<WPARAM>(memory), 0))
+        return true;
+    GlobalFree(memory);
+    return false;
+}
+
 int Run(int count, wchar_t** arguments)
 {
     const DWORD process = wcstoul(arguments[1], nullptr, 10);
-    Target frame{process, L"FictionBookEditorFrame"};
-    EnumWindows(Target::Find, reinterpret_cast<LPARAM>(&frame));
-    if (!frame.window) return 3;
+    wchar_t runBatch[2]{};
+    const bool batch = GetEnvironmentVariableW(L"FBE_NEXT_TEST_RUN_BATCH", runBatch, _countof(runBatch)) == 1 &&
+        runBatch[0] == L'1';
+    Target frame{process, L"FictionBookEditorFrame", nullptr, batch};
     Target target{process, arguments[2]};
-    EnumChildWindows(frame.window, Target::Find, reinterpret_cast<LPARAM>(&target));
-    if (!target.window) return 4;
+    const auto readyDeadline = GetTickCount64() + 12000;
+    do {
+        EnumWindows(Target::Find, reinterpret_cast<LPARAM>(&frame));
+        if (frame.window) {
+            if (!batch)
+                EnumChildWindows(frame.window, Target::Find, reinterpret_cast<LPARAM>(&target));
+        }
+        if (frame.window || !batch)
+            break;
+        Sleep(50);
+    } while (GetTickCount64() < readyDeadline);
+    if (!frame.window) {
+        wprintf(L"editor-frame=missing\n");
+        return 3;
+    }
+    struct CloseBatchEditor {
+        HWND owner;
+        ~CloseBatchEditor() { if (owner) PostMessageW(owner, WM_CLOSE, 0, 0); }
+    } close{batch ? frame.window : nullptr};
+    if (batch) {
+        wchar_t before[256]{}, after[256]{};
+        GetWindowTextW(frame.window, before, _countof(before));
+        const bool finished = DropBatchFiles(frame.window, count - 4, arguments + 4)
+            && RunBatchImport(frame.window, count - 4);
+        GetWindowTextW(frame.window, after, _countof(after));
+        const bool unchanged = before[0] && wcscmp(before, after) == 0;
+        wprintf(L"batch-document-unchanged=%d\n", unchanged);
+        return finished && unchanged ? 0 : 12;
+    }
+    if (!target.window) {
+        wprintf(L"target-window=missing\n");
+        return 4;
+    }
     RECT area{};
     GetWindowRect(target.window, &area);
     const POINT point{(area.left + area.right) / 2, (area.top + area.bottom) / 2};
-    if (WindowFromPoint(point) != target.window) return 5;
+    if (const auto actual = WindowFromPoint(point); actual != target.window) {
+        wchar_t hit[128]{};
+        GetClassNameW(actual, hit, _countof(hit));
+        wprintf(L"hit-window=%ls\n", hit);
+        return 5;
+    }
 
     ATL::CComPtr<IDataObject> files;
     const HRESULT read = ShellFiles(count - 4, arguments + 4, &files);
