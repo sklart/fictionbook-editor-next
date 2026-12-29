@@ -129,6 +129,7 @@ namespace ThemeManager
 	// FBE-owned surfaces use palette colors independently of native dark mode.
 	bool UsesPaletteSurface();
 	bool IsDarkModeSupported();
+	bool IsWindows11OrLater();
 	bool IsHighContrast();
 	COLORREF Color(ThemeColorRole role);
 	bool PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomPalette* custom, COLORREF* colors);

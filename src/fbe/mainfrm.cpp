@@ -832,6 +832,9 @@ void CMainCommandBar::MeasureItem(LPMEASUREITEMSTRUCT item)
 
 void CMainCommandBar::DrawSubmenuArrow(const DRAWITEMSTRUCT& item) const
 {
+	// Windows 7 supplies its own glyph. Limit the fallback to Windows 11.
+	if(!ThemeManager::IsWindows11OrLater()) return;
+
 	const HMENU menu = reinterpret_cast<HMENU>(item.hwndItem);
 	MENUITEMINFOW info = {};
 	info.cbSize = sizeof(info);
