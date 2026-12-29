@@ -50,7 +50,7 @@ public:
 
     // Call before establishing the dialog's minimum size or resize anchors.
     // The fitted fonts belong to this dialog and outlive its child controls.
-    bool Fit(HWND dialog)
+    bool Fit(HWND dialog, SIZE templateClient = {})
     {
         RECT outer{}, client{};
         MONITORINFO monitor{sizeof(monitor)};
@@ -59,27 +59,35 @@ public:
             !::GetMonitorInfoW(::MonitorFromWindow(owner ? owner : dialog,
                 MONITOR_DEFAULTTONEAREST), &monitor))
             return false;
-        return Fit(dialog, outer, client, monitor.rcWork);
+        return Fit(dialog, outer, client, monitor.rcWork, templateClient);
     }
 
     // Also accepts an explicit work area for the native geometry regression test.
-    bool Fit(HWND dialog, const RECT& outer, const RECT& client, const RECT& work)
+    bool Fit(HWND dialog, const RECT& outer, const RECT& client, const RECT& work,
+        SIZE templateClient = {})
     {
         if (!m_fonts.empty())
             return false;
         const int frameWidth = outer.right - outer.left - client.right;
         const int frameHeight = outer.bottom - outer.top - client.bottom;
         const int workWidth = work.right - work.left, workHeight = work.bottom - work.top;
-        m_scale = CalculateDialogFit(client.right, client.bottom, workWidth - frameWidth, workHeight - frameHeight);
+        // Win7 can cap the initial client rectangle without moving the
+        // controls created from the dialog template.
+        const int layoutWidth = (std::max)(client.right, templateClient.cx);
+        const int layoutHeight = (std::max)(client.bottom, templateClient.cy);
+        m_scale = CalculateDialogFit(layoutWidth, layoutHeight, workWidth - frameWidth, workHeight - frameHeight);
+        const int width = m_scale.Apply(layoutWidth) + frameWidth;
+        const int height = m_scale.Apply(layoutHeight) + frameHeight;
         if (m_scale.numerator == m_scale.denominator)
         {
-            const int width = outer.right - outer.left, height = outer.bottom - outer.top;
             if (width > workWidth || height > workHeight)
                 return false;
             const int x = (std::max)(work.left, (std::min)(outer.left, work.right - width));
             const int y = (std::max)(work.top, (std::min)(outer.top, work.bottom - height));
-            if (x != outer.left || y != outer.top)
-                return ::SetWindowPos(dialog, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) != FALSE;
+            const bool resize = width != outer.right - outer.left || height != outer.bottom - outer.top;
+            if (resize || x != outer.left || y != outer.top)
+                return ::SetWindowPos(dialog, nullptr, x, y, width, height,
+                    SWP_NOZORDER | SWP_NOACTIVATE | (resize ? 0 : SWP_NOSIZE)) != FALSE;
             return true;
         }
 
@@ -106,8 +114,6 @@ public:
             }
             children.push_back({child, rect, font});
         }
-        const int width = m_scale.Apply(client.right) + frameWidth;
-        const int height = m_scale.Apply(client.bottom) + frameHeight;
         const int x = work.left + (workWidth - width) / 2;
         const int y = work.top + (workHeight - height) / 2;
         RECT actual{};

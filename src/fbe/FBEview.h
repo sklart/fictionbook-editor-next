@@ -208,18 +208,6 @@ public:
 
 };
 
-static void CenterChildWindow(CWindow parent, CWindow child)
-{
-	RECT rcParent, rcChild;
-	parent.GetWindowRect(&rcParent);
-	child.GetWindowRect(&rcChild);
-	int parentW = rcParent.right - rcParent.left;;
-	int parentH = rcParent.bottom - rcParent.top;
-	int childW = rcChild.right - rcChild.left;
-	int childH = rcChild.bottom - rcChild.top;
-	child.MoveWindow(rcParent.left + parentW/2 - childW/2, rcParent.top + parentH/2 - childH/2, childW, childH);
-}
-
 class CAddImageDlg : public CDialogImpl<CAddImageDlg>
 {
     void FitLocalizedLayout()
@@ -311,7 +299,7 @@ public:
 		::SetDlgItemText(m_hWnd, IDYES, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_addimage.yes", L"Insert"));
 		::SetDlgItemText(m_hWnd, IDCANCEL, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_addimage.no", L"No"));
 		FitLocalizedLayout();
-		::CenterChildWindow(GetParent(), m_hWnd);
+		CenterWindow(GetParent());
 		CButton btn(GetDlgItem(IDC_ADDIMAGE_ASKAGAIN));
 		btn.SetCheck(!_Settings.GetInsImageAsking());
 		return 0;

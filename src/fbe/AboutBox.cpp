@@ -418,7 +418,11 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	// WM_GETMINMAXINFO otherwise locks the original DPI-scaled size before
 	// the work-area fit has an opportunity to adjust it.
 	m_bAllowResize = true;
-	m_workAreaFit.Fit(m_hWnd);
+	RECT templateClient{0, 0, 420, 165}; // IDD_ABOUTBOX client size in dialog units
+	if (::MapDialogRect(m_hWnd, &templateClient))
+		m_workAreaFit.Fit(m_hWnd, SIZE{templateClient.right, templateClient.bottom});
+	else
+		m_workAreaFit.Fit(m_hWnd);
 	m_bAllowResize = false;
 	UpdateAppIcon();
 
