@@ -16,18 +16,24 @@ $evidence = (New-Item -ItemType Directory -Force $EvidenceDirectory).FullName
 $desktop = [FbeHiddenWindowsDesktop]::new()
 $rows = [Collections.Generic.List[object]]::new()
 try {
-    foreach ($trace in @('off','on')) {
-        $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name "settings-trace-$trace"
+    foreach ($trace in @('off','on','unwritable')) {
+        $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name "settings-trace-$trace" -AbandonedRuntimeSweepDone
         $started = $null
         $passed = $false
         try {
             $diagnostics = Join-Path $iso.DataPath 'Diagnostics'
-            $options = @{ FBE_NEXT_TRACE = $(if ($trace -eq 'on') { '1' } else { '0' }); FBE_NEXT_TEST_MODE = '0' }
+            $options = @{ FBE_NEXT_TRACE = $(if ($trace -eq 'off') { '0' } else { '1' }); FBE_NEXT_TEST_MODE = '0' }
+            if ($trace -eq 'unwritable') {
+                $temp = (New-Item -ItemType Directory -Path (Join-Path $iso.Root 'probe-temp')).FullName
+                $null = New-Item -ItemType File -Path $diagnostics,(Join-Path $temp 'FBE Next Diagnostics')
+                $options.TEMP = $options.TMP = $temp
+            }
             $started = $desktop.Start($iso.Exe, $iso.Root, [string[]]@('--portable'), $options)
             $main = [FbeSettingsTraceWindows]::WaitFor($desktop.Handle, $started, $false)
             $logs = @()
             $previous = 0
-            for ($attempt = 1; $attempt -le 4; $attempt++) {
+            $attempts = if ($trace -eq 'unwritable') { 1 } else { 4 }
+            for ($attempt = 1; $attempt -le $attempts; $attempt++) {
                 $clock = [Diagnostics.Stopwatch]::StartNew()
                 if (-not [FbeSettingsTraceWindows]::PostMessage($main, 0x111, [IntPtr]32834, [IntPtr]::Zero)) { throw 'Could not post Settings command' }
                 $dialog = [FbeSettingsTraceWindows]::WaitFor($desktop.Handle, $started, $true)
@@ -43,6 +49,16 @@ try {
                     if ($ready.Count -ne ($previous + 1)) { throw 'Visible Settings did not produce a correlated ready event' }
                     $previous = $ready.Count
                 }
+                if ($trace -eq 'on' -and $attempt -eq 4) {
+                    $navigation = [FbeSettingsTraceWindows]::GetDlgItem($dialog, 1625)
+                    foreach ($page in @(1,2,3,0)) {
+                        [void][FbeSettingsTraceWindows]::SendMessage($navigation, 0x0186, [IntPtr]$page, [IntPtr]::Zero)
+                        if (-not [FbeSettingsTraceWindows]::PostMessage($dialog, 0x111, [IntPtr](1625 + 65536), $navigation)) {
+                            throw 'Could not select Settings page'
+                        }
+                        Start-Sleep -Milliseconds 60
+                    }
+                }
                 if (-not [FbeSettingsTraceWindows]::PostMessage($dialog, 0x111, [IntPtr]2, [IntPtr]::Zero)) { throw 'Could not cancel Settings' }
                 $wait = [Diagnostics.Stopwatch]::StartNew()
                 while ([FbeSettingsTraceWindows]::IsWindow($dialog) -and $wait.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 30 }
@@ -51,8 +67,15 @@ try {
             }
             if (-not [FbeSettingsTraceWindows]::PostMessage($main, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) -or
                 -not $started.WaitForExit(15000) -or $started.ExitCode -ne 0) { throw 'Editor did not exit cleanly' }
-            $logs = @(Get-ChildItem -LiteralPath $diagnostics -Filter 'fbe-trace-*.log' -File)
-            if ($trace -eq 'off' -and $logs.Count) { throw 'Trace OFF produced a trace file' }
+            $logs = @(if (Test-Path -LiteralPath $diagnostics -PathType Container) {
+                Get-ChildItem -LiteralPath $diagnostics -Filter 'fbe-trace-*.log' -File
+            })
+            if ($trace -ne 'on' -and $logs.Count) { throw "Unexpected trace file for $trace" }
+            if ($trace -eq 'unwritable' -and
+                (!(Test-Path -LiteralPath $diagnostics -PathType Leaf) -or
+                 !(Test-Path -LiteralPath (Join-Path $temp 'FBE Next Diagnostics') -PathType Leaf))) {
+                throw 'Obstructed diagnostic destinations were changed'
+            }
             if ($trace -eq 'on') {
                 $events = @($logs | Get-Content | Where-Object { $_ -match 'category=settings; code=' })
                 $events | Set-Content -LiteralPath (Join-Path $evidence 'settings-open.log')
@@ -69,6 +92,11 @@ try {
                         -not ($attemptEvents -match 'code=settings.ready;.*opening_ms=\d+\.\d+') -or
                         -not ($attemptEvents -match 'code=settings.close;.*settings_result=cancel; settings_measurement=visible_ready')) {
                         throw "Invalid timing or result for invocation $id"
+                    }
+                }
+                foreach ($page in @('appearance','editor','source')) {
+                    if (-not ($events -match "code=settings.page.select.$page.end; message=settings_open_id=4;")) {
+                        throw "Page selection was not recorded for $page"
                     }
                 }
             }

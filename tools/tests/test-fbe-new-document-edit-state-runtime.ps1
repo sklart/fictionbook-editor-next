@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'), [switch]$BaselineDisabledForDiagnostic,
-    [ValidateSet('modern','classic')][string]$DescriptionLayout = 'modern', [switch]$FirstInput)
+    [ValidateSet('modern','classic')][string]$DescriptionLayout = 'modern', [switch]$FirstInput,
+    [string]$MetadataSnapshotXml)
 $ErrorActionPreference = 'Stop'
+if ($MetadataSnapshotXml -and -not $FirstInput) { throw 'MetadataSnapshotXml requires FirstInput.' }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
@@ -14,6 +16,12 @@ $saved = @{}; foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvi
 try {
     $settings = New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'empty-scripts')
     $settingsXml = [IO.File]::ReadAllText($settings, [Text.Encoding]::UTF8).Replace('</Settings>', "<DescriptionLayout>$DescriptionLayout</DescriptionLayout></Settings>")
+    if ($MetadataSnapshotXml) {
+        $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $MetadataSnapshotXml).Path)
+        $encoded = [Convert]::ToBase64String($bytes)
+        $settingsXml = $settingsXml.Replace('</Settings>', "<UseNewDocumentMetadata>true</UseNewDocumentMetadata><NewDocumentMetadata>$encoded</NewDocumentMetadata></Settings>")
+        [xml]$snapshot = [Text.Encoding]::UTF8.GetString($bytes)
+    }
     [IO.File]::WriteAllText($settings, $settingsXml, [Text.UTF8Encoding]::new($false))
     if ($FirstInput) {
         $directory = (New-Item -ItemType Directory -Path (Join-Path $isolation.Root 'first-input')).FullName
@@ -47,7 +55,22 @@ try {
         $null = $readerSettings.Schemas.Add('http://www.gribuser.ru/xml/fictionbook/2.0', $schema)
         foreach ($entry in 'startup', 'menu', 'ctrl-n', 'after-close', 'script') {
             $reader = [Xml.XmlReader]::Create((Join-Path $directory "$entry.fb2"), $readerSettings)
-            try { while ($reader.Read()) {} } finally { $reader.Dispose() }
+            try {
+                if ($MetadataSnapshotXml) {
+                    $created = [Xml.XmlDocument]::new()
+                    $created.Load($reader)
+                    $namespace = [Xml.XmlNamespaceManager]::new($created.NameTable)
+                    $namespace.AddNamespace('fb', 'http://www.gribuser.ru/xml/fictionbook/2.0')
+                    $info = $created.SelectSingleNode('/fb:FictionBook/fb:description/fb:document-info', $namespace)
+                    $expected = @($snapshot.description.'document-info'.author | ForEach-Object InnerText)
+                    $actual = @($info.SelectNodes('fb:author', $namespace) | ForEach-Object InnerText)
+                    if ($expected.Count -ne $actual.Count -or ($expected -join "`n") -cne ($actual -join "`n")) {
+                        throw "Custom author metadata differs for $entry."
+                    }
+                } else {
+                    while ($reader.Read()) {}
+                }
+            } finally { $reader.Dispose() }
         }
         Write-Host "First input ($DescriptionLayout): synthetic WM_CHAR with natural editor focus, undo/redo, save/reopen and independent XSD PASS."
         $passed = $true
