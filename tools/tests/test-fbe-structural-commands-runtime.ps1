@@ -2,7 +2,7 @@
 param(
     [string]$FbeExe = (Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe'),
     [int]$TimeoutSeconds = 90,
-    [ValidateSet('clone','clone-poem','clone-stanza','clone-cite','clone-epigraph','merge','merge-table','merge-cite','merge-stanza','remove','body','merge-id','merge-mixed','cite-author','remove-metadata','remove-id')]
+    [ValidateSet('clone','clone-poem','clone-stanza','clone-cite','clone-epigraph','merge','merge-title','merge-table','merge-cite','merge-stanza','remove','body','merge-id','merge-mixed','cite-author','remove-metadata','remove-id')]
     [string]$CaseId,
     [switch]$KeepArtifacts
 )
@@ -23,6 +23,7 @@ $cases = @(
     @{ id='clone-cite'; body='<section id="clone-cite-root"><cite id="clone-cite-source" xml:lang="en"><p>Quote</p></cite></section>'; reopen='clone-cite-root' },
     @{ id='clone-epigraph'; body='<section id="clone-epigraph-root"><epigraph id="clone-epigraph-source"><p>Quote</p></epigraph><p>Text</p></section>'; reopen='clone-epigraph-root' },
     @{ id='merge'; body='<section id="merge-first"><p>First <strong>Ω</strong></p></section><section><p>Second</p></section>'; reopen='merge-first' },
+    @{ id='merge-title'; body='<section id="merge-first"><title><p>First title</p></title><p><a l:href="#heading">First text</a></p></section><section><title><p id="heading"><strong>Second title</strong></p><p><emphasis>Second line</emphasis></p></title><p>Second text</p></section>'; reopen='merge-first' },
     @{ id='merge-table'; body='<section id="merge-table-first"><p>First</p></section><section><table><tr><td>Cell</td></tr></table></section>'; reopen='merge-table-first' },
     @{ id='merge-cite'; body='<section id="merge-cite-root"><cite id="merge-cite-first"><p>First</p></cite><cite><p>Second</p><text-author>Author</text-author></cite></section>'; reopen='merge-cite-root' },
     @{ id='merge-stanza'; body='<section id="merge-stanza-root"><poem><stanza><v id="merge-stanza-line">First</v></stanza><stanza><v>Second</v></stanza></poem></section>'; reopen='merge-stanza-root' },
@@ -117,6 +118,17 @@ try {
                 }
                 merge {
                     if($sections.Count -ne 1 -or @($sections[0].SelectNodes('./*[local-name()="p"]')).Count -ne 2 -or $sections[0].InnerText -notmatch 'First.*Second') { throw 'Merge content/order contract failed.' }
+                }
+                'merge-title' {
+                    if ($sections.Count -ne 1) { throw 'Expected one merged section.' }
+                    $children = @($sections[0].SelectNodes('./*'))
+                    if (($children.LocalName -join ',') -ne 'title,p,subtitle,subtitle,p' -or
+                        ($children.InnerText -join '|') -cne 'First title|First text|Second title|Second line|Second text' -or
+                        $children[1].FirstChild.GetAttribute('href','http://www.w3.org/1999/xlink') -ne '#heading' -or
+                        $children[2].GetAttribute('id') -ne 'heading' -or
+                        $children[2].FirstChild.LocalName -ne 'strong' -or $children[3].FirstChild.LocalName -ne 'emphasis') {
+                        throw 'Merge changed the title, formatting, target ID or link.'
+                    }
                 }
                 merge-table {
                     if($sections.Count -ne 1 -or @($sections[0].SelectNodes('./*[local-name()="table"]')).Count -ne 1 -or $sections[0].InnerText -notmatch 'First.*Cell') { throw 'Merge table contract failed.' }

@@ -156,7 +156,11 @@ Node AppendElement(const Doc& document, const Node& parent, const wchar_t* name)
 Node Import(const Doc& destination, const Node& source, bool deep = true)
 {
     const MSXML2::IXMLDOMDocument3Ptr target(destination);
-    return target->importNode(source, deep ? VARIANT_TRUE : VARIANT_FALSE);
+    // The MSXML 6.0 shipped with Windows 7 accepts only deep imports.
+    // Clone the element shell in its owning document to retain all attributes
+    // and namespace declarations without importing its children.
+    const Node node = deep ? source : source->cloneNode(VARIANT_FALSE);
+    return target->importNode(node, VARIANT_TRUE);
 }
 
 Node AppendImport(const Doc& destination, const Node& parent, const Node& source)
