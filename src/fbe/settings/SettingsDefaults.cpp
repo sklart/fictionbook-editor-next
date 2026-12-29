@@ -78,6 +78,7 @@ void CSettings::SetDefaults()
 	m_ins_clear_image		= false;
 	m_create_backup_file		= true;
 	m_show_full_path_in_window_title = false;
+	SetNewDocumentMetadata(false, CString());
 	m_update_channel = UpdateChannel::Stable;
 	m_show_words_excls		= true;
 	// added by SeNS

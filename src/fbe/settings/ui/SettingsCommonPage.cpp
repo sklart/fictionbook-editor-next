@@ -5,6 +5,8 @@
 #include "../../UiMetrics.h"
 #include <initializer_list>
 #include "../../res1.h"
+#include "../../document/NewDocumentMetadata.h"
+#include "../../../common/ModernFileDialog.h"
 
 extern CSettings _Settings;
 namespace {
@@ -65,6 +67,15 @@ LRESULT CSettingsCommonPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	SetText(m_hWnd, IDC_SHOW_FULL_PATH_IN_WINDOW_TITLE, L"fbe.dialog.idd_setting_next.show_full_path_in_window_title", L"Show full file path in the window title");
 	SetText(m_hWnd, IDC_FBE_NEXT_UPDATES_GROUP, L"fbe.dialog.idd_setting_next.updates", L"Updates");
 	SetText(m_hWnd, IDC_UPDATE_CHANNEL_LABEL, L"fbe.dialog.idd_setting_next.update_channel", L"Update channel:");
+	SetText(m_hWnd, IDC_NEW_METADATA_GROUP, L"fbe.settings.new_metadata.group", L"New document metadata");
+	SetText(m_hWnd, IDC_NEW_METADATA_ENABLED, L"fbe.settings.new_metadata.enabled", L"Use a custom metadata template");
+	SetText(m_hWnd, IDC_NEW_METADATA_IMPORT, L"fbe.settings.new_metadata.import", L"Import and check...");
+	SetText(m_hWnd, IDC_NEW_METADATA_RESET, L"fbe.settings.new_metadata.reset", L"Reset");
+	m_tooltips.Add(GetDlgItem(IDC_NEW_METADATA_IMPORT), L"fbe.settings.new_metadata.hint",
+		L"Only supported metadata is copied. The source file stays unchanged. Import it again to refresh the template.");
+	m_metadataSnapshot = _Settings.NewDocumentMetadataSnapshot();
+	CheckDlgButton(IDC_NEW_METADATA_ENABLED, _Settings.UseNewDocumentMetadata() ? BST_CHECKED : BST_UNCHECKED);
+	RefreshMetadataStatus();
 	FitLocalizedLayout();
 	m_language.SetDroppedWidth(320);
 	const DWORD currentLanguage = _Settings.GetInterfaceLanguageID();
@@ -225,9 +236,21 @@ void CSettingsCommonPage::FitLocalizedLayout()
 	const CRect updatesGroup = bounds(IDC_FBE_NEXT_UPDATES_GROUP);
 	fitLabelCombo(IDC_UPDATE_CHANNEL_LABEL, IDC_UPDATE_CHANNEL, comboLeft, updatesGroup.right - margin);
 	grow(IDC_FBE_NEXT_UPDATES_GROUP, { IDC_UPDATE_CHANNEL_LABEL, IDC_UPDATE_CHANNEL });
+	shift(IDC_NEW_METADATA_GROUP, { IDC_NEW_METADATA_ENABLED, IDC_NEW_METADATA_STATUS, IDC_NEW_METADATA_IMPORT, IDC_NEW_METADATA_RESET });
+	fitCheckbox(IDC_NEW_METADATA_GROUP, IDC_NEW_METADATA_ENABLED, true);
+	CRect status = bounds(IDC_NEW_METADATA_STATUS);
+	const int statusMove = max(0, bounds(IDC_NEW_METADATA_ENABLED).bottom + rowGap - status.top);
+	status.OffsetRect(0, statusMove);
+	place(IDC_NEW_METADATA_STATUS, status);
+	for(int id : { IDC_NEW_METADATA_IMPORT, IDC_NEW_METADATA_RESET }) {
+		CRect button = bounds(id);
+		button.OffsetRect(0, statusMove);
+		place(id, button);
+	}
+	grow(IDC_NEW_METADATA_GROUP, { IDC_NEW_METADATA_IMPORT, IDC_NEW_METADATA_RESET });
 	RECT client = {}, window = {};
 	::GetClientRect(m_hWnd, &client); ::GetWindowRect(m_hWnd, &window);
-	const int requiredHeight = bounds(IDC_FBE_NEXT_UPDATES_GROUP).bottom + margin;
+	const int requiredHeight = bounds(IDC_NEW_METADATA_GROUP).bottom + margin;
 	if(requiredHeight > client.bottom)
 		::SetWindowPos(m_hWnd, NULL, 0, 0, window.right - window.left,
 			requiredHeight + (window.bottom - window.top - client.bottom),
@@ -236,6 +259,7 @@ void CSettingsCommonPage::FitLocalizedLayout()
 
 void CSettingsCommonPage::Commit()
 {
+	_Settings.SetNewDocumentMetadata(IsDlgButtonChecked(IDC_NEW_METADATA_ENABLED) == BST_CHECKED, m_metadataSnapshot);
 	const int encodingIndex = m_defaultEncoding.GetCurSel();
 	if(encodingIndex != CB_ERR) { CString encoding; m_defaultEncoding.GetLBText(encodingIndex, encoding); _Settings.SetDefaultEncoding(encoding); }
 	_Settings.SetKeepEncoding(m_keepEncoding.GetCheck() == BST_CHECKED);
@@ -255,4 +279,73 @@ void CSettingsCommonPage::Commit()
 			FbeResetRuntimeLocalization();
 		}
 	}
+}
+
+void CSettingsCommonPage::RefreshMetadataStatus()
+{
+	const bool selected = !m_metadataSnapshot.IsEmpty();
+	if(selected) SetText(m_hWnd, IDC_NEW_METADATA_STATUS, L"fbe.settings.new_metadata.selected", L"Custom template selected");
+	else SetText(m_hWnd, IDC_NEW_METADATA_STATUS, L"fbe.settings.new_metadata.builtin", L"Built-in template");
+	const bool enabled = IsDlgButtonChecked(IDC_NEW_METADATA_ENABLED) == BST_CHECKED;
+	::EnableWindow(GetDlgItem(IDC_NEW_METADATA_ENABLED), selected || enabled);
+	::EnableWindow(GetDlgItem(IDC_NEW_METADATA_RESET), selected || enabled);
+}
+
+LRESULT CSettingsCommonPage::OnImportMetadata(WORD, WORD, HWND, BOOL&)
+{
+	const CString title = FbeLoadRuntimeStringByKey(L"fbe.settings.new_metadata.group", L"New document metadata");
+	const CString fb2 = FbeLoadRuntimeStringByKey(L"fbe.file_filter.fb2", L"FictionBook book");
+	const COMDLG_FILTERSPEC filters[] = { { fb2, L"*.fb2" } };
+	ModernFileDialog::Request request;
+	request.title = title.GetString();
+	request.filters = filters;
+	request.filterCount = _countof(filters);
+	request.fileMustExist = request.pathMustExist = true;
+	request.defaultExtension = L"fb2";
+	const auto choice = ModernFileDialog::Show(GetParent(), request);
+	if(choice.outcome == ModernFileDialog::Outcome::Cancelled) return 0;
+	bool defaults = false;
+	using FB::NewDocumentMetadata::ImportResult;
+	const auto result = choice.outcome == ModernFileDialog::Outcome::Accepted && !choice.paths.empty()
+		? FB::NewDocumentMetadata::Import(choice.paths.front().c_str(), m_metadataSnapshot, defaults)
+		: ImportResult::Unreadable;
+	if(result == ImportResult::Ok) {
+		RefreshMetadataStatus();
+		CString message = FbeLoadRuntimeStringByKey(L"fbe.settings.new_metadata.checked",
+			L"Imported document authors, source URLs, OCR source, history, genres and language where present. "
+			L"The editor generates the ID, date, version and program. Book title, book authors, text and attachments remain at their built-in defaults.");
+		if(defaults) {
+			message += L"\r\n\r\n";
+			message += FbeLoadRuntimeStringByKey(L"fbe.settings.new_metadata.defaults",
+				L"Missing or invalid genres, language or document authors use the built-in defaults.");
+		}
+		MessageBox(message, title, MB_OK | MB_ICONINFORMATION);
+		return 0;
+	}
+	CString error;
+	switch(result) {
+	case ImportResult::Unreadable:
+		error = FbeLoadRuntimeStringByKey(L"fbe.settings.new_metadata.unreadable", L"Choose a readable FB2 file on a local drive.");
+		break;
+	case ImportResult::TooLarge:
+		error = FbeLoadRuntimeStringByKey(L"fbe.settings.new_metadata.too_large", L"The file exceeds 2 MiB or its metadata exceeds 256 KiB.");
+		break;
+	case ImportResult::UnsupportedHistory:
+		error = FbeLoadRuntimeStringByKey(L"fbe.settings.new_metadata.history", L"The history contains unsupported markup, images, identifiers or links.");
+		break;
+	default:
+		error = FbeLoadRuntimeStringByKey(L"fbe.settings.new_metadata.invalid", L"The FB2 metadata is invalid or cannot be used to create a valid new document.");
+		break;
+	}
+	MessageBox(error, title, MB_OK | MB_ICONWARNING);
+	return 0;
+}
+
+LRESULT CSettingsCommonPage::OnResetMetadata(WORD, WORD, HWND, BOOL&)
+{
+	m_metadataSnapshot.Empty();
+	CheckDlgButton(IDC_NEW_METADATA_ENABLED, BST_UNCHECKED);
+	RefreshMetadataStatus();
+	::SetFocus(GetDlgItem(IDC_NEW_METADATA_IMPORT));
+	return 0;
 }

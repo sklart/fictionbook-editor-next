@@ -13,6 +13,7 @@
 #include "..\\..\\ThemeManager.h"
 #include "..\\..\\UiMetrics.h"
 #include "../../StartupTrace.h"
+#include "SettingsOpenTrace.h"
 #include "..\\..\\testing\\RuntimeTestScenarioMode.h"
 
 extern CSettings _Settings;
@@ -28,6 +29,39 @@ namespace
 		return RuntimeTests::IsScenario(L"settings-residual-runtime") ||
 			(scenarioLength == wcslen(L"settings-dialog-runtime") && wcscmp(scenario, L"settings-dialog-runtime") == 0) ||
 			(scenarioLength == wcslen(L"backup-settings-save-runtime") && wcscmp(scenario, L"backup-settings-save-runtime") == 0);
+	}
+
+	constexpr UINT SettingsTraceReadyMessage = WM_APP + 0x14C;
+
+	LRESULT CALLBACK SettingsTraceWindow(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
+		UINT_PTR subclass, DWORD_PTR data)
+	{
+		auto* trace = reinterpret_cast<SettingsOpenTrace*>(data);
+		if(message == WM_NCDESTROY) {
+			::RemovePropW(window, L"FBE.SettingsTrace.Paint");
+			::RemoveWindowSubclass(window, SettingsTraceWindow, subclass);
+		} else if(message == WM_PAINT && ::IsWindowVisible(window) &&
+				  !::GetPropW(window, L"FBE.SettingsTrace.Paint") &&
+				  ::GetUpdateRect(window, nullptr, FALSE) &&
+				  ::SetPropW(window, L"FBE.SettingsTrace.Paint", reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(1)))) {
+			SettingsOpenTrace::Detail(L"settings.visible", L"visible=1");
+			const LRESULT result = ::DefSubclassProc(window, message, wParam, lParam);
+			if(::IsWindowVisible(window)) {
+				SettingsOpenTrace::Detail(L"settings.first_paint", L"visible=1");
+				if(!::PostMessageW(window, SettingsTraceReadyMessage, 0, 0))
+					::RemovePropW(window, L"FBE.SettingsTrace.Paint");
+			}
+			return result;
+		} else if(message == SettingsTraceReadyMessage) {
+			if(::IsWindowVisible(window) && ::IsWindowEnabled(window) &&
+			   ::IsWindowEnabled(::GetDlgItem(window, IDC_SETTINGS_NAV)) &&
+			   ::IsWindowEnabled(::GetDlgItem(window, IDOK)) &&
+			   ::IsWindowEnabled(::GetDlgItem(window, IDCANCEL))) trace->Ready();
+			::RemovePropW(window, L"FBE.SettingsTrace.Paint");
+			::RemoveWindowSubclass(window, SettingsTraceWindow, subclass);
+			return 0;
+		}
+		return ::DefSubclassProc(window, message, wParam, lParam);
 	}
 
 	bool IsBackupSettingsSaveRuntimeTest() { return RuntimeTests::IsScenario(L"backup-settings-save-runtime"); }
@@ -56,6 +90,18 @@ CSettingsDlg::~CSettingsDlg()
 
 LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 {
+	if(auto* trace = SettingsOpenTrace::Current()) {
+		trace->Init();
+		::SetWindowSubclass(m_hWnd, SettingsTraceWindow, 1, reinterpret_cast<DWORD_PTR>(trace));
+		const HDC screen = ::GetDC(nullptr);
+		const int systemDpi = screen ? ::GetDeviceCaps(screen, LOGPIXELSX) : 0;
+		if(screen) ::ReleaseDC(nullptr, screen);
+		wchar_t details[140]{};
+		_snwprintf_s(details, _TRUNCATE, L"window_dpi=%u; system_dpi=%d; high_contrast=%d; interface_theme=%d; toolbar_icon_size=%d",
+			UiMetrics::DpiForWindow(m_hWnd), systemDpi, ThemeManager::IsHighContrast() ? 1 : 0,
+			static_cast<int>(_Settings.GetInterfaceTheme()), _Settings.GetMainToolbarIconSize());
+		SettingsOpenTrace::Detail(L"settings.environment", details);
+	}
 	const bool measure = RuntimeTests::IsScenario(L"community-settings-search-performance");
 	LARGE_INTEGER frequency = {}, last = {};
 	CStringA measurements;
@@ -66,52 +112,85 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 		measurements.AppendFormat("%s\t%.3f\r\n", name, (now.QuadPart - last.QuadPart) * 1000.0 / frequency.QuadPart);
 		last = now;
 	};
-	CAxDialogImpl<CSettingsDlg>::OnInitDialog(uMsg, wParam, lParam, bHandled);
-	ModifyStyle(0, WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
-	ThemeManager::ApplyToWindow(m_hWnd);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.dialog_theme");
+		CAxDialogImpl<CSettingsDlg>::OnInitDialog(uMsg, wParam, lParam, bHandled);
+		ModifyStyle(0, WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+		ThemeManager::ApplyToWindow(m_hWnd);
+	}
 	stage("dialog_theme");
-	FbeApplyRuntimeDialogLocalization(m_hWnd, IDD_TOOLS_SETTINGS);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.localization");
+		FbeApplyRuntimeDialogLocalization(m_hWnd, IDD_TOOLS_SETTINGS);
+	}
 	stage("dialog_localization");
-	m_navigation = GetDlgItem(IDC_SETTINGS_NAV);
-	::SetWindowSubclass(m_navigation, NavigationKeysSubclassProc, 1, reinterpret_cast<DWORD_PTR>(this));
-	const struct { LPCWSTR key; LPCWSTR fallback; } navigationItems[] = {
-		{ L"fbe.settings.nav.general", L"General" },
-		{ L"fbe.settings.nav.appearance", L"Appearance" },
-		{ L"fbe.settings.nav.editor", L"Editor" },
-		{ L"fbe.settings.nav.source", L"Source code" },
-		{ L"fbe.settings.nav.images", L"Images" },
-		{ L"fbe.settings.nav.spelling", L"Spelling" },
-		{ L"fbe.settings.nav.keyboard", L"Keyboard" },
-		{ L"fbe.settings.nav.words", L"Words" },
-		{ L"fbe.settings.nav.advanced", L"Advanced" }
-	};
-	for(int i = 0; i < _countof(navigationItems); ++i)
-		m_navigation.AddString(FbeLoadRuntimeStringByKey(navigationItems[i].key, navigationItems[i].fallback));
+	{
+		SettingsOpenTrace::Stage trace(L"settings.navigation");
+		m_navigation = GetDlgItem(IDC_SETTINGS_NAV);
+		::SetWindowSubclass(m_navigation, NavigationKeysSubclassProc, 1, reinterpret_cast<DWORD_PTR>(this));
+		const struct { LPCWSTR key; LPCWSTR fallback; } navigationItems[] = {
+			{ L"fbe.settings.nav.general", L"General" },
+			{ L"fbe.settings.nav.appearance", L"Appearance" },
+			{ L"fbe.settings.nav.editor", L"Editor" },
+			{ L"fbe.settings.nav.source", L"Source code" },
+			{ L"fbe.settings.nav.images", L"Images" },
+			{ L"fbe.settings.nav.spelling", L"Spelling" },
+			{ L"fbe.settings.nav.keyboard", L"Keyboard" },
+			{ L"fbe.settings.nav.words", L"Words" },
+			{ L"fbe.settings.nav.advanced", L"Advanced" }
+		};
+		for(int i = 0; i < _countof(navigationItems); ++i)
+			m_navigation.AddString(FbeLoadRuntimeStringByKey(navigationItems[i].key, navigationItems[i].fallback));
+	}
 
-	m_generalPage = new CSettingsGeneralPage;
-	m_generalPage->Create(m_hWnd);
-	m_generalPage->MakeAppearanceOnly();
-	m_commonPage = new CSettingsCommonPage;
-	m_commonPage->Create(m_hWnd);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.create_page.appearance");
+		m_generalPage = new CSettingsGeneralPage;
+		m_generalPage->Create(m_hWnd);
+		m_generalPage->MakeAppearanceOnly();
+	}
+	{
+		SettingsOpenTrace::Stage trace(L"settings.create_page.general");
+		m_commonPage = new CSettingsCommonPage;
+		m_commonPage->Create(m_hWnd);
+	}
 	stage("general_page");
-	m_advancedPage = new CSettingsAdvancedPage;
-	m_advancedPage->Create(m_hWnd);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.create_page.advanced");
+		m_advancedPage = new CSettingsAdvancedPage;
+		m_advancedPage->Create(m_hWnd);
+	}
 	stage("advanced_page");
 	stage("editor_page");
-	m_spellingPage = new CSettingsSpellingPage(m_legacyDictionaryDirectory);
-	m_spellingPage->Create(m_hWnd);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.create_page.spelling");
+		m_spellingPage = new CSettingsSpellingPage(m_legacyDictionaryDirectory);
+		m_spellingPage->Create(m_hWnd);
+	}
 	stage("spelling_page");
-	m_imagesPage = new CSettingsImagesPage;
-	m_imagesPage->Create(m_hWnd);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.create_page.images");
+		m_imagesPage = new CSettingsImagesPage;
+		m_imagesPage->Create(m_hWnd);
+	}
 	stage("images_page");
-	m_sourcePage = new CSettingsSourcePage(true);
-	m_sourcePage->Create(m_hWnd);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.create_page.source_shell");
+		m_sourcePage = new CSettingsSourcePage(true);
+		m_sourcePage->Create(m_hWnd);
+	}
 	stage("source_page");
-	m_hotkeysPage = new CSettingsHotkeysDlg;
-	m_hotkeysPage->Create(m_hWnd);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.create_page.keyboard");
+		m_hotkeysPage = new CSettingsHotkeysDlg;
+		m_hotkeysPage->Create(m_hWnd);
+	}
 	stage("hotkeys_page");
-	m_wordsPage = new CSettingsWordsDlg;
-	m_wordsPage->Create(m_hWnd);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.create_page.words");
+		m_wordsPage = new CSettingsWordsDlg;
+		m_wordsPage->Create(m_hWnd);
+	}
 	stage("words_page");
 	// The pages are created after the dialog itself.  Apply the selected
 	// interface palette before any page becomes visible, preventing the light
@@ -121,10 +200,13 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 		m_spellingPage->m_hWnd, m_imagesPage->m_hWnd, m_sourcePage->m_hWnd,
 		m_hotkeysPage->m_hWnd, m_wordsPage->m_hWnd
 	};
-	for(HWND page : pagesToTheme) {
-		// The parent modal dialog must traverse controls inside each child page.
-		::SetWindowLongPtrW(page, GWL_EXSTYLE, ::GetWindowLongPtrW(page, GWL_EXSTYLE) | WS_EX_CONTROLPARENT);
-		ThemeManager::ApplyToWindow(page);
+	{
+		SettingsOpenTrace::Stage trace(L"settings.pages.theme");
+		for(HWND page : pagesToTheme) {
+			// The parent modal dialog must traverse controls inside each child page.
+			::SetWindowLongPtrW(page, GWL_EXSTYLE, ::GetWindowLongPtrW(page, GWL_EXSTYLE) | WS_EX_CONTROLPARENT);
+			ThemeManager::ApplyToWindow(page);
+		}
 	}
 	stage("page_themes");
 
@@ -143,7 +225,10 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	m_pageLifecycle[PageIndex(SettingsPageId::Keyboard)] = m_hotkeysPage;
 	m_pageLifecycle[PageIndex(SettingsPageId::Words)] = m_wordsPage;
 	m_pageLifecycle[PageIndex(SettingsPageId::Advanced)] = m_advancedPage;
-	CapturePageLayouts();
+	{
+		SettingsOpenTrace::Stage trace(L"settings.capture_layouts");
+		CapturePageLayouts();
+	}
 	UpdateSourcePreviewContentHeight();
 
 	CRect client;
@@ -196,9 +281,15 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	preferredPageHeight = max(minimumPageHeight, min(preferredPageHeight, compactHeight));
 	m_preferredWindowSize = CSize(nonClientWidth + m_pageLeft + preferredPageWidth + m_pageRightMargin,
 		nonClientHeight + m_pageTop + preferredPageHeight + m_pageBottomMargin);
-	RestoreGeometry();
+	{
+		SettingsOpenTrace::Stage trace(L"settings.restore_geometry");
+		RestoreGeometry();
+	}
 	GetClientRect(client);
-	LayoutControls(client.Width(), client.Height());
+	{
+		SettingsOpenTrace::Stage trace(L"settings.layout");
+		LayoutControls(client.Width(), client.Height());
+	}
 	m_navigation.SetCurSel(0);
 	SelectPage(SettingsPageId::General);
 	if(RuntimeTests::IsScenario(L"ui-defects-runtime")) SetTimer(0x55494446, 1);
@@ -676,6 +767,12 @@ int CSettingsDlg::PageIndex(SettingsPageId page)
 void CSettingsDlg::SelectPage(SettingsPageId page)
 {
 	const int index = PageIndex(page);
+	static constexpr const wchar_t* stageNames[] = {
+		L"settings.page.select.general", L"settings.page.select.appearance", L"settings.page.select.editor",
+		L"settings.page.select.source", L"settings.page.select.images", L"settings.page.select.spelling",
+		L"settings.page.select.keyboard", L"settings.page.select.words", L"settings.page.select.advanced"
+	};
+	SettingsOpenTrace::Stage trace(index >= 0 && index < _countof(stageNames) ? stageNames[index] : L"settings.page.select.unknown");
 	if(page == SettingsPageId::Editor && !EnsureEditorPage()) return;
 	if(index < 0 || index >= _countof(m_pages) || !m_pages[index])
 		return;
@@ -701,6 +798,7 @@ void CSettingsDlg::SelectPage(SettingsPageId page)
 bool CSettingsDlg::EnsureEditorPage()
 {
 	if(m_editorPage) return true;
+	SettingsOpenTrace::Stage trace(L"settings.create_page.editor");
 	const HWND focus = ::GetFocus();
 	m_editorPage = new CSettingsEditorPage(m_nbspDisplayLocked);
 	if(!m_editorPage->Create(m_hWnd)) {
@@ -723,6 +821,7 @@ void CSettingsDlg::InitializeSourcePage()
 {
 	const int index = PageIndex(SettingsPageId::Source);
 	if(m_pageLifecycle[index]) return;
+	SettingsOpenTrace::Stage trace(L"settings.source.initialize");
 	m_sourcePage->InitializeControls();
 	m_pageLifecycle[index] = m_sourcePage;
 }

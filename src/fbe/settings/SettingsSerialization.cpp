@@ -146,6 +146,8 @@ const wchar_t SCRIPTS_HKEY_ERR_NTF[]	= L"ScrHkErrDialog";
 const wchar_t INS_CLEAR_IMAGE[]			= L"InsClearImage";
 const wchar_t CREATE_BACKUP_FILE_KEY[]		= L"CreateBackupFile";
 const wchar_t SHOW_FULL_PATH_IN_WINDOW_TITLE_KEY[] = L"ShowFullPathInWindowTitle";
+const wchar_t USE_NEW_DOCUMENT_METADATA_KEY[] = L"UseNewDocumentMetadata";
+const wchar_t NEW_DOCUMENT_METADATA_KEY[] = L"NewDocumentMetadata";
 const wchar_t UPDATE_CHANNEL_KEY[] = L"UpdateChannel";
 const wchar_t WINDOW_POSITION[]			= L"WindowPosition";
 const wchar_t WORDS_DLG_POSITION[]		= L"WordsDlgPosition";
@@ -240,6 +242,8 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.push_back(INS_CLEAR_IMAGE);
 	properties.push_back(CREATE_BACKUP_FILE_KEY);
 	properties.push_back(SHOW_FULL_PATH_IN_WINDOW_TITLE_KEY);
+	properties.push_back(USE_NEW_DOCUMENT_METADATA_KEY);
+	properties.push_back(NEW_DOCUMENT_METADATA_KEY);
 	properties.push_back(UPDATE_CHANNEL_KEY);
 	properties.push_back(WINDOW_POSITION);
 	properties.push_back(WORDS_DLG_POSITION);
@@ -596,6 +600,16 @@ bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 	else if(sProperty == CREATE_BACKUP_FILE_KEY)
 	{
 		property = GetStringedProperty(&m_create_backup_file, KEY_BOOL);
+		return true;
+	}
+	else if(sProperty == USE_NEW_DOCUMENT_METADATA_KEY)
+	{
+		property = GetStringedProperty(&m_use_new_document_metadata, KEY_BOOL);
+		return true;
+	}
+	else if(sProperty == NEW_DOCUMENT_METADATA_KEY)
+	{
+		property = GetStringedProperty(&m_new_document_metadata, KEY_STRING);
 		return true;
 	}
 	else if(sProperty == SHOW_FULL_PATH_IN_WINDOW_TITLE_KEY)
@@ -1044,6 +1058,16 @@ bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 	else if(sProperty == CREATE_BACKUP_FILE_KEY)
 	{
 		m_create_backup_file = StrToBool(sValue);
+		return true;
+	}
+	else if(sProperty == USE_NEW_DOCUMENT_METADATA_KEY)
+	{
+		m_use_new_document_metadata = StrToBool(sValue);
+		return true;
+	}
+	else if(sProperty == NEW_DOCUMENT_METADATA_KEY)
+	{
+		m_new_document_metadata = sValue.GetStringValue();
 		return true;
 	}
 	else if(sProperty == SHOW_FULL_PATH_IN_WINDOW_TITLE_KEY)

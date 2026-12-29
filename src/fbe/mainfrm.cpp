@@ -81,6 +81,7 @@ extern CSettings _Settings;
 #include "recovery\\RecoveryService.h"
 #include "xmlMatchedTagsHighlighter.h"
 #include "StartupTrace.h"
+#include "settings/ui/SettingsOpenTrace.h"
 #include "ScriptDiagnostics.h"
 #include "plugins\\PluginManager.h"
 #include "plugins\\PluginApiV2.h"
@@ -829,12 +830,53 @@ void CMainCommandBar::MeasureItem(LPMEASUREITEMSTRUCT item)
 	Base::MeasureItem(item);
 }
 
+void CMainCommandBar::DrawSubmenuArrow(const DRAWITEMSTRUCT& item) const
+{
+	// Windows 7 supplies its own glyph. Limit the fallback to Windows 11.
+	if(!ThemeManager::IsWindows11OrLater()) return;
+
+	const HMENU menu = reinterpret_cast<HMENU>(item.hwndItem);
+	MENUITEMINFOW info = {};
+	info.cbSize = sizeof(info);
+	info.fMask = MIIM_DATA | MIIM_SUBMENU;
+	if(!::GetMenuItemInfoW(menu, item.itemID, FALSE, &info) || info.dwItemData != item.itemData)
+	{
+		// Submenus can share command IDs. Match this row by its WTL draw data.
+		const int count = ::GetMenuItemCount(menu);
+		int position = 0;
+		for(; position < count; ++position)
+		{
+			if(::GetMenuItemInfoW(menu, position, TRUE, &info) && info.dwItemData == item.itemData)
+				break;
+		}
+		if(position >= count) return;
+	}
+	if(!info.hSubMenu) return;
+
+	const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+	const int x = item.rcItem.right - UiMetrics::ScaleForDpi(9, dpi);
+	const int y = (item.rcItem.top + item.rcItem.bottom) / 2;
+	const int half = UiMetrics::ScaleForDpi(3, dpi);
+	const POINT arrow[] = {{x - half, y - half}, {x - half, y + half}, {x + half, y}};
+	const bool disabled = (item.itemState & (ODS_DISABLED | ODS_GRAYED)) != 0;
+	const bool selected = (item.itemState & ODS_SELECTED) != 0;
+	const HGDIOBJ oldBrush = ::SelectObject(item.hDC, ::GetStockObject(DC_BRUSH));
+	const HGDIOBJ oldPen = ::SelectObject(item.hDC, ::GetStockObject(NULL_PEN));
+	const COLORREF oldColor = ::SetDCBrushColor(item.hDC,
+		::GetSysColor(disabled ? COLOR_GRAYTEXT : selected ? COLOR_HIGHLIGHTTEXT : COLOR_MENUTEXT));
+	::Polygon(item.hDC, arrow, _countof(arrow));
+	::SetDCBrushColor(item.hDC, oldColor);
+	::SelectObject(item.hDC, oldPen);
+	::SelectObject(item.hDC, oldBrush);
+}
+
 void CMainCommandBar::DrawItem(LPDRAWITEMSTRUCT item)
 {
 	const int size = MenuIconSize();
 	if(size == m_szBitmap.cx && size == m_szBitmap.cy)
 	{
 		Base::DrawItem(item);
+		DrawSubmenuArrow(*item);
 		return;
 	}
 	auto* data = reinterpret_cast<_MenuItemData*>(item->itemData);
@@ -853,6 +895,7 @@ void CMainCommandBar::DrawItem(LPDRAWITEMSTRUCT item)
 	Base::DrawItem(item);
 	data->iButton = originalIndex;
 	m_hImageList = originalImages;
+	DrawSubmenuArrow(*item);
 }
 
 static_assert(ID_VIEW_SCRIPT_TOOLBAR_DYNAMIC_LAST < ID_EDIT_FIND,
@@ -7394,17 +7437,31 @@ LRESULT CMainFrame::OnToolsWords(WORD, WORD, HWND, BOOL&)
 
 LRESULT CMainFrame::OnToolsOptions(WORD, WORD, HWND, BOOL&)
 {
+	SettingsOpenTrace trace(L"command");
 	const DWORD previousInterfaceLanguage = _Settings.GetInterfaceLanguageID();
 	const bool previousShowFullPathInWindowTitle = _Settings.GetShowFullPathInWindowTitle();
-	const EditorConfigurationSnapshot previousConfiguration = CaptureEditorConfigurationSnapshot();
-	if(m_Speller)
+	const EditorConfigurationSnapshot previousConfiguration = [&] {
+		SettingsOpenTrace::Stage stage(L"settings.capture_editor_configuration");
+		return CaptureEditorConfigurationSnapshot();
+	}();
+	if(m_Speller) {
+		SettingsOpenTrace::Stage stage(L"settings.stop_spellcheck");
 		m_Speller->EndDocumentCheck();
+	}
 
-	bool bFind = m_doc->m_body.CloseFindDialog(m_doc->m_body.m_find_dlg);
-	bool bReplace = m_doc->m_body.CloseFindDialog(m_doc->m_body.m_replace_dlg);
-
-	bool bSciFind = m_doc->m_body.CloseFindDialog(m_sci_find_dlg);
-	bool bSciRepl = m_doc->m_body.CloseFindDialog(m_sci_replace_dlg);
+	auto closeFind = [&](auto& dialog, const wchar_t* name) {
+		SettingsOpenTrace::Stage stage(name);
+		return m_doc->m_body.CloseFindDialog(dialog);
+	};
+	const bool bFind = closeFind(m_doc->m_body.m_find_dlg, L"settings.close_find_replace.body_find");
+	const bool bReplace = closeFind(m_doc->m_body.m_replace_dlg, L"settings.close_find_replace.body_replace");
+	const bool bSciFind = closeFind(m_sci_find_dlg, L"settings.close_find_replace.source_find");
+	const bool bSciRepl = closeFind(m_sci_replace_dlg, L"settings.close_find_replace.source_replace");
+	if(SettingsOpenTrace::Current()) {
+		SettingsOpenTrace::Count(L"settings.document_present", m_doc && m_document_session.HasDocument() ? 1 : 0);
+		SettingsOpenTrace::Count(L"settings.find_replace_present", bFind || bReplace || bSciFind || bSciRepl ? 1 : 0);
+		SettingsOpenTrace::Count(L"settings.spellcheck_enabled", _Settings.GetUseSpellChecker() ? 1 : 0);
+	}
 
 	int find_repl = (bFind || bSciFind) ? 1 : ((bReplace || bSciRepl) ? 2 : 0);
 
@@ -9429,12 +9486,24 @@ bool CMainFrame::HasNbspDisplayHistory()
 
 bool CMainFrame::ShowSettingsDialog(HWND parent)
 {
+	SettingsOpenTrace directTrace(L"direct", !SettingsOpenTrace::Current());
+	auto* trace = SettingsOpenTrace::Current();
 	const int oldMainIconSize = _Settings.GetMainToolbarIconSize();
 	const int oldScriptIconSize = _Settings.GetScriptIconSize();
 	const int oldIconScale = _Settings.GetInterfaceIconScale();
-	const bool nbspDisplayLocked = HasNbspDisplayHistory();
-	CSettingsDlg dlg(m_doc ? m_doc->m_body.m_file_path : CString(), nbspDisplayLocked);
-	if(dlg.DoModal(parent) != IDOK) return false;
+	const bool nbspDisplayLocked = [&] {
+		SettingsOpenTrace::Stage stage(L"settings.nbsp_undo_query");
+		return HasNbspDisplayHistory();
+	}();
+	if(trace) SettingsOpenTrace::Count(L"settings.nbsp_undo_present", nbspDisplayLocked ? 1 : 0);
+	CSettingsDlg dlg = [&] {
+		SettingsOpenTrace::Stage stage(L"settings.construct_dialog");
+		return CSettingsDlg(m_doc ? m_doc->m_body.m_file_path : CString(), nbspDisplayLocked);
+	}();
+	if(trace) trace->BeginModal();
+	const INT_PTR result = dlg.DoModal(parent);
+	if(trace) trace->Close(result == IDOK ? L"ok" : (result == IDCANCEL ? L"cancel" : L"error"));
+	if(result != IDOK) return false;
 	const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
 	if(oldIconScale != _Settings.GetInterfaceIconScale()) {
 		const bool mainApplied = RebuildCommandToolbarImages(dpi);

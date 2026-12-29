@@ -572,6 +572,13 @@ if ($AllowUserComRegistration) {
 
 if ($FullValidation) {
     Write-Host 'Running FULL GUI, production, stress and benchmark validation.'
+    $metadataEvidence = Join-Path $repoRoot "$outputPrefix/tests/custom-new-document-metadata"
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-custom-new-document-metadata-runtime.ps1') `
+        -FbeExe (Join-Path $outputDir 'FBE.exe') -EvidenceDirectory $metadataEvidence
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-new-document-edit-state-runtime.ps1') `
+        -FbeExe (Join-Path $outputDir 'FBE.exe') -FirstInput -MetadataSnapshotXml (Join-Path $metadataEvidence 'snapshot.xml')
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-settings-open-trace-runtime.ps1') `
+        -FbeExe (Join-Path $outputDir 'FBE.exe') -EvidenceDirectory (Join-Path $repoRoot "$outputPrefix/tests/settings-open-trace")
     & (Join-Path $repoRoot 'tools\tests\test-fbe-small-defects-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe')
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case before
     & (Join-Path $repoRoot 'tools\tests\test-tree-delete-undo-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -Case after

@@ -267,6 +267,8 @@ class CSettings : public ISerializable, public IObjectFactory
 	bool		m_ins_clear_image;
 	bool		m_create_backup_file;
 	bool		m_show_full_path_in_window_title;
+	bool		m_use_new_document_metadata = false;
+	CString		m_new_document_metadata;
 	UpdateChannel m_update_channel;
 
 	bool		m_show_words_excls;
@@ -459,6 +461,13 @@ public:
 	bool	GetIsInsClearImage()const;
 	bool	GetCreateBackupFile()const;
 	bool	GetShowFullPathInWindowTitle()const;
+	bool UseNewDocumentMetadata() const { return m_use_new_document_metadata; }
+	const CString& NewDocumentMetadataSnapshot() const { return m_new_document_metadata; }
+	void SetNewDocumentMetadata(bool enabled, const CString& snapshot)
+	{
+		m_use_new_document_metadata = enabled;
+		m_new_document_metadata = snapshot;
+	}
 	UpdateChannel GetUpdateChannel() const;
 	bool	GetShowWordsExcls()const;
 	bool	GetWordsDlgPosition(WINDOWPLACEMENT &wpl)const;

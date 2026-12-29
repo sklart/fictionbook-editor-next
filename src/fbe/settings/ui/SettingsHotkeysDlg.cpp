@@ -1,6 +1,7 @@
 // SettingsHotkeysDlg.cpp : Implementation of CSettingsHotkeysDlg
 
 #include "stdafx.h"
+#include "SettingsOpenTrace.h"
 #include "../hotkeys/HotkeyStore.h"
 #include "../SettingsPaths.h"
 #include "../../../common/ModernFileDialog.h"
@@ -175,6 +176,7 @@ static CString CommandListName(const CHotkeysGroup& group, const CHotkey& hotkey
 void CSettingsHotkeysDlg::RebuildCommandList(bool preserveSelection)
 {
 	if(!::IsWindow(m_hotkeys)) return;
+	SettingsOpenTrace::Stage trace(L"settings.hotkeys.commands");
 	CHotkey* selected = HasSelection() ? &_Settings.m_hotkey_groups[m_selGr].m_hotkeys[m_selHk] : NULL;
 	CString query; m_search.GetWindowText(query); query.Trim(); query.MakeLower();
 	CString shortcutQuery(query); shortcutQuery.Remove(L' '); shortcutQuery.Remove(L'\t');
@@ -209,6 +211,7 @@ void CSettingsHotkeysDlg::RebuildCommandList(bool preserveSelection)
 		m_hotkeys.SetItemState(selectedRow, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
 		m_hotkeys.EnsureVisible(selectedRow, FALSE);
 	} else { m_selGr = m_selHk = -1; ClearAndSet(); }
+	if(SettingsOpenTrace::Current()) SettingsOpenTrace::Count(L"settings.hotkeys.command_count", static_cast<size_t>(m_hotkeys.GetItemCount()));
 }
 
 LRESULT CSettingsHotkeysDlg::OnSearchChanged(WORD, WORD, HWND, BOOL&)
@@ -256,12 +259,16 @@ LRESULT CSettingsHotkeysDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lPara
 	SetRuntimeHotkeysText(m_hWnd, IDC_CHANGE_KEYB, L"fbe.dialog.idd_setting_other.change_keyboard", L"Change layout on startup");
 	SetRuntimeHotkeysText(m_hWnd, IDC_SETTINGS_OTHER_CHANGE_TO, L"fbe.dialog.idd_setting_other.layout", L"Change to:");
 
-	m_hkGroups = GetDlgItem(IDC_LIST_HOTKEYS_GROUPS);
-	for(unsigned int i = 0; i < _Settings.m_hotkey_groups.size(); ++i)
-		m_hkGroups.AddString(GetHotkeyGroupDisplayName(_Settings.m_hotkey_groups[i]));
+	{
+		SettingsOpenTrace::Stage trace(L"settings.hotkeys.groups");
+		m_hkGroups = GetDlgItem(IDC_LIST_HOTKEYS_GROUPS);
+		for(unsigned int i = 0; i < _Settings.m_hotkey_groups.size(); ++i)
+			m_hkGroups.AddString(GetHotkeyGroupDisplayName(_Settings.m_hotkey_groups[i]));
 
-	m_hkGroups.SetCurSel(m_selGr);
+		m_hkGroups.SetCurSel(m_selGr);
+	}
 
+	SettingsOpenTrace::Count(L"settings.hotkeys.group_count", _Settings.m_hotkey_groups.size());
 	m_hotkeys = GetDlgItem(IDC_LIST_HOTKEYS);
 	m_hotkeys.SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
 	RECT listRect = {}; m_hotkeys.GetClientRect(&listRect);
@@ -289,6 +296,7 @@ LRESULT CSettingsHotkeysDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lPara
 	m_tooltips.Add(GetDlgItem(IDC_SETTINGS_OTHER_CHANGE_TO), L"fbe.settings.tooltip.hotkeys.layout_disabled", L"Available after enabling Change layout on startup.");
 	m_tooltips.AddDisabledControlArea(m_keybLayout, L"fbe.settings.tooltip.hotkeys.layout_disabled", L"Available after enabling Change layout on startup.");
 	m_changeKeyb.SetCheck(_Settings.GetChangeKeybLayout());
+	SettingsOpenTrace::Stage layoutTrace(L"settings.keyboard.layouts");
 	TCHAR name[255] = {}; const HKL originalLayout = GetKeyboardLayout(GetCurrentThreadId()); const DWORD activeLayout = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(originalLayout)); const int layoutCount = GetKeyboardLayoutList(0, NULL);
 	std::vector<HKL> layouts(layoutCount > 0 ? layoutCount : 0);
 	const int count = layouts.empty() ? 0 : GetKeyboardLayoutList(static_cast<int>(layouts.size()), &layouts[0]);
@@ -306,6 +314,7 @@ LRESULT CSettingsHotkeysDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lPara
 		m_keyboardLayoutIds.push_back(klid);
 		keyboardLayouts.push_back({ legacyHkl, std::wstring(klid.GetString()) });
 	}
+	SettingsOpenTrace::Count(L"settings.keyboard.layout_count", keyboardLayouts.size());
 	const CString storedId = _Settings.GetKeyboardLayoutId();
 	const KeyboardLayoutSelection layoutSelection = ResolveKeyboardLayoutSelection(std::wstring(storedId.GetString()), _Settings.GetKeybLayout(), activeLayout, keyboardLayouts);
 	int selection = layoutSelection.index;

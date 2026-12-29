@@ -38423,6 +38423,202 @@
     "valuePath": "/seedStrings/fbe.settings.need_restart/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.settings.new_metadata.builtin": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.builtin/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.checked": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.checked/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.defaults": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.defaults/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.enabled": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.enabled/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.fallback": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/FBDoc.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.fallback/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.group": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.group/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.hint": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.hint/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.history": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.history/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.import": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.import/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.invalid": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.invalid/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.reset": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.reset/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.selected": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.selected/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.too_large": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.too_large/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.new_metadata.unreadable": {
+    "catalog": "localization/app-ui/catalog.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": false
+    },
+    "component": "fbe.core",
+    "sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp",
+    "valuePath": "/seedStrings/fbe.settings.new_metadata.unreadable/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.settings.next.caption": {
     "catalog": "localization/app-ui/catalog.json",
     "checks": {

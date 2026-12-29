@@ -2603,6 +2603,7 @@ bool CopyNamedPaletteColors(InterfacePalette palette, CustomPalette& destination
 
 InterfaceTheme GetSelectedTheme() { return g_selected; }
 bool IsDarkModeSupported() { return SupportsDarkMode(); }
+bool IsWindows11OrLater() { return WindowsBuildNumber() >= 22000; }
 bool IsSystemDark() { return SupportsDarkMode() && g_systemDark; }
 bool UsesSystemDarkVariant(const CustomPalette& palette)
 {
