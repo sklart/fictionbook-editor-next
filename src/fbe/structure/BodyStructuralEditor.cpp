@@ -217,6 +217,7 @@ StructuralOperationResult BodyStructuralEditor::SplitContainer(bool checkOnly, S
 		Before(L"container-range-move"); containerRange->moveToElementText(parent); After(L"container-range-move");
 		Before(L"range-start-validated"); const bool startsAtContainer = range->compareEndPoints(L"StartToStart", containerRange) == 0; After(L"range-start-validated");
 		if (startsAtContainer) return StructuralOperationResult::NotApplicable();
+		const bool selectionCollapsed = range->compareEndPoints(L"StartToEnd", range) == 0;
 		Before(L"range-start-create"); MSHTML::IHTMLTxtRangePtr start(range->duplicate()); start->collapse(VARIANT_TRUE); After(L"range-start-create");
 		Before(L"range-end-create"); MSHTML::IHTMLTxtRangePtr end(range->duplicate()); end->collapse(VARIANT_FALSE); After(L"range-end-create");
 		Before(L"range-end-validated"); const bool endpointsMatch = FindParentDiv(start->parentElement()) == parent && FindParentDiv(end->parentElement()) == parent; After(L"range-end-validated");
@@ -258,9 +259,15 @@ StructuralOperationResult BodyStructuralEditor::SplitContainer(bool checkOnly, S
 		// DIV leaves its child markup outside that transaction on older engines.
 		Before(L"post-range-create"); MSHTML::IHTMLTxtRangePtr postRange(range->duplicate()); After(L"post-range-create");
 		Before(L"element-end-pointer-move"); hr = elementEnd->MoveAdjacentToElement(parent, MSHTML::ELEM_ADJ_BeforeEnd); Hr(L"element-end-pointer-move", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
+		long tailIsInsideContainer = FALSE;
+		hr = selectionEnd->IsLeftOf(elementEnd, &tailIsInsideContainer);
+		if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
 		Before(L"post-range-move"); hr = m_markupServices->MoveRangeToPointers(selectionEnd, elementEnd, postRange); Hr(L"post-range-move", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
+		const bool postCollapsed = postRange->compareEndPoints(L"StartToEnd", postRange) == 0;
 		U::ElTextHTML post(postRange->htmlText, postRange->text);
 		const bool hasContent = !post.html.IsEmpty();
+		if (selectionCollapsed && hasContent && !tailIsInsideContainer)
+			return StructuralOperationResult::NotApplicable();
 		const CString id(static_cast<const wchar_t*>(parent->id));
 		if (hasContent && post.html.Find(L"<P") == -1) post.html = CString(L"<P>") + post.html + L"</P>";
 		title.html.Remove(L'\r'); title.html.Remove(L'\n'); post.html.Remove(L'\r'); post.html.Remove(L'\n');
@@ -298,7 +305,24 @@ StructuralOperationResult BodyStructuralEditor::SplitContainer(bool checkOnly, S
 			while (stagingNode->firstChild) { MSHTML::IHTMLDOMNodePtr node(stagingNode->firstChild); destinationNode->appendChild(node); }
 			After(phase);
 		};
-		Before(L"source-cleanup"); range->pasteHTML(L""); postRange->pasteHTML(L""); FbeVisualDom::FixupParagraphs(parent); FbeVisualDom::PackText(parent, m_document); FbeVisualDom::FixupParagraphs(next); FbeVisualDom::PackText(next, m_document); After(L"source-cleanup");
+		Before(L"source-cleanup");
+		if (selectionCollapsed) {
+			// TextRange editing may join the next block across the container's
+			// closing tag, even when the tail has no text or HTML. Delete a
+			// nonempty tail using the original markup boundaries instead.
+			if (hasContent && tailIsInsideContainer) {
+				hr = m_markupServices->raw_remove(selectionEnd, elementEnd);
+				Hr(L"remove-container-tail", hr);
+				if (FAILED(hr)) return StructuralOperationResult::Failed(hr, documentChanged);
+			}
+		} else {
+			range->pasteHTML(L"");
+			if (!postCollapsed && postRange->compareEndPoints(L"StartToEnd", postRange) != 0)
+				postRange->pasteHTML(L"");
+		}
+		FbeVisualDom::FixupParagraphs(parent); FbeVisualDom::PackText(parent, m_document);
+		FbeVisualDom::FixupParagraphs(next); FbeVisualDom::PackText(next, m_document);
+		After(L"source-cleanup");
 		if (m_trace) m_trace->After(L"next-dom-after-cleanup", static_cast<const wchar_t*>(next->innerHTML));
 		Before(L"insert-container"); MSHTML::IHTMLDOMNodePtr parentNode(parent), nextNode(next), sibling(parentNode->nextSibling); parentNode->parentNode->insertBefore(nextNode, sibling.GetInterfacePtr()); After(L"insert-container");
 		next->id = _bstr_t(id.GetString());
