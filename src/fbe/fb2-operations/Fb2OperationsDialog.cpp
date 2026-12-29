@@ -468,7 +468,12 @@ std::wstring AbsolutePath(const std::wstring& path)
 std::wstring ComError(const _com_error& error)
 {
     const wchar_t* message = error.ErrorMessage();
-    return message ? message : L"COM error";
+    const _bstr_t description = error.Description();
+    const wchar_t* detail = description;
+    wchar_t code[11]{};
+    swprintf_s(code, L"0x%08lX", static_cast<unsigned long>(error.Error()));
+    return std::wstring(detail && *detail ? detail : message ? message : L"COM error") +
+        L" (" + code + L")";
 }
 
 void WriteText(const std::wstring& path, const std::wstring& text, bool overwrite)
@@ -3056,7 +3061,8 @@ void Dialog::PopulateBooks(int selection)
         if (book) {
             auto author = book->author;
             wchar_t bytes[64]{};
-            ::StrFormatByteSizeW(static_cast<LONGLONG>(book->size), bytes, _countof(bytes));
+            if (book->size || book->error.empty())
+                ::StrFormatByteSizeW(static_cast<LONGLONG>(book->size), bytes, _countof(bytes));
             ListView_SetItemText(list, row, 1, author.data());
             ListView_SetItemText(list, row, 2, bytes);
             ListView_SetItemText(list, row, 3, check.data());
@@ -3184,7 +3190,7 @@ void Dialog::UpdateOverview()
         const auto format = Tr(L"books_selected_summary", L"Selected %u of %u books");
         label.Format(format.c_str(), static_cast<unsigned>(selected), static_cast<unsigned>(sources.size()));
         wchar_t size[64]{};
-        if (ready && ::StrFormatByteSizeW(static_cast<LONGLONG>(bytes), size, _countof(size))) {
+        if (ready && bytes && ::StrFormatByteSizeW(static_cast<LONGLONG>(bytes), size, _countof(size))) {
             label += L" · ";
             label += size;
         }
@@ -4914,8 +4920,8 @@ void Dialog::StartAnalysis()
             try
             {
                 const SourceGuard source(sources[i]);
-                book = Analyze(sources[i], cancel);
                 revision = source.revision;
+                book = Analyze(sources[i], cancel);
             }
             catch (const Error& error)
             {
@@ -4925,6 +4931,8 @@ void Dialog::StartAnalysis()
             {
                 book.error = ComError(error);
             }
+            if (!book.error.empty() && sources[i].xml.empty() && !sources[i].archiveEntry)
+                book.size = (static_cast<uint64_t>(revision.file.nFileSizeHigh) << 32) | revision.file.nFileSizeLow;
             if (cancel()) return;
             analyzed.push_back(std::move(book));
             analyzedRevisions.push_back(revision);
