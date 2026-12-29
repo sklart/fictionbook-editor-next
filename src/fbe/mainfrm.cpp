@@ -830,12 +830,50 @@ void CMainCommandBar::MeasureItem(LPMEASUREITEMSTRUCT item)
 	Base::MeasureItem(item);
 }
 
+void CMainCommandBar::DrawSubmenuArrow(const DRAWITEMSTRUCT& item) const
+{
+	const HMENU menu = reinterpret_cast<HMENU>(item.hwndItem);
+	MENUITEMINFOW info = {};
+	info.cbSize = sizeof(info);
+	info.fMask = MIIM_DATA | MIIM_SUBMENU;
+	if(!::GetMenuItemInfoW(menu, item.itemID, FALSE, &info) || info.dwItemData != item.itemData)
+	{
+		// Submenus can share command IDs. Match this row by its WTL draw data.
+		const int count = ::GetMenuItemCount(menu);
+		int position = 0;
+		for(; position < count; ++position)
+		{
+			if(::GetMenuItemInfoW(menu, position, TRUE, &info) && info.dwItemData == item.itemData)
+				break;
+		}
+		if(position >= count) return;
+	}
+	if(!info.hSubMenu) return;
+
+	const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+	const int x = item.rcItem.right - UiMetrics::ScaleForDpi(9, dpi);
+	const int y = (item.rcItem.top + item.rcItem.bottom) / 2;
+	const int half = UiMetrics::ScaleForDpi(3, dpi);
+	const POINT arrow[] = {{x - half, y - half}, {x - half, y + half}, {x + half, y}};
+	const bool disabled = (item.itemState & (ODS_DISABLED | ODS_GRAYED)) != 0;
+	const bool selected = (item.itemState & ODS_SELECTED) != 0;
+	const HGDIOBJ oldBrush = ::SelectObject(item.hDC, ::GetStockObject(DC_BRUSH));
+	const HGDIOBJ oldPen = ::SelectObject(item.hDC, ::GetStockObject(NULL_PEN));
+	const COLORREF oldColor = ::SetDCBrushColor(item.hDC,
+		::GetSysColor(disabled ? COLOR_GRAYTEXT : selected ? COLOR_HIGHLIGHTTEXT : COLOR_MENUTEXT));
+	::Polygon(item.hDC, arrow, _countof(arrow));
+	::SetDCBrushColor(item.hDC, oldColor);
+	::SelectObject(item.hDC, oldPen);
+	::SelectObject(item.hDC, oldBrush);
+}
+
 void CMainCommandBar::DrawItem(LPDRAWITEMSTRUCT item)
 {
 	const int size = MenuIconSize();
 	if(size == m_szBitmap.cx && size == m_szBitmap.cy)
 	{
 		Base::DrawItem(item);
+		DrawSubmenuArrow(*item);
 		return;
 	}
 	auto* data = reinterpret_cast<_MenuItemData*>(item->itemData);
@@ -854,6 +892,7 @@ void CMainCommandBar::DrawItem(LPDRAWITEMSTRUCT item)
 	Base::DrawItem(item);
 	data->iButton = originalIndex;
 	m_hImageList = originalImages;
+	DrawSubmenuArrow(*item);
 }
 
 static_assert(ID_VIEW_SCRIPT_TOOLBAR_DYNAMIC_LAST < ID_EDIT_FIND,
