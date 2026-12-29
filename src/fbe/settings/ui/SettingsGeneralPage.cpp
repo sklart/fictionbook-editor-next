@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "SettingsOpenTrace.h"
 #include "SettingsGeneralPage.h"
 #include "SettingsSourcePage.h"
 #include "SettingsEditorPage.h"
@@ -239,15 +240,23 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 		else m_interfacePalette.AddString(ThemeManager::NamedPaletteName(index));
 	}
 	m_acceptedPaletteIndex = RowForPalette(static_cast<InterfacePalette>(m_acceptedPaletteIndex));
-	m_complexThemes = ComplexThemes::ListProfile();
-	m_loadedComplexThemes = m_complexThemes;
-	for(const ThemeManager::CustomPalette& palette : ThemeManager::ListCustomPalettesInProfile()) {
-		const CString label(palette.name.c_str());
-		const int index = m_interfacePalette.AddString(label);
-		if(index < 0) break;
-		m_customPalettes.push_back(palette);
-		if(_Settings.GetInterfacePalette() == CString(L"custom:") + palette.id.c_str()) m_acceptedPaletteIndex = index;
+	{
+		SettingsOpenTrace::Stage trace(L"settings.themes.list");
+		m_complexThemes = ComplexThemes::ListProfile();
 	}
+	SettingsOpenTrace::Count(L"settings.themes.count", m_complexThemes.size());
+	m_loadedComplexThemes = m_complexThemes;
+	{
+		SettingsOpenTrace::Stage trace(L"settings.palettes.list");
+		for(const ThemeManager::CustomPalette& palette : ThemeManager::ListCustomPalettesInProfile()) {
+			const CString label(palette.name.c_str());
+			const int index = m_interfacePalette.AddString(label);
+			if(index < 0) break;
+			m_customPalettes.push_back(palette);
+			if(_Settings.GetInterfacePalette() == CString(L"custom:") + palette.id.c_str()) m_acceptedPaletteIndex = index;
+		}
+	}
+	SettingsOpenTrace::Count(L"settings.palettes.count", m_customPalettes.size());
 	// Keep an unavailable stored preference untouched while showing the usable fallback.
 	if(!PaletteItemAvailable(m_acceptedPaletteIndex)) m_acceptedPaletteIndex = INTERFACE_PALETTE_CLASSIC;
 	m_interfacePalette.SetCurSel(m_acceptedPaletteIndex);
