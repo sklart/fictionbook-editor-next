@@ -262,4 +262,11 @@ function Run() {
     Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
     $desktop.Dispose()
 }
+@{
+    settingsImport = 'PASS'
+    savedBooks = $ids.Count
+    uniqueDocumentIds = @($ids | Select-Object -Unique).Count
+    savedBookSchema = 'PASS'
+    fallbackBookSchema = 'PASS'
+} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'summary.json') -Encoding utf8
 Write-Host 'Custom metadata Settings workflow and new FB2 XSD checks passed.'

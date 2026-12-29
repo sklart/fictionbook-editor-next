@@ -43,6 +43,7 @@ try {
             $result = Get-Content -LiteralPath $report -Raw
             $expected = if ($startup -eq 'body') { 'startup', 'menu', 'Ctrl+N', 'after-close', 'script' } else { 'startup-description' }
             if ($code -ne 0 -or $result -notmatch '(?m)^result=PASS\r?$') { throw "First input failed ($code): $result" }
+            if ($result -notmatch '(?m)^legacy-profile-metadata-reset=PASS\r?$') { throw 'Legacy profile reload did not reset the metadata setting.' }
             foreach ($entry in $expected) {
                 if ($result -notmatch "(?m)^$([regex]::Escape($entry))=PASS\r?$") { throw "First input is missing evidence for $entry." }
             }
