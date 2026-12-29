@@ -165,6 +165,7 @@
 			const bool cloneCite = wcscmp(action, L"clone-cite") == 0;
 			const bool cloneEpigraph = wcscmp(action, L"clone-epigraph") == 0;
 			const bool merge = wcscmp(action, L"merge") == 0;
+			const bool mergeTitle = wcscmp(action, L"merge-title") == 0;
 			const bool mergeCite = wcscmp(action, L"merge-cite") == 0;
 			const bool mergeStanza = wcscmp(action, L"merge-stanza") == 0;
 			const bool remove = wcscmp(action, L"remove") == 0;
@@ -176,20 +177,21 @@
 			const bool removeMetadata = wcscmp(action, L"remove-metadata") == 0;
 			const bool removeId = wcscmp(action, L"remove-id") == 0;
 			const bool cloneAny = clone || clonePoem || cloneStanza || cloneCite || cloneEpigraph;
-			const wchar_t* command = cloneAny ? L"CloneContainer" : (merge || mergeCite || mergeStanza || mergeId || mergeMixed || mergeTable || citeAuthor) ? L"MergeContainers" : L"RemoveOuterContainer";
+			const bool mergeAny = merge || mergeTitle || mergeCite || mergeStanza || mergeId || mergeMixed || mergeTable || citeAuthor;
+			const wchar_t* command = cloneAny ? L"CloneContainer" : mergeAny ? L"MergeContainers" : L"RemoveOuterContainer";
 			const wchar_t* targetId = clone ? L"clone-source" : clonePoem ? L"clone-poem-source" :
 				cloneStanza ? L"clone-stanza-line" : cloneCite ? L"clone-cite-source" : cloneEpigraph ? L"clone-epigraph-source" :
-				merge ? L"merge-first" : mergeCite ? L"merge-cite-first" : mergeStanza ? L"merge-stanza-line" : mergeId ? L"merge-id-first" :
+				(merge || mergeTitle) ? L"merge-first" : mergeCite ? L"merge-cite-first" : mergeStanza ? L"merge-stanza-line" : mergeId ? L"merge-id-first" :
 				mergeMixed ? L"merge-mixed-first" : mergeTable ? L"merge-table-first" : citeAuthor ? L"cite-first" : removeMetadata ? L"metadata-inner" : removeId ? L"id-inner" : L"inner-first";
 			MSHTML::IHTMLElementPtr target(document ? MSHTML::IHTMLElementPtr(document->all->item(targetId)) : MSHTML::IHTMLElementPtr());
 			if ((remove || body || removeMetadata || removeId) && target) target = target->parentElement;
 			if (body && target) target = target->parentElement;
-			if (!root || !target || !(cloneAny || merge || mergeCite || mergeStanza || remove || body || mergeId || mergeMixed || mergeTable || citeAuthor || removeMetadata || removeId)) throw _com_error(E_INVALIDARG);
+			if (!root || !target || !(cloneAny || mergeAny || remove || body || removeMetadata || removeId)) throw _com_error(E_INVALIDARG);
 			auto snapshot = [&]() { return CString(static_cast<const wchar_t*>(root->innerHTML)); };
 			const CString before(snapshot());
 			const bool allowed = m_doc->m_body.bCall(command, target);
 			const bool checkUnchanged = before == snapshot();
-			const bool expectedAllowed = cloneAny || merge || mergeCite || mergeStanza || mergeTable || remove;
+			const bool expectedAllowed = cloneAny || merge || mergeTitle || mergeCite || mergeStanza || mergeTable || remove;
 			bool applied = false, changed = false, undoRestored = true, redoRestored = true, saved = true;
 			if (expectedAllowed && allowed) {
 				_variant_t arguments[2] = { false, target.GetInterfacePtr() };
