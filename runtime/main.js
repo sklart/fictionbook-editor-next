@@ -2498,7 +2498,8 @@ function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocume
 	TraceScript("J130", "operation=SelectionNamespaces");
 	xml.setProperty("SelectionNamespaces", "xmlns:fb='"+fbNS+"' xmlns:xlink='"+xlNS+"'");
 	if (typeof newDocumentHistory == "string" && typeof newDocumentProgram == "string" && newDocumentProgram != "") {
-		var history = xml.selectSingleNode("/fb:FictionBook/fb:description/fb:document-info/fb:history/fb:p");
+		// Native New supplies a trailing empty paragraph after any imported history.
+		var history = xml.selectSingleNode("/fb:FictionBook/fb:description/fb:document-info/fb:history/fb:*[last()][self::fb:p]");
 		if (!history) failControlled();
 		history.text = newDocumentHistory;
 		history = null;

@@ -10,55 +10,7 @@ if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
 }
 if (-not ('FbeSettingsTraceWindows' -as [type])) {
-    Add-Type -TypeDefinition @'
-using System;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Threading;
-
-public static class FbeSettingsTraceWindows
-{
-    private delegate bool EnumCallback(IntPtr window, IntPtr context);
-    [DllImport("user32.dll")] private static extern bool EnumDesktopWindows(IntPtr desktop, EnumCallback callback, IntPtr context);
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int capacity);
-    [DllImport("user32.dll")] private static extern IntPtr GetDlgItem(IntPtr window, int id);
-    [DllImport("user32.dll")] private static extern int SendMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
-    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
-    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
-
-    public static IntPtr WaitFor(IntPtr desktop, Process process, bool settings)
-    {
-        var clock = Stopwatch.StartNew();
-        while (clock.Elapsed.TotalSeconds < 25 && !process.HasExited)
-        {
-            var found = IntPtr.Zero;
-            EnumDesktopWindows(desktop, (window, _) => {
-                int pid;
-                GetWindowThreadProcessId(window, out pid);
-                if (pid != process.Id || !IsWindowVisible(window)) return true;
-                var name = new StringBuilder(128);
-                GetClassName(window, name, name.Capacity);
-                bool matches = settings ? name.ToString() == "#32770" && GetDlgItem(window, 1625) != IntPtr.Zero :
-                    name.ToString() == "FictionBookEditorFrame";
-                if (!matches) return true;
-                found = window;
-                return false;
-            }, IntPtr.Zero);
-            if (found != IntPtr.Zero) return found;
-            Thread.Sleep(20);
-        }
-        throw new TimeoutException(settings ? "Settings did not open" : "Editor frame did not open");
-    }
-
-    public static int NavigationCount(IntPtr window)
-    {
-        return SendMessage(GetDlgItem(window, 1625), 0x018b, IntPtr.Zero, IntPtr.Zero);
-    }
-}
-'@
+    Add-Type -Path (Join-Path $PSScriptRoot 'SettingsWindowProbe.cs')
 }
 $evidence = (New-Item -ItemType Directory -Force $EvidenceDirectory).FullName
 $desktop = [FbeHiddenWindowsDesktop]::new()

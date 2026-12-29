@@ -919,7 +919,7 @@
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        300
 #define _APS_NEXT_COMMAND_VALUE         58151
-#define _APS_NEXT_CONTROL_VALUE         6625
+#define _APS_NEXT_CONTROL_VALUE         6630
 #define _APS_NEXT_SYMED_VALUE           133
 #endif
 #endif
@@ -980,6 +980,11 @@
 #define IDC_PALETTE_DELETE 1838
 
 #define IDD_SETTINGS_COMMON 271
+#define IDC_NEW_METADATA_GROUP          6625
+#define IDC_NEW_METADATA_ENABLED        6626
+#define IDC_NEW_METADATA_STATUS         6627
+#define IDC_NEW_METADATA_IMPORT         6628
+#define IDC_NEW_METADATA_RESET          6629
 
 #define IDD_SETTINGS_PALETTE_MANAGER 272
 #define IDD_SETTINGS_PALETTE_COPY 273
