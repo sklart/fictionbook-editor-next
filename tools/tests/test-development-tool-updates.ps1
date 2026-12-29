@@ -13,6 +13,7 @@ if (@(Get-DependencyCatalog | Where-Object Name -in $catalog.Name).Count) { thro
 $requests = @{}
 $networkFailure = $false
 $llvmCandidate = '23.1.7'
+$resvgCandidate = '0.6.0'
 $llvmAssets = @(@{name='clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.zst'})
 $pinnedEslint = ($catalog | Where-Object Name -eq eslint).LocalVersion
 function Invoke-WebRequest {
@@ -28,6 +29,9 @@ function Invoke-WebRequest {
             ) -Compress -Depth 6
         }
         'https://pypi.org/pypi/Pillow/json' { '{"releases":{"13.0.0":[{"yanked":true}],"12.5.0":[{"yanked":false}],"14.0.0rc1":[{"yanked":false}]}}' }
+        'https://pypi.org/pypi/resvg-py/json' {
+            @{ releases = @{ $resvgCandidate = @(@{yanked=$false}) } } | ConvertTo-Json -Compress -Depth 4
+        }
         'https://pvs-studio.com/*' { '<h1 class="heading-2">What&#x27;s new in PVS-Studio 8.10</h1>' }
         'https://registry.npmjs.org/eslint' {
             @{ versions = @{ $pinnedEslint = @{}; '99.0.0-rc.1' = @{} }; time = @{ $pinnedEslint = '2026-01-01'; '99.0.0-rc.1' = '2026-01-01' } } |
@@ -71,6 +75,25 @@ try {
     if ($llvm.Status -ne 'UpdateAvailable' -or 'x64' -notin $llvm.WindowsArchitectures) { throw 'An added x64 asset must reopen the update.' }
     foreach ($case in @(@('osv-scanner_windows_amd64.exe','x64'), @('LLVM-win32.exe','x86'), @('tool-i686-w64-mingw32.zip','x86'), @('LLVM-aarch64-pc-windows-msvc.tar.xz','ARM64'), @('clang+llvm-x86_64-pc-windows-msvc.tar.zst.jsonl',$null))) {
         if ((Get-WindowsReleaseAssetArchitecture $case[0]) -ne $case[1]) { throw "Wrong architecture for $($case[0])." }
+    }
+
+    & $check -Dependency resvg-py -FailOnUpdate -ReportPath $report | Out-Null
+    $resvgExit = $LASTEXITCODE
+    $resvg = (Get-Content -Raw -LiteralPath $report | ConvertFrom-Json).results[0]
+    if ($resvgExit -ne 0 -or $resvg.Status -ne 'UpdateBlocked' -or $resvg.Compatibility -notmatch 'RGBA pixels in all 11') {
+        throw 'The verified resvg-py 0.5.0 to 0.6.0 incompatibility must be reported.'
+    }
+    $otherResvgPin = $catalog | Where-Object Name -eq 'resvg-py'
+    $otherResvgPin.LocalVersion = '0.5.1'
+    if ((Get-DevelopmentToolUpdateInfo $otherResvgPin @{}).Status -ne 'UpdateAvailable') {
+        throw 'A different resvg-py local pin must reopen the update.'
+    }
+    $resvgCandidate = '0.6.1'
+    & $check -Dependency resvg-py -FailOnUpdate -ReportPath $report | Out-Null
+    $resvgExit = $LASTEXITCODE
+    $resvg = (Get-Content -Raw -LiteralPath $report | ConvertFrom-Json).results[0]
+    if ($resvgExit -ne 2 -or $resvg.Status -ne 'UpdateAvailable' -or $resvg.RemoteVersion -ne $resvgCandidate) {
+        throw 'A new resvg-py release must return to the strict update gate.'
     }
 
     & $check -Dependency pvs-studio -ReportPath $report | Out-Null
