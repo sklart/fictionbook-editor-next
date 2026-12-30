@@ -131,6 +131,9 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 				const bool created = page.Create(m_hWnd) != NULL;
 				guardPage = created && !::IsWindowEnabled(page.GetDlgItem(IDC_NBSP_CHAR));
 				if (created) {
+					const HWND hint = page.GetDlgItem(IDC_EDITOR_NBSP_HISTORY_HINT);
+					guardPage = guardPage && (::GetWindowLongPtrW(hint, GWL_STYLE) & WS_VISIBLE) != 0 &&
+						::GetWindowTextLengthW(hint) > 0;
 					const DWORD oldSize = _Settings.GetFontSize();
 					const DWORD newSize = oldSize == 19 ? 18 : 19;
 					CString sizeText; sizeText.Format(L"%lu", static_cast<unsigned long>(newSize));
