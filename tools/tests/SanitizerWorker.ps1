@@ -4,6 +4,7 @@ $ErrorActionPreference='Stop'
 $case=Get-Content -Raw -LiteralPath $CaseFile | ConvertFrom-Json
 $repoRoot=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $outputDir=$case.outputDirectory; $batchOutputDir=$outputDir
+$metadataEvidence=Join-Path (Split-Path -Parent $CaseFile) 'custom-new-document-metadata'
 $Configuration='Release'; $PlatformToolset='v143'
 $Platform=if($case.platform){$case.platform}else{'Win32'}
 if($Platform -notin @('Win32','x64')) {throw 'Unsupported sanitizer architecture.'}

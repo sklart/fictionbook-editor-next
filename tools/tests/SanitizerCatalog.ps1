@@ -94,6 +94,12 @@ function Get-FbeSanitizerCommands {
         }
         if ('Platform' -in $Entry.sanitizer.parameters -and $command -notmatch '(?i)-Platform\b') { $command += ' -Platform ' + $Platform }
         if('IncludeBatch' -in $Entry.sanitizer.parameters -and $command -notmatch '-IncludeBatch\b') { $command+=' -IncludeBatch' }
+        if ($Entry.id -eq 'release.fbe-new-document-edit-state-runtime' -and
+            $command -match '\s-MetadataSnapshotXml\b') {
+            # FULL can run these cases on different runners. Produce the real
+            # imported snapshot in this worker's evidence directory.
+            $command = '& (Join-Path $repoRoot ''tools/tests/test-fbe-custom-new-document-metadata-runtime.ps1'') -FbeExe (Join-Path $outputDir ''FBE.exe'') -EvidenceDirectory $metadataEvidence' + "`n" + $command
+        }
         # Instrumented view transitions need the harness's existing upper
         # budget; ordinary Release retains its default 25-second timeout.
         if($Entry.id -eq 'release.fbe-editor-view-lifecycle-runtime' -and $command -notmatch '-TimeoutSeconds\b') { $command+=' -TimeoutSeconds 45' }

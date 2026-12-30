@@ -36,14 +36,16 @@ function New-IsolatedFbeScratchDirectory {
 
 function New-IsolatedFbeRuntime {
     param([Parameter(Mandatory)][string]$FbeExe, [Parameter(Mandatory)][string]$Name,
-        [switch]$AbandonedRuntimeSweepDone)
+        [switch]$AbandonedRuntimeSweepDone, [switch]$WithoutBundledScriptCards)
 
     if ([string]::IsNullOrWhiteSpace($Name) -or $Name -match '[\\/:*?"<>|]') { throw 'Invalid isolated test name.' }
 
     if (!$AbandonedRuntimeSweepDone) { Remove-AbandonedIsolatedFbeRuntimes }
     $sourceExe = (Resolve-Path -LiteralPath $FbeExe).Path
     $sourceRoot = [IO.Path]::GetFullPath((Split-Path -Parent $sourceExe)).TrimEnd('\')
-    $payload = @(Get-ChildItem -LiteralPath $sourceRoot -Force -ErrorAction Stop | Where-Object { $_.Name -notin @('.fbe-runtime-owner.json', 'Data', 'test-obj') })
+    $excluded = @('.fbe-runtime-owner.json', 'Data', 'test-obj')
+    if ($WithoutBundledScriptCards) { $excluded += 'ScriptCards' }
+    $payload = @(Get-ChildItem -LiteralPath $sourceRoot -Force -ErrorAction Stop | Where-Object { $_.Name -notin $excluded })
     $payloadEntries = [Collections.Generic.List[object]]::new()
     $debugExtensions = @('.pdb', '.lib', '.exp', '.obj', '.ilk', '.ipdb', '.iobj')
     [long]$payloadBytes = 0
