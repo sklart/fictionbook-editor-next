@@ -4274,10 +4274,19 @@ LRESULT CFBEView::OnFinalizeReplaceAllCompletion(UINT, WPARAM, LPARAM, BOOL&)
 
 void CFBEView::UpdateSearchHighlightsForScroll()
 {
-	// The scroll event is post-scroll. Recompute a bounded viewport subset so
-	// entering new content creates highlights without touching all Find All rows.
-	RefreshSearchHighlights();
+	// Scroll offsets are updated before this event, but TextRange geometry can
+	// still belong to the previous layout while MSHTML is delivering it.
+	if (!m_destroying_overlays && m_search_highlights_active && !m_searchHighlightRefreshPending)
+		m_searchHighlightRefreshPending = PostMessage(AU::WM_REFRESH_SEARCH_HIGHLIGHTS) != FALSE;
 	QueueNbspMarkerRefresh();
+}
+
+LRESULT CFBEView::OnRefreshSearchHighlights(UINT, WPARAM, LPARAM, BOOL&)
+{
+	m_searchHighlightRefreshPending = false;
+	if (m_search_highlights_active)
+		RefreshSearchHighlights();
+	return 0;
 }
 
 bool CFBEView::TryGetViewportSearchRange(std::size_t* start, std::size_t* end)
@@ -5684,7 +5693,7 @@ bool CFBEView::Init(bool normalizeDom, bool sourceTransition)
 	if (FAILED(hr))
 		m_scroll_event_element = NULL; // Highlight All degrades safely.
 	// Programmatic scrolling can notify the window without notifying the
-	// document element. The marker refresh is coalesced with the element event.
+	// document element. Coalesce both events into the same overlay refresh.
 	if (SUCCEEDED(document->get_parentWindow(&m_scroll_event_window)) && m_scroll_event_window &&
 		FAILED(WindowScrollEvents::DispEventAdvise(m_scroll_event_window, &DIID_FBEHTMLWindowEvents2)))
 		m_scroll_event_window = nullptr;
@@ -6004,8 +6013,6 @@ VARIANT_BOOL  CFBEView::OnContextMenu(IDispatch *evt)
 
 void CFBEView::OnScroll(IDispatch */* unused: evt */)
 {
-	// MSHTML emits this only after its hosted document has updated scrollLeft /
-	// scrollTop, so popup coordinates are sampled from the final position.
 	UpdateSearchHighlightsForScroll();
 	::SendMessage(m_frame, AU::WM_BODY_SCROLL, 0, 0);
 }
