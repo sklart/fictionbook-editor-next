@@ -13,6 +13,16 @@ if($errors.Count -or $worker -match 'GetCurrent\(\)|Add-Type -TypeDefinition'){t
 $root=Join-Path ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../out'))) ('clipboard-worker-mock-'+[guid]::NewGuid().ToString('N'))
 try {
     New-Item -ItemType Directory -Force (Join-Path $root 'tools/tests'),(Join-Path $root 'build'),(Join-Path $root 'runtime') | Out-Null
+    # The worker hashes this disposable input. None of the mock stubs runs it.
+    $runtimeFixture=Join-Path $root 'runtime/FBE.exe'
+    [IO.File]::WriteAllBytes($runtimeFixture, [byte[]](0x46,0x42,0x45,0x2d,0x6d,0x6f,0x63,0x6b))
+    $fixtureHash=(Get-FileHash -LiteralPath $runtimeFixture -Algorithm SHA256).Hash
+    $summaryPath=Join-Path $root 'evidence/clipboard-summary.json'
+    function Read-MockClipboardSummary {
+        $summary=Get-Content -Raw -LiteralPath $summaryPath | ConvertFrom-Json
+        if($summary.executableSha256 -cne $fixtureHash){throw 'Clipboard summary does not match the mock runtime fixture.'}
+        return $summary
+    }
     Set-Content -LiteralPath (Join-Path $root 'worker.ps1') -Value $worker
     Set-Content -LiteralPath (Join-Path $root 'test-fbe-scripting-stage3c.ps1') -Value 'if($env:FBE_MOCK_STAGE_FAIL -eq ''1''){throw ''stage failed''}'
     Set-Content -LiteralPath (Join-Path $root 'tools/tests/test-fbe-native-copy-paste-runtime.ps1') -Value @'
@@ -36,8 +46,9 @@ if(!$CodeClipboardOnly -or $env:FBE_MOCK_THEME_CODE_FAIL -eq '1'){throw 'theme c
         $expectedExit=if($case.result -eq 'PASS'){0}else{1}
         if($workerExit -ne $expectedExit){throw "Unexpected mock worker exit: $workerExit (expected $expectedExit)."}
         $actual=(Get-Content -Raw (Join-Path $root 'finished.txt')).Trim()
-        $summary=Get-Content -Raw (Join-Path $root 'evidence/clipboard-summary.json') | ConvertFrom-Json
+        $summary=Read-MockClipboardSummary
         if($actual -cne $case.result -or $summary.stage3c -cne $(if($case.stage -eq '0'){'PASS'}else{'FAIL'}) -or $summary.nativeCopyPaste -cne $(if($case.native -eq '0'){'PASS'}else{'FAIL'})){throw 'Worker failed to preserve independent scenario outcomes.'}
+        Write-Host "Stage3C=$($summary.stage3c), native Copy/Paste=$($summary.nativeCopyPaste), exit=$workerExit"
     }
     New-Item -ItemType File -Path (Join-Path $root 'full-native-matrix') | Out-Null
     $env:FBE_MOCK_STAGE_FAIL='0';$env:FBE_MOCK_NATIVE_FAIL='0'
@@ -48,10 +59,20 @@ if(!$CodeClipboardOnly -or $env:FBE_MOCK_THEME_CODE_FAIL -eq '1'){throw 'theme c
         $expectedExit=if($expected -eq 'PASS'){0}else{1}
         if($workerExit -ne $expectedExit){throw "Unexpected mock worker exit: $workerExit (expected $expectedExit)."}
         $actual=(Get-Content -Raw (Join-Path $root 'finished.txt')).Trim()
-        $summary=Get-Content -Raw (Join-Path $root 'evidence/clipboard-summary.json') | ConvertFrom-Json
+        $summary=Read-MockClipboardSummary
         if($actual -cne $expected -or $summary.themeCodeClipboard -cne $expected -or
             $summary.stage3c -cne 'PASS' -or $summary.nativeCopyPaste -cne 'PASS'){throw 'Worker did not propagate the independent Theme Designer result.'}
+        Write-Host "Full matrix Theme Designer=$($summary.themeCodeClipboard), exit=$workerExit"
     }
+    $env:FBE_MOCK_THEME_CODE_FAIL='0'
+    $finishedPath=Join-Path $root 'finished.txt'
+    Remove-Item -LiteralPath $runtimeFixture,$summaryPath,$finishedPath
+    & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -File (Join-Path $root 'worker.ps1')
+    $workerExit=$LASTEXITCODE
+    if($workerExit -ne 1 -or (Get-Content -Raw -LiteralPath $finishedPath).Trim() -cne 'FAIL' -or
+        (Test-Path -LiteralPath $summaryPath)){throw 'A missing mock runtime must fail without a provenance summary.'}
+    Write-Host "Missing runtime fixture, exit=$workerExit"
+    Write-Host "Mock runtime SHA-256: $fixtureHash"
     Write-Host 'Clipboard worker independent outcomes and evidence: PASS (mock only)'
 } finally {
     Remove-Item Env:FBE_MOCK_STAGE_FAIL,Env:FBE_MOCK_NATIVE_FAIL,Env:FBE_MOCK_THEME_CODE_FAIL -ErrorAction SilentlyContinue
