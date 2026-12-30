@@ -1,0 +1,30 @@
+name: RC2 recovery contracts
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/release-recovery*.yml'
+      - 'tools/release-recovery/**'
+
+permissions:
+  contents: read
+
+jobs:
+  recovery-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the recovery boundary fixtures
+        run: python -B -m unittest discover -s tools/release-recovery -v
+      - name: Parse PowerShell recovery adapters
+        shell: pwsh
+        run: |
+          foreach ($script in Get-ChildItem -LiteralPath tools/release-recovery -Filter '*.ps1') {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$errors)
+            if ($errors.Count) { throw "$($script.Name) has syntax errors: $errors" }
+          }

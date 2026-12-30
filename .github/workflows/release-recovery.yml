@@ -1,0 +1,502 @@
+name: RC2 release recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Immutable release tag
+        required: true
+      release_sha:
+        description: Immutable release commit
+        required: true
+      source_run_id:
+        description: Original cancelled tagged run
+        required: true
+      source_run_attempt:
+        description: Original run attempt
+        required: true
+      recovery_plan:
+        description: Reviewed binary recovery plan
+        type: choice
+        options: [B]
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: rc2-release-recovery
+  cancel-in-progress: false
+
+jobs:
+  inspect-evidence:
+    name: inspect-evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      RELEASE_SHA: ${{ inputs.release_sha }}
+      SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+      SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
+      RECOVERY_PLAN: ${{ inputs.recovery_plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: control
+          persist-credentials: false
+      - name: Verify the reviewed branch and the immutable campaign
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = refs/heads/master
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          python - <<'PY'
+          import json, os
+          with open('control/tools/release-recovery/rc2-campaign.json', encoding='utf-8') as f:
+              manifest = json.load(f)
+          for key, variable in [('tag','RELEASE_TAG'), ('sha','RELEASE_SHA'),
+                                ('sourceRun','SOURCE_RUN_ID'), ('sourceAttempt','SOURCE_RUN_ATTEMPT'),
+                                ('plan','RECOVERY_PLAN'), ('repository','GITHUB_REPOSITORY')]:
+              if str(manifest[key]) != os.environ[variable]:
+                  raise SystemExit(f'Unexpected recovery input: {key}')
+          PY
+          python control/tools/release-recovery/rc2_evidence.py inspect
+
+  native-x64:
+    name: recover-x64-verify
+    needs: [inspect-evidence]
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      RELEASE_SOURCE_SHA: ${{ inputs.release_sha }}
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: release
+          persist-credentials: false
+          ref: ${{ inputs.release_sha }}
+          submodules: recursive
+      - name: Verify the frozen recursive checkout
+        working-directory: release
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -cne $env:RELEASE_SOURCE_SHA) { throw 'Wrong checkout SHA.' }
+          $submodules = @(git submodule status --recursive)
+          if ($LASTEXITCODE -or !$submodules.Count -or @($submodules | Where-Object { !$_.StartsWith(' ') }).Count) {
+            throw 'The release checkout has missing or divergent submodules.'
+          }
+          python ../control/tools/release-recovery/rc2_evidence.py lease
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build native x64 Release
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          $arguments = @{ Configuration='Release'; Platform='x64'; SkipUpx=$true; StrictFirstPartyWarnings=$true; ReleaseVersion='3.1.0-rc2' }
+          ./tools/build/build.ps1 @arguments
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Test native ABI and conversion
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ./tools/tests/test-fbe-contract-generation.ps1 -Platform x64
+          ./tools/tests/test-plugin-v2-abi.ps1 -Platform x64
+          ./tools/tests/test-bundled-plugin-local-activation.ps1 -Platform x64
+          ./tools/tests/test-fbe-convert.ps1 -FbeConvertExe out/x64/Release/FBEConvertCLI.exe
+          ./tools/tests/test-export-docx-v2-runtime.ps1 -Platform x64 -IncludeBatch
+          $global:LASTEXITCODE = 0
+          ./tools/tests/test-xml-source-cache-runtime.ps1 -Platform x64
+          if ($LASTEXITCODE -ne 0) { throw "test-xml-source-cache-runtime.ps1 failed (exit $LASTEXITCODE)." }
+          ./tools/tests/test-mode-aware-updater-behavior.ps1 -Platform x64
+      - name: Check x64 About dialog runtime
+        id: about-runtime-x64
+        working-directory: release
+        shell: pwsh
+        # Software-rendered frost and the resource cases share this step.
+        timeout-minutes: 8
+        run: |
+          $env:GITHUB_SHA = $env:RELEASE_SOURCE_SHA
+          $privateLog = Join-Path $env:RUNNER_TEMP 'about-dialog-runtime-x64.log'
+          try {
+            ./tools/tests/test-about-scenes-runtime.ps1 -FbeExe out/x64/Release/FBE.exe -Quick -Cycles 3 -SkipAnimationCapture -Character -DiagnosticOutput out/x64/tests/about-scene-diagnostics/summary.json *> $privateLog
+          } catch { throw 'About x64 dialog runtime check failed.' }
+      - name: Preserve safe About x64 diagnostics
+        if: always() && steps.about-runtime-x64.outcome != 'skipped' && steps.about-runtime-x64.outcome != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: about-scenes-x64-${{ github.sha }}-${{ github.run_attempt }}
+          path: release/out/x64/tests/about-scene-diagnostics/summary.json
+          if-no-files-found: warn
+      - name: Multiline XML search and replace x64
+        working-directory: release
+        shell: pwsh
+        run: |
+          $env:GITHUB_SHA = $env:RELEASE_SOURCE_SHA
+          ./tools/tests/test-fbe-xml-search-engine-2-runtime.ps1 -FbeExe out/x64/Release/FBE.exe -Report out/x64/tests/xml-search-engine-2-native.txt
+          ./tools/tests/test-fbe-xml-count-runtime.ps1 -FbeExe out/x64/Release/FBE.exe -ReportPath out/x64/tests/xml-search-engine-2-count.txt.json | Tee-Object -FilePath out/x64/tests/xml-search-engine-2-count.txt
+      - name: Upload x64 XML runtime evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: community-xml-search-x64-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            release/out/x64/tests/xml-search-engine-2-*.txt
+            release/out/x64/tests/xml-search-engine-2-*.txt.json
+          if-no-files-found: warn
+      - name: Prepare x64 FULL shell and MUI inputs
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          choco upgrade nsis --version=3.13.0 --no-progress --yes
+          if ($LASTEXITCODE) { throw 'NSIS installation failed.' }
+          foreach ($platform in 'Win32','x64') {
+            pwsh -NoLogo -NoProfile -File ./tools/build/build-shell-integration.ps1 -Platform $platform -SkipUpx
+            if ($LASTEXITCODE) { throw "Shell build failed for $platform." }
+          }
+          pwsh -NoLogo -NoProfile -File ./tools/build/build-fbv-verb-mui.ps1
+          if ($LASTEXITCODE) { throw 'FBV MUI build failed.' }
+      - name: Verify x64 FULL
+        id: x64-release-verification
+        working-directory: release
+        shell: pwsh
+        env:
+          FBE_RUNTIME_FAILURE_ARTIFACTS: out/x64/tests/runtime-failure
+        run: |
+          $env:GITHUB_SHA = $env:RELEASE_SOURCE_SHA
+          ./tools/build/Initialize-CiUtf8.ps1
+          . ./tools/build/ReleaseVerificationReceipt.ps1
+          $releaseVersion = (Get-Content out/x64/build-provenance/CommonCore-Release.json -Raw | ConvertFrom-Json).releaseVersion
+          $identity = Get-FbeReleaseVerificationIdentity -RepositoryRoot (Get-Location).Path -Platform x64 -Configuration Release -ReleaseVersion $releaseVersion
+          $arguments = @{ Platform='x64'; FullValidation=$true; AllowUserComRegistration=$true; SkipLocalizationPreflight=$true; SkipUpdateManifest=$true; ReleaseVersion=$releaseVersion }
+          Invoke-FbeVerifiedChild -Script ./tools/build/verify-release.ps1 -Arguments $arguments -ReceiptPath out/x64/build-provenance/ReleaseVerification-Release.json -Identity $identity -VerificationId (Get-FbeVerificationId -Platform x64) -FullValidation
+      - name: Upload x64 OLE runtime evidence
+        if: always() && steps.x64-release-verification.outcome != 'skipped' && steps.x64-release-verification.outcome != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: required-ci-runtime-x64-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            release/out/x64/tests/required-ci-runtime/**
+            release/out/x64/build-provenance/CommonCore-Release.json
+            release/out/x64/tests/clipboard-ole/**
+            release/out/x64/tests/shy-undo-matrix/**
+            release/out/x64/tests/runtime-failure/**
+          if-no-files-found: warn
+      - name: Preserve x64 FULL Recovery Lifecycle evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recovery-lifecycle-x64-${{ github.sha }}-${{ github.run_attempt }}
+          path: release/out/x64/tests/background-recovery-lifecycle/**
+          if-no-files-found: ${{ steps.x64-release-verification.outcome == 'success' && 'error' || 'warn' }}
+          retention-days: 14
+      - name: Confirm and preserve the verified x64 inputs before packaging
+        working-directory: release
+        shell: pwsh
+        run: |
+          ../control/tools/release-recovery/Invoke-Rc2Recovery.ps1 -Action Verify -ReleaseRoot . -Platform x64
+          $sealed = '../sealed-x64'
+          foreach ($dir in @('out/x64/Release', 'out/x64/editor-runtime', 'out/x64/build-provenance',
+            'out/package/shell-build', 'out/Release/Lang/Shell',
+            'out/x64/tests/prerelease-p0', 'out/x64/tests/required-ci-runtime', 'out/x64/tests/shy-undo-matrix')) {
+              $target = Join-Path $sealed $dir
+              New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+              Copy-Item -LiteralPath $dir -Destination $target -Recurse -Force
+          }
+          python ../control/tools/release-recovery/rc2_evidence.py seal ../sealed-x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Upload verified x64 compiled inputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: verified-x64-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: sealed-x64/
+          retention-days: 14
+          if-no-files-found: error
+          include-hidden-files: true
+
+  package-win32:
+    name: package-win32
+    needs: [inspect-evidence, native-x64]
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: release
+          persist-credentials: false
+          ref: ${{ inputs.release_sha }}
+          submodules: recursive
+      - name: Restore original Win32 compiled evidence
+        shell: pwsh
+        run: |
+          python control/tools/release-recovery/rc2_evidence.py original 18259868479 release/out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python control/tools/release-recovery/rc2_evidence.py original 18260388771 win32-p0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python control/tools/release-recovery/rc2_evidence.py original 18254406581 win32-ole
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Ensure NSIS 3.13
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          choco upgrade nsis --version=3.13.0 --no-progress --yes
+          if ($LASTEXITCODE) { throw 'NSIS installation failed.' }
+          ./tools/build/resolve-nsis.ps1 | Out-Null
+      - name: Smoke NSIS install scopes
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ./tools/tests/test-nsis-install-scopes.ps1
+          ./tools/tests/test-prerelease-nsis-state.ps1
+      - name: Package verified Win32
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ../control/tools/release-recovery/Invoke-Rc2Recovery.ps1 -Action Package -ReleaseRoot . -Platform Win32 -Win32P0Directory ../win32-p0 -Win32OleDirectory ../win32-ole
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Smoke packaged installer upgrade and uninstall
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          $setup = Get-ChildItem -LiteralPath out/artifacts -Filter '*-setup.exe' -File | Where-Object { $_.Name -notmatch '-win7-' } | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $setup) { throw 'The package job did not produce the canonical setup artifact.' }
+          ./tools/tests/test-bundled-plugin-upgrade-uninstall.ps1 -InstallerPath $setup -PluginSourceDirectory out/package/InstallerInput/Plugins -TestDirectory out/tests/packaged-plugin-installer-smoke
+      - name: Verify embedded template on clean install and official upgrade
+        id: embedded-template-installer
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          $setup = Get-ChildItem -LiteralPath out/artifacts -Filter '*-setup.exe' -File | Where-Object { $_.Name -notmatch '-win7-' } | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $setup) { throw 'The package job did not produce the canonical setup artifact.' }
+          $previous = Join-Path $env:RUNNER_TEMP 'FictionBookEditorNext-3.0.12-win32-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/sklart/fictionbook-editor-next/releases/download/v3.0.12/FictionBookEditorNext-3.0.12-win32-setup.exe' -OutFile $previous
+          if ((Get-FileHash -LiteralPath $previous).Hash -ne '677fafd961a4855ef69a1addbfe87767560b720a454c3f29ec5ed6ac0514075c') { throw 'Official 3.0.12 installer hash mismatch.' }
+          $editorHash = (Get-FileHash -LiteralPath out/package/InstallerInput/FBE.exe).Hash
+          ./tools/tests/test-embedded-template-installer.ps1 -InstallerPath $setup -PreviousInstallerPath $previous -ExpectedFbeSha256 $editorHash
+          Get-Content -LiteralPath out/artifacts/SHA256SUMS.txt
+      - name: Preserve installed template test diagnostics
+        if: failure() && steps.embedded-template-installer.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: embedded-template-installer-diagnostics-${{ github.sha }}
+          path: release/out/tests/runtime-failure/**
+          if-no-files-found: ignore
+      - name: Verify release archives
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          $arguments = @{ Platform = 'Win32' }
+          $arguments.ReleaseTag = 'v3.1.0-rc2'
+          ./tools/build/verify-artifacts.ps1 @arguments
+      - name: Stage Win32 packages and portable GUI evidence
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path collected | Out-Null
+          Copy-Item -LiteralPath release/out/artifacts -Destination collected/artifacts -Recurse
+          Copy-Item -LiteralPath release/out/tests/portable-gui-state -Destination collected/gui -Recurse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: rc2-package-win32-${{ github.run_id }}-${{ github.run_attempt }}
+          path: collected/
+          retention-days: 14
+          if-no-files-found: error
+          include-hidden-files: true
+
+  package-x64:
+    name: package-x64
+    needs: [native-x64]
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: release
+          persist-credentials: false
+          ref: ${{ inputs.release_sha }}
+          submodules: recursive
+      - name: Restore closed verified x64 input set
+        shell: pwsh
+        run: |
+          python control/tools/release-recovery/rc2_evidence.py recovery '${{ needs.native-x64.outputs.artifact }}' '${{ needs.native-x64.outputs.digest }}' recovered
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python control/tools/release-recovery/rc2_evidence.py verify-seal recovered
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath recovered/out -Destination release -Recurse -Force
+      - name: Ensure NSIS 3.13
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          choco upgrade nsis --version=3.13.0 --no-progress --yes
+          if ($LASTEXITCODE) { throw 'NSIS installation failed.' }
+          ./tools/build/resolve-nsis.ps1 | Out-Null
+      - name: Package verified x64
+        working-directory: release
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ../control/tools/release-recovery/Invoke-Rc2Recovery.ps1 -Action Package -ReleaseRoot . -Platform x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Stage x64 packages and portable GUI evidence
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path collected | Out-Null
+          Copy-Item -LiteralPath release/out/x64/artifacts -Destination collected/artifacts -Recurse
+          Copy-Item -LiteralPath release/out/x64/tests/portable-gui-state -Destination collected/gui -Recurse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: rc2-package-x64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: collected/
+          retention-days: 14
+          if-no-files-found: error
+          include-hidden-files: true
+
+  cross-arch-and-collect:
+    name: cross-arch-and-collect
+    needs: [native-x64, package-win32, package-x64]
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: release
+          persist-credentials: false
+          ref: ${{ inputs.release_sha }}
+          submodules: recursive
+      - name: Restore original Win32 compiled evidence
+        shell: pwsh
+        run: |
+          python control/tools/release-recovery/rc2_evidence.py original 18259868479 release/out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python control/tools/release-recovery/rc2_evidence.py original 18260388771 win32-p0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python control/tools/release-recovery/rc2_evidence.py original 18254406581 win32-ole
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Restore closed verified x64 input set
+        shell: pwsh
+        run: |
+          python control/tools/release-recovery/rc2_evidence.py recovery '${{ needs.native-x64.outputs.artifact }}' '${{ needs.native-x64.outputs.digest }}' recovered
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python control/tools/release-recovery/rc2_evidence.py verify-seal recovered
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath recovered/out -Destination release -Recurse -Force
+      - name: Restore independently verified packages
+        shell: pwsh
+        run: |
+          python control/tools/release-recovery/rc2_evidence.py recovery '${{ needs.package-win32.outputs.artifact }}' '${{ needs.package-win32.outputs.digest }}' win32-package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python control/tools/release-recovery/rc2_evidence.py recovery '${{ needs.package-x64.outputs.artifact }}' '${{ needs.package-x64.outputs.digest }}' x64-package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify DOCX cross-architecture matrix with both original receipt identities
+        working-directory: release
+        shell: pwsh
+        run: |
+          ../control/tools/release-recovery/Invoke-Rc2Recovery.ps1 -Action Docx -ReleaseRoot . -Win32P0Directory ../win32-p0 -Win32OleDirectory ../win32-ole
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Collect independently verified release assets and candidate feed
+        shell: pwsh
+        run: |
+          ./control/tools/release-recovery/Collect-Rc2Release.ps1 -ReleaseRoot release -Win32Package win32-package -X64Package x64-package -Destination final-collection
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: rc2-release-collection-${{ github.run_id }}-${{ github.run_attempt }}
+          path: final-collection/
+          retention-days: 14
+          if-no-files-found: error
+          include-hidden-files: true
+
+  recovery-gate:
+    name: recovery-gate
+    needs: [cross-arch-and-collect]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: control
+          persist-credentials: false
+      - name: Require actual successful recovery jobs, receipts, matrix and closed asset set
+        shell: bash
+        run: |
+          python control/tools/release-recovery/rc2_evidence.py recovery '${{ needs.cross-arch-and-collect.outputs.artifact }}' '${{ needs.cross-arch-and-collect.outputs.digest }}' gated
+          python control/tools/release-recovery/rc2_publish.py gate gated
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: rc2-gated-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: gated/
+          retention-days: 14
+          if-no-files-found: error
+          include-hidden-files: true
+
+  publish:
+    name: publish
+    needs: [recovery-gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: control
+          persist-credentials: false
+      - name: Publish only the hash-verified assets from the successful recovery gate
+        shell: bash
+        run: |
+          python control/tools/release-recovery/rc2_evidence.py recovery '${{ needs.recovery-gate.outputs.artifact }}' '${{ needs.recovery-gate.outputs.digest }}' publish-input
+          python control/tools/release-recovery/rc2_publish.py publish publish-input --notes control/tools/release-recovery/rc2-release-notes.md
