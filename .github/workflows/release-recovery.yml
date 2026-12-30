@@ -423,7 +423,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python control/tools/release-recovery/rc2_evidence.py verify-seal recovered
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Copy-Item -LiteralPath recovered/out -Destination release -Recurse -Force
+          Copy-Item -LiteralPath recovered/out/x64 -Destination release/out/x64 -Recurse
       - name: Restore independently verified packages
         shell: pwsh
         run: |
