@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 namespace FBESearchViewport
 {
 	struct Rect
@@ -44,6 +46,21 @@ namespace FBESearchViewport
 	inline long ScaleToViewport(long screenPixels, long viewportPixels, long viewportCssPixels)
 	{
 		return viewportPixels > 0 ? screenPixels * viewportCssPixels / viewportPixels : 0;
+	}
+
+	// TextRange rectangles and the document viewport share MSHTML's client
+	// coordinate system. The native server can include space for scrollbars.
+	inline long OverlayExtent(long documentExtent, long serverExtent)
+	{
+		return (std::max)(0L, (std::min)(documentExtent, serverExtent));
+	}
+
+	inline long NbspMarkerSize(long width, long height, bool largeSquare)
+	{
+		// Prefer a size based on the line height, with room for ordinary
+		// variation in space advance. Reduce it only for unusually narrow slots.
+		const long nominal = (std::max)(2L, height / (largeSquare ? 4 : 6));
+		return (std::min)(nominal, (std::min)(width, height));
 	}
 
 	inline bool Intersects(const Rect& first, const Rect& second)

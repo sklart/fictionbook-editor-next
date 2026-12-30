@@ -844,9 +844,29 @@ LRESULT CFBEView::OnSize(UINT message, WPARAM wParam, LPARAM lParam, BOOL&)
 	return result;
 }
 
-// Search highlighting is deliberately a native overlay.  Styling ranges through
-// MSHTML would mutate the FB2 DOM, create undo entries and mark the document
-// dirty merely for showing Find All results.
+// Anchor Body overlays to the same client origin used by TextRange geometry.
+static HWND FindMshtmlServer(HWND host)
+{
+	HWND server = nullptr;
+	::EnumChildWindows(host, [](HWND window, LPARAM data) -> BOOL {
+		wchar_t name[64] = {};
+		if (!::GetClassNameW(window, name, _countof(name)) || wcscmp(name, L"Internet Explorer_Server") != 0)
+			return TRUE;
+		*reinterpret_cast<HWND*>(data) = window;
+		return FALSE;
+	}, reinterpret_cast<LPARAM>(&server));
+	return server;
+}
+
+static SIZE MshtmlOverlayExtent(HWND server, long width, long height)
+{
+	RECT client = {};
+	::GetClientRect(server, &client);
+	return { FBESearchViewport::OverlayExtent(width, client.right),
+		FBESearchViewport::OverlayExtent(height, client.bottom) };
+}
+
+// A native overlay keeps the decorations out of the FB2 DOM and Undo history.
 class CSearchHighlightOverlay : public CWindowImpl<CSearchHighlightOverlay>
 {
 public:
@@ -860,7 +880,7 @@ public:
 	END_MSG_MAP()
 
 	void Update(HWND parent, const std::vector<RECT>& clientRects, std::size_t selected, bool active, wchar_t glyph = 0,
-		COLORREF shyBackground = CLR_DEFAULT)
+		COLORREF shyBackground = CLR_DEFAULT, SIZE contentExtent = {})
 	{
 		const int markerWidth = (std::max)(2, UiMetrics::ScaleForDpi(3, GetSearchWindowDpi(parent)));
 		const bool dark = ThemeManager::IsDark();
@@ -875,9 +895,11 @@ public:
 		}
 		const bool repaint = !m_hWnd || m_parent != parent || m_selected != selected || m_markerWidth != markerWidth ||
 			m_dark != dark || m_highContrast != highContrast || m_glyph != glyph || m_shyColor != shyColor ||
+			m_contentExtent.cx != contentExtent.cx || m_contentExtent.cy != contentExtent.cy ||
 			!std::equal(m_clientRects.begin(), m_clientRects.end(), clientRects.begin(), clientRects.end(),
 				[](const RECT& a, const RECT& b) { return ::EqualRect(&a, &b) != FALSE; });
 		m_parent = parent;
+		m_contentExtent = contentExtent;
 		m_clientRects = clientRects;
 		m_selected = selected;
 		m_markerWidth = markerWidth;
@@ -968,6 +990,18 @@ public:
 		RECT client = {};
 		GetClientRect(&client);
 		dc.FillSolidRect(&client, RGB(0, 0, 0)); // colour-keyed transparent
+		const int saved = dc.SaveDC();
+		if (saved != 0) {
+			if (m_contentExtent.cx > 0 && m_contentExtent.cy > 0)
+				dc.IntersectClipRect(0, 0, m_contentExtent.cx, m_contentExtent.cy);
+			DrawMarkers(dc);
+			dc.RestoreDC(saved);
+		}
+		return 0;
+	}
+
+	void DrawMarkers(CDCHandle dc)
+	{
 		if (m_glyph == L'\u00AD') {
 			const COLORREF color = m_shyColor;
 			CPen pen;
@@ -981,7 +1015,7 @@ public:
 				dc.LineTo(slot.left + size / 2 + 1, slot.top + size);
 			}
 			dc.SelectPen(old);
-			return 0;
+			return;
 		}
 		if (m_glyph) {
 			const COLORREF color = m_highContrast ? ::GetSysColor(COLOR_WINDOWTEXT) :
@@ -992,8 +1026,7 @@ public:
 			const auto oldBrush = dc.SelectStockBrush(NULL_BRUSH);
 			for (const RECT& slot : m_clientRects) {
 				const long width = slot.right - slot.left;
-				const long size = (std::min)(width, (std::max)(2L,
-					(slot.bottom - slot.top) / (m_glyph == L'\u25A1' ? 3 : 5)));
+				const long size = FBESearchViewport::NbspMarkerSize(width, slot.bottom - slot.top, m_glyph == L'\u25A1');
 				if (size < 2) continue;
 				const long left = slot.left + (width - size) / 2;
 				const long top = slot.top + (slot.bottom - slot.top - size) / 2;
@@ -1002,7 +1035,7 @@ public:
 			}
 			dc.SelectBrush(oldBrush);
 			dc.SelectPen(oldPen);
-			return 0;
+			return;
 		}
 		HBRUSH selectedBrush = ::CreateSolidBrush(RGB(255, 128, 0));
 		HBRUSH normalBrush = ::CreateSolidBrush(RGB(255, 215, 0));
@@ -1028,11 +1061,11 @@ public:
 		}
 		::DeleteObject(normalBrush);
 		::DeleteObject(selectedBrush);
-		return 0;
 	}
 
 private:
 	HWND m_parent = nullptr;
+	SIZE m_contentExtent = {};
 	bool m_dark = false;
 	bool m_highContrast = false;
 	std::vector<RECT> m_clientRects;
@@ -4092,8 +4125,10 @@ LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 			MSHTML::IHTMLElementPtr root(document->getElementById(L"fbw_body"));
 			MSHTML::IHTMLElement2Ptr layout(root);
 			auto visible = layout ? layout->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
-			if (root && viewport && visible && visible->bottom > visible->top) {
-				const long width = viewport->clientWidth, height = viewport->clientHeight;
+			const HWND server = FindMshtmlServer(m_hWnd);
+			const SIZE extent = server && viewport ? MshtmlOverlayExtent(server, viewport->clientWidth, viewport->clientHeight) : SIZE{};
+			if (root && visible && visible->bottom > visible->top && extent.cx > 0 && extent.cy > 0) {
+				const long width = extent.cx, height = extent.cy;
 				if (width != m_shyCacheWidth || height != m_shyCacheHeight) {
 					InvalidateSoftHyphenGeometry();
 					m_shyCacheWidth = width; m_shyCacheHeight = height;
@@ -4103,14 +4138,6 @@ LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 					auto slots = FbeNbsp::MeasureViewport(Document(), root, width, height, character,
 						character == L'\u00AD' ? &m_shyRectCache : nullptr);
 					if (slots.empty()) { if (overlay) overlay->Clear(); return; }
-					RECT client = {};
-					GetClientRect(&client);
-					for (auto& slot : slots) {
-						slot.left = FBESearchViewport::ScaleToViewport(slot.left, width, client.right);
-						slot.right = FBESearchViewport::ScaleToViewport(slot.right, width, client.right);
-						slot.top = FBESearchViewport::ScaleToViewport(slot.top, height, client.bottom);
-						slot.bottom = FBESearchViewport::ScaleToViewport(slot.bottom, height, client.bottom);
-					}
 					COLORREF background = CLR_DEFAULT;
 					if (character == L'\u00AD') {
 						// Read the effective CSS colour. In particular, do not reload the
@@ -4124,7 +4151,7 @@ LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 							background = RGB(red, green, blue);
 					}
 					if (!overlay) overlay = new CSearchHighlightOverlay();
-					overlay->Update(m_hWnd, slots, 0, true, marker, background);
+					overlay->Update(server, slots, 0, true, marker, background, extent);
 				};
 				refresh(m_nbsp_overlay, FbeNbsp::IsDisplayGlyph(glyph), L'\u00A0', glyph);
 				refresh(m_shy_overlay, _Settings.ShowSoftHyphens(), L'\u00AD', L'\u00AD');
@@ -4141,15 +4168,7 @@ LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 
 bool CFBEView::CaptureSoftHyphenViewForTest(LPCWSTR file) const
 {
-	HWND server = nullptr;
-	::EnumChildWindows(m_hWnd, [](HWND window, LPARAM data) -> BOOL {
-		wchar_t name[64] = {};
-		if (::GetClassNameW(window, name, _countof(name)) && wcscmp(name, L"Internet Explorer_Server") == 0) {
-			*reinterpret_cast<HWND*>(data) = window;
-			return FALSE;
-		}
-		return TRUE;
-	}, reinterpret_cast<LPARAM>(&server));
+	const HWND server = FindMshtmlServer(m_hWnd);
 	RECT bounds = {};
 	CImage image;
 	if (!server || !::GetWindowRect(server, &bounds) || !image.Create(bounds.right - bounds.left, bounds.bottom - bounds.top, 24)) return false;
@@ -4360,7 +4379,10 @@ void CFBEView::RefreshSearchHighlights()
 			return;
 		}
 		MSHTML::IHTMLElement2Ptr scrollElement(MSHTML::IHTMLDocument3Ptr(Document())->documentElement);
-		if (!scrollElement)
+		const HWND server = FindMshtmlServer(m_hWnd);
+		const SIZE extent = server && scrollElement
+			? MshtmlOverlayExtent(server, scrollElement->clientWidth, scrollElement->clientHeight) : SIZE{};
+		if (extent.cx <= 0 || extent.cy <= 0)
 		{
 			ClearSearchHighlights();
 			return;
@@ -4378,11 +4400,6 @@ void CFBEView::RefreshSearchHighlights()
 		clientRects.reserve(subset.Count + 1);
 		std::size_t selectedRect = static_cast<std::size_t>(-1);
 		const std::size_t selectedIndex = results.GetSelectedIndex();
-		RECT client = {};
-		::GetClientRect(m_hWnd, &client);
-		const long cssWidth = scrollElement->clientWidth, cssHeight = scrollElement->clientHeight;
-		const auto horizontal = [&](long css) { return FBESearchViewport::ScaleToViewport(css, cssWidth, client.right); };
-		const auto vertical = [&](long css) { return FBESearchViewport::ScaleToViewport(css, cssHeight, client.bottom); };
 		const auto append = [&](std::size_t index)
 		{
 			try
@@ -4392,10 +4409,8 @@ void CFBEView::RefreshSearchHighlights()
 				RECT rect = {};
 				if (!result || !m_design_search.Coordinator().CreateResultRange(Document(), generation, index, range) ||
 					!SearchRangeClientRect(range, result->Hit.Length == 0, rect)) return;
-				const RECT scaled = { horizontal(rect.left), vertical(rect.top), horizontal(rect.right), vertical(rect.bottom) };
-				if (scaled.right < 0 || scaled.left >= client.right || scaled.bottom <= 0 ||
-					scaled.top >= client.bottom) return;
-				clientRects.push_back(scaled);
+				if (rect.right < 0 || rect.left >= extent.cx || rect.bottom <= 0 || rect.top >= extent.cy) return;
+				clientRects.push_back(rect);
 				if (index == selectedIndex)
 					selectedRect = clientRects.size() - 1;
 			}
@@ -4414,7 +4429,7 @@ void CFBEView::RefreshSearchHighlights()
 		}
 		if (!m_search_highlight_overlay)
 			m_search_highlight_overlay = new CSearchHighlightOverlay();
-		m_search_highlight_overlay->Update(m_hWnd, clientRects, selectedRect, m_search_overlay_app_active);
+		m_search_highlight_overlay->Update(server, clientRects, selectedRect, m_search_overlay_app_active, 0, CLR_DEFAULT, extent);
 	}
 	catch (const _com_error&)
 	{
