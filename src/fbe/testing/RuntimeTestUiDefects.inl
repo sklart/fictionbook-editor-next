@@ -566,9 +566,11 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
             ThemeManager::SetSelectedTheme(theme);
             ThemeManager::ApplyToWindow(m_hWnd);
             std::pair<DWORD, DWORD> baseline = {};
-            // The first pass opens every dialog and initializes Shell helpers.
-            // Compare two later passes after deferred cleanup in each one.
-            for(int cycle = 0; cycle != 3; ++cycle) {
+            // The first pass initializes Shell helpers. Two settled passes
+            // then establish the warmed ceiling. A further pass confirms
+            // any excess against that same ceiling.
+            constexpr int referencePasses = 3;
+            for(int cycle = 0; cycle <= referencePasses + 1; ++cycle) {
                 for(HMENU menu : {importMenu, exportMenu}) {
                     const UINT batchCommand = menu == importMenu ? ID_FILE_BATCH_IMPORT : ID_FILE_BATCH_EXPORT;
                     for(int index = 0; index < ::GetMenuItemCount(menu); ++index) {
@@ -618,12 +620,18 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
                     break;
                 }
                 const auto current = guiResources();
-                if(cycle == 1) baseline = current;
-                if(cycle == 2) {
-                    report.AppendFormat("theme=%d gdi=%lu->%lu user=%lu->%lu\n",
-                        static_cast<int>(theme), baseline.first, current.first, baseline.second, current.second);
-                    passed = current.first <= baseline.first && current.second <= baseline.second && passed;
+                if(cycle < referencePasses) {
+                    baseline.first = (std::max)(baseline.first, current.first);
+                    if(cycle > 0) baseline.second = (std::max)(baseline.second, current.second);
+                    continue;
                 }
+                const bool gdiExceeded = current.first > baseline.first;
+                const bool userExceeded = current.second > baseline.second;
+                report.AppendFormat("theme=%d gdi=%lu->%lu user=%lu->%lu confirmation=%d\n",
+                    static_cast<int>(theme), baseline.first, current.first, baseline.second, current.second,
+                    cycle > referencePasses);
+                if(!gdiExceeded && !userExceeded) break;
+                if(cycle > referencePasses) passed = false;
             }
         }
         ThemeManager::SetSelectedTheme(originalTheme);

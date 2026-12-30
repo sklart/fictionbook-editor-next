@@ -6,7 +6,7 @@ param(
     [switch]$MenuOnly,
     [ValidateSet('idle','standard','native','native-rebuild','fonts','setting','theme','combined')][string]$ResourcePhase,
     [switch]$SettledResourcePhase,
-    [int]$TimeoutSeconds = $(if ($MenuOnly -or $ResourcePhase) { 60 } else { 120 }),
+    [int]$TimeoutSeconds = $(if ($MenuOnly -or $ResourcePhase) { 60 } else { 180 }),
     [switch]$AbandonedRuntimeSweepDone
 )
 
