@@ -1,0 +1,286 @@
+{
+  "repository": "sklart/fictionbook-editor-next",
+  "repositoryId": 1284682567,
+  "tag": "v3.1.0-rc2",
+  "tagObject": "9a8956eaec7e18742d267815f0506bac97df02cd",
+  "sha": "364544c0fbf83965eb556460c0727b04d313a398",
+  "plan": "B",
+  "sourceRun": 52773978748,
+  "sourceAttempt": 1,
+  "sourceWorkflowId": 304497966,
+  "jobs": [
+    {
+      "job": "scope / scope",
+      "jobId": 163345648536,
+      "status": "success"
+    },
+    {
+      "job": "validate",
+      "jobId": 163345843476,
+      "status": "success"
+    },
+    {
+      "job": "release-docs / documentation",
+      "jobId": 163345843666,
+      "status": "success"
+    },
+    {
+      "job": "release-asan / asan (x64, part 3)",
+      "jobId": 163345843785,
+      "status": "success"
+    },
+    {
+      "job": "release-scripts / lint",
+      "jobId": 163345843801,
+      "status": "success"
+    },
+    {
+      "job": "release-asan / asan (x64, part 1)",
+      "jobId": 163345843813,
+      "status": "success"
+    },
+    {
+      "job": "release-asan / asan (x64, part 4)",
+      "jobId": 163345843821,
+      "status": "success"
+    },
+    {
+      "job": "release-ubsan / ubsan (x64)",
+      "jobId": 163345843850,
+      "status": "success"
+    },
+    {
+      "job": "release-asan / asan (x64, part 2)",
+      "jobId": 163345843871,
+      "status": "success"
+    },
+    {
+      "job": "release-asan / asan (Win32)",
+      "jobId": 163345843896,
+      "status": "success"
+    },
+    {
+      "job": "release-ubsan / ubsan (Win32)",
+      "jobId": 163345843923,
+      "status": "success"
+    },
+    {
+      "job": "native-x64",
+      "jobId": 163347522156,
+      "status": "cancelled"
+    },
+    {
+      "job": "build",
+      "jobId": 163347522183,
+      "status": "success"
+    },
+    {
+      "job": "description-paste",
+      "jobId": 163429865451,
+      "status": "success"
+    },
+    {
+      "job": "community-runtime",
+      "jobId": 163429865642,
+      "status": "success"
+    },
+    {
+      "job": "release-asan / ASan x64 FULL coverage",
+      "jobId": 163439637786,
+      "status": "success"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "FictionBookEditorNext-364544c0fbf83965eb556460c0727b04d313a398-compiled",
+      "id": 18259868479,
+      "bytes": 113074443,
+      "sha256": "e2454cc40d9fb145756c48f4433161c78ccfdb52d9da2076fff36e9115cb0067",
+      "originJobId": 163347522183
+    },
+    {
+      "name": "about-scenes-Win32-364544c0fbf83965eb556460c0727b04d313a398-1",
+      "id": 18251943105,
+      "bytes": 999,
+      "sha256": "54f4774bbc600ca5127c3aee804f172d1edd6bca2bc3514b822dd9056455a7d7",
+      "originJobId": 163347522183
+    },
+    {
+      "name": "about-scenes-x64-364544c0fbf83965eb556460c0727b04d313a398-1",
+      "id": 18250783728,
+      "bytes": 1007,
+      "sha256": "94d371d2b7b6043c8215fe4f00aad5abfbae694fcd57ae3006f711351b52cdc8",
+      "originJobId": 163347522156
+    },
+    {
+      "name": "asan-summary-x64-part-1",
+      "id": 18255115504,
+      "bytes": 89743,
+      "sha256": "6ca01f2fd1395cd077b9612cb6bb6c6725cb2dc6a95776c9b3ebadd0df97c3e0",
+      "originJobId": 163345843813
+    },
+    {
+      "name": "asan-summary-x64-part-2",
+      "id": 18253819366,
+      "bytes": 88543,
+      "sha256": "27829a0188755b5df1a4ff4c9af6995b23f65249f80bc5ac0ab3b557f7f97c73",
+      "originJobId": 163345843871
+    },
+    {
+      "name": "asan-summary-x64-part-3",
+      "id": 18254828631,
+      "bytes": 79566,
+      "sha256": "7e19a5d41c91cfbf917143497bb5a07bb6c503a34119198bb8e737a698ae20ba",
+      "originJobId": 163345843785
+    },
+    {
+      "name": "asan-summary-x64-part-4",
+      "id": 18256066050,
+      "bytes": 97167,
+      "sha256": "aa16e1b28edef5b31eebe8d2cf943c51b4a9329b240163024f3c2da2edce2bc9",
+      "originJobId": 163345843821
+    },
+    {
+      "name": "asan-summary-x64",
+      "id": 18261112771,
+      "bytes": 53127,
+      "sha256": "7704c9e2f0e891a51cbcb8f0c89dccd3a0fd09038f4f2118af09e3795ae027b4",
+      "originJobId": 163439637786
+    },
+    {
+      "name": "asan-summary",
+      "id": 18262451431,
+      "bytes": 307074,
+      "sha256": "d87950b5dd11970720509b3c759c27187f2034780ae1dfe0c055abcb62a10bc7",
+      "originJobId": 163345843896
+    },
+    {
+      "name": "community-runtime-364544c0fbf83965eb556460c0727b04d313a398",
+      "id": 18262167363,
+      "bytes": 13681,
+      "sha256": "222cb6ff6d19b01b01a99db71541a749fb814f66e9ee3d39eb805f30dbded747",
+      "originJobId": 163429865642
+    },
+    {
+      "name": "community-xml-search-x64-364544c0fbf83965eb556460c0727b04d313a398-1",
+      "id": 18252625091,
+      "bytes": 2849,
+      "sha256": "0f70e8710addb18e6dcf442beb5120b9e27d48d98cdb46d8f640e9b1126d95ea",
+      "originJobId": 163347522156
+    },
+    {
+      "name": "description-clipboard-364544c0fbf83965eb556460c0727b04d313a398",
+      "id": 18261995579,
+      "bytes": 80070,
+      "sha256": "784e56a30c595a53ac54a255853f53be7adb3c3b6e109b4448665d59c247f534",
+      "originJobId": 163429865451
+    },
+    {
+      "name": "fb2-quality-ui-364544c0fbf83965eb556460c0727b04d313a398",
+      "id": 18252674480,
+      "bytes": 174516,
+      "sha256": "012e28c04e95ad8aeb319fff99f5755dc9ba32c449309823247703960922bf89",
+      "originJobId": 163347522183
+    },
+    {
+      "name": "full-regex-help-html-364544c0fbf83965eb556460c0727b04d313a398",
+      "id": 18253084110,
+      "bytes": 1028510,
+      "sha256": "a869fdc3b7ada9bf796c9d41120eaf7fcfc4bcc2dec3987d8ec35deeccf2fa78",
+      "originJobId": 163347522183
+    },
+    {
+      "name": "nbsp-runtime-364544c0fbf83965eb556460c0727b04d313a398",
+      "id": 18255021819,
+      "bytes": 25348,
+      "sha256": "fc1dcb4de63b7d61444a1373f8b1787ac781b82d50fe7a74e69a3767928e5dab",
+      "originJobId": 163347522183
+    },
+    {
+      "name": "portable-gui-state-x64-364544c0fbf83965eb556460c0727b04d313a398",
+      "id": 18263426833,
+      "bytes": 564,
+      "sha256": "157ff68bdc0d06b50b2a7d99a23b1189a620897741fa58eb2284c6b96db10a99",
+      "originJobId": 163347522156
+    },
+    {
+      "name": "prerelease-p0-364544c0fbf83965eb556460c0727b04d313a398",
+      "id": 18260388771,
+      "bytes": 26855,
+      "sha256": "4a283ca6686eb4ab609ee2ed57a1f9ce036e01c4dcbe071deb4e46d060453256",
+      "originJobId": 163347522183
+    },
+    {
+      "name": "prerelease-p0-x64-full-364544c0fbf83965eb556460c0727b04d313a398",
+      "id": 18262539739,
+      "bytes": 26743,
+      "sha256": "cf424c9fde58b1c5d060c3bb1e111817d70e91eed57f4a8b89fb39d7e012101e",
+      "originJobId": 163347522156
+    },
+    {
+      "name": "recovery-lifecycle-Win32-364544c0fbf83965eb556460c0727b04d313a398-1",
+      "id": 18260806609,
+      "bytes": 5290,
+      "sha256": "8c65c3297224c6e1084cba95dfc4aa951bffe03925ae20a09e690b5fc25ca1fa",
+      "originJobId": 163347522183
+    },
+    {
+      "name": "recovery-lifecycle-x64-364544c0fbf83965eb556460c0727b04d313a398-1",
+      "id": 18263386862,
+      "bytes": 5290,
+      "sha256": "98ef4e12289ba567cef27a296be4f74a1138fd9e57d526a843117cf83f821ed4",
+      "originJobId": 163347522156
+    },
+    {
+      "name": "required-ci-runtime-Win32-364544c0fbf83965eb556460c0727b04d313a398-1",
+      "id": 18254406581,
+      "bytes": 383546,
+      "sha256": "90cd591d624a6c2af388ce0546d6f090c5feb33d4bf1ca4a7e924cd73b9ac5c8",
+      "originJobId": 163347522183
+    },
+    {
+      "name": "required-ci-runtime-x64-364544c0fbf83965eb556460c0727b04d313a398-1",
+      "id": 18263885551,
+      "bytes": 2697091,
+      "sha256": "762e2f10b915db41a9d3d3b53c4a8c7d315ef57b2fedc44abdaf4c5e4f360886",
+      "originJobId": 163347522156
+    },
+    {
+      "name": "shell-import-drop-364544c0fbf83965eb556460c0727b04d313a398",
+      "id": 18252286009,
+      "bytes": 8007,
+      "sha256": "688e95054c6b26220d59e776986cef1e96255b67f8966942381fed3990cad711",
+      "originJobId": 163347522183
+    },
+    {
+      "name": "ubsan-diagnostics-x64",
+      "id": 18258024452,
+      "bytes": 1098099,
+      "sha256": "23914a7862ca3d4e75328ad72ab086a3e8ee4fd65c280eb64a6a194fb921cb25",
+      "originJobId": 163345843850
+    },
+    {
+      "name": "ubsan-diagnostics",
+      "id": 18258096250,
+      "bytes": 1041327,
+      "sha256": "2207fb4005e205fdff8484e7f3562434e4f90af1814d059094fb45700d5ab256",
+      "originJobId": 163345843923
+    }
+  ],
+  "osv": {
+    "run": 52830676450,
+    "attempt": 1,
+    "baselineRun": 52773978534,
+    "commit": "364544c0fbf83965eb556460c0727b04d313a398",
+    "status": "STRICT_EXIT_2_MATCHES_APPROVED_RC2_BASELINE",
+    "canary": "PASS",
+    "coverageEqual": true,
+    "components": 99,
+    "reportSha256": "bede2630a34fedfdb5e6c205c1fb6207e95180f377b5549ac0e11e0b5032f28e",
+    "approvedReportSha256": "267d4e1605b960a5332a235fcf20d835dae6a7d8fad5a40c7413b71c8f23f5e3"
+  },
+  "originalContracts": {
+    "tools/build/create-release.ps1": "2d5f5793217f3e9d6f343d53f982dea6548c488026d82578a437f932d38c73e6",
+    "tools/tests/test-docx-architecture-matrix.ps1": "4e88a969e2943d79628103e4c8e7c2ebc5d51aabad0eb3c3a474f3088020e46e"
+  }
+}
