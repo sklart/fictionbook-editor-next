@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Písmo a text",
   "fbe.settings.editor.low_contrast": "Náhled — nízký kontrast textu",
   "fbe.settings.editor.nbsp_history_changed": "Zobrazení pevné mezery nebylo změněno, protože kniha obsahuje historii zpět nebo znovu. Před změnou knihu uložte a znovu otevřete; historie se vymaže.",
+  "fbe.settings.editor.nbsp_history_hint": "Historie změn existuje nebo ji nelze ověřit. Uložte, zavřete a znovu otevřete knihu.",
   "fbe.settings.editor.nbsp_label": "Pevná mezera:",
   "fbe.settings.editor.preview": "Náhled",
   "fbe.settings.editor.soft_hyphens": "Zobrazovat měkké spojovníky",

@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Police et texte",
   "fbe.settings.editor.low_contrast": "Aperçu — faible contraste du texte",
   "fbe.settings.editor.nbsp_history_changed": "L’affichage de l’espace insécable n’a pas été modifié car le livre possède un historique d’annulation ou de rétablissement. Enregistrez et rouvrez le livre avant de le modifier ; l’historique sera effacé.",
+  "fbe.settings.editor.nbsp_history_hint": "L’historique d’annulation existe ou ne peut pas être vérifié. Enregistrez, fermez et rouvrez le livre.",
   "fbe.settings.editor.nbsp_label": "Espace insécable :",
   "fbe.settings.editor.preview": "Aperçu",
   "fbe.settings.editor.soft_hyphens": "Afficher les traits d’union conditionnels",

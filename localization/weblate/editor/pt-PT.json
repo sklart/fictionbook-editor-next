@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Tipo de letra e texto",
   "fbe.settings.editor.low_contrast": "Pré-visualização — baixo contraste do texto",
   "fbe.settings.editor.nbsp_history_changed": "A apresentação do espaço inquebrável não foi alterada porque o livro tem histórico de anular ou refazer. Guarde e reabra o livro antes de alterar; o histórico será limpo.",
+  "fbe.settings.editor.nbsp_history_hint": "O histórico de anulações existe ou não pode ser verificado. Guarde, feche e volte a abrir o livro.",
   "fbe.settings.editor.nbsp_label": "Espaço inquebrável:",
   "fbe.settings.editor.preview": "Pré-visualização",
   "fbe.settings.editor.soft_hyphens": "Mostrar hífenes condicionais",

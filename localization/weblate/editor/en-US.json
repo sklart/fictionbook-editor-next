@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Font and text",
   "fbe.settings.editor.low_contrast": "Preview — low text contrast",
   "fbe.settings.editor.nbsp_history_changed": "The NBSP display was not changed because the book has Undo or Redo history. Save and reopen the book before changing it; this clears the history.",
+  "fbe.settings.editor.nbsp_history_hint": "Undo/Redo history is present or cannot be checked. Save, close and reopen the book to change this setting.",
   "fbe.settings.editor.nbsp_label": "Display NBSP as:",
   "fbe.settings.editor.preview": "Preview",
   "fbe.settings.editor.soft_hyphens": "Show soft hyphens",

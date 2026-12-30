@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Шрифт и текст",
   "fbe.settings.editor.low_contrast": "Предпросмотр — низкий контраст текста",
   "fbe.settings.editor.nbsp_history_changed": "Отображение неразрывного пробела не изменено: у книги есть история отмены или повтора. Сохраните и откройте книгу заново перед изменением; история очистится.",
+  "fbe.settings.editor.nbsp_history_hint": "Есть история отмены и повтора или её не удалось проверить. Сохраните, закройте и снова откройте книгу.",
   "fbe.settings.editor.nbsp_label": "Неразрывный пробел:",
   "fbe.settings.editor.preview": "Предпросмотр",
   "fbe.settings.editor.soft_hyphens": "Показывать мягкие переносы",

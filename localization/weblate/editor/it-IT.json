@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Carattere e testo",
   "fbe.settings.editor.low_contrast": "Anteprima — basso contrasto del testo",
   "fbe.settings.editor.nbsp_history_changed": "La visualizzazione dello spazio unificatore non è stata modificata perché il libro ha una cronologia di annullamento o ripetizione. Salvare e riaprire il libro prima della modifica; la cronologia verrà cancellata.",
+  "fbe.settings.editor.nbsp_history_hint": "La cronologia di annullamento è presente o non verificabile. Salva, chiudi e riapri il libro.",
   "fbe.settings.editor.nbsp_label": "Spazio unificatore:",
   "fbe.settings.editor.preview": "Anteprima",
   "fbe.settings.editor.soft_hyphens": "Mostra trattini facoltativi",
