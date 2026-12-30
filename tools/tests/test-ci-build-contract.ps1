@@ -50,9 +50,57 @@ foreach ($project in @('src/fbe-convert/FBEConvert.vcxproj')) {
 }
 
 $nativeX64Block = [regex]::Match($workflow, '(?ms)^  native-x64:\r?\n.*?(?=^  [a-z][a-z0-9-]*:|\z)').Value
+$packageX64Block = [regex]::Match($workflow, '(?ms)^  package-x64:\r?\n.*?(?=^  [a-z][a-z0-9-]*:|\z)').Value
+$packageBlock = [regex]::Match($workflow, '(?ms)^  package:\r?\n.*?(?=^  [a-z][a-z0-9-]*:|\z)').Value
 $nativeX64Step = [regex]::Match($nativeX64Block, '(?ms)^      - name: Verify x64 FULL\r?\n.*?(?=^      - |\z)').Value
 if ($nativeX64Step -notmatch "(?m)^        if: needs\.scope\.outputs\.mode == 'FULL'\s*$") {
     throw 'The hosted x64 verifier must run in FULL mode.'
+}
+$verifiedUpload = [regex]::Match($nativeX64Block, '(?ms)^      - name: Upload verified x64 compiled inputs\r?\n.*?(?=^      - |\z)').Value
+$docxUpload = [regex]::Match($nativeX64Block, '(?ms)^      - name: Upload verified x64 DOCX matrix inputs\r?\n.*?(?=^      - |\z)').Value
+if (!$verifiedUpload -or !$docxUpload -or
+    $nativeX64Block -notmatch '(?s)name: Verify x64 FULL.*?name: Upload verified x64 compiled inputs.*?name: Upload verified x64 DOCX matrix inputs.*?name: Upload full x64 P0 reports' -or
+    $nativeX64Block.Contains('create-release.ps1 -Arguments') -or
+    !$nativeX64Block.Contains('verified-inputs-id: ${{ steps.x64-compiled.outputs.artifact-id }}') -or
+    !$nativeX64Block.Contains("needs.scope.outputs.mode == 'FULL' && 240 || 165")) {
+    throw 'x64 FULL must persist both verified input sets before any packaging or diagnostic upload.'
+}
+foreach ($upload in @($verifiedUpload, $docxUpload)) {
+    if (!$upload.Contains("if: steps.x64-release-verification.outcome == 'success'") -or
+        !$upload.Contains('if-no-files-found: error') -or !$upload.Contains('retention-days: 14') -or
+        !$upload.Contains('${{ github.run_attempt }}')) {
+        throw 'Verified x64 artifacts require a successful current-attempt verification and release retention.'
+    }
+}
+foreach ($path in 'out/x64/Release', 'out/x64/editor-runtime', 'out/x64/build-provenance', 'out/Release/Lang/Shell', 'out/package/shell-build') {
+    if ($verifiedUpload -notmatch "(?m)^            $([regex]::Escape($path))\s*$") {
+        throw "The verified x64 archive is missing $path."
+    }
+}
+if ($packageX64Block -notmatch "(?m)^    if: needs\.scope\.outputs\.mode == 'FULL'\s*$" -or
+    !$packageX64Block.Contains('needs: [scope, native-x64]') -or
+    !$packageX64Block.Contains('timeout-minutes: 60') -or
+    !$packageX64Block.Contains('artifact-ids: ${{ needs.native-x64.outputs.verified-inputs-id }}') -or
+    !$packageX64Block.Contains('digest-mismatch: error') -or
+    $packageX64Block -notmatch '(?s)Download verified x64 compiled inputs.*?Package verified x64 FULL.*?SkipBuild=\$true.*?FullValidation=\$true.*?create-release.ps1 -Arguments' -or
+    $packageX64Block.Contains('Get-FbeVerificationId') -or
+    $packageX64Block.Contains('GITHUB_RUN_ATTEMPT =')) {
+    throw 'A separate x64 FULL packager must use the exact verified artifact and the existing receipt enforcement.'
+}
+foreach ($gate in @(
+    '!cancelled()',
+    "github.event_name != 'pull_request'",
+    "needs.scope.result == 'success'",
+    "needs.validate.result == 'success'",
+    "needs.build.result == 'success'",
+    "needs.native-x64.result == 'success'",
+    "(needs.scope.outputs.mode != 'FULL' || needs.package-x64.result == 'success')"
+)) {
+    if (!$packageBlock.Contains($gate)) { throw "The combined package condition lost '$gate'." }
+}
+$x64ReleaseName = 'FictionBookEditorNext-${{ github.sha }}-x64-release-${{ github.run_attempt }}'
+if (!$packageX64Block.Contains($x64ReleaseName) -or !$packageBlock.Contains($x64ReleaseName)) {
+    throw 'The x64 package producer and collector must agree on the current-attempt release artifact.'
 }
 $nativeX64Run = [regex]::Match($nativeX64Step, '(?ms)^        run: \|\r?\n(?<body>.*)\z').Groups['body'].Value
 $tokens = $null; $errors = $null
@@ -109,7 +157,7 @@ foreach ($script in @('tools\build\build-libwebp.ps1','tools\build\build-openjpe
     foreach ($required in @('Resolve-VsCmake.ps1','CmakeBuildTree.ps1','-Action Prepare','-Action Write')) { if (-not $scriptText.Contains($required)) { throw "$script must use the shared CMake resolver and fingerprint." } }
 }
 if ($workflow -notmatch '(?m)^\s*build:\s*\r?\n\s*needs:\s*\[scope, validate\]\s*$' -or
-    $workflow -notmatch '(?m)^\s*package:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*\[scope, validate, build, native-x64\]\s*$' -or
+    $packageBlock -notmatch '(?m)^    needs: \[scope, validate, build, native-x64, package-x64\]\s*$' -or
     $workflow -notmatch '(?m)^\s*publish:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*manual-full-gate\s*$') {
     throw 'Publication must depend on the shared FULL gate.'
 }
