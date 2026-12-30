@@ -37,6 +37,8 @@ Assert-Contains $pane 'Search results are stale\. Run Find All again\.' 'stale p
 Assert-Contains $pane 'LVS_OWNERDATA' 'owner-data Results ListView'
 Assert-Contains $pane 'LVS_SINGLESEL' 'Results pane keeps exactly one selected row'
 Assert-Contains $pane 'LVS_SHOWSELALWAYS' 'keyboard-selected row remains visible when the pane loses focus'
+Assert-Contains $pane 'LVS_EX_DOUBLEBUFFER' 'buffered native scrolling and custom drawing'
+Assert-Contains $pane 'IntersectClipRect\(dc, paintCell\.left, paintCell\.top, paintCell\.right, paintCell\.bottom\)' 'dirty rendering clipped without moving the text origin'
 Assert-Contains $pane 'SetItemCountEx\(itemCount' 'virtual result count assignment'
 Assert-Contains $pane 'OnGetDispInfo[\s\S]*?FindResultPreview' 'lazy context retrieval'
 Assert-Contains $pane 'OnItemActivate[\s\S]*?SelectFindResult' 'Enter and double-click activate the selected result through the editor navigation path'
