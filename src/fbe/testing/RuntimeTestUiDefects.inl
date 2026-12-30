@@ -347,11 +347,18 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
         UpdateStandardSvgMenuIcons(m_MenuBar);
         RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins, true);
     };
+    // Deferred window cleanup can release USER objects during the loop.
+    constexpr auto menuResourcesStable = [](std::pair<DWORD, DWORD> initial, std::pair<DWORD, DWORD> current) {
+        return current.first == initial.first && current.second <= initial.second;
+    };
+    static_assert(menuResourcesStable({2289, 795}, {2289, 794}));
+    static_assert(!menuResourcesStable({2289, 795}, {2289, 796}));
+    static_assert(!menuResourcesStable({2289, 795}, {2290, 794}));
     const auto menuInitial = guiResources();
     for(int cycle = 1; cycle <= 100; ++cycle) {
         refreshMenus();
         const auto current = guiResources();
-        passed = current == menuInitial && passed;
+        passed = menuResourcesStable(menuInitial, current) && passed;
         if(cycle == 10 || cycle == 30 || cycle == 60 || cycle == 100 || current != menuInitial)
             report.AppendFormat("menu_refresh cycle=%d gdi=%lu->%lu user=%lu->%lu\n",
                 cycle, menuInitial.first, current.first, menuInitial.second, current.second);
