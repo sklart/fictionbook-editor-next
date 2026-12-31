@@ -776,6 +776,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="testing\RuntimeTestSearchSpaces.inl" />
     <ClInclude Include="testing\RuntimeTestXmlSearch.inl" />
     <ClInclude Include="testing\RuntimeTestFb2Operations.inl" />
+    <ClInclude Include="testing\RuntimeTestGenrePopup.inl" />
     <ClInclude Include="testing\RuntimeTestScenarioMode.h" />
     <ClInclude Include="testing\RuntimeTestPortableState.inl" />
     <ClInclude Include="testing\RuntimeTestSmallDefects.inl" />

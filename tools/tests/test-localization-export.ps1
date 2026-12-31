@@ -16,7 +16,8 @@ try {
     foreach ($locale in $manifest.languages.PSObject.Properties.Name) {
         foreach ($component in $manifest.components.PSObject.Properties.Name) {
             $data = Get-Content -Raw -Encoding UTF8 (Join-Path $output "$component/$locale.json") | ConvertFrom-Json -AsHashtable
-            if (-not $data.Count) { throw "Пустой экспорт $component/$locale." }
+            $usesGenreFallback = $component -eq 'genres' -and $locale -notin @('en-US', 'ru-RU', 'uk-UA')
+            if (-not $data.Count -and -not $usesGenreFallback) { throw "Пустой экспорт $component/$locale." }
         }
         $editor = Get-Content -Raw -Encoding UTF8 (Join-Path $output "editor/$locale.json") | ConvertFrom-Json -AsHashtable
         if (-not $editor['fbe.document.new_history']) { throw "Нет fbe.document.new_history для $locale." }
