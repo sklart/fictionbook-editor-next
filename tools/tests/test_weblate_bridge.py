@@ -33,6 +33,9 @@ class WeblateBridgeTests(unittest.TestCase):
         cls.addClassCleanup(cls.fixture.cleanup)
         cls.root = Path(cls.fixture.name).resolve()
         shutil.copytree(ROOT / "localization", cls.root / "localization")
+        taxonomy = cls.root / "runtime/FictionBookGenres.xsd"
+        taxonomy.parent.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / "runtime/FictionBookGenres.xsd", taxonomy)
         shutil.copytree(ROOT / NSIS_DIRECTORY, cls.root / NSIS_DIRECTORY)
         for name, _ in RC2_FILES.values():
             path = cls.root / name
@@ -103,7 +106,7 @@ class WeblateBridgeTests(unittest.TestCase):
 
     def test_inventory_and_round_trip(self):
         report = self.cli("inventory")["inventory"]
-        self.assertEqual(len(report["sources"]), 7)
+        self.assertEqual(len(report["sources"]), 8)
         self.assertEqual(len(report["deferred"]), 2)
         self.assertEqual(report["escapedAmpersands"], [])
         self.assertEqual(report["presetPlaceholders"], [])
@@ -121,6 +124,28 @@ class WeblateBridgeTests(unittest.TestCase):
         self.cli("export")
         self.cli("installer", "--check")
         self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+    def test_genre_import_updates_both_rendered_catalogs(self):
+        key = "genre.name.sf_fantasy"
+        label = "Фентезі & міфи"
+        incoming = self.incoming(("genres", "uk-UA", key, label),
+                                 ("genres", "de-DE", key, "Fantasie & Mythen"))
+        preview = self.import_report(incoming, "--component", "genres", "--check")
+        self.assertEqual({(item["key"], item["locale"]) for item in preview["changes"]},
+                         {(key, "uk-UA"), (key, "de-DE")})
+        layout = (self.root / "localization/genres/catalog-layout.json").read_bytes()
+        original_editor = (self.projection / "editor/uk-UA.json").read_bytes()
+        self.assertEqual(self.import_report(incoming, "--component", "genres", "--apply")["changes"], preview["changes"])
+        self.assertEqual((self.root / "localization/genres/catalog-layout.json").read_bytes(), layout)
+        self.assertEqual((self.projection / "editor/uk-UA.json").read_bytes(), original_editor)
+        self.assertEqual(self.import_report(incoming, "--component", "genres", "--check")["changes"], [])
+        self.cli("export", "--check")
+        with tempfile.TemporaryDirectory(prefix="fbe-genre-output-") as temporary:
+            self.cli("genres", "--output-directory", temporary)
+            self.cli("genres", "--output-directory", temporary, "--check")
+            for name in ("genres.standard.txt", "genres.librusec.txt"):
+                self.assertIn(f" sf_fantasy {label}\n", (Path(temporary) / "uk-UA" / name).read_text(encoding="utf-8"))
+                self.assertIn(" sf_fantasy Fantasie & Mythen\n", (Path(temporary) / "de-DE" / name).read_text(encoding="utf-8"))
 
     def test_single_edit_preserves_catalog_bytes(self):
         original = (self.root / DIALOGS).read_bytes()

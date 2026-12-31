@@ -1,0 +1,1923 @@
+{
+  "formatVersion": 1,
+  "targetLanguages": [
+    "en-US",
+    "ru-RU",
+    "uk-UA",
+    "de-DE",
+    "fr-FR",
+    "es-ES",
+    "it-IT",
+    "pl-PL",
+    "pt-PT",
+    "nl-NL",
+    "cs-CZ",
+    "bg-BG"
+  ],
+  "strings": {
+    "genre.group.adventure.name": {
+      "translations": {
+        "en-US": "Adventure",
+        "ru-RU": "Приключения",
+        "uk-UA": "Пригоди"
+      }
+    },
+    "genre.group.antique.name": {
+      "translations": {
+        "en-US": "Antique",
+        "ru-RU": "Старинная литература",
+        "uk-UA": "Старовинна література"
+      }
+    },
+    "genre.group.children.name": {
+      "translations": {
+        "en-US": "Children's",
+        "ru-RU": "Детские",
+        "uk-UA": "Дитячі"
+      }
+    },
+    "genre.group.computers.name": {
+      "translations": {
+        "en-US": "Computers",
+        "ru-RU": "Компьютеры и Интернет",
+        "uk-UA": "Комп'ютери й Інтернет"
+      }
+    },
+    "genre.group.detective.name": {
+      "translations": {
+        "en-US": "Detectives, Thrillers",
+        "ru-RU": "Детективы и триллеры",
+        "uk-UA": "Детективи й трилери"
+      }
+    },
+    "genre.group.drama.name": {
+      "translations": {
+        "en-US": "Dramaturgy",
+        "ru-RU": "Драматургия",
+        "uk-UA": "Драматургія"
+      }
+    },
+    "genre.group.economy.name": {
+      "translations": {
+        "en-US": "Economy, Business",
+        "ru-RU": "Экономика, Бизнес",
+        "uk-UA": "Економіка і Бізнес"
+      }
+    },
+    "genre.group.folklore.name": {
+      "translations": {
+        "en-US": "Folklore",
+        "ru-RU": "Фольклор",
+        "uk-UA": "Фольклор"
+      }
+    },
+    "genre.group.home.name": {
+      "translations": {
+        "en-US": "Home, Family",
+        "ru-RU": "Дом и Семья",
+        "uk-UA": "Дім та Сім'я"
+      }
+    },
+    "genre.group.humor.name": {
+      "translations": {
+        "en-US": "Humor",
+        "ru-RU": "Юмор",
+        "uk-UA": "Гумор"
+      }
+    },
+    "genre.group.military.name": {
+      "translations": {
+        "en-US": "Military",
+        "ru-RU": "Военное дело",
+        "uk-UA": "Військова справа"
+      }
+    },
+    "genre.group.nonfiction.name": {
+      "translations": {
+        "en-US": "Nonfiction",
+        "ru-RU": "Документальное",
+        "uk-UA": "Документальне"
+      }
+    },
+    "genre.group.other.name": {
+      "translations": {
+        "en-US": "Other",
+        "ru-RU": "Прочее",
+        "uk-UA": "Інше"
+      }
+    },
+    "genre.group.poetry-and-drama.name": {
+      "translations": {
+        "en-US": "Poetry, Dramaturgy",
+        "ru-RU": "Поэзия и драматургия",
+        "uk-UA": "Поезія і Драматургія"
+      }
+    },
+    "genre.group.poetry.name": {
+      "translations": {
+        "en-US": "Poetry",
+        "ru-RU": "Поэзия",
+        "uk-UA": "Поезія"
+      }
+    },
+    "genre.group.prose.name": {
+      "translations": {
+        "en-US": "Prose",
+        "ru-RU": "Проза",
+        "uk-UA": "Проза"
+      }
+    },
+    "genre.group.reference.name": {
+      "translations": {
+        "en-US": "Reference",
+        "ru-RU": "Справочная литература",
+        "uk-UA": "Довідкова література"
+      }
+    },
+    "genre.group.religion.name": {
+      "translations": {
+        "en-US": "Religion",
+        "ru-RU": "Религия и Духовность",
+        "uk-UA": "Релігія і Духовність"
+      }
+    },
+    "genre.group.romance.name": {
+      "translations": {
+        "en-US": "Romance",
+        "ru-RU": "Любовные романы",
+        "uk-UA": "Любовні романи"
+      }
+    },
+    "genre.group.science-fiction.name": {
+      "translations": {
+        "en-US": "SF, Fantasy",
+        "ru-RU": "Фантастика, фэнтези",
+        "uk-UA": "Фантастика й фентезі"
+      }
+    },
+    "genre.group.science.name": {
+      "translations": {
+        "en-US": "Science, Education",
+        "ru-RU": "Научно-образовательная",
+        "uk-UA": "Науково-освітня"
+      }
+    },
+    "genre.group.technology.name": {
+      "translations": {
+        "en-US": "Technology",
+        "ru-RU": "Техника",
+        "uk-UA": "Техніка"
+      }
+    },
+    "genre.name.accounting": {
+      "translations": {
+        "en-US": "Accounting",
+        "ru-RU": "Бухучет, налогообложение, аудит",
+        "uk-UA": "Бухоблік, оподаткування, аудит"
+      }
+    },
+    "genre.name.adv_animal": {
+      "translations": {
+        "en-US": "Nature & Animals",
+        "ru-RU": "Природа и Животные",
+        "uk-UA": "Природа і Тварини"
+      }
+    },
+    "genre.name.adv_geo": {
+      "translations": {
+        "en-US": "Travel & Geography",
+        "ru-RU": "Путешествия и География",
+        "uk-UA": "Подорожі та Географія"
+      }
+    },
+    "genre.name.adv_history": {
+      "translations": {
+        "en-US": "History",
+        "ru-RU": "Исторические приключения",
+        "uk-UA": "Історичні пригоди"
+      }
+    },
+    "genre.name.adv_indian": {
+      "translations": {
+        "en-US": "Indians",
+        "ru-RU": "Приключения: Индейцы",
+        "uk-UA": "Пригоди: Індіанці"
+      }
+    },
+    "genre.name.adv_maritime": {
+      "translations": {
+        "en-US": "Maritime Fiction",
+        "ru-RU": "Морские приключения",
+        "uk-UA": "Морські пригоди"
+      }
+    },
+    "genre.name.adv_western": {
+      "translations": {
+        "en-US": "Western",
+        "ru-RU": "Вестерны",
+        "uk-UA": "Вестерни"
+      }
+    },
+    "genre.name.adventure": {
+      "translations": {
+        "en-US": "Misk Adventures",
+        "ru-RU": "Приключения: Прочее",
+        "uk-UA": "Пригоди: Інше"
+      }
+    },
+    "genre.name.antique": {
+      "translations": {
+        "en-US": "Other Antique",
+        "ru-RU": "Старинная литература: Прочее",
+        "uk-UA": "Старовинна література: Інше"
+      }
+    },
+    "genre.name.antique_ant": {
+      "translations": {
+        "en-US": "Antique Literature",
+        "ru-RU": "Античная литература",
+        "uk-UA": "Антична література"
+      }
+    },
+    "genre.name.antique_east": {
+      "translations": {
+        "en-US": "Antique East Literature",
+        "ru-RU": "Древневосточная литература",
+        "uk-UA": "Давньосхідна література"
+      }
+    },
+    "genre.name.antique_european": {
+      "translations": {
+        "en-US": "Antique European Literature",
+        "ru-RU": "Европейская старинная литература",
+        "uk-UA": "Європейська старовинна література"
+      }
+    },
+    "genre.name.antique_myths": {
+      "translations": {
+        "en-US": "Myths. Legends. Epos",
+        "ru-RU": "Мифы. Легенды. Эпос",
+        "uk-UA": "Міфи. Легенди. Епос"
+      }
+    },
+    "genre.name.antique_russian": {
+      "translations": {
+        "en-US": "Antique Russian Literature",
+        "ru-RU": "Древнерусская литература",
+        "uk-UA": "Давньоукраїнська література"
+      }
+    },
+    "genre.name.aphorisms": {
+      "translations": {
+        "en-US": "Aphorisms",
+        "ru-RU": "Афоризмы",
+        "uk-UA": "Афоризми"
+      }
+    },
+    "genre.name.architecture_book": {
+      "translations": {
+        "en-US": "Architecture",
+        "ru-RU": "Архитектура",
+        "uk-UA": "Архітектура"
+      }
+    },
+    "genre.name.astrology": {
+      "translations": {
+        "en-US": "Astrology",
+        "ru-RU": "Астрология",
+        "uk-UA": "Астрологія"
+      }
+    },
+    "genre.name.auto_regulations": {
+      "translations": {
+        "en-US": "Auto regulations",
+        "ru-RU": "Автомобили и ПДД",
+        "uk-UA": "Автомобілі та правила дорожнього руху"
+      }
+    },
+    "genre.name.banking": {
+      "translations": {
+        "en-US": "Banking",
+        "ru-RU": "Банковское дело",
+        "uk-UA": "Банківська справа"
+      }
+    },
+    "genre.name.child_adv": {
+      "translations": {
+        "en-US": "Adventures for Kids",
+        "ru-RU": "Детские приключения",
+        "uk-UA": "Дитячі пригоди"
+      }
+    },
+    "genre.name.child_det": {
+      "translations": {
+        "en-US": "Detectives and Thrillers for Children",
+        "ru-RU": "Детские детективы и триллеры",
+        "uk-UA": "Дитячі детективи й трилери"
+      }
+    },
+    "genre.name.child_education": {
+      "translations": {
+        "en-US": "Education for Kids",
+        "ru-RU": "Детская образовательная",
+        "uk-UA": "Дитяча освітня"
+      }
+    },
+    "genre.name.child_folklore": {
+      "translations": {
+        "en-US": "Child Folklore",
+        "ru-RU": "Детский фольклор",
+        "uk-UA": "Дитячий фольклор"
+      }
+    },
+    "genre.name.child_prose": {
+      "translations": {
+        "en-US": "Prose for Children",
+        "ru-RU": "Детская проза",
+        "uk-UA": "Дитяча проза"
+      }
+    },
+    "genre.name.child_sf": {
+      "translations": {
+        "en-US": "Science Fiction for Kids",
+        "ru-RU": "Детская фантастика",
+        "uk-UA": "Дитяча фантастика"
+      }
+    },
+    "genre.name.child_tale": {
+      "translations": {
+        "en-US": "Fairy Tales",
+        "ru-RU": "Сказки",
+        "uk-UA": "Казки"
+      }
+    },
+    "genre.name.child_verse": {
+      "translations": {
+        "en-US": "Poetry for Children",
+        "ru-RU": "Детские стихи",
+        "uk-UA": "Дитячі вірші"
+      }
+    },
+    "genre.name.children": {
+      "translations": {
+        "en-US": "For Kids: Misk",
+        "ru-RU": "Детские: Прочее",
+        "uk-UA": "Дитячі: Інше"
+      }
+    },
+    "genre.name.cine": {
+      "translations": {
+        "en-US": "Cine",
+        "ru-RU": "Кино",
+        "uk-UA": "Кіно"
+      }
+    },
+    "genre.name.comedy": {
+      "translations": {
+        "en-US": "Comedy",
+        "ru-RU": "Комедия",
+        "uk-UA": "Комедія"
+      }
+    },
+    "genre.name.comp_db": {
+      "translations": {
+        "en-US": "Databases",
+        "ru-RU": "Базы данных",
+        "uk-UA": "Бази даних"
+      }
+    },
+    "genre.name.comp_dsp": {
+      "translations": {
+        "en-US": "Digital Signal Processing",
+        "ru-RU": "Цифровая обработка сигналов",
+        "uk-UA": "Цифрова обробка сигналів"
+      }
+    },
+    "genre.name.comp_hard": {
+      "translations": {
+        "en-US": "Hardware",
+        "ru-RU": "Компьютерное Железо",
+        "uk-UA": "Комп'ютерне залізо"
+      }
+    },
+    "genre.name.comp_osnet": {
+      "translations": {
+        "en-US": "OS & Networking",
+        "ru-RU": "ОС и Сети",
+        "uk-UA": "ОС і мережі"
+      }
+    },
+    "genre.name.comp_programming": {
+      "translations": {
+        "en-US": "Programming",
+        "ru-RU": "Программирование",
+        "uk-UA": "Програмування"
+      }
+    },
+    "genre.name.comp_soft": {
+      "translations": {
+        "en-US": "Software",
+        "ru-RU": "Программы",
+        "uk-UA": "Програми"
+      }
+    },
+    "genre.name.comp_www": {
+      "translations": {
+        "en-US": "Internet",
+        "ru-RU": "Интернет",
+        "uk-UA": "Інтернет"
+      }
+    },
+    "genre.name.computers": {
+      "translations": {
+        "en-US": "Computers: Misk",
+        "ru-RU": "Компьютеры и Интернет: Прочее",
+        "uk-UA": "Комп'ютери й Інтернет: Інше"
+      }
+    },
+    "genre.name.design": {
+      "translations": {
+        "en-US": "Art, Design",
+        "ru-RU": "Искусство и дизайн",
+        "uk-UA": "Мистецтво й дизайн"
+      }
+    },
+    "genre.name.det_action": {
+      "translations": {
+        "en-US": "Action",
+        "ru-RU": "Боевики",
+        "uk-UA": "Бойовики"
+      }
+    },
+    "genre.name.det_classic": {
+      "translations": {
+        "en-US": "Classical Detective",
+        "ru-RU": "Классические детективы",
+        "uk-UA": "Класичні детективи"
+      }
+    },
+    "genre.name.det_cozy": {
+      "translations": {
+        "en-US": "Cozy Mysteries",
+        "ru-RU": "Дамский детективный роман",
+        "uk-UA": "Затишні детективи"
+      }
+    },
+    "genre.name.det_crime": {
+      "translations": {
+        "en-US": "Crime Detective",
+        "ru-RU": "Криминальные детективы",
+        "uk-UA": "Кримінальні детективи"
+      }
+    },
+    "genre.name.det_espionage": {
+      "translations": {
+        "en-US": "Espionage Detective",
+        "ru-RU": "Шпионские детективы",
+        "uk-UA": "Шпіонські детективи"
+      }
+    },
+    "genre.name.det_hard": {
+      "translations": {
+        "en-US": "Hard-boiled Detective",
+        "ru-RU": "Крутой детектив",
+        "uk-UA": "Крутий детектив"
+      }
+    },
+    "genre.name.det_history": {
+      "translations": {
+        "en-US": "Historical Detective",
+        "ru-RU": "Исторические детективы",
+        "uk-UA": "Історичні детективи"
+      }
+    },
+    "genre.name.det_irony": {
+      "translations": {
+        "en-US": "Ironical Detective",
+        "ru-RU": "Иронические детективы",
+        "uk-UA": "Іронічні детективи"
+      }
+    },
+    "genre.name.det_maniac": {
+      "translations": {
+        "en-US": "Maniacs",
+        "ru-RU": "Маньяки",
+        "uk-UA": "Маньяки"
+      }
+    },
+    "genre.name.det_police": {
+      "translations": {
+        "en-US": "Police Stories",
+        "ru-RU": "Полицейские детективы",
+        "uk-UA": "Поліцейські детективи"
+      }
+    },
+    "genre.name.det_political": {
+      "translations": {
+        "en-US": "Political Detective",
+        "ru-RU": "Политические детективы",
+        "uk-UA": "Політичні детективи"
+      }
+    },
+    "genre.name.detective": {
+      "translations": {
+        "en-US": "Detective",
+        "ru-RU": "Детективы",
+        "uk-UA": "Детективи"
+      }
+    },
+    "genre.name.dissident": {
+      "translations": {
+        "en-US": "Anti-Soviet fiction",
+        "ru-RU": "Антисоветская литература",
+        "uk-UA": "Антирадянська література"
+      }
+    },
+    "genre.name.drama": {
+      "translations": {
+        "en-US": "Drama",
+        "ru-RU": "Драма",
+        "uk-UA": "Драма"
+      }
+    },
+    "genre.name.dramaturgy": {
+      "translations": {
+        "en-US": "Dramaturgy",
+        "ru-RU": "Драматургия",
+        "uk-UA": "Драматургія"
+      }
+    },
+    "genre.name.economics": {
+      "translations": {
+        "en-US": "Economics",
+        "ru-RU": "Экономика",
+        "uk-UA": "Економіка"
+      }
+    },
+    "genre.name.economics_ref": {
+      "translations": {
+        "en-US": "Economics Reference Book",
+        "ru-RU": "Справочники",
+        "uk-UA": "Довідники"
+      }
+    },
+    "genre.name.epic": {
+      "translations": {
+        "en-US": "Folk Epics",
+        "ru-RU": "Былины",
+        "uk-UA": "Билини"
+      }
+    },
+    "genre.name.epic_poetry": {
+      "translations": {
+        "en-US": "Epic Poetry",
+        "ru-RU": "Эпическая поэзия",
+        "uk-UA": "Епічна поезія"
+      }
+    },
+    "genre.name.epistolary_fiction": {
+      "translations": {
+        "en-US": "Epistolary",
+        "ru-RU": "Эпистолярная проза",
+        "uk-UA": "Епістолярна проза"
+      }
+    },
+    "genre.name.essay": {
+      "translations": {
+        "en-US": "Essay",
+        "ru-RU": "Эссе, очерк, этюд, набросок",
+        "uk-UA": "Есеї, нариси й етюди"
+      }
+    },
+    "genre.name.experimental_poetry": {
+      "translations": {
+        "en-US": "Experimental Poetry",
+        "ru-RU": "Экспериментальная поэзия",
+        "uk-UA": "Експериментальна поезія"
+      }
+    },
+    "genre.name.extravaganza": {
+      "translations": {
+        "en-US": "Extravaganza",
+        "ru-RU": "Феерия",
+        "uk-UA": "Феєрія"
+      }
+    },
+    "genre.name.fable": {
+      "translations": {
+        "en-US": "Fable",
+        "ru-RU": "Басни",
+        "uk-UA": "Байки"
+      }
+    },
+    "genre.name.fairy_fantasy": {
+      "translations": {
+        "en-US": "Fairy-Tale Fantasy",
+        "ru-RU": "Сказочная фантастика",
+        "uk-UA": "Казкова фантастика"
+      }
+    },
+    "genre.name.fanfiction": {
+      "translations": {
+        "en-US": "Fan fiction",
+        "ru-RU": "Фанфик",
+        "uk-UA": "Фанфіки"
+      }
+    },
+    "genre.name.folk_songs": {
+      "translations": {
+        "en-US": "Folk Songs",
+        "ru-RU": "Народные песни",
+        "uk-UA": "Народні пісні"
+      }
+    },
+    "genre.name.folk_tale": {
+      "translations": {
+        "en-US": "Folk tales",
+        "ru-RU": "Народные сказки",
+        "uk-UA": "Народні казки"
+      }
+    },
+    "genre.name.folklore": {
+      "translations": {
+        "en-US": "Folklore",
+        "ru-RU": "Фольклор: прочее",
+        "uk-UA": "Фольклор — інше"
+      }
+    },
+    "genre.name.foreign_language": {
+      "translations": {
+        "en-US": "Foreign languages",
+        "ru-RU": "Иностранные языки",
+        "uk-UA": "Іноземні мови"
+      }
+    },
+    "genre.name.geo_guides": {
+      "translations": {
+        "en-US": "Travel Guides",
+        "ru-RU": "Путеводители",
+        "uk-UA": "Путівники"
+      }
+    },
+    "genre.name.global_economy": {
+      "translations": {
+        "en-US": "Global Economy",
+        "ru-RU": "Внешнеэкономическая деятельность",
+        "uk-UA": "Зовнішньоекономічна діяльність"
+      }
+    },
+    "genre.name.gothic_novel": {
+      "translations": {
+        "en-US": "Gothic novel",
+        "ru-RU": "Готический роман",
+        "uk-UA": "Готичний роман"
+      }
+    },
+    "genre.name.great_story": {
+      "translations": {
+        "en-US": "Tales and Novellas",
+        "ru-RU": "Повесть",
+        "uk-UA": "Повість"
+      }
+    },
+    "genre.name.historical_fantasy": {
+      "translations": {
+        "en-US": "Historical fantasy",
+        "ru-RU": "Историческое фэнтези",
+        "uk-UA": "Історичне фентезі"
+      }
+    },
+    "genre.name.home": {
+      "translations": {
+        "en-US": "Home: Other",
+        "ru-RU": "Дом и Семья: Прочее",
+        "uk-UA": "Дім та Сім'я: Інше"
+      }
+    },
+    "genre.name.home_collecting": {
+      "translations": {
+        "en-US": "Collecting",
+        "ru-RU": "Коллекционирование",
+        "uk-UA": "Колекціонування"
+      }
+    },
+    "genre.name.home_cooking": {
+      "translations": {
+        "en-US": "Cooking",
+        "ru-RU": "Кулинария",
+        "uk-UA": "Кулінарія"
+      }
+    },
+    "genre.name.home_crafts": {
+      "translations": {
+        "en-US": "Hobbies & Crafts",
+        "ru-RU": "Хобби и Ремесла",
+        "uk-UA": "Захоплення і Ремесла"
+      }
+    },
+    "genre.name.home_diy": {
+      "translations": {
+        "en-US": "Do it yourself",
+        "ru-RU": "Самоделки",
+        "uk-UA": "Саморобки"
+      }
+    },
+    "genre.name.home_entertain": {
+      "translations": {
+        "en-US": "Entertaining",
+        "ru-RU": "Развлечения",
+        "uk-UA": "Розваги"
+      }
+    },
+    "genre.name.home_garden": {
+      "translations": {
+        "en-US": "Garden",
+        "ru-RU": "Сад и Огород",
+        "uk-UA": "Сад і город"
+      }
+    },
+    "genre.name.home_health": {
+      "translations": {
+        "en-US": "Health",
+        "ru-RU": "Здоровье",
+        "uk-UA": "Здоров'я"
+      }
+    },
+    "genre.name.home_pets": {
+      "translations": {
+        "en-US": "Pets",
+        "ru-RU": "Домашние животные",
+        "uk-UA": "Домашні тварини"
+      }
+    },
+    "genre.name.home_sex": {
+      "translations": {
+        "en-US": "Erotica, Sex",
+        "ru-RU": "Эротика и Секс",
+        "uk-UA": "Еротика і Секс"
+      }
+    },
+    "genre.name.home_sport": {
+      "translations": {
+        "en-US": "Sports",
+        "ru-RU": "Спорт",
+        "uk-UA": "Спорт"
+      }
+    },
+    "genre.name.humor": {
+      "translations": {
+        "en-US": "Misk Humor",
+        "ru-RU": "Юмор: Прочее",
+        "uk-UA": "Гумор: Інше"
+      }
+    },
+    "genre.name.humor_anecdote": {
+      "translations": {
+        "en-US": "Anecdote",
+        "ru-RU": "Анекдоты",
+        "uk-UA": "Анекдоти"
+      }
+    },
+    "genre.name.humor_fantasy": {
+      "translations": {
+        "en-US": "Humorous Fantasy",
+        "ru-RU": "Юмористическое фэнтези",
+        "uk-UA": "Гумористичне фентезі"
+      }
+    },
+    "genre.name.humor_prose": {
+      "translations": {
+        "en-US": "Humor Prose",
+        "ru-RU": "Юмористическая проза",
+        "uk-UA": "Гумористична проза"
+      }
+    },
+    "genre.name.humor_satire": {
+      "translations": {
+        "en-US": "Satire",
+        "ru-RU": "Сатира",
+        "uk-UA": "Сатира"
+      }
+    },
+    "genre.name.humor_verse": {
+      "translations": {
+        "en-US": "Humor Verses",
+        "ru-RU": "Юмористические стихи",
+        "uk-UA": "Гумористичні вірші"
+      }
+    },
+    "genre.name.in_verse": {
+      "translations": {
+        "en-US": "In verse",
+        "ru-RU": "в стихах",
+        "uk-UA": "Твори у віршах"
+      }
+    },
+    "genre.name.industries": {
+      "translations": {
+        "en-US": "Industries",
+        "ru-RU": "Отраслевые издания",
+        "uk-UA": "Галузеві видання"
+      }
+    },
+    "genre.name.job_hunting": {
+      "translations": {
+        "en-US": "Job Hunting",
+        "ru-RU": "Поиск работы, карьера",
+        "uk-UA": "Пошук роботи, кар'єра"
+      }
+    },
+    "genre.name.limerick": {
+      "translations": {
+        "en-US": "Limericks and Humorous Folk Verse",
+        "ru-RU": "Лимерики, частушки и потешки",
+        "uk-UA": "Лімерики, частівки й забавлянки"
+      }
+    },
+    "genre.name.love": {
+      "translations": {
+        "en-US": "About love",
+        "ru-RU": "О любви",
+        "uk-UA": "Про кохання"
+      }
+    },
+    "genre.name.love_contemporary": {
+      "translations": {
+        "en-US": "Contemporary Romance",
+        "ru-RU": "Современные любовные романы",
+        "uk-UA": "Сучасні любовні романи"
+      }
+    },
+    "genre.name.love_detective": {
+      "translations": {
+        "en-US": "Romantic Suspense",
+        "ru-RU": "Остросюжетные любовные романы",
+        "uk-UA": "Гостросюжетні любовні романи"
+      }
+    },
+    "genre.name.love_erotica": {
+      "translations": {
+        "en-US": "Erotica",
+        "ru-RU": "Эротика",
+        "uk-UA": "Еротика"
+      }
+    },
+    "genre.name.love_hard": {
+      "translations": {
+        "en-US": "Porno",
+        "ru-RU": "Порно",
+        "uk-UA": "Порнографія"
+      }
+    },
+    "genre.name.love_history": {
+      "translations": {
+        "en-US": "Historical Romance",
+        "ru-RU": "Исторические любовные романы",
+        "uk-UA": "Історичні любовні романи"
+      }
+    },
+    "genre.name.love_sf": {
+      "translations": {
+        "en-US": "Science Fiction Romance",
+        "ru-RU": "Любовная фантастика",
+        "uk-UA": "Любовна фантастика"
+      }
+    },
+    "genre.name.love_short": {
+      "translations": {
+        "en-US": "Short Romance",
+        "ru-RU": "Короткие любовные романы",
+        "uk-UA": "Короткі любовні романи"
+      }
+    },
+    "genre.name.lyrics": {
+      "translations": {
+        "en-US": "Lyrics",
+        "ru-RU": "Лирика",
+        "uk-UA": "Лірика"
+      }
+    },
+    "genre.name.management": {
+      "translations": {
+        "en-US": "Management",
+        "ru-RU": "Управление, подбор персонала",
+        "uk-UA": "Управління, підбір персоналу"
+      }
+    },
+    "genre.name.marketing": {
+      "translations": {
+        "en-US": "Marketing, PR and Advertising",
+        "ru-RU": "Маркетинг, PR, реклама",
+        "uk-UA": "Маркетинг, PR, реклама"
+      }
+    },
+    "genre.name.military": {
+      "translations": {
+        "en-US": "Military",
+        "ru-RU": "Военное дело: прочее",
+        "uk-UA": "Військова справа — інше"
+      }
+    },
+    "genre.name.military_arts": {
+      "translations": {
+        "en-US": "Military Arts",
+        "ru-RU": "Боевые искусства",
+        "uk-UA": "Бойові мистецтва"
+      }
+    },
+    "genre.name.military_history": {
+      "translations": {
+        "en-US": "Military History",
+        "ru-RU": "Военная история",
+        "uk-UA": "Воєнна історія"
+      }
+    },
+    "genre.name.military_special": {
+      "translations": {
+        "en-US": "Special Services",
+        "ru-RU": "Спецслужбы",
+        "uk-UA": "Спецслужби"
+      }
+    },
+    "genre.name.military_weapon": {
+      "translations": {
+        "en-US": "Military Equipment and Weapons",
+        "ru-RU": "Военная техника и вооружение",
+        "uk-UA": "Військова техніка й озброєння"
+      }
+    },
+    "genre.name.music": {
+      "translations": {
+        "en-US": "Music",
+        "ru-RU": "Музыка",
+        "uk-UA": "Музика"
+      }
+    },
+    "genre.name.mystery": {
+      "translations": {
+        "en-US": "Mystery",
+        "ru-RU": "Мистерия",
+        "uk-UA": "Містерія"
+      }
+    },
+    "genre.name.nonf_biography": {
+      "translations": {
+        "en-US": "Biography & Memoirs",
+        "ru-RU": "Биографии и Мемуары",
+        "uk-UA": "Біографії й Мемуари"
+      }
+    },
+    "genre.name.nonf_criticism": {
+      "translations": {
+        "en-US": "Criticism",
+        "ru-RU": "Критика",
+        "uk-UA": "Критика"
+      }
+    },
+    "genre.name.nonf_military": {
+      "translations": {
+        "en-US": "Military docs",
+        "ru-RU": "Военная документалистика",
+        "uk-UA": "Воєнна документалістика"
+      }
+    },
+    "genre.name.nonf_publicism": {
+      "translations": {
+        "en-US": "Publicism",
+        "ru-RU": "Публицистика",
+        "uk-UA": "Публіцистика"
+      }
+    },
+    "genre.name.nonfiction": {
+      "translations": {
+        "en-US": "Misk Nonfiction",
+        "ru-RU": "Документальное: Прочее",
+        "uk-UA": "Документальне: Інше"
+      }
+    },
+    "genre.name.notes": {
+      "translations": {
+        "en-US": "Sheet Music",
+        "ru-RU": "Партитуры",
+        "uk-UA": "Партитури"
+      }
+    },
+    "genre.name.nsf": {
+      "translations": {
+        "en-US": "Non-Scientific Speculative Fiction",
+        "ru-RU": "Ненаучная фантастика",
+        "uk-UA": "Ненаукова фантастика"
+      }
+    },
+    "genre.name.org_behavior": {
+      "translations": {
+        "en-US": "Corporate Culture",
+        "ru-RU": "Корпоративная культура",
+        "uk-UA": "Корпоративна культура"
+      }
+    },
+    "genre.name.other": {
+      "translations": {
+        "en-US": "Other",
+        "ru-RU": "Неотсортированное",
+        "uk-UA": "Некласифіковане"
+      }
+    },
+    "genre.name.palindromes": {
+      "translations": {
+        "en-US": "Palindromes",
+        "ru-RU": "Палиндромы",
+        "uk-UA": "Паліндроми"
+      }
+    },
+    "genre.name.palmistry": {
+      "translations": {
+        "en-US": "Palmistry",
+        "ru-RU": "Хиромантия",
+        "uk-UA": "Хіромантія"
+      }
+    },
+    "genre.name.paper_work": {
+      "translations": {
+        "en-US": "Paper Work",
+        "ru-RU": "Paper Делопроизводство",
+        "uk-UA": "Діловодство"
+      }
+    },
+    "genre.name.periodic": {
+      "translations": {
+        "en-US": "Periodic",
+        "ru-RU": "Газеты и журналы",
+        "uk-UA": "Газети й журнали"
+      }
+    },
+    "genre.name.personal_finance": {
+      "translations": {
+        "en-US": "Personal Finance",
+        "ru-RU": "Личные финансы",
+        "uk-UA": "Особисті фінанси"
+      }
+    },
+    "genre.name.poetry": {
+      "translations": {
+        "en-US": "Poetry",
+        "ru-RU": "Поэзия",
+        "uk-UA": "Поезія"
+      }
+    },
+    "genre.name.popadanec": {
+      "translations": {
+        "en-US": "Transported-to-Another-World Fiction",
+        "ru-RU": "Попаданцы",
+        "uk-UA": "Потраплянці"
+      }
+    },
+    "genre.name.popular_business": {
+      "translations": {
+        "en-US": "Popular Business",
+        "ru-RU": "О бизнесе популярно",
+        "uk-UA": "Про бізнес популярно"
+      }
+    },
+    "genre.name.prose": {
+      "translations": {
+        "en-US": "Prose",
+        "ru-RU": "Проза",
+        "uk-UA": "Проза"
+      }
+    },
+    "genre.name.prose_classic": {
+      "translations": {
+        "en-US": "Classical Prose",
+        "ru-RU": "Классическая проза",
+        "uk-UA": "Класична проза"
+      }
+    },
+    "genre.name.prose_contemporary": {
+      "translations": {
+        "en-US": "Contemporary Prose",
+        "ru-RU": "Современная проза",
+        "uk-UA": "Сучасна проза"
+      }
+    },
+    "genre.name.prose_counter": {
+      "translations": {
+        "en-US": "Counterculture",
+        "ru-RU": "Контркультура",
+        "uk-UA": "Контркультура"
+      }
+    },
+    "genre.name.prose_epic": {
+      "translations": {
+        "en-US": "Epic Fiction",
+        "ru-RU": "Эпопея",
+        "uk-UA": "Епопея"
+      }
+    },
+    "genre.name.prose_game": {
+      "translations": {
+        "en-US": "Game book",
+        "ru-RU": "Книга-игра",
+        "uk-UA": "Книжки-ігри"
+      }
+    },
+    "genre.name.prose_history": {
+      "translations": {
+        "en-US": "Historical Prose",
+        "ru-RU": "Историческая проза",
+        "uk-UA": "Історична проза"
+      }
+    },
+    "genre.name.prose_magic": {
+      "translations": {
+        "en-US": "Magic realism",
+        "ru-RU": "Магический реализм",
+        "uk-UA": "Магічний реалізм"
+      }
+    },
+    "genre.name.prose_military": {
+      "translations": {
+        "en-US": "Military",
+        "ru-RU": "Военная проза",
+        "uk-UA": "Воєнна проза"
+      }
+    },
+    "genre.name.prose_rus_classic": {
+      "translations": {
+        "en-US": "Russian Classics",
+        "ru-RU": "Русская классика",
+        "uk-UA": "Російська класика"
+      }
+    },
+    "genre.name.prose_sentimental": {
+      "translations": {
+        "en-US": "Sentimental Prose",
+        "ru-RU": "Сентиментальная проза",
+        "uk-UA": "Сентиментальна проза"
+      }
+    },
+    "genre.name.prose_su_classics": {
+      "translations": {
+        "en-US": "Soviet Classics",
+        "ru-RU": "Советская классика",
+        "uk-UA": "Совєтська класика"
+      }
+    },
+    "genre.name.proverbs": {
+      "translations": {
+        "en-US": "Proverbs",
+        "ru-RU": "Пословицы, поговорки",
+        "uk-UA": "Прислів’я та приказки"
+      }
+    },
+    "genre.name.psy_childs": {
+      "translations": {
+        "en-US": "Child Psychology",
+        "ru-RU": "Детская психология",
+        "uk-UA": "Дитяча психологія"
+      }
+    },
+    "genre.name.psy_sex_and_family": {
+      "translations": {
+        "en-US": "Sex and family",
+        "ru-RU": "Секс и семейная психология",
+        "uk-UA": "Секс і сімейна психологія"
+      }
+    },
+    "genre.name.psy_theraphy": {
+      "translations": {
+        "en-US": "Psychotherapy and Counseling",
+        "ru-RU": "Психотерапия и консультирование",
+        "uk-UA": "Психотерапія й консультування"
+      }
+    },
+    "genre.name.real_estate": {
+      "translations": {
+        "en-US": "Real Estate",
+        "ru-RU": "Real Недвижимость",
+        "uk-UA": "Нерухомість"
+      }
+    },
+    "genre.name.ref_dict": {
+      "translations": {
+        "en-US": "Dictionaries",
+        "ru-RU": "Словари",
+        "uk-UA": "Словники"
+      }
+    },
+    "genre.name.ref_encyc": {
+      "translations": {
+        "en-US": "Encyclopedias",
+        "ru-RU": "Энциклопедии",
+        "uk-UA": "Енциклопедії"
+      }
+    },
+    "genre.name.ref_guide": {
+      "translations": {
+        "en-US": "Guides and Manuals",
+        "ru-RU": "Руководства",
+        "uk-UA": "Довідники й посібники"
+      }
+    },
+    "genre.name.ref_ref": {
+      "translations": {
+        "en-US": "Reference",
+        "ru-RU": "Справочники",
+        "uk-UA": "Довідники"
+      }
+    },
+    "genre.name.reference": {
+      "translations": {
+        "en-US": "Misk References",
+        "ru-RU": "Справочная литература: Прочее",
+        "uk-UA": "Довідкова література: Інше"
+      }
+    },
+    "genre.name.religion": {
+      "translations": {
+        "en-US": "Religion: Other",
+        "ru-RU": "Религия и духовность: Прочее",
+        "uk-UA": "Релігія і Духовність: Інше"
+      }
+    },
+    "genre.name.religion_budda": {
+      "translations": {
+        "en-US": "Buddhism",
+        "ru-RU": "Буддизм",
+        "uk-UA": "Буддизм"
+      }
+    },
+    "genre.name.religion_catholicism": {
+      "translations": {
+        "en-US": "Catholicism",
+        "ru-RU": "Католицизм",
+        "uk-UA": "Католицизм"
+      }
+    },
+    "genre.name.religion_christianity": {
+      "translations": {
+        "en-US": "Christianity",
+        "ru-RU": "Христианство",
+        "uk-UA": "Християнство"
+      }
+    },
+    "genre.name.religion_esoterics": {
+      "translations": {
+        "en-US": "Esoterics",
+        "ru-RU": "Эзотерика",
+        "uk-UA": "Езотерика"
+      }
+    },
+    "genre.name.religion_hinduism": {
+      "translations": {
+        "en-US": "Hinduism",
+        "ru-RU": "Индуизм",
+        "uk-UA": "Індуїзм"
+      }
+    },
+    "genre.name.religion_islam": {
+      "translations": {
+        "en-US": "Islam",
+        "ru-RU": "Ислам",
+        "uk-UA": "Іслам"
+      }
+    },
+    "genre.name.religion_judaism": {
+      "translations": {
+        "en-US": "Judaism",
+        "ru-RU": "Иудаизм",
+        "uk-UA": "Юдаїзм"
+      }
+    },
+    "genre.name.religion_orthodoxy": {
+      "translations": {
+        "en-US": "Orthodoxy",
+        "ru-RU": "Православие",
+        "uk-UA": "Православ’я"
+      }
+    },
+    "genre.name.religion_paganism": {
+      "translations": {
+        "en-US": "Paganism",
+        "ru-RU": "Язычество",
+        "uk-UA": "Язичництво"
+      }
+    },
+    "genre.name.religion_protestantism": {
+      "translations": {
+        "en-US": "Protestantism",
+        "ru-RU": "Протестантизм",
+        "uk-UA": "Протестантизм"
+      }
+    },
+    "genre.name.religion_rel": {
+      "translations": {
+        "en-US": "Religion",
+        "ru-RU": "Религия",
+        "uk-UA": "Релігія"
+      }
+    },
+    "genre.name.religion_self": {
+      "translations": {
+        "en-US": "Self-perfection",
+        "ru-RU": "Самосовершенствование",
+        "uk-UA": "Самовдосконалення"
+      }
+    },
+    "genre.name.riddles": {
+      "translations": {
+        "en-US": "Riddles",
+        "ru-RU": "Загадки",
+        "uk-UA": "Загадки"
+      }
+    },
+    "genre.name.roman": {
+      "translations": {
+        "en-US": "Novel",
+        "ru-RU": "Роман",
+        "uk-UA": "Роман"
+      }
+    },
+    "genre.name.sagas": {
+      "translations": {
+        "en-US": "Sagas",
+        "ru-RU": "Семейный роман/Семейная сага",
+        "uk-UA": "Сімейні саги"
+      }
+    },
+    "genre.name.scenarios": {
+      "translations": {
+        "en-US": "Scenarios",
+        "ru-RU": "Сценарии",
+        "uk-UA": "Сценарії"
+      }
+    },
+    "genre.name.sci_abstract": {
+      "translations": {
+        "en-US": "Abstract",
+        "ru-RU": "Рефераты",
+        "uk-UA": "Реферати"
+      }
+    },
+    "genre.name.sci_anachem": {
+      "translations": {
+        "en-US": "Analytical Chemistry",
+        "ru-RU": "Аналитическая химия",
+        "uk-UA": "Аналітична хімія"
+      }
+    },
+    "genre.name.sci_biochem": {
+      "translations": {
+        "en-US": "Biochemistry",
+        "ru-RU": "Биохимия",
+        "uk-UA": "Біохімія"
+      }
+    },
+    "genre.name.sci_biology": {
+      "translations": {
+        "en-US": "Biology",
+        "ru-RU": "Биология",
+        "uk-UA": "Біологія"
+      }
+    },
+    "genre.name.sci_biophys": {
+      "translations": {
+        "en-US": "Biophysics",
+        "ru-RU": "Биофизика",
+        "uk-UA": "Біофізика"
+      }
+    },
+    "genre.name.sci_botany": {
+      "translations": {
+        "en-US": "Botany",
+        "ru-RU": "Ботаника",
+        "uk-UA": "Ботаніка"
+      }
+    },
+    "genre.name.sci_build": {
+      "translations": {
+        "en-US": "Building",
+        "ru-RU": "Строительство и сопромат",
+        "uk-UA": "Будівництво й опір матеріалів"
+      }
+    },
+    "genre.name.sci_business": {
+      "translations": {
+        "en-US": "Business",
+        "ru-RU": "Деловая литература",
+        "uk-UA": "Ділова література"
+      }
+    },
+    "genre.name.sci_chem": {
+      "translations": {
+        "en-US": "Chemistry",
+        "ru-RU": "Химия",
+        "uk-UA": "Хімія"
+      }
+    },
+    "genre.name.sci_cosmos": {
+      "translations": {
+        "en-US": "Cosmos",
+        "ru-RU": "Астрономия и Космос",
+        "uk-UA": "Астрономія й космос"
+      }
+    },
+    "genre.name.sci_crib": {
+      "translations": {
+        "en-US": "Cribs",
+        "ru-RU": "Шпаргалки",
+        "uk-UA": "Шпаргалки"
+      }
+    },
+    "genre.name.sci_culture": {
+      "translations": {
+        "en-US": "Cultural Science",
+        "ru-RU": "Культурология",
+        "uk-UA": "Культурологія"
+      }
+    },
+    "genre.name.sci_ecology": {
+      "translations": {
+        "en-US": "Ecology",
+        "ru-RU": "Экология",
+        "uk-UA": "Екологія"
+      }
+    },
+    "genre.name.sci_economy": {
+      "translations": {
+        "en-US": "Economy",
+        "ru-RU": "Экономика",
+        "uk-UA": "Економіка"
+      }
+    },
+    "genre.name.sci_geo": {
+      "translations": {
+        "en-US": "Geology",
+        "ru-RU": "Геология и география",
+        "uk-UA": "Геологія й географія"
+      }
+    },
+    "genre.name.sci_history": {
+      "translations": {
+        "en-US": "History",
+        "ru-RU": "История",
+        "uk-UA": "Історія"
+      }
+    },
+    "genre.name.sci_juris": {
+      "translations": {
+        "en-US": "Jurisprudence",
+        "ru-RU": "Юриспруденция",
+        "uk-UA": "Юриспруденція"
+      }
+    },
+    "genre.name.sci_linguistic": {
+      "translations": {
+        "en-US": "Linguistics",
+        "ru-RU": "Языкознание",
+        "uk-UA": "Мовознавство"
+      }
+    },
+    "genre.name.sci_math": {
+      "translations": {
+        "en-US": "Mathematics",
+        "ru-RU": "Математика",
+        "uk-UA": "Математика"
+      }
+    },
+    "genre.name.sci_medicine": {
+      "translations": {
+        "en-US": "Medicine",
+        "ru-RU": "Медицина",
+        "uk-UA": "Медицина"
+      }
+    },
+    "genre.name.sci_medicine_alternative": {
+      "translations": {
+        "en-US": "Alternative medicine",
+        "ru-RU": "Альтернативная медицина",
+        "uk-UA": "Альтернативна медицина"
+      }
+    },
+    "genre.name.sci_metal": {
+      "translations": {
+        "en-US": "Metallurgy",
+        "ru-RU": "Металлургия",
+        "uk-UA": "Металургія"
+      }
+    },
+    "genre.name.sci_orgchem": {
+      "translations": {
+        "en-US": "Organic Chemistry",
+        "ru-RU": "Органическая химия",
+        "uk-UA": "Органічна хімія"
+      }
+    },
+    "genre.name.sci_pedagogy": {
+      "translations": {
+        "en-US": "Pedagogy",
+        "ru-RU": "Педагогика",
+        "uk-UA": "Педагогіка"
+      }
+    },
+    "genre.name.sci_philology": {
+      "translations": {
+        "en-US": "Philology",
+        "ru-RU": "Литературоведение",
+        "uk-UA": "Літературознавство"
+      }
+    },
+    "genre.name.sci_philosophy": {
+      "translations": {
+        "en-US": "Philosophy",
+        "ru-RU": "Философия",
+        "uk-UA": "Філософія"
+      }
+    },
+    "genre.name.sci_phys": {
+      "translations": {
+        "en-US": "Physics",
+        "ru-RU": "Физика",
+        "uk-UA": "Фізика"
+      }
+    },
+    "genre.name.sci_physchem": {
+      "translations": {
+        "en-US": "Physical chemistry",
+        "ru-RU": "Физическая химия",
+        "uk-UA": "Фізична хімія"
+      }
+    },
+    "genre.name.sci_politics": {
+      "translations": {
+        "en-US": "Politics",
+        "ru-RU": "Политика",
+        "uk-UA": "Політика"
+      }
+    },
+    "genre.name.sci_popular": {
+      "translations": {
+        "en-US": "Science popular",
+        "ru-RU": "Научпоп",
+        "uk-UA": "Науково-популярне"
+      }
+    },
+    "genre.name.sci_psychology": {
+      "translations": {
+        "en-US": "Psychology",
+        "ru-RU": "Психология",
+        "uk-UA": "Психологія"
+      }
+    },
+    "genre.name.sci_radio": {
+      "translations": {
+        "en-US": "Radio",
+        "ru-RU": "Радиоэлектроника",
+        "uk-UA": "Радіоелектроніка"
+      }
+    },
+    "genre.name.sci_religion": {
+      "translations": {
+        "en-US": "Religious Studies",
+        "ru-RU": "Религиоведение",
+        "uk-UA": "Релігієзнавство"
+      }
+    },
+    "genre.name.sci_social_studies": {
+      "translations": {
+        "en-US": "Social studies",
+        "ru-RU": "Обществознание",
+        "uk-UA": "Суспільствознавство"
+      }
+    },
+    "genre.name.sci_state": {
+      "translations": {
+        "en-US": "State science",
+        "ru-RU": "Государство и право",
+        "uk-UA": "Держава і право"
+      }
+    },
+    "genre.name.sci_tech": {
+      "translations": {
+        "en-US": "Technical",
+        "ru-RU": "Технические",
+        "uk-UA": "Технічні"
+      }
+    },
+    "genre.name.sci_textbook": {
+      "translations": {
+        "en-US": "Textbook",
+        "ru-RU": "Учебники",
+        "uk-UA": "Підручники"
+      }
+    },
+    "genre.name.sci_transport": {
+      "translations": {
+        "en-US": "Transport",
+        "ru-RU": "Транспорт и авиация",
+        "uk-UA": "Транспорт і авіація"
+      }
+    },
+    "genre.name.sci_veterinary": {
+      "translations": {
+        "en-US": "Veterinary",
+        "ru-RU": "Ветеринария",
+        "uk-UA": "Ветеринарія"
+      }
+    },
+    "genre.name.sci_zoo": {
+      "translations": {
+        "en-US": "Zoology",
+        "ru-RU": "Зоология",
+        "uk-UA": "Зоологія"
+      }
+    },
+    "genre.name.science": {
+      "translations": {
+        "en-US": "Misk Science, Education",
+        "ru-RU": "Научно-образовательная: Прочее",
+        "uk-UA": "Науково-освітня: Інше"
+      }
+    },
+    "genre.name.screenplays": {
+      "translations": {
+        "en-US": "Screenplays",
+        "ru-RU": "Киносценарии",
+        "uk-UA": "Кіносценарії"
+      }
+    },
+    "genre.name.sf": {
+      "translations": {
+        "en-US": "Science Fiction",
+        "ru-RU": "Научная фантастика",
+        "uk-UA": "Наукова фантастика"
+      }
+    },
+    "genre.name.sf_action": {
+      "translations": {
+        "en-US": "Action SF",
+        "ru-RU": "Боевая фантастика",
+        "uk-UA": "Бойова фантастика"
+      }
+    },
+    "genre.name.sf_cyberpunk": {
+      "translations": {
+        "en-US": "Cyberpunk",
+        "ru-RU": "Киберпанк",
+        "uk-UA": "Кіберпанк"
+      }
+    },
+    "genre.name.sf_detective": {
+      "translations": {
+        "en-US": "Detective SF",
+        "ru-RU": "Детективная фантастика",
+        "uk-UA": "Детективна фантастика"
+      }
+    },
+    "genre.name.sf_epic": {
+      "translations": {
+        "en-US": "Epic SF",
+        "ru-RU": "Эпическая фантастика",
+        "uk-UA": "Епічна фантастика"
+      }
+    },
+    "genre.name.sf_etc": {
+      "translations": {
+        "en-US": "Other SF",
+        "ru-RU": "Фантастика: прочее",
+        "uk-UA": "Фантастика — інше"
+      }
+    },
+    "genre.name.sf_fantasy": {
+      "translations": {
+        "en-US": "Fantasy",
+        "ru-RU": "Фэнтези",
+        "uk-UA": "Фентезі"
+      }
+    },
+    "genre.name.sf_fantasy_city": {
+      "translations": {
+        "en-US": "Urban Fantasy",
+        "ru-RU": "Городское фэнтези",
+        "uk-UA": "Міське фентезі"
+      }
+    },
+    "genre.name.sf_fantasy_irony": {
+      "translations": {
+        "en-US": "Ironic Fantasy",
+        "ru-RU": "Ироническое фэнтези",
+        "uk-UA": "Іронічне фентезі"
+      }
+    },
+    "genre.name.sf_heroic": {
+      "translations": {
+        "en-US": "Heroic SF",
+        "ru-RU": "Героическая фантастика",
+        "uk-UA": "Героїчна фантастика"
+      }
+    },
+    "genre.name.sf_history": {
+      "translations": {
+        "en-US": "Alternative history",
+        "ru-RU": "Альтернативная история",
+        "uk-UA": "Альтернативна історія"
+      }
+    },
+    "genre.name.sf_horror": {
+      "translations": {
+        "en-US": "Horror",
+        "ru-RU": "Ужасы",
+        "uk-UA": "Жахи"
+      }
+    },
+    "genre.name.sf_humor": {
+      "translations": {
+        "en-US": "Humor SF",
+        "ru-RU": "Юмористическая фантастика",
+        "uk-UA": "Гумористична фантастика"
+      }
+    },
+    "genre.name.sf_irony": {
+      "translations": {
+        "en-US": "Ironical SF",
+        "ru-RU": "Ироническая фантастика",
+        "uk-UA": "Іронічна фантастика"
+      }
+    },
+    "genre.name.sf_mystic": {
+      "translations": {
+        "en-US": "Mysticism",
+        "ru-RU": "Мистика",
+        "uk-UA": "Містика"
+      }
+    },
+    "genre.name.sf_postapocalyptic": {
+      "translations": {
+        "en-US": "Postapocalyptic",
+        "ru-RU": "Постапокалипсис",
+        "uk-UA": "Постапокаліпсис"
+      }
+    },
+    "genre.name.sf_social": {
+      "translations": {
+        "en-US": "Social SF",
+        "ru-RU": "Социально-философская фантастика",
+        "uk-UA": "Соціально-філософська фантастика"
+      }
+    },
+    "genre.name.sf_space": {
+      "translations": {
+        "en-US": "Space SF",
+        "ru-RU": "Космическая фантастика",
+        "uk-UA": "Космічна фантастика"
+      }
+    },
+    "genre.name.sf_space_opera": {
+      "translations": {
+        "en-US": "Space Opera",
+        "ru-RU": "Космоопера",
+        "uk-UA": "Космічна опера"
+      }
+    },
+    "genre.name.sf_stimpank": {
+      "translations": {
+        "en-US": "Steampunk",
+        "ru-RU": "Стимпанк",
+        "uk-UA": "Стімпанк"
+      }
+    },
+    "genre.name.sf_technofantasy": {
+      "translations": {
+        "en-US": "Technofantasy",
+        "ru-RU": "Технофэнтези",
+        "uk-UA": "Технофентезі"
+      }
+    },
+    "genre.name.short_story": {
+      "translations": {
+        "en-US": "Short story",
+        "ru-RU": "Рассказ",
+        "uk-UA": "Оповідання"
+      }
+    },
+    "genre.name.small_business": {
+      "translations": {
+        "en-US": "Small Business",
+        "ru-RU": "Малый бизнес",
+        "uk-UA": "Малий бізнес"
+      }
+    },
+    "genre.name.song_poetry": {
+      "translations": {
+        "en-US": "Song Poetry",
+        "ru-RU": "Песенная поэзия",
+        "uk-UA": "Пісенна поезія"
+      }
+    },
+    "genre.name.stock": {
+      "translations": {
+        "en-US": "Stock",
+        "ru-RU": "Ценные бумаги, инвестиции",
+        "uk-UA": "Цінні папери, інвестиції"
+      }
+    },
+    "genre.name.story": {
+      "translations": {
+        "en-US": "Story",
+        "ru-RU": "Новелла",
+        "uk-UA": "Новела"
+      }
+    },
+    "genre.name.theatre": {
+      "translations": {
+        "en-US": "Theatre",
+        "ru-RU": "Театр",
+        "uk-UA": "Театр"
+      }
+    },
+    "genre.name.thriller": {
+      "translations": {
+        "en-US": "Thrillers",
+        "ru-RU": "Триллеры",
+        "uk-UA": "Трилери"
+      }
+    },
+    "genre.name.thriller_legal": {
+      "translations": {
+        "en-US": "Legal thriller",
+        "ru-RU": "Юридический триллер",
+        "uk-UA": "Юридичний трилер"
+      }
+    },
+    "genre.name.thriller_medical": {
+      "translations": {
+        "en-US": "Medical thriller",
+        "ru-RU": "Медицинский триллер",
+        "uk-UA": "Медичний трилер"
+      }
+    },
+    "genre.name.thriller_techno": {
+      "translations": {
+        "en-US": "Techno Thriller",
+        "ru-RU": "Техно триллер",
+        "uk-UA": "Технотрилер"
+      }
+    },
+    "genre.name.trade": {
+      "translations": {
+        "en-US": "Trade",
+        "ru-RU": "Торговля",
+        "uk-UA": "Торгівля"
+      }
+    },
+    "genre.name.tragedy": {
+      "translations": {
+        "en-US": "Tragedy",
+        "ru-RU": "Трагедия",
+        "uk-UA": "Трагедія"
+      }
+    },
+    "genre.name.unfinished": {
+      "translations": {
+        "en-US": "Unfinished",
+        "ru-RU": "Недописанное",
+        "uk-UA": "Недописані твори"
+      }
+    },
+    "genre.name.vaudeville": {
+      "translations": {
+        "en-US": "Vaudeville",
+        "ru-RU": "Водевиль",
+        "uk-UA": "Водевіль"
+      }
+    },
+    "genre.name.vers_libre": {
+      "translations": {
+        "en-US": "Vers libre",
+        "ru-RU": "Верлибры",
+        "uk-UA": "Верлібри"
+      }
+    },
+    "genre.name.visual_arts": {
+      "translations": {
+        "en-US": "Visual Arts",
+        "ru-RU": "Изобразительное искусство, фотография",
+        "uk-UA": "Образотворче мистецтво й фотографія"
+      }
+    },
+    "genre.name.visual_poetry": {
+      "translations": {
+        "en-US": "Visual Poetry",
+        "ru-RU": "Визуальная поэзия",
+        "uk-UA": "Візуальна поезія"
+      }
+    },
+    "genre.name.ya": {
+      "translations": {
+        "en-US": "Young-adult fiction",
+        "ru-RU": "Подростковая литература",
+        "uk-UA": "Підліткова література"
+      }
+    }
+  }
+}
