@@ -142,7 +142,8 @@ class WeblateBridgeTests(unittest.TestCase):
         self.cli("export", "--check")
         with tempfile.TemporaryDirectory(prefix="fbe-genre-output-") as temporary:
             self.cli("genres", "--output-directory", temporary)
-            self.cli("genres", "--output-directory", temporary, "--check")
+            alternate = str(Path(temporary) / "unused" / "..")
+            self.cli("genres", "--output-directory", alternate, "--check")
             for name in ("genres.standard.txt", "genres.librusec.txt"):
                 self.assertIn(f" sf_fantasy {label}\n", (Path(temporary) / "uk-UA" / name).read_text(encoding="utf-8"))
                 self.assertIn(" sf_fantasy Fantasie & Mythen\n", (Path(temporary) / "de-DE" / name).read_text(encoding="utf-8"))

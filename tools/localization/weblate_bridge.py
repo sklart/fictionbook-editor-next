@@ -1003,17 +1003,19 @@ def run(args, report):
     elif args.command == "genres":
         if current.genre_layout is None:
             raise ValueError("Каталоги жанров не зарегистрированы.")
-        report["files"] = []
-        for name, content in genre_catalogs.render(current.genre_layout, current.entries,
-                                                   current.languages, current.source):
-            path = args.output_directory / name
-            if args.check:
-                if existing(path) != content:
-                    report["errors"].append(f"Требуется синхронизация таблицы жанров: {name}")
-            else:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(content)
-            report["files"].append(name)
+        # Windows runners may give us an 8.3 spelling for their temporary directory.
+        directory = args.output_directory.resolve()
+        assets = dict(genre_catalogs.render(current.genre_layout, current.entries,
+                                            current.languages, current.source))
+        files = {directory / name: content for name, content in assets.items()}
+        observations = {path: existing(path) for path in files}
+        if args.check:
+            report["errors"].extend(f"Требуется синхронизация таблицы жанров: {path.relative_to(directory)}"
+                                    for path, content in files.items() if observations[path] != content)
+        else:
+            directory.mkdir(parents=True, exist_ok=True)
+            commit_files(directory, files, observations)
+        report["files"] = list(assets)
     elif args.command == "inventory":
         if args.baseline_ref:
             base_sha = revision(root, args.baseline_ref)
