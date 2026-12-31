@@ -44,6 +44,10 @@ int LoadFile(CSettings& settings, const CString& path)
 	// An explicit XML value overrides this fallback through SetPropertyValue.
 	settings.SetDescriptionLayout(L"classic");
 	const int loaded = serializer.Deserialize(&settings, &settings);
+	// The loaded marker is the applied value. Older profiles may contain an
+	// empty marker saved by a rollback before this baseline was initialized.
+	if (settings.GetNBSPChar().IsEmpty()) settings.SetNBSPChar(L"\u00A0");
+	settings.AcknowledgeNBSPChange();
 	if(loaded <= 0) settings.SetDescriptionLayout(L"modern");
 	if (!loaded && ::GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES)
 		settings.SetXmlSearchOptions(CSettings::XmlConfigured | CSettings::XmlPcre2);

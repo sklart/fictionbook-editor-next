@@ -107,7 +107,7 @@ try {
                     throw "$name redo display diagnostic failed; saved codepoints=$codepoints; XSD passed: $text"
                 }
                 if($CheckHistoryGuard) {
-                    foreach($flag in @('guard-tested','guard-empty','guard-undo','guard-redo','guard-page','guard-preserved','guard-tooltip','guard-other','guard-dialog','guard-late','guard-late-warning','guard-reopened','guard-switch','guard-edit')) { if($text -notmatch ("(?m)^" + $flag + "=1\r?$")) { throw "History guard failed ($flag): $text" } }
+                    foreach($flag in @('guard-tested','guard-empty','guard-undo','guard-redo','guard-page','guard-preserved','guard-tooltip','guard-other','guard-dialog','guard-no-change','guard-late','guard-late-warning','guard-reopened','guard-switch','guard-edit')) { if($text -notmatch ("(?m)^" + $flag + "=1\r?$")) { throw "History guard failed ($flag): $text" } }
                     $savedSettings = [Xml.XmlDocument]::new(); $savedSettings.Load($settingsFile)
                     $savedMarker = $savedSettings.SelectSingleNode('/FBE/Settings[@ID="0"]/NBSPChar')
                     if(-not $savedMarker -or $savedMarker.InnerText -cne [string]$marker) { throw 'The rejected display change was not rolled back in saved settings.' }

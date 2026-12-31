@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Lettertype en tekst",
   "fbe.settings.editor.low_contrast": "Voorbeeld — laag tekstcontrast",
   "fbe.settings.editor.nbsp_history_changed": "De weergave van de vaste spatie is niet gewijzigd omdat het boek een geschiedenis voor ongedaan maken of opnieuw uitvoeren heeft. Sla het boek op en open het opnieuw voordat u dit wijzigt; de geschiedenis wordt gewist.",
+  "fbe.settings.editor.nbsp_history_hint": "Er is een geschiedenis voor ongedaan maken of deze kan niet worden gecontroleerd. Sla het boek op, sluit en heropen het.",
   "fbe.settings.editor.nbsp_label": "Vaste spatie:",
   "fbe.settings.editor.preview": "Voorbeeld",
   "fbe.settings.editor.soft_hyphens": "Zachte afbreektekens tonen",

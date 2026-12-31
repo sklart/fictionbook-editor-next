@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Schrift und Text",
   "fbe.settings.editor.low_contrast": "Vorschau — geringer Textkontrast",
   "fbe.settings.editor.nbsp_history_changed": "Die Anzeige des geschützten Leerzeichens wurde nicht geändert, da ein Rückgängig- oder Wiederherstellenverlauf vorhanden ist. Speichern und öffnen Sie das Buch vor der Änderung erneut; der Verlauf wird dabei gelöscht.",
+  "fbe.settings.editor.nbsp_history_hint": "Der Rückgängig-Verlauf ist vorhanden oder nicht prüfbar. Speichern, schließen und öffnen Sie das Buch erneut.",
   "fbe.settings.editor.nbsp_label": "Geschütztes Leerzeichen:",
   "fbe.settings.editor.preview": "Vorschau",
   "fbe.settings.editor.soft_hyphens": "Bedingte Trennstriche anzeigen",

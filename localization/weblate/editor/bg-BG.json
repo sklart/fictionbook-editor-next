@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Шрифт и текст",
   "fbe.settings.editor.low_contrast": "Преглед — нисък контраст на текста",
   "fbe.settings.editor.nbsp_history_changed": "Показването на непрекъсваемия интервал не е променено, защото книгата има история за отмяна или повтаряне. Запазете и отворете книгата отново преди промяната; историята ще бъде изчистена.",
+  "fbe.settings.editor.nbsp_history_hint": "Има история на отмяната или тя не може да се провери. Запазете, затворете и отворете книгата отново.",
   "fbe.settings.editor.nbsp_label": "Непрекъсваем интервал:",
   "fbe.settings.editor.preview": "Преглед",
   "fbe.settings.editor.soft_hyphens": "Показване на меки тирета",

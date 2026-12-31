@@ -37326,6 +37326,23 @@
     "valuePath": "/strings/fbe.settings.editor.nbsp_history_changed/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.settings.editor.nbsp_history_hint": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "IDD_SETTINGS_EDITOR",
+    "sourcePath": "src/fbe/settings/ui/SettingsEditorPage.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.settings.editor.nbsp_history_hint/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.settings.editor.nbsp_label": {
     "catalog": "localization/app-ui/fbe-small-dialogs.json",
     "checks": {

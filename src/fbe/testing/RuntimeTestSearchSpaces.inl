@@ -893,19 +893,15 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			};
 			const auto markerAt = [&](LPCWSTR id, bool diagnostic = true) {
 				MSHTML::IHTMLDocument3Ptr html(body.Document());
-				MSHTML::IHTMLElement2Ptr viewport(html->documentElement);
 				auto range = MSHTML::IHTMLBodyElementPtr(body.Document()->body)->createTextRange();
 				range->moveToElementText(html->getElementById(id));
 				range->collapse(VARIANT_TRUE);
 				if (range->move(L"character", 1) != 1 || range->moveEnd(L"character", 1) != 1)
 					return false;
 				const auto box = MSHTML::IHTMLTextRangeMetrics2Ptr(range)->getBoundingClientRect();
-				RECT client = {};
-				body.GetClientRect(&client);
-				const auto x = [&](long css) { return FBESearchViewport::ScaleToViewport(css, viewport->clientWidth, client.right); };
-				const auto y = [&](long css) { return FBESearchViewport::ScaleToViewport(css, viewport->clientHeight, client.bottom); };
 				if (!box) return false;
-				const RECT expected{x(box->left), y(box->top), x(box->right), y(box->bottom)};
+				// Slots are expressed in the browser server's client pixels.
+				const RECT expected{box->left, box->top, box->right, box->bottom};
 				const auto slots = body.VisibleNbspMarkerRectsForTest();
 				bool found = false;
 				RECT nearest = {};

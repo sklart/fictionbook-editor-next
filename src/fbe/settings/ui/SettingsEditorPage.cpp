@@ -183,6 +183,9 @@ LRESULT CSettingsEditorPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_nbspCharacter.SetCurSel(nbspIndex);
 	if(m_nbspDisplayLocked) {
 		m_nbspCharacter.EnableWindow(FALSE);
+		SetText(m_hWnd, IDC_EDITOR_NBSP_HISTORY_HINT, L"fbe.settings.editor.nbsp_history_hint",
+			L"Undo/Redo history is present or cannot be checked. Save, close and reopen the book to change this setting.");
+		GetDlgItem(IDC_EDITOR_NBSP_HISTORY_HINT).ShowWindow(SW_SHOW);
 		m_tooltips.AddDisabledControlArea(m_nbspCharacter, L"fbe.settings.tooltip.editor.nbsp", L"Changing this with Undo/Redo history can damage history and non-breaking spaces. Save and reopen the book before changing it; history will be cleared.");
 	}
 	m_backgroundImage.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.editor_background.none", L"None (color only)"));

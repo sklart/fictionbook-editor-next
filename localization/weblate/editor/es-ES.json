@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Fuente y texto",
   "fbe.settings.editor.low_contrast": "Vista previa — bajo contraste del texto",
   "fbe.settings.editor.nbsp_history_changed": "No se cambió la visualización del espacio indivisible porque el libro tiene historial de deshacer o rehacer. Guarde y vuelva a abrir el libro antes de cambiarla; se borrará el historial.",
+  "fbe.settings.editor.nbsp_history_hint": "Hay historial de deshacer o no se puede comprobar. Guarde, cierre y vuelva a abrir el libro.",
   "fbe.settings.editor.nbsp_label": "Espacio indivisible:",
   "fbe.settings.editor.preview": "Vista previa",
   "fbe.settings.editor.soft_hyphens": "Mostrar guiones opcionales",

@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Шрифт і текст",
   "fbe.settings.editor.low_contrast": "Попередній перегляд — низький контраст тексту",
   "fbe.settings.editor.nbsp_history_changed": "Відображення нерозривного пробілу не змінено: книга має історію скасування або повторення. Збережіть і відкрийте книгу знову перед зміною; історію буде очищено.",
+  "fbe.settings.editor.nbsp_history_hint": "Є історія скасування й повторення або її не вдалося перевірити. Збережіть, закрийте й знову відкрийте книгу.",
   "fbe.settings.editor.nbsp_label": "Нерозривний пробіл:",
   "fbe.settings.editor.preview": "Попередній перегляд",
   "fbe.settings.editor.soft_hyphens": "Показувати м’які переноси",

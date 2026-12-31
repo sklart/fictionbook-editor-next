@@ -1791,6 +1791,7 @@
   "fbe.settings.editor.font_text": "Czcionka i tekst",
   "fbe.settings.editor.low_contrast": "Podgląd — niski kontrast tekstu",
   "fbe.settings.editor.nbsp_history_changed": "Nie zmieniono wyświetlania spacji nierozdzielającej, ponieważ książka ma historię cofania lub ponawiania. Zapisz i otwórz książkę ponownie przed zmianą; historia zostanie wyczyszczona.",
+  "fbe.settings.editor.nbsp_history_hint": "Historia cofania istnieje lub nie można jej sprawdzić. Zapisz, zamknij i otwórz książkę ponownie.",
   "fbe.settings.editor.nbsp_label": "Spacja nierozdzielająca:",
   "fbe.settings.editor.preview": "Podgląd",
   "fbe.settings.editor.soft_hyphens": "Pokaż miękkie łączniki",

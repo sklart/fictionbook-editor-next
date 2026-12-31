@@ -46,6 +46,8 @@ Assert-Contains $source 'AdvanceSearchDocumentGeneration\(true, !m_ignore_change
 Assert-NotContains $searchReplace 'kPositionReplacementTimer' 'fixed delay for continuing positional replacements'
 Assert-Contains $header 'DIID_FBEHTMLElementEvents2, DISPID_HTMLELEMENTEVENTS2_ONSCROLL, &CFBEView::OnScroll, &VoidEventInfo' 'post-scroll MSHTML element event sink'
 Assert-Contains $source 'void CFBEView::OnScroll\(IDispatch \*/\* unused: evt \*/\)\s*\{[\s\S]*?UpdateSearchHighlightsForScroll\(\);' 'post-scroll overlay refresh'
+Assert-Contains $source 'void CFBEView::UpdateSearchHighlightsForScroll\(\)[\s\S]{0,650}PostMessage\(AU::WM_REFRESH_SEARCH_HIGHLIGHTS\)' 'coalesced refresh outside the MSHTML scroll callback'
+Assert-Contains $header 'OnWindowScroll\(IDispatch\*\)\s*\{\s*UpdateSearchHighlightsForScroll\(\);' 'window-only scroll notification refreshes search decorations'
 Assert-NotContains $header 'OnSearchHighlightScroll|WM_MOUSEWHEEL|WM_VSCROLL|WM_HSCROLL' 'pre-scroll Win32 overlay hooks'
 $scrollCallCount = [regex]::Matches($source, 'UpdateSearchHighlightsForScroll\(\);').Count
 if ($scrollCallCount -ne 1) { throw "Expected one post-scroll overlay refresh call, got $scrollCallCount." }

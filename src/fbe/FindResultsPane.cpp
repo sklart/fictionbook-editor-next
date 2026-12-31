@@ -16,7 +16,7 @@ LRESULT CFindResultsPane::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 	m_close.Create(m_hWnd, childBounds, L"\x00D7", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 0, IDCANCEL);
 	m_list.Create(m_hWnd, childBounds, NULL, WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | LVS_REPORT | LVS_OWNERDATA | LVS_SHOWSELALWAYS | LVS_SINGLESEL, 0, IDC_FIND_RESULTS_LIST);
 	m_status.Create(m_hWnd, childBounds, NULL, WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOTIFY | SS_ENDELLIPSIS, 0, IDC_FIND_RESULTS_STATUS);
-	m_list.SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+	m_list.SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
 	m_tooltips.Initialize(m_hWnd);
 	m_tooltips.Add(m_header, L"fbe.dialog.idd_find_results.caption", L"Find results");
 	m_tooltips.Add(m_close, L"fbe.dialog.idd_find_results.close", L"Close Results pane");
@@ -178,10 +178,10 @@ LRESULT CFindResultsPane::OnListCustomDraw(int, LPNMHDR header, BOOL&)
 	RECT viewport = {}, paintCell = {};
 	m_list.GetClientRect(&viewport);
 	if (!::IntersectRect(&paintCell, &cell, &viewport)) return CDRF_DODEFAULT;
-	cell = paintCell;
 	cell.left += Scale(3); HDC dc = draw->nmcd.hdc;
 	const int savedDc = ::SaveDC(dc);
 	if (savedDc == 0) return CDRF_DODEFAULT;
+	::IntersectClipRect(dc, paintCell.left, paintCell.top, paintCell.right, paintCell.bottom);
 	if (m_font != NULL) ::SelectObject(dc, m_font);
 	const bool selected = (m_list.GetItemState(item, LVIS_SELECTED) & LVIS_SELECTED) != 0;
 	// Owner-data ListView can repaint a previous row after the selection has
