@@ -785,7 +785,7 @@
       "translations": {
         "en-US": "%s has been changed by another application.\nDo you want to reload it?",
         "ru-RU": "Файл %s был изменён другой программой.\nПерезагрузить его?",
-        "uk-UA": "Файл %s було змінено іншою програмою.\nПерезавантажити його?",
+        "uk-UA": "Файл «%s» було змінено іншою програмою.\nПовторно відкрити його?",
         "de-DE": "%s wurde von einer anderen Anwendung geändert.\nNeu laden?",
         "fr-FR": "%s a été modifié par une autre application.\nVoulez-vous le recharger ?",
         "es-ES": "%s ha sido modificado por otra aplicación.\n¿Desea recargarlo?",
@@ -1325,7 +1325,7 @@
       "translations": {
         "en-US": "Subscript",
         "ru-RU": "Подстрочный",
-        "uk-UA": "Субскрипт",
+        "uk-UA": "Нижній індекс",
         "de-DE": "Tiefgestellt",
         "fr-FR": "Indice",
         "es-ES": "Subíndice",
@@ -1343,7 +1343,7 @@
       "translations": {
         "en-US": "Superscript",
         "ru-RU": "Надстрочный",
-        "uk-UA": "Суперскрипт",
+        "uk-UA": "Верхній індекс",
         "de-DE": "Hochgestellt",
         "fr-FR": "Exposant",
         "es-ES": "Superíndice",
@@ -1758,7 +1758,7 @@
       "translations": {
         "en-US": "Navigation",
         "ru-RU": "Навигация",
-        "uk-UA": "Навігація",
+        "uk-UA": "Навіґація",
         "de-DE": "Navigation",
         "fr-FR": "Navigation",
         "es-ES": "Navegación",
@@ -1866,7 +1866,7 @@
       "translations": {
         "en-US": "Insert inline image",
         "ru-RU": "Вставить изображение в текст",
-        "uk-UA": "Додати малюнок до тексту",
+        "uk-UA": "Вставити зображення в тексті",
         "de-DE": "Inline-Bild einfügen",
         "fr-FR": "Insérer une image intégrée",
         "es-ES": "Insertar imagen en línea",
@@ -1920,7 +1920,7 @@
       "translations": {
         "en-US": "Go to matching tag",
         "ru-RU": "Переход на парный тег",
-        "uk-UA": "Перехід на парний тег",
+        "uk-UA": "Перехід на парний теґ",
         "de-DE": "Zum passenden Tag wechseln",
         "fr-FR": "Aller à la balise correspondante",
         "es-ES": "Ir a la etiqueta correspondiente",
@@ -1938,7 +1938,7 @@
       "translations": {
         "en-US": "Go to wrong tag",
         "ru-RU": "Переход к ошибочному тегу",
-        "uk-UA": "Перехід до помилкового тегу",
+        "uk-UA": "Перехід до помилкового теґу",
         "de-DE": "Zum fehlerhaften Tag wechseln",
         "fr-FR": "Aller à la balise incorrecte",
         "es-ES": "Ir a la etiqueta incorrecta",
@@ -1974,7 +1974,7 @@
       "translations": {
         "en-US": "Spell check",
         "ru-RU": "Орфография",
-        "uk-UA": "Орфографія",
+        "uk-UA": "Правопис",
         "de-DE": "Rechtschreibprüfung",
         "fr-FR": "Vérification orthographique",
         "es-ES": "Ortografía",
@@ -2209,7 +2209,7 @@
       "translations": {
         "en-US": "Default hotkey for this command was assigned to \"%s\"! Replace?",
         "ru-RU": "Сочетание по умолчанию для этой команды было зарезервировано для \"%s\"! Заменить?",
-        "uk-UA": "Типове сполучення для цієї команди було зарезервовано для «%s»! Замінити?",
+        "uk-UA": "Типове сполучення для цієї команди було зарезервовано для «%s». Замінити?",
         "de-DE": "Der Standard-Hotkey für diesen Befehl wurde „%s“ zugewiesen! Ersetzen?",
         "fr-FR": "Le raccourci par défaut de cette commande a été assigné à « %s » ! Le remplacer ?",
         "es-ES": "El atajo predeterminado de este comando se asignó a «%s». ¿Reemplazarlo?",
@@ -2227,7 +2227,7 @@
       "translations": {
         "en-US": "Remove outer section",
         "ru-RU": "Удалить внешнюю секцию",
-        "uk-UA": "Видалити зовнішню секцію",
+        "uk-UA": "Вилучити зовнішню секцію",
         "de-DE": "Äußeren Abschnitt entfernen",
         "fr-FR": "Supprimer la section externe",
         "es-ES": "Quitar sección exterior",
@@ -2325,7 +2325,7 @@
       "resourceId": "IDS_HOTKEY_TOOLS_IGNORE_ALL",
       "component": "fbe.core",
       "translations": {
-        "en-US": "Ignore all", "ru-RU": "Игнорировать все", "uk-UA": "Ігнорувати все",
+        "en-US": "Ignore all", "ru-RU": "Игнорировать все", "uk-UA": "Ігнорувати усі",
         "de-DE": "Alle ignorieren", "fr-FR": "Tout ignorer", "es-ES": "Omitir todo",
         "it-IT": "Ignora tutto", "pl-PL": "Ignoruj wszystkie", "pt-PT": "Ignorar tudo",
         "nl-NL": "Alles negeren", "cs-CZ": "Ignorovat vše", "bg-BG": "Игнорирай всички"
@@ -2337,7 +2337,7 @@
       "translations": {
         "en-US": "Wrong shortcut!",
         "ru-RU": "Неправильное сочетание!",
-        "uk-UA": "Хибне сполучення!",
+        "uk-UA": "Хибне сполучення клавіш!",
         "de-DE": "Falsche Tastenkombination!",
         "fr-FR": "Raccourci incorrect !",
         "es-ES": "¡Atajo incorrecto!",
@@ -2409,7 +2409,7 @@
       "translations": {
         "en-US": "Add body",
         "ru-RU": "Добавить элемент body",
-        "uk-UA": "Додати елемент body",
+        "uk-UA": "Додати елемент «body»",
         "de-DE": "Body-Element hinzufügen",
         "fr-FR": "Ajouter un élément body",
         "es-ES": "Añadir elemento body",
@@ -2481,7 +2481,7 @@
       "translations": {
         "en-US": "Save as...",
         "ru-RU": "Сохранить как...",
-        "uk-UA": "Зберегти як...",
+        "uk-UA": "Зберегти як…",
         "de-DE": "Speichern unter...",
         "fr-FR": "Enregistrer sous...",
         "es-ES": "Guardar como...",
@@ -2703,7 +2703,7 @@
       "translations": {
         "en-US": "Add section image",
         "ru-RU": "Вставить картинку секции",
-        "uk-UA": "Вставити малюнок секції",
+        "uk-UA": "Вставити зображення секції",
         "de-DE": "Abschnittsbild hinzufügen",
         "fr-FR": "Ajouter une image de section",
         "es-ES": "Añadir imagen de sección",
@@ -2901,7 +2901,7 @@
       "translations": {
         "en-US": "Insert image",
         "ru-RU": "Вставить изображение",
-        "uk-UA": "Вставити малюнок",
+        "uk-UA": "Вставити зображення",
         "de-DE": "Bild einfügen",
         "fr-FR": "Insérer une image",
         "es-ES": "Insertar imagen",
@@ -5009,7 +5009,7 @@
       "component": "fbe.core",
       "runtimeOnly": true,
       "translations": {
-        "en-US": "HTML files (*.html)", "ru-RU": "HTML-файлы (*.html)", "uk-UA": "HTML-файли (*.html)", "de-DE": "HTML-Dateien (*.html)", "fr-FR": "Fichiers HTML (*.html)", "es-ES": "Archivos HTML (*.html)", "it-IT": "File HTML (*.html)", "pl-PL": "Pliki HTML (*.html)", "pt-PT": "Ficheiros HTML (*.html)", "nl-NL": "HTML-bestanden (*.html)", "cs-CZ": "Soubory HTML (*.html)", "bg-BG": "HTML файлове (*.html)"
+        "en-US": "HTML files (*.html)", "ru-RU": "HTML-файлы (*.html)", "uk-UA": "Файли HTML (*.html)", "de-DE": "HTML-Dateien (*.html)", "fr-FR": "Fichiers HTML (*.html)", "es-ES": "Archivos HTML (*.html)", "it-IT": "File HTML (*.html)", "pl-PL": "Pliki HTML (*.html)", "pt-PT": "Ficheiros HTML (*.html)", "nl-NL": "HTML-bestanden (*.html)", "cs-CZ": "Soubory HTML (*.html)", "bg-BG": "HTML файлове (*.html)"
       }
     },
     "fbe.hotkey.export.filter.text": {"sourcePath":"src/fbe/settings/ui/SettingsHotkeysDlg.cpp",
@@ -6555,7 +6555,7 @@
       "translations": {
         "en-US": "XML comments belonging to unmerged document or metadata fields remain in the source (%s, %s comments).",
         "ru-RU": "XML-комментарии к документу и неперенесённым полям метаданных остались в исходнике (%s, количество: %s).",
-        "uk-UA": "XML-коментарі до документа й неперенесених полів метаданих залишилися у джерелі (%s, кількість: %s).",
+        "uk-UA": "XML-коментарі до документа й не перенесених полів метаданих залишилися у джерелі (%s, кількість: %s).",
         "de-DE": "XML-Kommentare zum Dokument und zu nicht übernommenen Metadatenfeldern bleiben in der Quelle (%s, Anzahl: %s).",
         "fr-FR": "Les commentaires XML du document et des métadonnées non fusionnées restent dans la source (%s, nombre : %s).",
         "es-ES": "Los comentarios XML del documento y de los metadatos no combinados permanecen en el original (%s, cantidad: %s).",
@@ -6723,7 +6723,7 @@
       "translations": {
         "en-US": "Animated GIF is not supported yet.",
         "ru-RU": "Анимированные GIF пока не поддерживаются.",
-        "uk-UA": "Анімовані GIF поки не підтримуються.",
+        "uk-UA": "Анімовані GIF наразі не підтримуються.",
         "de-DE": "Animierte GIFs werden noch nicht unterstützt.",
         "fr-FR": "Les GIF animés ne sont pas encore pris en charge.",
         "es-ES": "Los GIF animados aún no son compatibles.",
@@ -6957,7 +6957,7 @@
       "translations": {
         "en-US": "The embedded ICC profile cannot be converted safely to sRGB; the image was not imported.",
         "ru-RU": "Встроенный ICC-профиль нельзя безопасно преобразовать в sRGB; изображение не импортировано.",
-        "uk-UA": "Вбудований ICC-профіль не можна безпечно перетворити на sRGB; зображення не імпортовано.",
+        "uk-UA": "Вбудований ICC-профіль не можна безпечно перетворити на sRGB. Зображення не імпортовано.",
         "de-DE": "Das eingebettete ICC-Profil kann nicht sicher nach sRGB konvertiert werden; das Bild wurde nicht importiert.",
         "fr-FR": "Le profil ICC intégré ne peut pas être converti en toute sécurité vers sRGB ; l’image n’a pas été importée.",
         "es-ES": "El perfil ICC incorporado no se puede convertir de forma segura a sRGB; la imagen no se importó.",
@@ -7101,7 +7101,7 @@
       "translations": {
         "en-US": "Images",
         "ru-RU": "Изображения",
-        "uk-UA": "Підтримувані зображення",
+        "uk-UA": "Зображення",
         "de-DE": "Unterstützte Bilder",
         "fr-FR": "Images prises en charge",
         "es-ES": "Imágenes compatibles",
