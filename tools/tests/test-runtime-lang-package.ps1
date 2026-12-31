@@ -42,10 +42,19 @@ $expectedModules = @(
     "import-epub.json"
 )
 
+$manifest = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'packaging/package-manifest.json') | ConvertFrom-Json
+
 foreach ($language in $expectedLanguages) {
     $languageDir = Join-Path $langRoot $language
     if (-not (Test-Path -LiteralPath $languageDir -PathType Container)) {
         throw "В runtime Lang отсутствует каталог языка: $languageDir"
+    }
+
+    foreach ($table in $manifest.core.genreLocaleFiles) {
+        $tablePath = Join-Path $languageDir $table
+        if (-not (Test-Path -LiteralPath $tablePath -PathType Leaf) -or (Get-Item -LiteralPath $tablePath).Length -eq 0) {
+            throw "В runtime Lang отсутствует таблица жанров: $tablePath"
+        }
     }
 
     foreach ($moduleFile in $expectedModules) {

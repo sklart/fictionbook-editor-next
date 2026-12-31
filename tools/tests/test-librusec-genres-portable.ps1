@@ -11,8 +11,7 @@ foreach ($name in @('genres.txt', 'genres.rus.txt', 'genres.ukr.txt', 'genres.li
     if ($manifest.core.required -notcontains $name) { throw "Package manifest does not require $name." }
 }
 
-$testDirectory = Join-Path $root 'out\tests\librusec-genres-portable'
-Remove-Item -LiteralPath $testDirectory -Recurse -Force -ErrorAction SilentlyContinue
+$testDirectory = Join-Path $root ('out/tests/librusec-genres-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testDirectory | Out-Null
 Copy-Item -LiteralPath $FbeExecutable -Destination (Join-Path $testDirectory 'FBE.exe')
 foreach ($name in @('genres.txt', 'genres.rus.txt', 'genres.ukr.txt', 'genres.txt_L', 'genres.rus.txt_L')) {
@@ -44,6 +43,34 @@ $english = 0xFBE001
 $russian = 0xFBE002
 $ukrainian = 0xFBE003
 
+# Use the same generator as portable and NSIS staging.
+$langDirectory = Join-Path $testDirectory 'Lang'
+& (Join-Path $root 'tools/localization/export-runtime-lang.ps1') -OutputDirectory $langDirectory
+$locales = @('en-US','ru-RU','uk-UA','de-DE','fr-FR','es-ES','it-IT','pl-PL','pt-PT','nl-NL','cs-CZ','bg-BG')
+for ($index = 0; $index -lt $locales.Count; $index++) {
+    foreach ($catalog in @('Standard', 'Librusec')) {
+        Set-Catalog $catalog ($english + $index)
+        $result = Invoke-Resolver
+        $expected = "Lang\$($locales[$index])\genres.$($catalog.ToLowerInvariant()).txt"
+        if ($result.catalog -cne $catalog -or $result.resolvedFile -cne $expected -or
+            -not (Test-Path -LiteralPath (Join-Path $testDirectory $expected) -PathType Leaf)) {
+            throw "$catalog for $($locales[$index]) resolved to '$($result.resolvedFile)', expected '$expected'."
+        }
+    }
+}
+Set-Catalog Librusec $ukrainian
+$ukTable = Join-Path $langDirectory 'uk-UA/genres.librusec.txt'
+if ((Get-Content -Raw -Encoding UTF8 -LiteralPath $ukTable) -notmatch '(?m)^ sf_space_opera Космічна опера$') {
+    throw 'The Ukrainian Librusec file does not contain its expanded, translated genre.'
+}
+Remove-Item -LiteralPath $ukTable
+$result = Invoke-Resolver
+if ($result.resolvedFile -cne 'Lang\en-US\genres.librusec.txt') {
+    throw 'A missing localized list must fall back to the same English catalog.'
+}
+Rename-Item -LiteralPath $langDirectory -NewName 'Lang-removed-for-legacy-test'
+
+# Repeat the original contracts using the files shipped in historical packages.
 Set-Catalog Standard $english
 $result = Invoke-Resolver
 if ($result.catalog -ne 'Standard' -or $result.resolvedFile -ne 'genres.txt') { throw 'Standard English catalog was not resolved.' }
@@ -68,4 +95,11 @@ Remove-Item -LiteralPath (Join-Path $testDirectory 'genres.librusec.txt') -Force
 $result = Invoke-Resolver
 if ($result.resolvedFile -ne 'genres.txt_L') { throw 'Legacy Librusec fallback was not resolved.' }
 
-Write-Host 'Librusec genre resolver behavior passed.'
+Remove-Item -LiteralPath (Join-Path $testDirectory 'genres.txt_L')
+$result = Invoke-Resolver
+if ($result.resolvedFile -cne 'Lang\en-US\genres.librusec.txt') {
+    throw 'Missing generated and legacy lists must identify the missing catalog.'
+}
+
+Write-Host 'Localized genre resolver (12 locales × 2 catalogs), English and legacy fallbacks passed.'
+Write-Host "Resolver evidence: $testDirectory"

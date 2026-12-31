@@ -722,8 +722,8 @@ CString CSettings::GetGenreCatalogFileName()const
 	if(m_genre_catalog != GenreCatalog::Librusec)
 		return GetLocalizedGenresFileName();
 
-	// There is no Ukrainian Librusec payload. Keep the selection explicit and
-	// deliberately fall back to the localized standard list.
+	// Old distributions only shipped a Ukrainian standard table.
+	// The resolver tries the localized Librusec resource in Lang first.
 	switch(GetEffectiveInterfaceLanguageID())
 	{
 	case FBE_INTERFACE_LANGUAGE_RUSSIAN:
@@ -753,15 +753,30 @@ CString CSettings::GetGenreCatalogLegacyFileName()const
 
 CString CSettings::ResolveGenreCatalogFileName()const
 {
+	const auto isFile = [](const CString& relative) {
+		const DWORD attributes = ::GetFileAttributes(U::GetProgDirFile(relative));
+		return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+	};
+	const wchar_t* file = m_genre_catalog == GenreCatalog::Librusec
+		? L"genres.librusec.txt" : L"genres.standard.txt";
+	const CString locale = GetInterfaceLocaleName();
+	const CString localized = CString(L"Lang\\") + locale + L"\\" + file;
+	if(isFile(localized))
+		return localized;
+
+	const CString english = CString(L"Lang\\en-US\\") + file;
+	if(locale != L"en-US" && isFile(english))
+		return english;
+
 	const CString primary = GetGenreCatalogFileName();
-	if(::GetFileAttributes(U::GetProgDirFile(primary)) != INVALID_FILE_ATTRIBUTES)
+	if(isFile(primary))
 		return primary;
 
 	const CString legacy = GetGenreCatalogLegacyFileName();
-	if(!legacy.IsEmpty() && ::GetFileAttributes(U::GetProgDirFile(legacy)) != INVALID_FILE_ATTRIBUTES)
+	if(!legacy.IsEmpty() && isFile(legacy))
 		return legacy;
 
-	return primary;
+	return localized;
 }
 
 CString CSettings::GetInterfaceLanguageName()const
