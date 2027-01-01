@@ -2,9 +2,11 @@
     struct MenuRouteProbe {
         HWND frame, bar; HMENU root; CStringA* report; bool seen=false, done=false, geometryOk=true, paletteColor=false, paletteGutter=false, paletteBorder=false, paletteSelected=false, paletteSelectedText=false, paletteHover=false, mnemonicOk=false, snapshotText=false, accessibleText=false, nestedAttempt=false, nestedSeen=false, nestedPainted=false, nestedAccessible=false, refreshFixtureCreated=false, stateUpdated=false, stateSynced=false, stateDisabledPaint=false, stateDisabledKey=false, stateDisabledAccessible=false; int choose=-1; ULONGLONG selectedAt=0; unsigned options=0, refresh=0, enters=0, exits=0, depth=0, maxDepth=0; HWND owner=NULL, selectedMenu=NULL; bool timedOut=false, refreshedOpen=false, refreshWhileOpen=false; unsigned readyEvents=0, cancelEvents=0, deactivations=0; ULONGLONG enteredAt=0, exitedAt=0; UINT readyMessage=0; unsigned serial=0; HWND readyMenu=NULL, nestedWindow=NULL;
         std::wstring stage; bool hoverPending=false, hoverCursorSaved=false; POINT hoverOriginalCursor={}; ULONGLONG hoverStarted=0;
+        int viewStatusPosition=-1;
+        bool viewStatusState=false, viewStatusMark=false;
         void Dump(const char* phase) {
             CStringA rows;rows.AppendFormat("stage=%ls phase=%s theme=%d\n",stage.c_str(),phase,ThemeManager::GetSelectedTheme());
-            const int menuIndex=stage.find(L"scripts-")==0 || stage.find(L"palette-scripts")==0 ? 6 : stage.find(L"style-")==0 ? 4 : 5;
+            const int menuIndex=stage.find(L"scripts-")==0 || stage.find(L"palette-scripts")==0 ? 6 : stage.find(L"style-")==0 ? 4 : stage.find(L"view-")==0 ? 2 : 5;
             const HMENU menu=::GetSubMenu(root,menuIndex);
             for(int i=0;i<::GetMenuItemCount(menu);++i) {
                 wchar_t text[1024]={};MENUITEMINFO info={};info.cbSize=sizeof(info);
@@ -246,6 +248,33 @@
                             }
                         }
                     }
+                    if(self->stage.find(L"view-")==0) {
+                        const HMENU snapshot=reinterpret_cast<HMENU>(::GetPropW(self->owner,L"FBE.Test.MenuSnapshotRoot"));
+                        const UINT state=::GetMenuState(snapshot,ID_VIEW_STATUS_BAR,MF_BYCOMMAND);
+                        const bool checked=self->stage!=L"view-unchecked";
+                        self->viewStatusState=state!=static_cast<UINT>(-1) && ((state&MFS_CHECKED)!=0)==checked;
+                        RECT item={}; CImage image;
+                        const int width=popupBounds.right-popupBounds.left, height=popupBounds.bottom-popupBounds.top;
+                        if(::GetMenuItemRect(self->owner,snapshot,static_cast<UINT>(self->viewStatusPosition),&item) &&
+                            width>0 && height>0 && image.Create(width,height,32)) {
+                            HDC dc=image.GetDC();
+                            if(dc) {
+                                if(::PrintWindow(window,dc,0)) {
+                                    const UINT dpi=UiMetrics::DpiForWindow(self->frame);
+                                    const int middle=(item.top+item.bottom)/2-popupBounds.top;
+                                    bool mark=false;
+                                    for(int y=middle-UiMetrics::ScaleForDpi(5,dpi);y<=middle+UiMetrics::ScaleForDpi(5,dpi);++y)
+                                        for(int x=item.left-popupBounds.left+UiMetrics::ScaleForDpi(5,dpi);
+                                            x<=item.left-popupBounds.left+UiMetrics::ScaleForDpi(17,dpi);++x) {
+                                            const COLORREF pixel=::GetPixel(dc,x,y);
+                                            mark=mark || pixel==ThemeManager::TextColor() || pixel==ThemeManager::SelectionTextColor();
+                                        }
+                                    self->viewStatusMark=mark==checked;
+                                }
+                                image.ReleaseDC();
+                            }
+                        }
+                    }
                     PluginOptionsProbe::prefix=self->stage;
                     PluginOptionsProbe::Capture(window,L"commandbar");
                     if(self->hoverPending) return;
@@ -268,10 +297,16 @@
     ::SetPropW(m_hWnd,L"FBE.MenuRoute",&probe);
     check("command_observer",::SetWindowSubclass(m_hWnd,MenuRouteProbe::Commands,0x4d525450,reinterpret_cast<DWORD_PTR>(&probe))!=FALSE);
     check("menu_loop_observers",::SetWindowSubclass(m_MenuBar,MenuRouteProbe::MenuLoop,0x4d524c50,reinterpret_cast<DWORD_PTR>(&probe))&&
-        ::SetWindowSubclass(m_MenuBar.GetParent(),MenuRouteProbe::MenuLoop,0x4d524c50,reinterpret_cast<DWORD_PTR>(&probe)));
+        ::SetWindowSubclass(m_hWnd,MenuRouteProbe::MenuLoop,0x4d524c50,reinterpret_cast<DWORD_PTR>(&probe)));
+    const auto stopMenuProbe = [&]() {
+        ::RemovePropW(m_hWnd, L"FBE.MenuRoute");
+        ::RemoveWindowSubclass(m_hWnd, MenuRouteProbe::Commands, 0x4d525450);
+        ::RemoveWindowSubclass(m_MenuBar, MenuRouteProbe::MenuLoop, 0x4d524c50);
+        ::RemoveWindowSubclass(m_hWnd, MenuRouteProbe::MenuLoop, 0x4d524c50);
+    };
     auto route=[&](int item,const std::wstring& stage,int choose=-1,bool refreshOpen=false) {
         StartupTrace::AppendTestStartupBreadcrumb(CStringA(stage.c_str()));
-        probe.owner=ThemeManager::UsesPaletteSurface()?static_cast<HWND>(m_MenuBar.GetParent()):m_MenuBar.m_hWnd;
+        probe.owner=ThemeManager::UsesPaletteSurface()?m_hWnd:m_MenuBar.m_hWnd;
         probe.enters=probe.exits=probe.depth=probe.maxDepth=0;probe.timedOut=false;probe.selectedMenu=NULL;
         ++probe.serial; probe.readyMenu=NULL; probe.readyEvents=probe.cancelEvents=probe.deactivations=0;probe.enteredAt=probe.exitedAt=0;
         probe.refreshWhileOpen=refreshOpen;probe.refreshedOpen=false;
@@ -343,20 +378,48 @@
         custom.colors[THEME_COLOR_CONTROL] = RGB(31, 72, 94);
         check("custom_palette", ThemeManager::SetCustomPalette(custom));
         inspectScripts(L"custom");
-        ::RemovePropW(m_hWnd, L"FBE.MenuRoute");
-        ::RemoveWindowSubclass(m_hWnd, MenuRouteProbe::Commands, 0x4d525450);
-        ::RemoveWindowSubclass(m_MenuBar, MenuRouteProbe::MenuLoop, 0x4d524c50);
-        ::RemoveWindowSubclass(m_MenuBar.GetParent(), MenuRouteProbe::MenuLoop, 0x4d524c50);
-        report.AppendFormat("result=%s\n", passed ? "PASS" : "FAIL");
-        DWORD written = 0;
-        output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
-        output.Close();
-        ::PostQuitMessage(passed ? 0 : 1);
-        return 0;
+        stopMenuProbe();
+        return finish();
     }
     wchar_t loopsText[16]={};::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MENU_CYCLES",loopsText,_countof(loopsText));
     const int loops=loopsText[0]?max(1,_wtoi(loopsText)):20;
     report.AppendFormat("commandbar_dpi=%u\n",UiMetrics::DpiForWindow(m_MenuBar));
+    const InterfaceTheme initialTheme=ThemeManager::GetSelectedTheme();
+    if(initialTheme!=INTERFACE_THEME_DARK) {
+        ThemeManager::SetSelectedTheme(INTERFACE_THEME_DARK);
+        ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+    }
+    const bool statusWasVisible=m_status.IsWindowVisible()!=FALSE;
+    if(!statusWasVisible) ::SendMessageW(m_hWnd,WM_COMMAND,ID_VIEW_STATUS_BAR,0);
+    const HMENU viewMenu=::GetSubMenu(probe.root,2);
+    const int viewItemCount=::GetMenuItemCount(viewMenu);
+    for(int position=0;position<viewItemCount;++position) {
+        if(::GetMenuItemID(viewMenu,position)==ID_VIEW_STATUS_BAR) {
+            probe.viewStatusPosition=position;
+            break;
+        }
+    }
+    check("view_status_menu_item",probe.viewStatusPosition>=0);
+    if(probe.viewStatusPosition>=0) {
+        for(const wchar_t* viewStage:{L"view-checked",L"view-unchecked",L"view-checked-again"}) {
+            probe.viewStatusState=probe.viewStatusMark=false;
+            route(2,viewStage);
+            const bool checked=probe.stage!=L"view-unchecked";
+            check("view_status_check_state",probe.viewStatusState);
+            check("view_status_check_painted",probe.viewStatusMark);
+            check("view_status_visibility",(m_status.IsWindowVisible()!=FALSE)==checked);
+            if(probe.stage!=L"view-checked-again") ::SendMessageW(m_hWnd,WM_COMMAND,ID_VIEW_STATUS_BAR,0);
+        }
+    }
+    if((m_status.IsWindowVisible()!=FALSE)!=statusWasVisible) ::SendMessageW(m_hWnd,WM_COMMAND,ID_VIEW_STATUS_BAR,0);
+    if(initialTheme!=INTERFACE_THEME_DARK) {
+        ThemeManager::SetSelectedTheme(initialTheme);
+        ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+    }
+    if(wcscmp(uiPart,L"viewmenu")==0) {
+        stopMenuProbe();
+        return finish();
+    }
     route(5,L"route-startup");
     route(5,L"refresh-while-open",-1,true);check("refresh_while_menu_open",probe.refreshedOpen);
     const int start=ThemeManager::GetSelectedTheme();
