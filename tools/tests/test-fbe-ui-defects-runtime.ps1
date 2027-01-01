@@ -9,6 +9,11 @@ param([string]$FbeExe=(Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
     [ValidateRange(1,100)][int]$MenuCycles=20,
     [ValidateRange(1,600)][int]$TimeoutSeconds=300)
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot '../build/ArtifactTasks.ps1')
+if (!(Test-FbeArtifactEntryActive)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Test
+    exit $LASTEXITCODE
+}
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $iso=New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'ui-defects'
 $passed=$false

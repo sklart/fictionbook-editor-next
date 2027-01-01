@@ -32,6 +32,6 @@ try {
 } finally {
  $env:FBE_NEXT_TEST_MODE=$oldMode; $env:FBE_NEXT_TEST_SCENARIO=$oldScenario; $env:FBE_NEXT_TRACE=$oldTrace
  $resolved=[IO.Path]::GetFullPath($isolation.Root)
- if(!($resolved.StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()),[StringComparison]::OrdinalIgnoreCase)) -or !([IO.Path]::GetFileName($resolved).StartsWith('fr-'))){throw 'Unexpected disposable runtime path'}
+ if ((Split-Path -Parent $resolved) -ine (Get-IsolatedFbeRoot) -or ([IO.Path]::GetFileName($resolved) -notmatch '^fr-(?:[0-9a-f]{16}|[0-9a-f]{32})$')) { throw 'Unexpected disposable runtime path' }
  Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }

@@ -13,6 +13,11 @@ param(
     [int]$CaseTimeoutSeconds=900
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot '../build/ArtifactTasks.ps1')
+if (!$List -and !(Test-FbeArtifactEntryActive)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Test
+    exit $LASTEXITCODE
+}
 if([Environment]::OSVersion.Version.Major -lt 10) { throw 'AddressSanitizer diagnostics require Windows 10/11.' }
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $folder=if($Sanitizer -eq 'Address') {'asan'} else {'ubsan'}

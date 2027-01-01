@@ -68,11 +68,13 @@ $savedCl = $env:_CL_
 $savedSymbolizer = $env:ASAN_SYMBOLIZER_PATH
 $savedTemp = $env:TEMP
 $savedTmp = $env:TMP
+$savedRuntimeRoot = $env:FBE_RUNTIME_ISOLATION_ROOT
 try {
     $isolatedTemp = Join-Path $evidence 'temp'
     New-Item -ItemType Directory -Path $isolatedTemp | Out-Null
     $env:TEMP = $isolatedTemp
     $env:TMP = $isolatedTemp
+    $env:FBE_RUNTIME_ISOLATION_ROOT = $env:TEMP
     $env:PATH = $output + ';' + $savedPath
     $env:ASAN_SYMBOLIZER_PATH = Join-Path $output 'llvm-symbolizer.exe'
     $env:_CL_ = ($savedCl + ' /fsanitize=address /Zi /D_DISABLE_VECTOR_ANNOTATION /D_DISABLE_STRING_ANNOTATION /Fd"' + (Join-Path $evidence 'harness.pdb') + '"').Trim()
@@ -87,6 +89,7 @@ try {
     $env:ASAN_SYMBOLIZER_PATH = $savedSymbolizer
     $env:TEMP = $savedTemp
     $env:TMP = $savedTmp
+    $env:FBE_RUNTIME_ISOLATION_ROOT = $savedRuntimeRoot
 }
 } finally {
     $currentEnvironment = [Environment]::GetEnvironmentVariables('Process')

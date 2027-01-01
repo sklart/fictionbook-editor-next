@@ -165,6 +165,6 @@ function apiStage1Results() {
     Write-Host "Scripting stage 1 COM/JScript runtime ($Mode; dialogs=$Dialogs; environment=$Environment): PASS."
 } finally {
     if ($desktop) { $desktop.Dispose() }
-    if(-not ([IO.Path]::GetFullPath($isolation.Root).StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()),[StringComparison]::OrdinalIgnoreCase))){throw 'Unexpected runtime directory'}
+    if ((Split-Path -Parent $isolation.Root) -ine (Get-IsolatedFbeRoot)) { throw 'Unexpected runtime directory' }
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }

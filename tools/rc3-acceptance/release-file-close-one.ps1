@@ -51,10 +51,12 @@ if (@(Get-Content -LiteralPath (Join-Path $evidence 'submodules.log') | Where-Ob
 if ($LASTEXITCODE -ne 0) { throw 'A submodule has tracked changes or could not be inspected.' }
 $savedTemp = $env:TEMP
 $savedTmp = $env:TMP
+$savedRuntimeRoot = $env:FBE_RUNTIME_ISOLATION_ROOT
 try {
     $env:TEMP = Join-Path $evidence 'temp'
     New-Item -ItemType Directory -Path $env:TEMP | Out-Null
     $env:TMP = $env:TEMP
+    $env:FBE_RUNTIME_ISOLATION_ROOT = $env:TEMP
     $global:LASTEXITCODE = 0
     try {
         & (Join-Path $root 'tools/tests/test-fbe-file-close-runtime.ps1') -FbeExe (Join-Path $output 'FBE.exe') *> (Join-Path $evidence 'test.log')
@@ -67,4 +69,5 @@ try {
 } finally {
     $env:TEMP = $savedTemp
     $env:TMP = $savedTmp
+    $env:FBE_RUNTIME_ISOLATION_ROOT = $savedRuntimeRoot
 }

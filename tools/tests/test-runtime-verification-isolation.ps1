@@ -85,10 +85,10 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $fixtureSource 'Resources') | Out-Null
     Set-Content -LiteralPath (Join-Path $fixtureSource 'Resources\payload.xml') -Value 'bundled'
     Set-Content -LiteralPath (Join-Path $fixtureSource 'Resources\debug.pdb') -Value 'not needed for runtime'
-    $before = @(Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Directory -Filter 'fr-*' | Select-Object -ExpandProperty FullName)
+    $before = @(Get-ChildItem -LiteralPath (Get-IsolatedFbeRoot) -Directory -Filter 'fr-*' | Select-Object -ExpandProperty FullName)
     $creationFailed = $false
     try { New-IsolatedFbeRuntime -FbeExe (Join-Path $fixtureSource 'FBE.exe') -Name 'invalid|name' | Out-Null } catch { $creationFailed = $true }
-    $newRoots = @(Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Directory -Filter 'fr-*' | Where-Object { $_.FullName -notin $before })
+    $newRoots = @(Get-ChildItem -LiteralPath (Get-IsolatedFbeRoot) -Directory -Filter 'fr-*' | Where-Object { $_.FullName -notin $before })
     if (!$creationFailed -or $newRoots.Count) { throw 'A failed runtime creation must remove its partial copy.' }
     $env:FBE_RUNTIME_FAILURE_ARTIFACTS = $testArtifacts
     Set-Content -LiteralPath (Join-Path $fixtureSource 'Resources\changed.xml') -Value 'original'
@@ -305,7 +305,7 @@ try {
         }
     }
     if (Test-Path -LiteralPath $lockedRuntime.Root) { throw 'Cleanup did not succeed after unlocking the payload.' }
-    $unownedRoot = Join-Path ([IO.Path]::GetTempPath()) ('fr-' + [guid]::NewGuid().ToString('N'))
+    $unownedRoot = Join-Path (Get-IsolatedFbeRoot) ('fr-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $unownedRoot | Out-Null
     try {
         $unowned = [pscustomobject]@{ Root=$unownedRoot; DataPath=$unownedRoot; Exe=$pwsh }
