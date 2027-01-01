@@ -58,6 +58,7 @@
     ],
     "optional": [],
     "forbidden": ["FBShell.dll", "FBShell64.dll", "FBE.Sequence.propdesc", "InstallerTools", "Utilities\\ArchHandler", "Utilities\\Save Sections As Separate Documents", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "Lang\\ru-RU\\res_rus.dll", "Lang\\uk-UA\\res_ukr.dll", "Lang\\ru-RU\\res_rus.pdb", "Lang\\uk-UA\\res_ukr.pdb", "dict", "EditorBackgrounds", "ArchiveMruRuntimeData", "ExportDOCXBatch.exe", "ExportEPUBBatch.exe", "ImportEPUBBatch.exe", "ImportFB3Batch.exe", "ExportFB3Batch.exe", "FBEConvert.exe", "blank.fb2", "new-document.fb2"],
+    "genreLocaleFiles": ["genres.standard.txt", "genres.librusec.txt"],
     "runtimeDirectories": ["Backgrounds", "Dict", "Help", "HTML", "Lang", "Plugins", "Resources", "ScriptCards", "Scripts", "Themes", "TreeCmd"]
   },
   "integration": {

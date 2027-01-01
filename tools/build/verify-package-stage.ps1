@@ -36,6 +36,7 @@ if ($Kind -eq 'Portable') {
     }
 }
 if ($Kind -in @('Core', 'Portable')) {
+    & (Join-Path $repoRoot 'tools/tests/test-runtime-lang-package.ps1') -PackageDirectory $stage
     $retiredUtility = 'Utilities\Save Sections As Separate Documents'
     if (Test-Path -LiteralPath (Join-Path $stage $retiredUtility)) { throw "$Kind stage contains forbidden item: $retiredUtility" }
     & python (Join-Path $repoRoot 'tools\docs\generate_scripting_api.py') --check --output-dir (Join-Path $stage 'Help')

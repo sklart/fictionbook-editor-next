@@ -1,0 +1,137 @@
+id,catalog,group,locale,historical,historical_english_gloss,proposed,reason,review_state
+accounting,librusec,economy,ru-RU,Бухучет и аудит,Accounting,"Бухучет, налогообложение, аудит",Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+adv_animal,librusec,adventure,ru-RU,Природа и животные,Nature & Animals,Природа и Животные,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+adv_animal,librusec,nonfiction,ru-RU,Природа и животные,Nature & Animals,Природа и Животные,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+adv_geo,librusec,adventure,ru-RU,Путешествия и география,Travel & Geography,Путешествия и География,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+adv_geo,librusec,nonfiction,ru-RU,Путешествия и география,Travel & Geography,Путешествия и География,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+adv_indian,librusec,adventure,ru-RU,Приключения про индейцев,Indians,Приключения: Индейцы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+adv_western,librusec,adventure,ru-RU,Вестерн,Western,Вестерны,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+adventure,librusec,adventure,ru-RU,Приключения: прочее,Misk Adventures,Приключения: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+antique,librusec,antique,ru-RU,Старинная литература: прочее,Other Antique,Старинная литература: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+antique_european,librusec,antique,ru-RU,Древнеевропейская литература,Antique European Literature,Европейская старинная литература,"Зберігаємо ознаку старовинної літератури, спільну для обох списків.",historical-variant
+antique_european,standard,antique,en-US,European Literature,,Antique European Literature,"Зберігаємо ознаку старовинної літератури, спільну для обох списків.",historical-variant
+child_det,librusec,children,en-US,Detective for Kids,,Detectives and Thrillers for Children,Детектив і гостросюжетна дитяча література в одній категорії.,historical-variant
+child_det,librusec,children,ru-RU,Детские остросюжетные,Detective for Kids,Детские детективы и триллеры,Детектив і гостросюжетна дитяча література в одній категорії.,historical-variant
+child_det,librusec,detective,en-US,Detective for Kids,,Detectives and Thrillers for Children,Детектив і гостросюжетна дитяча література в одній категорії.,historical-variant
+child_det,librusec,detective,ru-RU,Детские остросюжетные,Detective for Kids,Детские детективы и триллеры,Детектив і гостросюжетна дитяча література в одній категорії.,historical-variant
+child_det,standard,children,en-US,Detectives & Thrillers,,Detectives and Thrillers for Children,Детектив і гостросюжетна дитяча література в одній категорії.,historical-variant
+child_det,standard,children,ru-RU,Детские остросюжетные,… Detectives & Thrillers,Детские детективы и триллеры,Детектив і гостросюжетна дитяча література в одній категорії.,historical-variant
+child_det,standard,children,uk-UA,Дитячі гостросюжетні,… Detectives & Thrillers,Дитячі детективи й трилери,Детектив і гостросюжетна дитяча література в одній категорії.,draft
+child_det,standard,detective,en-US,Detectives & Thrillers,,Detectives and Thrillers for Children,Детектив і гостросюжетна дитяча література в одній категорії.,historical-variant
+child_det,standard,detective,ru-RU,Детские детективы,… Detectives & Thrillers,Детские детективы и триллеры,Детектив і гостросюжетна дитяча література в одній категорії.,historical-variant
+child_det,standard,detective,uk-UA,Дитячі детективи,… Detectives & Thrillers,Дитячі детективи й трилери,Детектив і гостросюжетна дитяча література в одній категорії.,draft
+child_education,librusec,children,ru-RU,Образовательная литература,Education for Kids,Детская образовательная,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+child_prose,librusec,children,en-US,Prose for Kids,,Prose for Children,"Дитяча проза в обох групах, англійський пункт Prose був неповним.",historical-variant
+child_prose,standard,children,en-US,Prose for Kids,,Prose for Children,"Дитяча проза в обох групах, англійський пункт Prose був неповним.",historical-variant
+child_prose,standard,prose,en-US,Prose,,Prose for Children,"Дитяча проза в обох групах, англійський пункт Prose був неповним.",historical-variant
+child_tale,librusec,children,ru-RU,Сказка,Fairy Tales,Сказки,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+child_verse,librusec,children,en-US,Verses for Kids,,Poetry for Children,"Вік аудиторії визначається ID, включно з позицією в поезії.",historical-variant
+child_verse,librusec,poetry,en-US,Verses for Kids,,Poetry for Children,"Вік аудиторії визначається ID, включно з позицією в поезії.",historical-variant
+child_verse,standard,children,en-US,Verses,,Poetry for Children,"Вік аудиторії визначається ID, включно з позицією в поезії.",historical-variant
+child_verse,standard,poetry-and-drama,en-US,Verses,,Poetry for Children,"Вік аудиторії визначається ID, включно з позицією в поезії.",historical-variant
+children,librusec,children,ru-RU,Детская литература: прочее,For Kids: Misk,Детские: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+comp_dsp,librusec,computers,en-US,DSP,,Digital Signal Processing,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+comp_hard,librusec,computers,ru-RU,Аппаратное обеспечение,Hardware,Компьютерное Железо,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+computers,librusec,computers,ru-RU,Околокомпьютерная литература,Computers: Misk,Компьютеры и Интернет: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+design,librusec,reference,ru-RU,Искусство и Дизайн,"Art, Design",Искусство и дизайн,Дизайн і мистецтво узгоджені з точнішою історичною назвою Лібрісека.,historical-variant
+design,standard,nonfiction,ru-RU,Искусство,"… Art, Design",Искусство и дизайн,Дизайн і мистецтво узгоджені з точнішою історичною назвою Лібрісека.,historical-variant
+design,standard,nonfiction,uk-UA,Мистецтво,"… Art, Design",Мистецтво й дизайн,Дизайн і мистецтво узгоджені з точнішою історичною назвою Лібрісека.,draft
+det_action,librusec,detective,ru-RU,Боевик,Action,Боевики,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+det_classic,librusec,detective,ru-RU,Классический детектив,Classical Detective,Классические детективы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+det_crime,librusec,detective,ru-RU,Криминальный детектив,Crime Detective,Криминальные детективы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+det_espionage,librusec,detective,ru-RU,Шпионский детектив,Espionage Detective,Шпионские детективы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+det_history,librusec,detective,ru-RU,Исторический детектив,Historical Detective,Исторические детективы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+det_irony,librusec,detective,ru-RU,Иронический детектив,Ironical Detective,Иронические детективы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+det_police,librusec,detective,ru-RU,Полицейский детектив,Police Stories,Полицейские детективы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+det_political,librusec,detective,ru-RU,Политический детектив,Political Detective,Политические детективы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+detective,librusec,detective,ru-RU,Детективы: прочее,Detective,Детективы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+dramaturgy,librusec,drama,ru-RU,Драматургия: прочее,Dramaturgy,Драматургия,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+epic,librusec,folklore,en-US,Epic,,Folk Epics,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+fairy_fantasy,librusec,science-fiction,en-US,Fairy SF,,Fairy-Tale Fantasy,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+genre.group.adventure.name,librusec,adventure,en-US,Adventures,,Adventure,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.antique.name,librusec,antique,ru-RU,Старинное,Antique,Старинная литература,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.children.name,librusec,children,ru-RU,Детское,Children's,Детские,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.detective.name,librusec,detective,ru-RU,Детективы и Триллеры,"Detectives, Thrillers",Детективы и триллеры,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.detective.name,standard,detective,ru-RU,Детективы и Боевики,"… Detectives, Thrillers",Детективы и триллеры,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.detective.name,standard,detective,uk-UA,Детективи і Бойовики,"… Detectives, Thrillers",Детективи й трилери,Одна назва спільної за змістом групи або уточнення її відмінного складу.,draft
+genre.group.economy.name,librusec,economy,ru-RU,Деловая литература,"Economy, Business","Экономика, Бизнес",Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.home.name,librusec,home,ru-RU,Домоводство (Дом и семья),"Home, Family",Дом и Семья,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.nonfiction.name,librusec,nonfiction,ru-RU,Документальная литература,Nonfiction,Документальное,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.poetry.name,librusec,poetry,en-US,"Poetry, Dramaturgy",,Poetry,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.religion.name,librusec,religion,ru-RU,Религия и духовность,Religion,Религия и Духовность,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.romance.name,librusec,romance,en-US,Love,,Romance,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.science-fiction.name,librusec,science-fiction,ru-RU,Фантастика,"SF, Fantasy","Фантастика, фэнтези",Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.science-fiction.name,standard,science-fiction,ru-RU,"Фантастика, Фэнтези","… SF, Fantasy","Фантастика, фэнтези",Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.science-fiction.name,standard,science-fiction,uk-UA,Химерна,"… SF, Fantasy",Фантастика й фентезі,Одна назва спільної за змістом групи або уточнення її відмінного складу.,draft
+genre.group.science.name,librusec,science,ru-RU,"Наука, Образование","Science, Education",Научно-образовательная,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+genre.group.technology.name,librusec,technology,en-US,Technics,,Technology,Одна назва спільної за змістом групи або уточнення її відмінного складу.,historical-variant
+geo_guides,librusec,reference,en-US,Guides,,Travel Guides,"Код путівників у XSD, без випадкової коми зі Standard EN.",historical-variant
+geo_guides,standard,home,en-US,Geo guides,,Travel Guides,"Код путівників у XSD, без випадкової коми зі Standard EN.",historical-variant
+geo_guides,standard,home,ru-RU,ГеоПутеводитель,Geo_guides,Путеводители,"Код путівників у XSD, без випадкової коми зі Standard EN.",historical-variant
+global_economy,librusec,economy,ru-RU,Внешняя торговля,Global Economy,Внешнеэкономическая деятельность,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+great_story,librusec,prose,en-US,Great story,,Tales and Novellas,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+home,librusec,home,ru-RU,Домоводство,Home: Other,Дом и Семья: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+home_crafts,librusec,home,ru-RU,Хобби и ремесла,Hobbies & Crafts,Хобби и Ремесла,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+home_diy,librusec,home,ru-RU,Сделай сам,Do it yourself,Самоделки,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+home_garden,librusec,home,ru-RU,Сад и огород,Garden,Сад и Огород,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+home_sex,librusec,home,ru-RU,"Эротика, Секс","Erotica, Sex",Эротика и Секс,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+humor,librusec,humor,ru-RU,Юмор: прочее,Misk Humor,Юмор: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+humor_fantasy,librusec,science-fiction,en-US,humor_fantasy,,Humorous Fantasy,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+limerick,librusec,folklore,en-US,Limerick,,Limericks and Humorous Folk Verse,"Назва зберігає і лімерики, і близькі форми народної гумористичної поезії.",historical-variant
+limerick,librusec,folklore,ru-RU,"Частушки, прибаутки, потешки",Limerick,"Лимерики, частушки и потешки","Назва зберігає і лімерики, і близькі форми народної гумористичної поезії.",historical-variant
+love_detective,librusec,detective,en-US,Detective Romance,,Romantic Suspense,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+love_detective,librusec,detective,ru-RU,Любовные детективы,Detective Romance,Остросюжетные любовные романы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+love_detective,librusec,romance,en-US,Detective Romance,,Romantic Suspense,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+love_detective,librusec,romance,ru-RU,Любовные детективы,Detective Romance,Остросюжетные любовные романы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+love_detective,standard,detective,en-US,Detective Romance,,Romantic Suspense,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+love_detective,standard,romance,en-US,Detective Romance,,Romantic Suspense,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+love_sf,librusec,romance,en-US,Love SF,,Science Fiction Romance,У групах SF і Romance історичні англійські скорочення описували різні частини одного значення.,historical-variant
+love_sf,librusec,science-fiction,en-US,Love SF,,Science Fiction Romance,У групах SF і Romance історичні англійські скорочення описували різні частини одного значення.,historical-variant
+love_sf,standard,romance,en-US,Science Fiction,,Science Fiction Romance,У групах SF і Romance історичні англійські скорочення описували різні частини одного значення.,historical-variant
+love_sf,standard,science-fiction,en-US,Love,,Science Fiction Romance,У групах SF і Romance історичні англійські скорочення описували різні частини одного значення.,historical-variant
+marketing,librusec,economy,en-US,"Marketing, PR, Adv",,"Marketing, PR and Advertising",Розгорнута назва Лібрісека охоплює PR і рекламу.,historical-variant
+marketing,standard,economy,en-US,Marketing,,"Marketing, PR and Advertising",Розгорнута назва Лібрісека охоплює PR і рекламу.,historical-variant
+military_special,librusec,military,en-US,Military special,,Special Services,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+military_special,librusec,military,ru-RU,Cпецслужбы,Military special,Спецслужбы,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+military_weapon,librusec,military,en-US,Weapon,,Military Equipment and Weapons,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+nonfiction,librusec,nonfiction,ru-RU,Документальная литература,Misk Nonfiction,Документальное: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+notes,librusec,other,en-US,Notes,,Sheet Music,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+nsf,librusec,science-fiction,en-US,Non Science Fiction,,Non-Scientific Speculative Fiction,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+paper_work,librusec,economy,ru-RU,Делопроизводство,Paper Work,Paper Делопроизводство,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+poetry,librusec,poetry,ru-RU,Поэзия: прочее,Poetry,Поэзия,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+popadanec,librusec,science-fiction,en-US,popadanec,,Transported-to-Another-World Fiction,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+prose_classic,standard,prose,en-US,Classics Prose,,Classical Prose,Узгоджено граматику англійської назви.,historical-variant
+prose_epic,librusec,prose,en-US,Epic,,Epic Fiction,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+prose_military,librusec,military,ru-RU,О войне,Military,Военная проза,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+prose_military,librusec,prose,ru-RU,О войне,Military,Военная проза,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+prose_rus_classic,librusec,prose,ru-RU,Русская классическая проза,Russian Classics,Русская классика,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+prose_sentimental,librusec,prose,en-US,prose_sentimental,,Sentimental Prose,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+prose_su_classics,librusec,prose,ru-RU,Советская классическая проза,Soviet Classics,Советская классика,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+psy_childs,librusec,science,en-US,psy_childs,,Child Psychology,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+psy_theraphy,librusec,science,en-US,psy_theraphy,,Psychotherapy and Counseling,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+real_estate,librusec,economy,ru-RU,Недвижимость,Real Estate,Real Недвижимость,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+ref_guide,librusec,reference,en-US,Guidebooks,,Guides and Manuals,Посібники відрізняються від туристичних путівників geo_guides.,historical-variant
+ref_guide,standard,reference,en-US,Guidebooks,,Guides and Manuals,Посібники відрізняються від туристичних путівників geo_guides.,historical-variant
+ref_guide,standard,reference,ru-RU,Путеводители,… Guidebooks,Руководства,Посібники відрізняються від туристичних путівників geo_guides.,historical-variant
+ref_guide,standard,reference,uk-UA,Путівники,… Guidebooks,Довідники й посібники,Посібники відрізняються від туристичних путівників geo_guides.,draft
+reference,librusec,reference,ru-RU,Справочная литература,Misk References,Справочная литература: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+religion,librusec,religion,ru-RU,Религиозная литература: прочее,Religion: Other,Религия и духовность: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+religion_budda,librusec,religion,en-US,Buddha,,Buddhism,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+roman,librusec,prose,en-US,Roman,,Novel,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+sci_anachem,librusec,science,en-US,Analitic Chemistry,,Analytical Chemistry,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+sci_religion,standard,religion,ru-RU,Религиозное образование,… Religious Studies,Религиоведение,"Релігієзнавство є категорією наук, це точніше за релігійну освіту.",historical-variant
+sci_religion,standard,religion,uk-UA,Релігійна освіта,… Religious Studies,Релігієзнавство,"Релігієзнавство є категорією наук, це точніше за релігійну освіту.",draft
+sci_tech,librusec,science,ru-RU,Технические науки,Technical,Технические,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+sci_tech,librusec,technology,ru-RU,Технические науки,Technical,Технические,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+science,librusec,science,ru-RU,Научная литература: прочее,"Misk Science, Education",Научно-образовательная: Прочее,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+sf_detective,standard,detective,ru-RU,НФ детективы,… Detective SF,Детективная фантастика,Це детективна фантастика в обох контекстах.,historical-variant
+sf_detective,standard,detective,uk-UA,НФ детективи,… Detective SF,Детективна фантастика,Це детективна фантастика в обох контекстах.,historical-variant
+sf_fantasy_city,librusec,science-fiction,en-US,Fantasy city,,Urban Fantasy,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+sf_fantasy_irony,librusec,science-fiction,en-US,Ironyc female fantasy,,Ironic Fantasy,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+sf_horror,standard,science-fiction,en-US,Horror & Mystic,,Horror,"Містика має власний sf_mystic у схемі, тому спільний ID залишається категорією жахів.",historical-variant
+sf_horror,standard,science-fiction,ru-RU,Ужасы и Мистика,… Horror & Mystic,Ужасы,"Містика має власний sf_mystic у схемі, тому спільний ID залишається категорією жахів.",historical-variant
+sf_horror,standard,science-fiction,uk-UA,Жахи й Містика,… Horror & Mystic,Жахи,"Містика має власний sf_mystic у схемі, тому спільний ID залишається категорією жахів.",draft
+sf_mystic,librusec,science-fiction,en-US,Mystic,,Mysticism,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+sf_social,librusec,science-fiction,ru-RU,Социальная фантастика,Social SF,Социально-философская фантастика,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+sf_stimpank,librusec,science-fiction,en-US,Stimpank,,Steampunk,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
+thriller,librusec,detective,ru-RU,Триллер,Thrillers,Триллеры,Узгоджено коротку назву одного ID. Старі формулювання доступні в історичних таблицях.,historical-variant
