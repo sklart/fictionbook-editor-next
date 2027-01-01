@@ -7,8 +7,13 @@
 #include "RuntimeLocalization.h"
 #include "StartupTrace.h"
 #include "UiMetrics.h"
+#include <VersionHelpers.h>
 
 namespace {
+
+// On Win7 SP1, ListView's deferred focus-visibility callback can override
+// a later user scrollbar gesture. Keep this native timer ID scoped to Win7.
+constexpr UINT_PTR Win7FocusVisibilityTimer = 43;
 
 void TraceFindResultsList(HWND list, const wchar_t* phase, UINT message, WPARAM parameter) noexcept
 {
@@ -27,14 +32,50 @@ void TraceFindResultsList(HWND list, const wchar_t* phase, UINT message, WPARAM 
 	}
 }
 
-LRESULT CALLBACK TraceFindResultsScroll(HWND list, UINT message, WPARAM wParam, LPARAM lParam,
-	UINT_PTR id, DWORD_PTR)
+}
+
+LRESULT CALLBACK CFindResultsPane::OnListMessage(HWND list, UINT message, WPARAM wParam, LPARAM lParam,
+	UINT_PTR id, DWORD_PTR data)
 {
+	auto& pane = *reinterpret_cast<CFindResultsPane*>(data);
+	if (pane.m_win7List)
+	{
+		switch (message)
+		{
+		case WM_VSCROLL:
+			if (lParam == 0 && LOWORD(wParam) <= SB_BOTTOM) pane.m_userScrolled = true;
+			break;
+		case WM_MOUSEWHEEL:
+			pane.m_userScrolled = true;
+			break;
+		case WM_KEYDOWN:
+			if (wParam == VK_UP || wParam == VK_DOWN || wParam == VK_HOME || wParam == VK_END ||
+				wParam == VK_PRIOR || wParam == VK_NEXT || wParam == VK_SPACE || wParam == VK_RETURN)
+				pane.m_userScrolled = false;
+			break;
+		case WM_LBUTTONDOWN:
+		case WM_LBUTTONDBLCLK:
+		case LVM_ENSUREVISIBLE:
+		case LVM_SETITEMCOUNT:
+		case LVM_SETITEMSTATE:
+			pane.m_userScrolled = false;
+			break;
+		case WM_TIMER:
+			if (wParam == Win7FocusVisibilityTimer && lParam == 0 && pane.m_userScrolled)
+			{
+				::KillTimer(list, wParam);
+				if (pane.m_traceList) TraceFindResultsList(list, L"search.list.superseded_visibility", message, wParam);
+				return 0;
+			}
+			break;
+		}
+	}
+	if (message == WM_NCDESTROY)
+		::RemoveWindowSubclass(list, OnListMessage, id);
+	if (!pane.m_traceList) return ::DefSubclassProc(list, message, wParam, lParam);
+
 	switch (message)
 	{
-	case WM_NCDESTROY:
-		::RemoveWindowSubclass(list, TraceFindResultsScroll, id);
-		break;
 	case WM_VSCROLL:
 	case WM_CAPTURECHANGED:
 	case WM_CANCELMODE:
@@ -59,8 +100,6 @@ LRESULT CALLBACK TraceFindResultsScroll(HWND list, UINT message, WPARAM wParam, 
 	return ::DefSubclassProc(list, message, wParam, lParam);
 }
 
-}
-
 int CFindResultsPane::Scale(int logicalPixels) const { return UiMetrics::ScaleForDpi(logicalPixels, m_dpi); }
 
 LRESULT CFindResultsPane::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
@@ -70,10 +109,12 @@ LRESULT CFindResultsPane::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 	m_close.Create(m_hWnd, childBounds, L"\x00D7", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 0, IDCANCEL);
 	m_list.Create(m_hWnd, childBounds, NULL, WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | LVS_REPORT | LVS_OWNERDATA | LVS_SHOWSELALWAYS | LVS_SINGLESEL, 0, IDC_FIND_RESULTS_LIST);
 	wchar_t scrollTrace[2]{};
-	if (StartupTrace::Enabled() &&
+	m_win7List = ::IsWindows7SP1OrGreater() && !::IsWindows8OrGreater();
+	m_traceList = StartupTrace::Enabled() &&
 		::GetEnvironmentVariableW(L"FBE_NEXT_SEARCH_SCROLL_TRACE", scrollTrace, _countof(scrollTrace)) == 1 &&
-		scrollTrace[0] == L'1')
-		::SetWindowSubclass(m_list, TraceFindResultsScroll, 1, 0);
+		scrollTrace[0] == L'1';
+	if (m_win7List || m_traceList)
+		::SetWindowSubclass(m_list, OnListMessage, 1, reinterpret_cast<DWORD_PTR>(this));
 	m_status.Create(m_hWnd, childBounds, NULL, WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOTIFY | SS_ENDELLIPSIS, 0, IDC_FIND_RESULTS_STATUS);
 	m_list.SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
 	m_tooltips.Initialize(m_hWnd);

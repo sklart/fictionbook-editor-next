@@ -31,6 +31,8 @@ public:
 	CFBEView* AttachedView() const { return m_view; }
 
 private:
+	static LRESULT CALLBACK OnListMessage(HWND list, UINT message, WPARAM wParam, LPARAM lParam,
+		UINT_PTR id, DWORD_PTR data);
 	void UpdateHeader();
 	void LayoutChildren();
 	int Scale(int logicalPixels) const;
@@ -50,6 +52,9 @@ private:
 	CSettingsTooltips m_tooltips;
 	HFONT m_font = NULL;
 	bool m_fontOwned = false;
+	bool m_traceList = false;
+	bool m_win7List = false;
+	bool m_userScrolled = false;
 	UINT m_dpi = 96;
 	std::uint64_t m_revision = 0;
 };
