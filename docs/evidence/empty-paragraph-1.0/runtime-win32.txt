@@ -1,0 +1,6 @@
+Platform Win32 Release
+FBE.exe SHA-256 5703553679CB689A70388ECCF1D1A15F571A025E5FB64AC2CDEA90D965ED78D1
+VC Tools 14.44.35207 /W4 /WX
+Split scenario counters: selected=13 started=13 completed=13 passed=13 failed=0
+Production SplitContainer MSHTML Undo/Redo passed.
+2027-01-01T22:10:53.955Z	split	extracted	split-section-empty-lines	split-nbsp-markers	after	NA	completed: light=3 dark=3 darkApplied=1 hiddenInSource=1 afterSource=3
