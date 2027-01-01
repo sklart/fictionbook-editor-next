@@ -19,1904 +19,4352 @@
       "translations": {
         "en-US": "Adventure",
         "ru-RU": "Приключения",
-        "uk-UA": "Пригоди"
+        "uk-UA": "Пригоди",
+        "de-DE": "Abenteuer",
+        "fr-FR": "Aventure",
+        "es-ES": "Aventuras",
+        "it-IT": "Avventura",
+        "pl-PL": "Przygoda",
+        "pt-PT": "Aventura",
+        "nl-NL": "Avontuur",
+        "cs-CZ": "Dobrodružství",
+        "bg-BG": "Приключения"
       }
     },
     "genre.group.antique.name": {
       "translations": {
         "en-US": "Antique",
         "ru-RU": "Старинная литература",
-        "uk-UA": "Старовинна література"
+        "uk-UA": "Старовинна література",
+        "de-DE": "Ältere Literatur",
+        "fr-FR": "Littérature ancienne",
+        "es-ES": "Literatura antigua",
+        "it-IT": "Letteratura antica",
+        "pl-PL": "Dawna literatura",
+        "pt-PT": "Literatura antiga",
+        "nl-NL": "Oudere literatuur",
+        "cs-CZ": "Starší literatura",
+        "bg-BG": "Старинна литература"
       }
     },
     "genre.group.children.name": {
       "translations": {
         "en-US": "Children's",
         "ru-RU": "Детские",
-        "uk-UA": "Дитячі"
+        "uk-UA": "Дитячі",
+        "de-DE": "Kinderliteratur",
+        "fr-FR": "Littérature jeunesse",
+        "es-ES": "Literatura infantil",
+        "it-IT": "Letteratura per l’infanzia",
+        "pl-PL": "Literatura dziecięca",
+        "pt-PT": "Literatura infantil",
+        "nl-NL": "Kinderliteratuur",
+        "cs-CZ": "Dětská literatura",
+        "bg-BG": "Детска литература"
       }
     },
     "genre.group.computers.name": {
       "translations": {
         "en-US": "Computers",
         "ru-RU": "Компьютеры и Интернет",
-        "uk-UA": "Комп'ютери й Інтернет"
+        "uk-UA": "Комп'ютери й Інтернет",
+        "de-DE": "Computer und Internet",
+        "fr-FR": "Informatique et Internet",
+        "es-ES": "Informática e Internet",
+        "it-IT": "Informatica e Internet",
+        "pl-PL": "Komputery i Internet",
+        "pt-PT": "Informática e Internet",
+        "nl-NL": "Computers en internet",
+        "cs-CZ": "Počítače a internet",
+        "bg-BG": "Компютри и интернет"
       }
     },
     "genre.group.detective.name": {
       "translations": {
         "en-US": "Detectives, Thrillers",
         "ru-RU": "Детективы и триллеры",
-        "uk-UA": "Детективи й трилери"
+        "uk-UA": "Детективи й трилери",
+        "de-DE": "Krimis und Thriller",
+        "fr-FR": "Polars et thrillers",
+        "es-ES": "Policíaca y suspense",
+        "it-IT": "Gialli e thriller",
+        "pl-PL": "Kryminały i thrillery",
+        "pt-PT": "Policial e suspense",
+        "nl-NL": "Misdaadromans en thrillers",
+        "cs-CZ": "Detektivky a thrillery",
+        "bg-BG": "Криминални романи и трилъри"
       }
     },
     "genre.group.drama.name": {
       "translations": {
         "en-US": "Dramaturgy",
         "ru-RU": "Драматургия",
-        "uk-UA": "Драматургія"
+        "uk-UA": "Драматургія",
+        "de-DE": "Dramatik",
+        "fr-FR": "Littérature dramatique",
+        "es-ES": "Literatura dramática",
+        "it-IT": "Letteratura drammatica",
+        "pl-PL": "Literatura dramatyczna",
+        "pt-PT": "Literatura dramática",
+        "nl-NL": "Toneelliteratuur",
+        "cs-CZ": "Dramatická literatura",
+        "bg-BG": "Драматургия"
       }
     },
     "genre.group.economy.name": {
       "translations": {
         "en-US": "Economy, Business",
         "ru-RU": "Экономика, Бизнес",
-        "uk-UA": "Економіка і Бізнес"
+        "uk-UA": "Економіка і Бізнес",
+        "de-DE": "Wirtschaft und Geschäft",
+        "fr-FR": "Économie et affaires",
+        "es-ES": "Economía y negocios",
+        "it-IT": "Economia e affari",
+        "pl-PL": "Ekonomia i biznes",
+        "pt-PT": "Economia e negócios",
+        "nl-NL": "Economie en zakendoen",
+        "cs-CZ": "Ekonomika a podnikání",
+        "bg-BG": "Икономика и бизнес"
       }
     },
     "genre.group.folklore.name": {
       "translations": {
         "en-US": "Folklore",
         "ru-RU": "Фольклор",
-        "uk-UA": "Фольклор"
+        "uk-UA": "Фольклор",
+        "de-DE": "Folklore",
+        "fr-FR": "Folklore",
+        "es-ES": "Folclore",
+        "it-IT": "Folclore",
+        "pl-PL": "Folklor",
+        "pt-PT": "Folclore",
+        "nl-NL": "Folklore",
+        "cs-CZ": "Folklor",
+        "bg-BG": "Фолклор"
       }
     },
     "genre.group.home.name": {
       "translations": {
         "en-US": "Home, Family",
         "ru-RU": "Дом и Семья",
-        "uk-UA": "Дім та Сім'я"
+        "uk-UA": "Дім та Сім'я",
+        "de-DE": "Haus und Familie",
+        "fr-FR": "Maison et famille",
+        "es-ES": "Hogar y familia",
+        "it-IT": "Casa e famiglia",
+        "pl-PL": "Dom i rodzina",
+        "pt-PT": "Casa e família",
+        "nl-NL": "Huis en gezin",
+        "cs-CZ": "Domov a rodina",
+        "bg-BG": "Дом и семейство"
       }
     },
     "genre.group.humor.name": {
       "translations": {
         "en-US": "Humor",
         "ru-RU": "Юмор",
-        "uk-UA": "Гумор"
+        "uk-UA": "Гумор",
+        "de-DE": "Humor",
+        "fr-FR": "Humour",
+        "es-ES": "Humor",
+        "it-IT": "Umorismo",
+        "pl-PL": "Humor",
+        "pt-PT": "Humor",
+        "nl-NL": "Humor",
+        "cs-CZ": "Humor",
+        "bg-BG": "Хумор"
       }
     },
     "genre.group.military.name": {
       "translations": {
         "en-US": "Military",
         "ru-RU": "Военное дело",
-        "uk-UA": "Військова справа"
+        "uk-UA": "Військова справа",
+        "de-DE": "Militärwesen",
+        "fr-FR": "Affaires militaires",
+        "es-ES": "Temas militares",
+        "it-IT": "Temi militari",
+        "pl-PL": "Wojskowość",
+        "pt-PT": "Temas militares",
+        "nl-NL": "Militaire zaken",
+        "cs-CZ": "Vojsko a vojenství",
+        "bg-BG": "Военно дело"
       }
     },
     "genre.group.nonfiction.name": {
       "translations": {
         "en-US": "Nonfiction",
         "ru-RU": "Документальное",
-        "uk-UA": "Документальне"
+        "uk-UA": "Документальне",
+        "de-DE": "Sachliteratur",
+        "fr-FR": "Littérature non fictionnelle",
+        "es-ES": "No ficción",
+        "it-IT": "Saggistica e non fiction",
+        "pl-PL": "Literatura faktu",
+        "pt-PT": "Não ficção",
+        "nl-NL": "Non-fictie",
+        "cs-CZ": "Literatura faktu",
+        "bg-BG": "Нехудожествена литература"
       }
     },
     "genre.group.other.name": {
       "translations": {
         "en-US": "Other",
         "ru-RU": "Прочее",
-        "uk-UA": "Інше"
+        "uk-UA": "Інше",
+        "de-DE": "Sonstiges",
+        "fr-FR": "Divers",
+        "es-ES": "Otros",
+        "it-IT": "Altro",
+        "pl-PL": "Pozostałe",
+        "pt-PT": "Outros",
+        "nl-NL": "Overig",
+        "cs-CZ": "Ostatní",
+        "bg-BG": "Други"
       }
     },
     "genre.group.poetry-and-drama.name": {
       "translations": {
         "en-US": "Poetry, Dramaturgy",
         "ru-RU": "Поэзия и драматургия",
-        "uk-UA": "Поезія і Драматургія"
+        "uk-UA": "Поезія і Драматургія",
+        "de-DE": "Lyrik und Dramatik",
+        "fr-FR": "Poésie et littérature dramatique",
+        "es-ES": "Poesía y teatro",
+        "it-IT": "Poesia e teatro",
+        "pl-PL": "Poezja i dramat",
+        "pt-PT": "Poesia e teatro",
+        "nl-NL": "Poëzie en toneel",
+        "cs-CZ": "Poezie a drama",
+        "bg-BG": "Поезия и драматургия"
       }
     },
     "genre.group.poetry.name": {
       "translations": {
         "en-US": "Poetry",
         "ru-RU": "Поэзия",
-        "uk-UA": "Поезія"
+        "uk-UA": "Поезія",
+        "de-DE": "Lyrik",
+        "fr-FR": "Poésie",
+        "es-ES": "Poesía",
+        "it-IT": "Poesia",
+        "pl-PL": "Poezja",
+        "pt-PT": "Poesia",
+        "nl-NL": "Poëzie",
+        "cs-CZ": "Poezie",
+        "bg-BG": "Поезия"
       }
     },
     "genre.group.prose.name": {
       "translations": {
         "en-US": "Prose",
         "ru-RU": "Проза",
-        "uk-UA": "Проза"
+        "uk-UA": "Проза",
+        "de-DE": "Prosa",
+        "fr-FR": "Prose",
+        "es-ES": "Prosa",
+        "it-IT": "Prosa",
+        "pl-PL": "Proza",
+        "pt-PT": "Prosa",
+        "nl-NL": "Proza",
+        "cs-CZ": "Próza",
+        "bg-BG": "Проза"
       }
     },
     "genre.group.reference.name": {
       "translations": {
         "en-US": "Reference",
         "ru-RU": "Справочная литература",
-        "uk-UA": "Довідкова література"
+        "uk-UA": "Довідкова література",
+        "de-DE": "Nachschlagewerke",
+        "fr-FR": "Ouvrages de référence",
+        "es-ES": "Obras de consulta",
+        "it-IT": "Opere di consultazione",
+        "pl-PL": "Literatura podręczna",
+        "pt-PT": "Obras de referência",
+        "nl-NL": "Naslagwerken",
+        "cs-CZ": "Příruční literatura",
+        "bg-BG": "Справочна литература"
       }
     },
     "genre.group.religion.name": {
       "translations": {
         "en-US": "Religion",
         "ru-RU": "Религия и Духовность",
-        "uk-UA": "Релігія і Духовність"
+        "uk-UA": "Релігія і Духовність",
+        "de-DE": "Religion und Spiritualität",
+        "fr-FR": "Religion et spiritualité",
+        "es-ES": "Religión y espiritualidad",
+        "it-IT": "Religione e spiritualità",
+        "pl-PL": "Religia i duchowość",
+        "pt-PT": "Religião e espiritualidade",
+        "nl-NL": "Religie en spiritualiteit",
+        "cs-CZ": "Náboženství a spiritualita",
+        "bg-BG": "Религия и духовност"
       }
     },
     "genre.group.romance.name": {
       "translations": {
         "en-US": "Romance",
         "ru-RU": "Любовные романы",
-        "uk-UA": "Любовні романи"
+        "uk-UA": "Любовні романи",
+        "de-DE": "Liebesromane",
+        "fr-FR": "Romans d’amour",
+        "es-ES": "Novela romántica",
+        "it-IT": "Romanzi rosa",
+        "pl-PL": "Romanse",
+        "pt-PT": "Romances amorosos",
+        "nl-NL": "Liefdesromans",
+        "cs-CZ": "Milostné romány",
+        "bg-BG": "Любовни романи"
       }
     },
     "genre.group.science-fiction.name": {
       "translations": {
         "en-US": "SF, Fantasy",
         "ru-RU": "Фантастика, фэнтези",
-        "uk-UA": "Фантастика й фентезі"
+        "uk-UA": "Фантастика й фентезі",
+        "de-DE": "Science-Fiction und Fantasy",
+        "fr-FR": "Science-fiction et fantasy",
+        "es-ES": "Ciencia ficción y fantasía",
+        "it-IT": "Fantascienza e fantasy",
+        "pl-PL": "Fantastyka naukowa i fantasy",
+        "pt-PT": "Ficção científica e fantasia",
+        "nl-NL": "Sciencefiction en fantasy",
+        "cs-CZ": "Sci-fi a fantasy",
+        "bg-BG": "Научна фантастика и фентъзи"
       }
     },
     "genre.group.science.name": {
       "translations": {
         "en-US": "Science, Education",
         "ru-RU": "Научно-образовательная",
-        "uk-UA": "Науково-освітня"
+        "uk-UA": "Науково-освітня",
+        "de-DE": "Wissenschaft und Bildung",
+        "fr-FR": "Sciences et éducation",
+        "es-ES": "Ciencia y educación",
+        "it-IT": "Scienza e istruzione",
+        "pl-PL": "Nauka i edukacja",
+        "pt-PT": "Ciência e educação",
+        "nl-NL": "Wetenschap en onderwijs",
+        "cs-CZ": "Věda a vzdělávání",
+        "bg-BG": "Наука и образование"
       }
     },
     "genre.group.technology.name": {
       "translations": {
         "en-US": "Technology",
         "ru-RU": "Техника",
-        "uk-UA": "Техніка"
+        "uk-UA": "Техніка",
+        "de-DE": "Technik",
+        "fr-FR": "Technologie",
+        "es-ES": "Tecnología",
+        "it-IT": "Tecnologia",
+        "pl-PL": "Technika",
+        "pt-PT": "Tecnologia",
+        "nl-NL": "Techniek",
+        "cs-CZ": "Technika",
+        "bg-BG": "Техника"
       }
     },
     "genre.name.accounting": {
       "translations": {
         "en-US": "Accounting",
         "ru-RU": "Бухучет, налогообложение, аудит",
-        "uk-UA": "Бухоблік, оподаткування, аудит"
+        "uk-UA": "Бухоблік, оподаткування, аудит",
+        "de-DE": "Rechnungswesen, Steuern und Wirtschaftsprüfung",
+        "fr-FR": "Comptabilité, fiscalité et audit",
+        "es-ES": "Contabilidad, fiscalidad y auditoría",
+        "it-IT": "Contabilità, fisco e revisione",
+        "pl-PL": "Rachunkowość, podatki i audyt",
+        "pt-PT": "Contabilidade, fiscalidade e auditoria",
+        "nl-NL": "Boekhouding, belastingen en audits",
+        "cs-CZ": "Účetnictví, daně a audit",
+        "bg-BG": "Счетоводство, данъци и одит"
       }
     },
     "genre.name.adv_animal": {
       "translations": {
         "en-US": "Nature & Animals",
         "ru-RU": "Природа и Животные",
-        "uk-UA": "Природа і Тварини"
+        "uk-UA": "Природа і Тварини",
+        "de-DE": "Natur und Tiere",
+        "fr-FR": "Nature et animaux",
+        "es-ES": "Naturaleza y animales",
+        "it-IT": "Natura e animali",
+        "pl-PL": "Przyroda i zwierzęta",
+        "pt-PT": "Natureza e animais",
+        "nl-NL": "Natuur en dieren",
+        "cs-CZ": "Příroda a zvířata",
+        "bg-BG": "Природа и животни"
       }
     },
     "genre.name.adv_geo": {
       "translations": {
         "en-US": "Travel & Geography",
         "ru-RU": "Путешествия и География",
-        "uk-UA": "Подорожі та Географія"
+        "uk-UA": "Подорожі та Географія",
+        "de-DE": "Reisen und Geografie",
+        "fr-FR": "Voyages et géographie",
+        "es-ES": "Viajes y geografía",
+        "it-IT": "Viaggi e geografia",
+        "pl-PL": "Podróże i geografia",
+        "pt-PT": "Viagens e geografia",
+        "nl-NL": "Reizen en geografie",
+        "cs-CZ": "Cestování a zeměpis",
+        "bg-BG": "Пътешествия и география"
       }
     },
     "genre.name.adv_history": {
       "translations": {
         "en-US": "History",
         "ru-RU": "Исторические приключения",
-        "uk-UA": "Історичні пригоди"
+        "uk-UA": "Історичні пригоди",
+        "de-DE": "Historische Abenteuer",
+        "fr-FR": "Aventures historiques",
+        "es-ES": "Aventuras históricas",
+        "it-IT": "Avventure storiche",
+        "pl-PL": "Przygody historyczne",
+        "pt-PT": "Aventuras históricas",
+        "nl-NL": "Historische avonturen",
+        "cs-CZ": "Historická dobrodružství",
+        "bg-BG": "Исторически приключения"
       }
     },
     "genre.name.adv_indian": {
       "translations": {
         "en-US": "Indians",
         "ru-RU": "Приключения: Индейцы",
-        "uk-UA": "Пригоди: Індіанці"
+        "uk-UA": "Пригоди: Індіанці",
+        "de-DE": "Abenteuer mit Indigenen Nordamerikas",
+        "fr-FR": "Aventures avec les peuples autochtones d’Amérique du Nord",
+        "es-ES": "Aventuras con pueblos indígenas de Norteamérica",
+        "it-IT": "Avventure con i nativi nordamericani",
+        "pl-PL": "Przygody z rdzennymi ludami Ameryki Północnej",
+        "pt-PT": "Aventuras com povos indígenas da América do Norte",
+        "nl-NL": "Avonturen met inheemse Noord-Amerikanen",
+        "cs-CZ": "Dobrodružství s původními obyvateli Severní Ameriky",
+        "bg-BG": "Приключения с коренните народи на Северна Америка"
       }
     },
     "genre.name.adv_maritime": {
       "translations": {
         "en-US": "Maritime Fiction",
         "ru-RU": "Морские приключения",
-        "uk-UA": "Морські пригоди"
+        "uk-UA": "Морські пригоди",
+        "de-DE": "Seeabenteuer",
+        "fr-FR": "Aventures maritimes",
+        "es-ES": "Aventuras marítimas",
+        "it-IT": "Avventure marinare",
+        "pl-PL": "Przygody morskie",
+        "pt-PT": "Aventuras marítimas",
+        "nl-NL": "Zeeavonturen",
+        "cs-CZ": "Námořní dobrodružství",
+        "bg-BG": "Морски приключения"
       }
     },
     "genre.name.adv_western": {
       "translations": {
         "en-US": "Western",
         "ru-RU": "Вестерны",
-        "uk-UA": "Вестерни"
+        "uk-UA": "Вестерни",
+        "de-DE": "Western",
+        "fr-FR": "Westerns",
+        "es-ES": "Novelas del Oeste",
+        "it-IT": "Western",
+        "pl-PL": "Westerny",
+        "pt-PT": "Faroeste",
+        "nl-NL": "Westerns",
+        "cs-CZ": "Westerny",
+        "bg-BG": "Уестърни"
       }
     },
     "genre.name.adventure": {
       "translations": {
         "en-US": "Misk Adventures",
         "ru-RU": "Приключения: Прочее",
-        "uk-UA": "Пригоди: Інше"
+        "uk-UA": "Пригоди: Інше",
+        "de-DE": "Andere Abenteuer",
+        "fr-FR": "Autres aventures",
+        "es-ES": "Otras aventuras",
+        "it-IT": "Altre avventure",
+        "pl-PL": "Inne przygody",
+        "pt-PT": "Outras aventuras",
+        "nl-NL": "Andere avonturen",
+        "cs-CZ": "Jiná dobrodružství",
+        "bg-BG": "Други приключения"
       }
     },
     "genre.name.antique": {
       "translations": {
         "en-US": "Other Antique",
         "ru-RU": "Старинная литература: Прочее",
-        "uk-UA": "Старовинна література: Інше"
+        "uk-UA": "Старовинна література: Інше",
+        "de-DE": "Sonstige ältere Literatur",
+        "fr-FR": "Autres littératures anciennes",
+        "es-ES": "Otra literatura antigua",
+        "it-IT": "Altra letteratura antica",
+        "pl-PL": "Inna dawna literatura",
+        "pt-PT": "Outra literatura antiga",
+        "nl-NL": "Overige oudere literatuur",
+        "cs-CZ": "Ostatní starší literatura",
+        "bg-BG": "Друга старинна литература"
       }
     },
     "genre.name.antique_ant": {
       "translations": {
         "en-US": "Antique Literature",
         "ru-RU": "Античная литература",
-        "uk-UA": "Антична література"
+        "uk-UA": "Антична література",
+        "de-DE": "Literatur der Antike",
+        "fr-FR": "Littérature de l’Antiquité",
+        "es-ES": "Literatura de la Antigüedad clásica",
+        "it-IT": "Letteratura dell’antichità classica",
+        "pl-PL": "Literatura starożytna",
+        "pt-PT": "Literatura da Antiguidade Clássica",
+        "nl-NL": "Literatuur uit de klassieke oudheid",
+        "cs-CZ": "Antická literatura",
+        "bg-BG": "Антична литература"
       }
     },
     "genre.name.antique_east": {
       "translations": {
         "en-US": "Antique East Literature",
         "ru-RU": "Древневосточная литература",
-        "uk-UA": "Давньосхідна література"
+        "uk-UA": "Давньосхідна література",
+        "de-DE": "Literatur des Alten Orients",
+        "fr-FR": "Littérature de l’Orient ancien",
+        "es-ES": "Literatura del antiguo Oriente",
+        "it-IT": "Letteratura dell’Oriente antico",
+        "pl-PL": "Literatura starożytnego Wschodu",
+        "pt-PT": "Literatura do Oriente Antigo",
+        "nl-NL": "Literatuur uit het oude Oosten",
+        "cs-CZ": "Literatura starověkého Východu",
+        "bg-BG": "Древноизточна литература"
       }
     },
     "genre.name.antique_european": {
       "translations": {
         "en-US": "Antique European Literature",
         "ru-RU": "Европейская старинная литература",
-        "uk-UA": "Європейська старовинна література"
+        "uk-UA": "Європейська старовинна література",
+        "de-DE": "Ältere europäische Literatur",
+        "fr-FR": "Littérature européenne ancienne",
+        "es-ES": "Literatura europea antigua",
+        "it-IT": "Antica letteratura europea",
+        "pl-PL": "Dawna literatura europejska",
+        "pt-PT": "Literatura europeia antiga",
+        "nl-NL": "Oudere Europese literatuur",
+        "cs-CZ": "Starší evropská literatura",
+        "bg-BG": "Старинна европейска литература"
       }
     },
     "genre.name.antique_myths": {
       "translations": {
         "en-US": "Myths. Legends. Epos",
         "ru-RU": "Мифы. Легенды. Эпос",
-        "uk-UA": "Міфи. Легенди. Епос"
+        "uk-UA": "Міфи. Легенди. Епос",
+        "de-DE": "Mythen, Legenden und Epen",
+        "fr-FR": "Mythes, légendes et épopées",
+        "es-ES": "Mitos, leyendas y epopeyas",
+        "it-IT": "Miti, leggende ed epopee",
+        "pl-PL": "Mity, legendy i eposy",
+        "pt-PT": "Mitos, lendas e epopeias",
+        "nl-NL": "Mythen, legenden en heldendichten",
+        "cs-CZ": "Mýty, legendy a eposy",
+        "bg-BG": "Митове, легенди и епоси"
       }
     },
     "genre.name.antique_russian": {
       "translations": {
         "en-US": "Antique Russian Literature",
         "ru-RU": "Древнерусская литература",
-        "uk-UA": "Давньоукраїнська література"
+        "uk-UA": "Давньоукраїнська література",
+        "de-DE": "Altrussische Literatur",
+        "fr-FR": "Littérature russe ancienne",
+        "es-ES": "Literatura rusa antigua",
+        "it-IT": "Letteratura russa antica",
+        "pl-PL": "Literatura staroruska",
+        "pt-PT": "Literatura russa antiga",
+        "nl-NL": "Oudrussische literatuur",
+        "cs-CZ": "Staroruská literatura",
+        "bg-BG": "Староруска литература"
       }
     },
     "genre.name.aphorisms": {
       "translations": {
         "en-US": "Aphorisms",
         "ru-RU": "Афоризмы",
-        "uk-UA": "Афоризми"
+        "uk-UA": "Афоризми",
+        "de-DE": "Aphorismen",
+        "fr-FR": "Aphorismes",
+        "es-ES": "Aforismos",
+        "it-IT": "Aforismi",
+        "pl-PL": "Aforyzmy",
+        "pt-PT": "Aforismos",
+        "nl-NL": "Aforismen",
+        "cs-CZ": "Aforismy",
+        "bg-BG": "Афоризми"
       }
     },
     "genre.name.architecture_book": {
       "translations": {
         "en-US": "Architecture",
         "ru-RU": "Архитектура",
-        "uk-UA": "Архітектура"
+        "uk-UA": "Архітектура",
+        "de-DE": "Architektur",
+        "fr-FR": "Architecture",
+        "es-ES": "Arquitectura",
+        "it-IT": "Architettura",
+        "pl-PL": "Architektura",
+        "pt-PT": "Arquitetura",
+        "nl-NL": "Architectuur",
+        "cs-CZ": "Architektura",
+        "bg-BG": "Архитектура"
       }
     },
     "genre.name.astrology": {
       "translations": {
         "en-US": "Astrology",
         "ru-RU": "Астрология",
-        "uk-UA": "Астрологія"
+        "uk-UA": "Астрологія",
+        "de-DE": "Astrologie",
+        "fr-FR": "Astrologie",
+        "es-ES": "Astrología",
+        "it-IT": "Astrologia",
+        "pl-PL": "Astrologia",
+        "pt-PT": "Astrologia",
+        "nl-NL": "Astrologie",
+        "cs-CZ": "Astrologie",
+        "bg-BG": "Астрология"
       }
     },
     "genre.name.auto_regulations": {
       "translations": {
         "en-US": "Auto regulations",
         "ru-RU": "Автомобили и ПДД",
-        "uk-UA": "Автомобілі та правила дорожнього руху"
+        "uk-UA": "Автомобілі та правила дорожнього руху",
+        "de-DE": "Autos und Verkehrsregeln",
+        "fr-FR": "Automobile et code de la route",
+        "es-ES": "Automóviles y normas de tráfico",
+        "it-IT": "Automobili e codice della strada",
+        "pl-PL": "Samochody i przepisy drogowe",
+        "pt-PT": "Automóveis e Código da Estrada",
+        "nl-NL": "Auto’s en verkeersregels",
+        "cs-CZ": "Automobily a pravidla silničního provozu",
+        "bg-BG": "Автомобили и правила за движение"
       }
     },
     "genre.name.banking": {
       "translations": {
         "en-US": "Banking",
         "ru-RU": "Банковское дело",
-        "uk-UA": "Банківська справа"
+        "uk-UA": "Банківська справа",
+        "de-DE": "Bankwesen",
+        "fr-FR": "Banque",
+        "es-ES": "Banca",
+        "it-IT": "Attività bancaria",
+        "pl-PL": "Bankowość",
+        "pt-PT": "Banca",
+        "nl-NL": "Bankwezen",
+        "cs-CZ": "Bankovnictví",
+        "bg-BG": "Банково дело"
       }
     },
     "genre.name.child_adv": {
       "translations": {
         "en-US": "Adventures for Kids",
         "ru-RU": "Детские приключения",
-        "uk-UA": "Дитячі пригоди"
+        "uk-UA": "Дитячі пригоди",
+        "de-DE": "Abenteuer für Kinder",
+        "fr-FR": "Aventures pour enfants",
+        "es-ES": "Aventuras infantiles",
+        "it-IT": "Avventure per bambini",
+        "pl-PL": "Przygody dla dzieci",
+        "pt-PT": "Aventuras para crianças",
+        "nl-NL": "Avonturen voor kinderen",
+        "cs-CZ": "Dobrodružství pro děti",
+        "bg-BG": "Приключения за деца"
       }
     },
     "genre.name.child_det": {
       "translations": {
         "en-US": "Detectives and Thrillers for Children",
         "ru-RU": "Детские детективы и триллеры",
-        "uk-UA": "Дитячі детективи й трилери"
+        "uk-UA": "Дитячі детективи й трилери",
+        "de-DE": "Krimis und Thriller für Kinder",
+        "fr-FR": "Polars et thrillers pour enfants",
+        "es-ES": "Policíaca y suspense infantil",
+        "it-IT": "Gialli e thriller per bambini",
+        "pl-PL": "Kryminały i thrillery dla dzieci",
+        "pt-PT": "Policial e suspense para crianças",
+        "nl-NL": "Detectives en thrillers voor kinderen",
+        "cs-CZ": "Detektivky a thrillery pro děti",
+        "bg-BG": "Криминални романи и трилъри за деца"
       }
     },
     "genre.name.child_education": {
       "translations": {
         "en-US": "Education for Kids",
         "ru-RU": "Детская образовательная",
-        "uk-UA": "Дитяча освітня"
+        "uk-UA": "Дитяча освітня",
+        "de-DE": "Lernbücher für Kinder",
+        "fr-FR": "Livres éducatifs pour enfants",
+        "es-ES": "Libros educativos infantiles",
+        "it-IT": "Libri educativi per bambini",
+        "pl-PL": "Literatura edukacyjna dla dzieci",
+        "pt-PT": "Livros educativos para crianças",
+        "nl-NL": "Leerboeken voor kinderen",
+        "cs-CZ": "Naučné knihy pro děti",
+        "bg-BG": "Образователни книги за деца"
       }
     },
     "genre.name.child_folklore": {
       "translations": {
         "en-US": "Child Folklore",
         "ru-RU": "Детский фольклор",
-        "uk-UA": "Дитячий фольклор"
+        "uk-UA": "Дитячий фольклор",
+        "de-DE": "Kinderfolklore",
+        "fr-FR": "Folklore enfantin",
+        "es-ES": "Folclore infantil",
+        "it-IT": "Folclore infantile",
+        "pl-PL": "Folklor dziecięcy",
+        "pt-PT": "Folclore infantil",
+        "nl-NL": "Kinderfolklore",
+        "cs-CZ": "Dětský folklor",
+        "bg-BG": "Детски фолклор"
       }
     },
     "genre.name.child_prose": {
       "translations": {
         "en-US": "Prose for Children",
         "ru-RU": "Детская проза",
-        "uk-UA": "Дитяча проза"
+        "uk-UA": "Дитяча проза",
+        "de-DE": "Kinderprosa",
+        "fr-FR": "Prose pour enfants",
+        "es-ES": "Prosa infantil",
+        "it-IT": "Prosa per bambini",
+        "pl-PL": "Proza dla dzieci",
+        "pt-PT": "Prosa para crianças",
+        "nl-NL": "Proza voor kinderen",
+        "cs-CZ": "Próza pro děti",
+        "bg-BG": "Детска проза"
       }
     },
     "genre.name.child_sf": {
       "translations": {
         "en-US": "Science Fiction for Kids",
         "ru-RU": "Детская фантастика",
-        "uk-UA": "Дитяча фантастика"
+        "uk-UA": "Дитяча фантастика",
+        "de-DE": "Science-Fiction für Kinder",
+        "fr-FR": "Science-fiction pour enfants",
+        "es-ES": "Ciencia ficción infantil",
+        "it-IT": "Fantascienza per bambini",
+        "pl-PL": "Fantastyka naukowa dla dzieci",
+        "pt-PT": "Ficção científica para crianças",
+        "nl-NL": "Sciencefiction voor kinderen",
+        "cs-CZ": "Sci-fi pro děti",
+        "bg-BG": "Научна фантастика за деца"
       }
     },
     "genre.name.child_tale": {
       "translations": {
         "en-US": "Fairy Tales",
         "ru-RU": "Сказки",
-        "uk-UA": "Казки"
+        "uk-UA": "Казки",
+        "de-DE": "Märchen",
+        "fr-FR": "Contes de fées",
+        "es-ES": "Cuentos de hadas",
+        "it-IT": "Fiabe",
+        "pl-PL": "Baśnie",
+        "pt-PT": "Contos de fadas",
+        "nl-NL": "Sprookjes",
+        "cs-CZ": "Pohádky",
+        "bg-BG": "Вълшебни приказки"
       }
     },
     "genre.name.child_verse": {
       "translations": {
         "en-US": "Poetry for Children",
         "ru-RU": "Детские стихи",
-        "uk-UA": "Дитячі вірші"
+        "uk-UA": "Дитячі вірші",
+        "de-DE": "Kindergedichte",
+        "fr-FR": "Poésie pour enfants",
+        "es-ES": "Poesía infantil",
+        "it-IT": "Poesia per bambini",
+        "pl-PL": "Poezja dla dzieci",
+        "pt-PT": "Poesia para crianças",
+        "nl-NL": "Gedichten voor kinderen",
+        "cs-CZ": "Básně pro děti",
+        "bg-BG": "Стихове за деца"
       }
     },
     "genre.name.children": {
       "translations": {
         "en-US": "For Kids: Misk",
         "ru-RU": "Детские: Прочее",
-        "uk-UA": "Дитячі: Інше"
+        "uk-UA": "Дитячі: Інше",
+        "de-DE": "Sonstige Kinderliteratur",
+        "fr-FR": "Autres livres pour enfants",
+        "es-ES": "Otra literatura infantil",
+        "it-IT": "Altra letteratura per l’infanzia",
+        "pl-PL": "Inna literatura dziecięca",
+        "pt-PT": "Outra literatura infantil",
+        "nl-NL": "Overige kinderliteratuur",
+        "cs-CZ": "Ostatní dětská literatura",
+        "bg-BG": "Друга детска литература"
       }
     },
     "genre.name.cine": {
       "translations": {
         "en-US": "Cine",
         "ru-RU": "Кино",
-        "uk-UA": "Кіно"
+        "uk-UA": "Кіно",
+        "de-DE": "Film",
+        "fr-FR": "Cinéma",
+        "es-ES": "Cine",
+        "it-IT": "Cinema",
+        "pl-PL": "Kino",
+        "pt-PT": "Cinema",
+        "nl-NL": "Film",
+        "cs-CZ": "Film",
+        "bg-BG": "Кино"
       }
     },
     "genre.name.comedy": {
       "translations": {
         "en-US": "Comedy",
         "ru-RU": "Комедия",
-        "uk-UA": "Комедія"
+        "uk-UA": "Комедія",
+        "de-DE": "Komödie",
+        "fr-FR": "Comédie",
+        "es-ES": "Comedia",
+        "it-IT": "Commedia",
+        "pl-PL": "Komedia",
+        "pt-PT": "Comédia",
+        "nl-NL": "Komedie",
+        "cs-CZ": "Komedie",
+        "bg-BG": "Комедия"
       }
     },
     "genre.name.comp_db": {
       "translations": {
         "en-US": "Databases",
         "ru-RU": "Базы данных",
-        "uk-UA": "Бази даних"
+        "uk-UA": "Бази даних",
+        "de-DE": "Datenbanken",
+        "fr-FR": "Bases de données",
+        "es-ES": "Bases de datos",
+        "it-IT": "Basi di dati",
+        "pl-PL": "Bazy danych",
+        "pt-PT": "Bases de dados",
+        "nl-NL": "Databases",
+        "cs-CZ": "Databáze",
+        "bg-BG": "Бази данни"
       }
     },
     "genre.name.comp_dsp": {
       "translations": {
         "en-US": "Digital Signal Processing",
         "ru-RU": "Цифровая обработка сигналов",
-        "uk-UA": "Цифрова обробка сигналів"
+        "uk-UA": "Цифрова обробка сигналів",
+        "de-DE": "Digitale Signalverarbeitung",
+        "fr-FR": "Traitement numérique du signal",
+        "es-ES": "Procesamiento digital de señales",
+        "it-IT": "Elaborazione digitale dei segnali",
+        "pl-PL": "Cyfrowe przetwarzanie sygnałów",
+        "pt-PT": "Processamento digital de sinais",
+        "nl-NL": "Digitale signaalverwerking",
+        "cs-CZ": "Číslicové zpracování signálů",
+        "bg-BG": "Цифрова обработка на сигнали"
       }
     },
     "genre.name.comp_hard": {
       "translations": {
         "en-US": "Hardware",
         "ru-RU": "Компьютерное Железо",
-        "uk-UA": "Комп'ютерне залізо"
+        "uk-UA": "Комп'ютерне залізо",
+        "de-DE": "Hardware",
+        "fr-FR": "Matériel informatique",
+        "es-ES": "Hardware",
+        "it-IT": "Hardware",
+        "pl-PL": "Sprzęt komputerowy",
+        "pt-PT": "Hardware",
+        "nl-NL": "Hardware",
+        "cs-CZ": "Počítačový hardware",
+        "bg-BG": "Компютърен хардуер"
       }
     },
     "genre.name.comp_osnet": {
       "translations": {
         "en-US": "OS & Networking",
         "ru-RU": "ОС и Сети",
-        "uk-UA": "ОС і мережі"
+        "uk-UA": "ОС і мережі",
+        "de-DE": "Betriebssysteme und Netzwerke",
+        "fr-FR": "Systèmes d’exploitation et réseaux",
+        "es-ES": "Sistemas operativos y redes",
+        "it-IT": "Sistemi operativi e reti",
+        "pl-PL": "Systemy operacyjne i sieci",
+        "pt-PT": "Sistemas operativos e redes",
+        "nl-NL": "Besturingssystemen en netwerken",
+        "cs-CZ": "Operační systémy a sítě",
+        "bg-BG": "Операционни системи и мрежи"
       }
     },
     "genre.name.comp_programming": {
       "translations": {
         "en-US": "Programming",
         "ru-RU": "Программирование",
-        "uk-UA": "Програмування"
+        "uk-UA": "Програмування",
+        "de-DE": "Programmierung",
+        "fr-FR": "Programmation",
+        "es-ES": "Programación",
+        "it-IT": "Programmazione",
+        "pl-PL": "Programowanie",
+        "pt-PT": "Programação",
+        "nl-NL": "Programmeren",
+        "cs-CZ": "Programování",
+        "bg-BG": "Програмиране"
       }
     },
     "genre.name.comp_soft": {
       "translations": {
         "en-US": "Software",
         "ru-RU": "Программы",
-        "uk-UA": "Програми"
+        "uk-UA": "Програми",
+        "de-DE": "Software",
+        "fr-FR": "Logiciels",
+        "es-ES": "Software",
+        "it-IT": "Software",
+        "pl-PL": "Oprogramowanie",
+        "pt-PT": "Software",
+        "nl-NL": "Software",
+        "cs-CZ": "Software",
+        "bg-BG": "Софтуер"
       }
     },
     "genre.name.comp_www": {
       "translations": {
         "en-US": "Internet",
         "ru-RU": "Интернет",
-        "uk-UA": "Інтернет"
+        "uk-UA": "Інтернет",
+        "de-DE": "Internet",
+        "fr-FR": "Internet",
+        "es-ES": "Internet",
+        "it-IT": "Internet",
+        "pl-PL": "Internet",
+        "pt-PT": "Internet",
+        "nl-NL": "Internet",
+        "cs-CZ": "Internet",
+        "bg-BG": "Интернет"
       }
     },
     "genre.name.computers": {
       "translations": {
         "en-US": "Computers: Misk",
         "ru-RU": "Компьютеры и Интернет: Прочее",
-        "uk-UA": "Комп'ютери й Інтернет: Інше"
+        "uk-UA": "Комп'ютери й Інтернет: Інше",
+        "de-DE": "Computer und Internet: Sonstiges",
+        "fr-FR": "Informatique et Internet : divers",
+        "es-ES": "Informática e Internet: otros",
+        "it-IT": "Informatica e Internet: altro",
+        "pl-PL": "Komputery i Internet: pozostałe",
+        "pt-PT": "Informática e Internet: outros",
+        "nl-NL": "Computers en internet: overig",
+        "cs-CZ": "Počítače a internet: ostatní",
+        "bg-BG": "Компютри и интернет: други"
       }
     },
     "genre.name.design": {
       "translations": {
         "en-US": "Art, Design",
         "ru-RU": "Искусство и дизайн",
-        "uk-UA": "Мистецтво й дизайн"
+        "uk-UA": "Мистецтво й дизайн",
+        "de-DE": "Kunst und Design",
+        "fr-FR": "Art et design",
+        "es-ES": "Arte y diseño",
+        "it-IT": "Arte e design",
+        "pl-PL": "Sztuka i wzornictwo",
+        "pt-PT": "Arte e design",
+        "nl-NL": "Kunst en vormgeving",
+        "cs-CZ": "Umění a design",
+        "bg-BG": "Изкуство и дизайн"
       }
     },
     "genre.name.det_action": {
       "translations": {
         "en-US": "Action",
         "ru-RU": "Боевики",
-        "uk-UA": "Бойовики"
+        "uk-UA": "Бойовики",
+        "de-DE": "Actionromane",
+        "fr-FR": "Romans d’action",
+        "es-ES": "Novelas de acción",
+        "it-IT": "Romanzi d’azione",
+        "pl-PL": "Powieści akcji",
+        "pt-PT": "Romances de ação",
+        "nl-NL": "Actieromans",
+        "cs-CZ": "Akční romány",
+        "bg-BG": "Екшън романи"
       }
     },
     "genre.name.det_classic": {
       "translations": {
         "en-US": "Classical Detective",
         "ru-RU": "Классические детективы",
-        "uk-UA": "Класичні детективи"
+        "uk-UA": "Класичні детективи",
+        "de-DE": "Klassische Krimis",
+        "fr-FR": "Polars classiques",
+        "es-ES": "Novela policíaca clásica",
+        "it-IT": "Gialli classici",
+        "pl-PL": "Klasyczne kryminały",
+        "pt-PT": "Policiais clássicos",
+        "nl-NL": "Klassieke detectives",
+        "cs-CZ": "Klasické detektivky",
+        "bg-BG": "Класически криминални романи"
       }
     },
     "genre.name.det_cozy": {
       "translations": {
         "en-US": "Cozy Mysteries",
         "ru-RU": "Дамский детективный роман",
-        "uk-UA": "Затишні детективи"
+        "uk-UA": "Затишні детективи",
+        "de-DE": "Cosy-Krimis",
+        "fr-FR": "Mystères cosy",
+        "es-ES": "Misterio acogedor",
+        "it-IT": "Gialli cosy",
+        "pl-PL": "Kryminały cosy",
+        "pt-PT": "Mistérios acolhedores",
+        "nl-NL": "Gezellige detectives",
+        "cs-CZ": "Útulné detektivky",
+        "bg-BG": "Уютни криминални романи"
       }
     },
     "genre.name.det_crime": {
       "translations": {
         "en-US": "Crime Detective",
         "ru-RU": "Криминальные детективы",
-        "uk-UA": "Кримінальні детективи"
+        "uk-UA": "Кримінальні детективи",
+        "de-DE": "Kriminalromane",
+        "fr-FR": "Romans criminels",
+        "es-ES": "Novela criminal",
+        "it-IT": "Romanzi criminali",
+        "pl-PL": "Powieści kryminalne",
+        "pt-PT": "Romances criminais",
+        "nl-NL": "Misdaadromans",
+        "cs-CZ": "Kriminální romány",
+        "bg-BG": "Криминални романи"
       }
     },
     "genre.name.det_espionage": {
       "translations": {
         "en-US": "Espionage Detective",
         "ru-RU": "Шпионские детективы",
-        "uk-UA": "Шпіонські детективи"
+        "uk-UA": "Шпіонські детективи",
+        "de-DE": "Spionageromane",
+        "fr-FR": "Romans d’espionnage",
+        "es-ES": "Novelas de espionaje",
+        "it-IT": "Romanzi di spionaggio",
+        "pl-PL": "Powieści szpiegowskie",
+        "pt-PT": "Romances de espionagem",
+        "nl-NL": "Spionageromans",
+        "cs-CZ": "Špionážní romány",
+        "bg-BG": "Шпионски романи"
       }
     },
     "genre.name.det_hard": {
       "translations": {
         "en-US": "Hard-boiled Detective",
         "ru-RU": "Крутой детектив",
-        "uk-UA": "Крутий детектив"
+        "uk-UA": "Крутий детектив",
+        "de-DE": "Hardboiled-Krimis",
+        "fr-FR": "Polars hard-boiled",
+        "es-ES": "Novela negra de estilo duro",
+        "it-IT": "Gialli hard-boiled",
+        "pl-PL": "Kryminały hard-boiled",
+        "pt-PT": "Policiais hard-boiled",
+        "nl-NL": "Hardboiled-detectives",
+        "cs-CZ": "Drsná škola detektivky",
+        "bg-BG": "Криминални романи в стил хардбойлд"
       }
     },
     "genre.name.det_history": {
       "translations": {
         "en-US": "Historical Detective",
         "ru-RU": "Исторические детективы",
-        "uk-UA": "Історичні детективи"
+        "uk-UA": "Історичні детективи",
+        "de-DE": "Historische Krimis",
+        "fr-FR": "Polars historiques",
+        "es-ES": "Novela policíaca histórica",
+        "it-IT": "Gialli storici",
+        "pl-PL": "Kryminały historyczne",
+        "pt-PT": "Policiais históricos",
+        "nl-NL": "Historische detectives",
+        "cs-CZ": "Historické detektivky",
+        "bg-BG": "Исторически криминални романи"
       }
     },
     "genre.name.det_irony": {
       "translations": {
         "en-US": "Ironical Detective",
         "ru-RU": "Иронические детективы",
-        "uk-UA": "Іронічні детективи"
+        "uk-UA": "Іронічні детективи",
+        "de-DE": "Ironische Krimis",
+        "fr-FR": "Polars ironiques",
+        "es-ES": "Novela policíaca irónica",
+        "it-IT": "Gialli ironici",
+        "pl-PL": "Kryminały ironiczne",
+        "pt-PT": "Policiais irónicos",
+        "nl-NL": "Ironische detectives",
+        "cs-CZ": "Ironické detektivky",
+        "bg-BG": "Иронични криминални романи"
       }
     },
     "genre.name.det_maniac": {
       "translations": {
         "en-US": "Maniacs",
         "ru-RU": "Маньяки",
-        "uk-UA": "Маньяки"
+        "uk-UA": "Маньяки",
+        "de-DE": "Krimis über Gewalttäter",
+        "fr-FR": "Polars sur les tueurs",
+        "es-ES": "Novelas sobre criminales violentos",
+        "it-IT": "Gialli su criminali violenti",
+        "pl-PL": "Kryminały o brutalnych sprawcach",
+        "pt-PT": "Policiais sobre criminosos violentos",
+        "nl-NL": "Misdaadverhalen over gewelddadige daders",
+        "cs-CZ": "Detektivky o násilných pachatelích",
+        "bg-BG": "Криминални романи за маниаци"
       }
     },
     "genre.name.det_police": {
       "translations": {
         "en-US": "Police Stories",
         "ru-RU": "Полицейские детективы",
-        "uk-UA": "Поліцейські детективи"
+        "uk-UA": "Поліцейські детективи",
+        "de-DE": "Polizeikrimis",
+        "fr-FR": "Romans de procédure policière",
+        "es-ES": "Novela de procedimiento policial",
+        "it-IT": "Gialli procedurali",
+        "pl-PL": "Kryminały policyjne",
+        "pt-PT": "Policiais de investigação",
+        "nl-NL": "Politiedetectives",
+        "cs-CZ": "Policejní detektivky",
+        "bg-BG": "Полицейски романи"
       }
     },
     "genre.name.det_political": {
       "translations": {
         "en-US": "Political Detective",
         "ru-RU": "Политические детективы",
-        "uk-UA": "Політичні детективи"
+        "uk-UA": "Політичні детективи",
+        "de-DE": "Politkrimis",
+        "fr-FR": "Polars politiques",
+        "es-ES": "Novela policíaca política",
+        "it-IT": "Gialli politici",
+        "pl-PL": "Kryminały polityczne",
+        "pt-PT": "Policiais políticos",
+        "nl-NL": "Politieke detectives",
+        "cs-CZ": "Politické detektivky",
+        "bg-BG": "Политически криминални романи"
       }
     },
     "genre.name.detective": {
       "translations": {
         "en-US": "Detective",
         "ru-RU": "Детективы",
-        "uk-UA": "Детективи"
+        "uk-UA": "Детективи",
+        "de-DE": "Kriminalliteratur",
+        "fr-FR": "Littérature policière",
+        "es-ES": "Literatura policíaca",
+        "it-IT": "Narrativa gialla",
+        "pl-PL": "Literatura kryminalna",
+        "pt-PT": "Literatura policial",
+        "nl-NL": "Misdaadliteratuur",
+        "cs-CZ": "Detektivní literatura",
+        "bg-BG": "Криминална литература"
       }
     },
     "genre.name.dissident": {
       "translations": {
         "en-US": "Anti-Soviet fiction",
         "ru-RU": "Антисоветская литература",
-        "uk-UA": "Антирадянська література"
+        "uk-UA": "Антирадянська література",
+        "de-DE": "Antisowjetische Literatur",
+        "fr-FR": "Littérature antisoviétique",
+        "es-ES": "Literatura antisoviética",
+        "it-IT": "Letteratura antisovietica",
+        "pl-PL": "Literatura antysowiecka",
+        "pt-PT": "Literatura antissoviética",
+        "nl-NL": "Antisovjetliteratuur",
+        "cs-CZ": "Protisovětská literatura",
+        "bg-BG": "Антисъветска литература"
       }
     },
     "genre.name.drama": {
       "translations": {
         "en-US": "Drama",
         "ru-RU": "Драма",
-        "uk-UA": "Драма"
+        "uk-UA": "Драма",
+        "de-DE": "Drama",
+        "fr-FR": "Drame",
+        "es-ES": "Drama",
+        "it-IT": "Dramma",
+        "pl-PL": "Dramat",
+        "pt-PT": "Drama",
+        "nl-NL": "Drama",
+        "cs-CZ": "Drama",
+        "bg-BG": "Драма"
       }
     },
     "genre.name.dramaturgy": {
       "translations": {
         "en-US": "Dramaturgy",
         "ru-RU": "Драматургия",
-        "uk-UA": "Драматургія"
+        "uk-UA": "Драматургія",
+        "de-DE": "Dramatik",
+        "fr-FR": "Littérature dramatique",
+        "es-ES": "Literatura dramática",
+        "it-IT": "Letteratura drammatica",
+        "pl-PL": "Literatura dramatyczna",
+        "pt-PT": "Literatura dramática",
+        "nl-NL": "Toneelliteratuur",
+        "cs-CZ": "Dramatická literatura",
+        "bg-BG": "Драматургия"
       }
     },
     "genre.name.economics": {
       "translations": {
         "en-US": "Economics",
         "ru-RU": "Экономика",
-        "uk-UA": "Економіка"
+        "uk-UA": "Економіка",
+        "de-DE": "Wirtschaftswissenschaften",
+        "fr-FR": "Sciences économiques",
+        "es-ES": "Ciencias económicas",
+        "it-IT": "Scienze economiche",
+        "pl-PL": "Ekonomia",
+        "pt-PT": "Ciências económicas",
+        "nl-NL": "Economische wetenschappen",
+        "cs-CZ": "Ekonomie",
+        "bg-BG": "Икономика"
       }
     },
     "genre.name.economics_ref": {
       "translations": {
         "en-US": "Economics Reference Book",
         "ru-RU": "Справочники",
-        "uk-UA": "Довідники"
+        "uk-UA": "Довідники",
+        "de-DE": "Wirtschaftliche Nachschlagewerke",
+        "fr-FR": "Ouvrages de référence en économie",
+        "es-ES": "Obras de consulta de economía",
+        "it-IT": "Opere di consultazione economica",
+        "pl-PL": "Kompendia ekonomiczne",
+        "pt-PT": "Obras de referência de economia",
+        "nl-NL": "Economische naslagwerken",
+        "cs-CZ": "Ekonomické příručky",
+        "bg-BG": "Икономически справочници"
       }
     },
     "genre.name.epic": {
       "translations": {
         "en-US": "Folk Epics",
         "ru-RU": "Былины",
-        "uk-UA": "Билини"
+        "uk-UA": "Билини",
+        "de-DE": "Volksepen",
+        "fr-FR": "Épopées populaires",
+        "es-ES": "Epopeyas populares",
+        "it-IT": "Epopee popolari",
+        "pl-PL": "Eposy ludowe",
+        "pt-PT": "Epopeias populares",
+        "nl-NL": "Volksheldendichten",
+        "cs-CZ": "Lidové eposy",
+        "bg-BG": "Народни епоси"
       }
     },
     "genre.name.epic_poetry": {
       "translations": {
         "en-US": "Epic Poetry",
         "ru-RU": "Эпическая поэзия",
-        "uk-UA": "Епічна поезія"
+        "uk-UA": "Епічна поезія",
+        "de-DE": "Epische Dichtung",
+        "fr-FR": "Poésie épique",
+        "es-ES": "Poesía épica",
+        "it-IT": "Poesia epica",
+        "pl-PL": "Poezja epicka",
+        "pt-PT": "Poesia épica",
+        "nl-NL": "Epische poëzie",
+        "cs-CZ": "Epická poezie",
+        "bg-BG": "Епическа поезия"
       }
     },
     "genre.name.epistolary_fiction": {
       "translations": {
         "en-US": "Epistolary",
         "ru-RU": "Эпистолярная проза",
-        "uk-UA": "Епістолярна проза"
+        "uk-UA": "Епістолярна проза",
+        "de-DE": "Briefliteratur",
+        "fr-FR": "Fiction épistolaire",
+        "es-ES": "Ficción epistolar",
+        "it-IT": "Narrativa epistolare",
+        "pl-PL": "Proza epistolarna",
+        "pt-PT": "Ficção epistolar",
+        "nl-NL": "Briefliteratuur",
+        "cs-CZ": "Epistolární próza",
+        "bg-BG": "Епистоларна проза"
       }
     },
     "genre.name.essay": {
       "translations": {
         "en-US": "Essay",
         "ru-RU": "Эссе, очерк, этюд, набросок",
-        "uk-UA": "Есеї, нариси й етюди"
+        "uk-UA": "Есеї, нариси й етюди",
+        "de-DE": "Essays und Skizzen",
+        "fr-FR": "Essais et esquisses",
+        "es-ES": "Ensayos y esbozos",
+        "it-IT": "Saggi e bozzetti",
+        "pl-PL": "Eseje i szkice",
+        "pt-PT": "Ensaios e esboços",
+        "nl-NL": "Essays en schetsen",
+        "cs-CZ": "Eseje a črty",
+        "bg-BG": "Есета и очерци"
       }
     },
     "genre.name.experimental_poetry": {
       "translations": {
         "en-US": "Experimental Poetry",
         "ru-RU": "Экспериментальная поэзия",
-        "uk-UA": "Експериментальна поезія"
+        "uk-UA": "Експериментальна поезія",
+        "de-DE": "Experimentelle Lyrik",
+        "fr-FR": "Poésie expérimentale",
+        "es-ES": "Poesía experimental",
+        "it-IT": "Poesia sperimentale",
+        "pl-PL": "Poezja eksperymentalna",
+        "pt-PT": "Poesia experimental",
+        "nl-NL": "Experimentele poëzie",
+        "cs-CZ": "Experimentální poezie",
+        "bg-BG": "Експериментална поезия"
       }
     },
     "genre.name.extravaganza": {
       "translations": {
         "en-US": "Extravaganza",
         "ru-RU": "Феерия",
-        "uk-UA": "Феєрія"
+        "uk-UA": "Феєрія",
+        "de-DE": "Féerie",
+        "fr-FR": "Féerie",
+        "es-ES": "Feería",
+        "it-IT": "Féerie",
+        "pl-PL": "Feeria",
+        "pt-PT": "Feeria",
+        "nl-NL": "Féerie",
+        "cs-CZ": "Feerie",
+        "bg-BG": "Феерия"
       }
     },
     "genre.name.fable": {
       "translations": {
         "en-US": "Fable",
         "ru-RU": "Басни",
-        "uk-UA": "Байки"
+        "uk-UA": "Байки",
+        "de-DE": "Fabeln",
+        "fr-FR": "Fables",
+        "es-ES": "Fábulas",
+        "it-IT": "Favole",
+        "pl-PL": "Bajki zwierzęce",
+        "pt-PT": "Fábulas",
+        "nl-NL": "Fabels",
+        "cs-CZ": "Bajky",
+        "bg-BG": "Басни"
       }
     },
     "genre.name.fairy_fantasy": {
       "translations": {
         "en-US": "Fairy-Tale Fantasy",
         "ru-RU": "Сказочная фантастика",
-        "uk-UA": "Казкова фантастика"
+        "uk-UA": "Казкова фантастика",
+        "de-DE": "Märchenfantasy",
+        "fr-FR": "Fantasy féerique",
+        "es-ES": "Fantasía de cuento de hadas",
+        "it-IT": "Fantasy fiabesco",
+        "pl-PL": "Fantasy baśniowe",
+        "pt-PT": "Fantasia de conto de fadas",
+        "nl-NL": "Sprookjesfantasy",
+        "cs-CZ": "Pohádková fantasy",
+        "bg-BG": "Приказно фентъзи"
       }
     },
     "genre.name.fanfiction": {
       "translations": {
         "en-US": "Fan fiction",
         "ru-RU": "Фанфик",
-        "uk-UA": "Фанфіки"
+        "uk-UA": "Фанфіки",
+        "de-DE": "Fanfiction",
+        "fr-FR": "Fanfiction",
+        "es-ES": "Ficción de aficionados",
+        "it-IT": "Fanfiction",
+        "pl-PL": "Fanfikcja",
+        "pt-PT": "Ficção de fãs",
+        "nl-NL": "Fanfictie",
+        "cs-CZ": "Fanouškovská fikce",
+        "bg-BG": "Фенфикшън"
       }
     },
     "genre.name.folk_songs": {
       "translations": {
         "en-US": "Folk Songs",
         "ru-RU": "Народные песни",
-        "uk-UA": "Народні пісні"
+        "uk-UA": "Народні пісні",
+        "de-DE": "Volkslieder",
+        "fr-FR": "Chansons populaires traditionnelles",
+        "es-ES": "Canciones populares tradicionales",
+        "it-IT": "Canti popolari",
+        "pl-PL": "Pieśni ludowe",
+        "pt-PT": "Canções populares tradicionais",
+        "nl-NL": "Volksliederen",
+        "cs-CZ": "Lidové písně",
+        "bg-BG": "Народни песни"
       }
     },
     "genre.name.folk_tale": {
       "translations": {
         "en-US": "Folk tales",
         "ru-RU": "Народные сказки",
-        "uk-UA": "Народні казки"
+        "uk-UA": "Народні казки",
+        "de-DE": "Volksmärchen",
+        "fr-FR": "Contes populaires",
+        "es-ES": "Cuentos populares",
+        "it-IT": "Racconti popolari",
+        "pl-PL": "Baśnie ludowe",
+        "pt-PT": "Contos populares",
+        "nl-NL": "Volksverhalen",
+        "cs-CZ": "Lidové pohádky",
+        "bg-BG": "Народни приказки"
       }
     },
     "genre.name.folklore": {
       "translations": {
         "en-US": "Folklore",
         "ru-RU": "Фольклор: прочее",
-        "uk-UA": "Фольклор — інше"
+        "uk-UA": "Фольклор — інше",
+        "de-DE": "Sonstige Folklore",
+        "fr-FR": "Folklore : divers",
+        "es-ES": "Folclore: otros",
+        "it-IT": "Folclore: altro",
+        "pl-PL": "Folklor: pozostałe",
+        "pt-PT": "Folclore: outros",
+        "nl-NL": "Folklore: overig",
+        "cs-CZ": "Folklor: ostatní",
+        "bg-BG": "Друг фолклор"
       }
     },
     "genre.name.foreign_language": {
       "translations": {
         "en-US": "Foreign languages",
         "ru-RU": "Иностранные языки",
-        "uk-UA": "Іноземні мови"
+        "uk-UA": "Іноземні мови",
+        "de-DE": "Fremdsprachen",
+        "fr-FR": "Langues étrangères",
+        "es-ES": "Lenguas extranjeras",
+        "it-IT": "Lingue straniere",
+        "pl-PL": "Języki obce",
+        "pt-PT": "Línguas estrangeiras",
+        "nl-NL": "Vreemde talen",
+        "cs-CZ": "Cizí jazyky",
+        "bg-BG": "Чужди езици"
       }
     },
     "genre.name.geo_guides": {
       "translations": {
         "en-US": "Travel Guides",
         "ru-RU": "Путеводители",
-        "uk-UA": "Путівники"
+        "uk-UA": "Путівники",
+        "de-DE": "Reiseführer",
+        "fr-FR": "Guides de voyage",
+        "es-ES": "Guías de viaje",
+        "it-IT": "Guide di viaggio",
+        "pl-PL": "Przewodniki turystyczne",
+        "pt-PT": "Guias de viagem",
+        "nl-NL": "Reisgidsen",
+        "cs-CZ": "Cestovní průvodci",
+        "bg-BG": "Пътеводители"
       }
     },
     "genre.name.global_economy": {
       "translations": {
         "en-US": "Global Economy",
         "ru-RU": "Внешнеэкономическая деятельность",
-        "uk-UA": "Зовнішньоекономічна діяльність"
+        "uk-UA": "Зовнішньоекономічна діяльність",
+        "de-DE": "Weltwirtschaft und Außenhandel",
+        "fr-FR": "Économie mondiale et commerce extérieur",
+        "es-ES": "Economía mundial y comercio exterior",
+        "it-IT": "Economia mondiale e commercio estero",
+        "pl-PL": "Gospodarka światowa i handel zagraniczny",
+        "pt-PT": "Economia mundial e comércio externo",
+        "nl-NL": "Wereldeconomie en buitenlandse handel",
+        "cs-CZ": "Světová ekonomika a zahraniční obchod",
+        "bg-BG": "Световна икономика и външна търговия"
       }
     },
     "genre.name.gothic_novel": {
       "translations": {
         "en-US": "Gothic novel",
         "ru-RU": "Готический роман",
-        "uk-UA": "Готичний роман"
+        "uk-UA": "Готичний роман",
+        "de-DE": "Schauerroman",
+        "fr-FR": "Roman gothique",
+        "es-ES": "Novela gótica",
+        "it-IT": "Romanzo gotico",
+        "pl-PL": "Powieść gotycka",
+        "pt-PT": "Romance gótico",
+        "nl-NL": "Gotische roman",
+        "cs-CZ": "Gotický román",
+        "bg-BG": "Готически роман"
       }
     },
     "genre.name.great_story": {
       "translations": {
         "en-US": "Tales and Novellas",
         "ru-RU": "Повесть",
-        "uk-UA": "Повість"
+        "uk-UA": "Повість",
+        "de-DE": "Längere Erzählungen und Novellen",
+        "fr-FR": "Récits longs et novellas",
+        "es-ES": "Relatos largos y novelas cortas",
+        "it-IT": "Racconti lunghi e romanzi brevi",
+        "pl-PL": "Opowiadania i krótkie powieści",
+        "pt-PT": "Narrativas longas e novelas",
+        "nl-NL": "Langere verhalen en novellen",
+        "cs-CZ": "Delší povídky a novely",
+        "bg-BG": "Повести"
       }
     },
     "genre.name.historical_fantasy": {
       "translations": {
         "en-US": "Historical fantasy",
         "ru-RU": "Историческое фэнтези",
-        "uk-UA": "Історичне фентезі"
+        "uk-UA": "Історичне фентезі",
+        "de-DE": "Historische Fantasy",
+        "fr-FR": "Fantasy historique",
+        "es-ES": "Fantasía histórica",
+        "it-IT": "Fantasy storico",
+        "pl-PL": "Fantasy historyczne",
+        "pt-PT": "Fantasia histórica",
+        "nl-NL": "Historische fantasy",
+        "cs-CZ": "Historická fantasy",
+        "bg-BG": "Историческо фентъзи"
       }
     },
     "genre.name.home": {
       "translations": {
         "en-US": "Home: Other",
         "ru-RU": "Дом и Семья: Прочее",
-        "uk-UA": "Дім та Сім'я: Інше"
+        "uk-UA": "Дім та Сім'я: Інше",
+        "de-DE": "Haus und Familie: Sonstiges",
+        "fr-FR": "Maison et famille : divers",
+        "es-ES": "Hogar y familia: otros",
+        "it-IT": "Casa e famiglia: altro",
+        "pl-PL": "Dom i rodzina: pozostałe",
+        "pt-PT": "Casa e família: outros",
+        "nl-NL": "Huis en gezin: overig",
+        "cs-CZ": "Domov a rodina: ostatní",
+        "bg-BG": "Дом и семейство: други"
       }
     },
     "genre.name.home_collecting": {
       "translations": {
         "en-US": "Collecting",
         "ru-RU": "Коллекционирование",
-        "uk-UA": "Колекціонування"
+        "uk-UA": "Колекціонування",
+        "de-DE": "Sammeln",
+        "fr-FR": "Collections",
+        "es-ES": "Coleccionismo",
+        "it-IT": "Collezionismo",
+        "pl-PL": "Kolekcjonerstwo",
+        "pt-PT": "Colecionismo",
+        "nl-NL": "Verzamelen",
+        "cs-CZ": "Sběratelství",
+        "bg-BG": "Колекционерство"
       }
     },
     "genre.name.home_cooking": {
       "translations": {
         "en-US": "Cooking",
         "ru-RU": "Кулинария",
-        "uk-UA": "Кулінарія"
+        "uk-UA": "Кулінарія",
+        "de-DE": "Kochen",
+        "fr-FR": "Cuisine",
+        "es-ES": "Cocina",
+        "it-IT": "Cucina",
+        "pl-PL": "Kulinaria",
+        "pt-PT": "Culinária",
+        "nl-NL": "Koken",
+        "cs-CZ": "Vaření",
+        "bg-BG": "Кулинария"
       }
     },
     "genre.name.home_crafts": {
       "translations": {
         "en-US": "Hobbies & Crafts",
         "ru-RU": "Хобби и Ремесла",
-        "uk-UA": "Захоплення і Ремесла"
+        "uk-UA": "Захоплення і Ремесла",
+        "de-DE": "Hobbys und Handarbeiten",
+        "fr-FR": "Loisirs et travaux manuels",
+        "es-ES": "Aficiones y manualidades",
+        "it-IT": "Hobby e lavori manuali",
+        "pl-PL": "Hobby i rękodzieło",
+        "pt-PT": "Passatempos e trabalhos manuais",
+        "nl-NL": "Hobby’s en handwerk",
+        "cs-CZ": "Koníčky a rukodělná tvorba",
+        "bg-BG": "Хобита и занаяти"
       }
     },
     "genre.name.home_diy": {
       "translations": {
         "en-US": "Do it yourself",
         "ru-RU": "Самоделки",
-        "uk-UA": "Саморобки"
+        "uk-UA": "Саморобки",
+        "de-DE": "Heimwerken",
+        "fr-FR": "Bricolage",
+        "es-ES": "Bricolaje",
+        "it-IT": "Fai da te",
+        "pl-PL": "Majsterkowanie",
+        "pt-PT": "Bricolage",
+        "nl-NL": "Doe-het-zelf",
+        "cs-CZ": "Kutilství",
+        "bg-BG": "Направи си сам"
       }
     },
     "genre.name.home_entertain": {
       "translations": {
         "en-US": "Entertaining",
         "ru-RU": "Развлечения",
-        "uk-UA": "Розваги"
+        "uk-UA": "Розваги",
+        "de-DE": "Unterhaltung",
+        "fr-FR": "Divertissement",
+        "es-ES": "Entretenimiento",
+        "it-IT": "Intrattenimento",
+        "pl-PL": "Rozrywka",
+        "pt-PT": "Entretenimento",
+        "nl-NL": "Amusement",
+        "cs-CZ": "Zábava",
+        "bg-BG": "Развлечения"
       }
     },
     "genre.name.home_garden": {
       "translations": {
         "en-US": "Garden",
         "ru-RU": "Сад и Огород",
-        "uk-UA": "Сад і город"
+        "uk-UA": "Сад і город",
+        "de-DE": "Garten und Gemüseanbau",
+        "fr-FR": "Jardin et potager",
+        "es-ES": "Jardinería y huerto",
+        "it-IT": "Giardino e orto",
+        "pl-PL": "Ogród i warzywnik",
+        "pt-PT": "Jardim e horta",
+        "nl-NL": "Tuin en moestuin",
+        "cs-CZ": "Zahrada a pěstování zeleniny",
+        "bg-BG": "Градина и зеленчукопроизводство"
       }
     },
     "genre.name.home_health": {
       "translations": {
         "en-US": "Health",
         "ru-RU": "Здоровье",
-        "uk-UA": "Здоров'я"
+        "uk-UA": "Здоров'я",
+        "de-DE": "Gesundheit",
+        "fr-FR": "Santé",
+        "es-ES": "Salud",
+        "it-IT": "Salute",
+        "pl-PL": "Zdrowie",
+        "pt-PT": "Saúde",
+        "nl-NL": "Gezondheid",
+        "cs-CZ": "Zdraví",
+        "bg-BG": "Здраве"
       }
     },
     "genre.name.home_pets": {
       "translations": {
         "en-US": "Pets",
         "ru-RU": "Домашние животные",
-        "uk-UA": "Домашні тварини"
+        "uk-UA": "Домашні тварини",
+        "de-DE": "Haustiere",
+        "fr-FR": "Animaux de compagnie",
+        "es-ES": "Animales de compañía",
+        "it-IT": "Animali da compagnia",
+        "pl-PL": "Zwierzęta domowe",
+        "pt-PT": "Animais de companhia",
+        "nl-NL": "Huisdieren",
+        "cs-CZ": "Domácí mazlíčci",
+        "bg-BG": "Домашни любимци"
       }
     },
     "genre.name.home_sex": {
       "translations": {
         "en-US": "Erotica, Sex",
         "ru-RU": "Эротика и Секс",
-        "uk-UA": "Еротика і Секс"
+        "uk-UA": "Еротика і Секс",
+        "de-DE": "Erotik und Sex",
+        "fr-FR": "Érotisme et sexualité",
+        "es-ES": "Erotismo y sexualidad",
+        "it-IT": "Erotismo e sessualità",
+        "pl-PL": "Erotyka i seksualność",
+        "pt-PT": "Erotismo e sexualidade",
+        "nl-NL": "Erotiek en seksualiteit",
+        "cs-CZ": "Erotika a sexualita",
+        "bg-BG": "Еротика и секс"
       }
     },
     "genre.name.home_sport": {
       "translations": {
         "en-US": "Sports",
         "ru-RU": "Спорт",
-        "uk-UA": "Спорт"
+        "uk-UA": "Спорт",
+        "de-DE": "Sport",
+        "fr-FR": "Sports",
+        "es-ES": "Deportes",
+        "it-IT": "Sport",
+        "pl-PL": "Sport",
+        "pt-PT": "Desporto",
+        "nl-NL": "Sport",
+        "cs-CZ": "Sport",
+        "bg-BG": "Спорт"
       }
     },
     "genre.name.humor": {
       "translations": {
         "en-US": "Misk Humor",
         "ru-RU": "Юмор: Прочее",
-        "uk-UA": "Гумор: Інше"
+        "uk-UA": "Гумор: Інше",
+        "de-DE": "Sonstiger Humor",
+        "fr-FR": "Humour : divers",
+        "es-ES": "Humor: otros",
+        "it-IT": "Umorismo: altro",
+        "pl-PL": "Humor: pozostałe",
+        "pt-PT": "Humor: outros",
+        "nl-NL": "Humor: overig",
+        "cs-CZ": "Humor: ostatní",
+        "bg-BG": "Хумор: други"
       }
     },
     "genre.name.humor_anecdote": {
       "translations": {
         "en-US": "Anecdote",
         "ru-RU": "Анекдоты",
-        "uk-UA": "Анекдоти"
+        "uk-UA": "Анекдоти",
+        "de-DE": "Witze und Anekdoten",
+        "fr-FR": "Blagues et anecdotes",
+        "es-ES": "Chistes y anécdotas",
+        "it-IT": "Barzellette e aneddoti",
+        "pl-PL": "Dowcipy i anegdoty",
+        "pt-PT": "Anedotas e piadas",
+        "nl-NL": "Moppen en anekdotes",
+        "cs-CZ": "Vtipy a anekdoty",
+        "bg-BG": "Вицове и анекдоти"
       }
     },
     "genre.name.humor_fantasy": {
       "translations": {
         "en-US": "Humorous Fantasy",
         "ru-RU": "Юмористическое фэнтези",
-        "uk-UA": "Гумористичне фентезі"
+        "uk-UA": "Гумористичне фентезі",
+        "de-DE": "Humoristische Fantasy",
+        "fr-FR": "Fantasy humoristique",
+        "es-ES": "Fantasía humorística",
+        "it-IT": "Fantasy umoristico",
+        "pl-PL": "Fantasy humorystyczne",
+        "pt-PT": "Fantasia humorística",
+        "nl-NL": "Humoristische fantasy",
+        "cs-CZ": "Humorná fantasy",
+        "bg-BG": "Хумористично фентъзи"
       }
     },
     "genre.name.humor_prose": {
       "translations": {
         "en-US": "Humor Prose",
         "ru-RU": "Юмористическая проза",
-        "uk-UA": "Гумористична проза"
+        "uk-UA": "Гумористична проза",
+        "de-DE": "Humoristische Prosa",
+        "fr-FR": "Prose humoristique",
+        "es-ES": "Prosa humorística",
+        "it-IT": "Prosa umoristica",
+        "pl-PL": "Proza humorystyczna",
+        "pt-PT": "Prosa humorística",
+        "nl-NL": "Humoristisch proza",
+        "cs-CZ": "Humorná próza",
+        "bg-BG": "Хумористична проза"
       }
     },
     "genre.name.humor_satire": {
       "translations": {
         "en-US": "Satire",
         "ru-RU": "Сатира",
-        "uk-UA": "Сатира"
+        "uk-UA": "Сатира",
+        "de-DE": "Satire",
+        "fr-FR": "Satire",
+        "es-ES": "Sátira",
+        "it-IT": "Satira",
+        "pl-PL": "Satyra",
+        "pt-PT": "Sátira",
+        "nl-NL": "Satire",
+        "cs-CZ": "Satira",
+        "bg-BG": "Сатира"
       }
     },
     "genre.name.humor_verse": {
       "translations": {
         "en-US": "Humor Verses",
         "ru-RU": "Юмористические стихи",
-        "uk-UA": "Гумористичні вірші"
+        "uk-UA": "Гумористичні вірші",
+        "de-DE": "Komische Verse",
+        "fr-FR": "Vers humoristiques",
+        "es-ES": "Versos humorísticos",
+        "it-IT": "Versi umoristici",
+        "pl-PL": "Wiersze humorystyczne",
+        "pt-PT": "Versos humorísticos",
+        "nl-NL": "Humoristische verzen",
+        "cs-CZ": "Humorné verše",
+        "bg-BG": "Хумористични стихове"
       }
     },
     "genre.name.in_verse": {
       "translations": {
         "en-US": "In verse",
         "ru-RU": "в стихах",
-        "uk-UA": "Твори у віршах"
+        "uk-UA": "Твори у віршах",
+        "de-DE": "In Versen",
+        "fr-FR": "En vers",
+        "es-ES": "En verso",
+        "it-IT": "In versi",
+        "pl-PL": "Wierszem",
+        "pt-PT": "Em verso",
+        "nl-NL": "In verzen",
+        "cs-CZ": "Ve verších",
+        "bg-BG": "В стихове"
       }
     },
     "genre.name.industries": {
       "translations": {
         "en-US": "Industries",
         "ru-RU": "Отраслевые издания",
-        "uk-UA": "Галузеві видання"
+        "uk-UA": "Галузеві видання",
+        "de-DE": "Branchenliteratur",
+        "fr-FR": "Publications sectorielles",
+        "es-ES": "Publicaciones sectoriales",
+        "it-IT": "Pubblicazioni di settore",
+        "pl-PL": "Publikacje branżowe",
+        "pt-PT": "Publicações setoriais",
+        "nl-NL": "Vakpublicaties per sector",
+        "cs-CZ": "Oborové publikace",
+        "bg-BG": "Отраслови издания"
       }
     },
     "genre.name.job_hunting": {
       "translations": {
         "en-US": "Job Hunting",
         "ru-RU": "Поиск работы, карьера",
-        "uk-UA": "Пошук роботи, кар'єра"
+        "uk-UA": "Пошук роботи, кар'єра",
+        "de-DE": "Arbeitssuche und Karriere",
+        "fr-FR": "Recherche d’emploi et carrière",
+        "es-ES": "Búsqueda de empleo y carrera",
+        "it-IT": "Ricerca di lavoro e carriera",
+        "pl-PL": "Szukanie pracy i kariera",
+        "pt-PT": "Procura de emprego e carreira",
+        "nl-NL": "Werk zoeken en loopbaan",
+        "cs-CZ": "Hledání práce a kariéra",
+        "bg-BG": "Търсене на работа и кариера"
       }
     },
     "genre.name.limerick": {
       "translations": {
         "en-US": "Limericks and Humorous Folk Verse",
         "ru-RU": "Лимерики, частушки и потешки",
-        "uk-UA": "Лімерики, частівки й забавлянки"
+        "uk-UA": "Лімерики, частівки й забавлянки",
+        "de-DE": "Limericks und humoristische Volksverse",
+        "fr-FR": "Limericks et vers populaires humoristiques",
+        "es-ES": "Limericks y versos populares humorísticos",
+        "it-IT": "Limerick e versi popolari umoristici",
+        "pl-PL": "Limeryki i humorystyczne wiersze ludowe",
+        "pt-PT": "Limeriques e versos populares humorísticos",
+        "nl-NL": "Limericks en humoristische volksverzen",
+        "cs-CZ": "Limeriky a humorné lidové verše",
+        "bg-BG": "Лимерики и хумористични народни стихове"
       }
     },
     "genre.name.love": {
       "translations": {
         "en-US": "About love",
         "ru-RU": "О любви",
-        "uk-UA": "Про кохання"
+        "uk-UA": "Про кохання",
+        "de-DE": "Über die Liebe",
+        "fr-FR": "Sur l’amour",
+        "es-ES": "Sobre el amor",
+        "it-IT": "Sull’amore",
+        "pl-PL": "O miłości",
+        "pt-PT": "Sobre o amor",
+        "nl-NL": "Over de liefde",
+        "cs-CZ": "O lásce",
+        "bg-BG": "За любовта"
       }
     },
     "genre.name.love_contemporary": {
       "translations": {
         "en-US": "Contemporary Romance",
         "ru-RU": "Современные любовные романы",
-        "uk-UA": "Сучасні любовні романи"
+        "uk-UA": "Сучасні любовні романи",
+        "de-DE": "Zeitgenössische Liebesromane",
+        "fr-FR": "Romans d’amour contemporains",
+        "es-ES": "Novela romántica contemporánea",
+        "it-IT": "Romanzi rosa contemporanei",
+        "pl-PL": "Romanse współczesne",
+        "pt-PT": "Romances amorosos contemporâneos",
+        "nl-NL": "Hedendaagse liefdesromans",
+        "cs-CZ": "Současné milostné romány",
+        "bg-BG": "Съвременни любовни романи"
       }
     },
     "genre.name.love_detective": {
       "translations": {
         "en-US": "Romantic Suspense",
         "ru-RU": "Остросюжетные любовные романы",
-        "uk-UA": "Гостросюжетні любовні романи"
+        "uk-UA": "Гостросюжетні любовні романи",
+        "de-DE": "Romantische Spannung",
+        "fr-FR": "Suspense romantique",
+        "es-ES": "Suspense romántico",
+        "it-IT": "Suspense romantica",
+        "pl-PL": "Romanse z wątkiem sensacyjnym",
+        "pt-PT": "Suspense romântico",
+        "nl-NL": "Romantische suspense",
+        "cs-CZ": "Romantické napětí",
+        "bg-BG": "Любовни романи с напрежение"
       }
     },
     "genre.name.love_erotica": {
       "translations": {
         "en-US": "Erotica",
         "ru-RU": "Эротика",
-        "uk-UA": "Еротика"
+        "uk-UA": "Еротика",
+        "de-DE": "Erotische Literatur",
+        "fr-FR": "Littérature érotique",
+        "es-ES": "Literatura erótica",
+        "it-IT": "Letteratura erotica",
+        "pl-PL": "Literatura erotyczna",
+        "pt-PT": "Literatura erótica",
+        "nl-NL": "Erotische literatuur",
+        "cs-CZ": "Erotická literatura",
+        "bg-BG": "Еротична литература"
       }
     },
     "genre.name.love_hard": {
       "translations": {
         "en-US": "Porno",
         "ru-RU": "Порно",
-        "uk-UA": "Порнографія"
+        "uk-UA": "Порнографія",
+        "de-DE": "Pornografie",
+        "fr-FR": "Pornographie",
+        "es-ES": "Pornografía",
+        "it-IT": "Pornografia",
+        "pl-PL": "Pornografia",
+        "pt-PT": "Pornografia",
+        "nl-NL": "Pornografie",
+        "cs-CZ": "Pornografie",
+        "bg-BG": "Порнография"
       }
     },
     "genre.name.love_history": {
       "translations": {
         "en-US": "Historical Romance",
         "ru-RU": "Исторические любовные романы",
-        "uk-UA": "Історичні любовні романи"
+        "uk-UA": "Історичні любовні романи",
+        "de-DE": "Historische Liebesromane",
+        "fr-FR": "Romans d’amour historiques",
+        "es-ES": "Novela romántica histórica",
+        "it-IT": "Romanzi rosa storici",
+        "pl-PL": "Romanse historyczne",
+        "pt-PT": "Romances amorosos históricos",
+        "nl-NL": "Historische liefdesromans",
+        "cs-CZ": "Historické milostné romány",
+        "bg-BG": "Исторически любовни романи"
       }
     },
     "genre.name.love_sf": {
       "translations": {
         "en-US": "Science Fiction Romance",
         "ru-RU": "Любовная фантастика",
-        "uk-UA": "Любовна фантастика"
+        "uk-UA": "Любовна фантастика",
+        "de-DE": "Science-Fiction-Liebesromane",
+        "fr-FR": "Romances de science-fiction",
+        "es-ES": "Novela romántica de ciencia ficción",
+        "it-IT": "Romanzi rosa di fantascienza",
+        "pl-PL": "Romanse science fiction",
+        "pt-PT": "Romances amorosos de ficção científica",
+        "nl-NL": "Sciencefictionliefdesromans",
+        "cs-CZ": "Milostná sci-fi",
+        "bg-BG": "Любовна фантастика"
       }
     },
     "genre.name.love_short": {
       "translations": {
         "en-US": "Short Romance",
         "ru-RU": "Короткие любовные романы",
-        "uk-UA": "Короткі любовні романи"
+        "uk-UA": "Короткі любовні романи",
+        "de-DE": "Kurze Liebesromane",
+        "fr-FR": "Romans d’amour courts",
+        "es-ES": "Novela romántica corta",
+        "it-IT": "Romanzi rosa brevi",
+        "pl-PL": "Krótkie romanse",
+        "pt-PT": "Romances amorosos curtos",
+        "nl-NL": "Korte liefdesromans",
+        "cs-CZ": "Krátké milostné romány",
+        "bg-BG": "Кратки любовни романи"
       }
     },
     "genre.name.lyrics": {
       "translations": {
         "en-US": "Lyrics",
         "ru-RU": "Лирика",
-        "uk-UA": "Лірика"
+        "uk-UA": "Лірика",
+        "de-DE": "Lyrische Dichtung",
+        "fr-FR": "Poésie lyrique",
+        "es-ES": "Poesía lírica",
+        "it-IT": "Poesia lirica",
+        "pl-PL": "Liryka",
+        "pt-PT": "Poesia lírica",
+        "nl-NL": "Lyrische poëzie",
+        "cs-CZ": "Lyrika",
+        "bg-BG": "Лирика"
       }
     },
     "genre.name.management": {
       "translations": {
         "en-US": "Management",
         "ru-RU": "Управление, подбор персонала",
-        "uk-UA": "Управління, підбір персоналу"
+        "uk-UA": "Управління, підбір персоналу",
+        "de-DE": "Management und Personalwesen",
+        "fr-FR": "Gestion et recrutement",
+        "es-ES": "Gestión y selección de personal",
+        "it-IT": "Gestione e selezione del personale",
+        "pl-PL": "Zarządzanie i rekrutacja",
+        "pt-PT": "Gestão e recrutamento",
+        "nl-NL": "Management en werving",
+        "cs-CZ": "Management a nábor",
+        "bg-BG": "Управление и подбор на персонал"
       }
     },
     "genre.name.marketing": {
       "translations": {
         "en-US": "Marketing, PR and Advertising",
         "ru-RU": "Маркетинг, PR, реклама",
-        "uk-UA": "Маркетинг, PR, реклама"
+        "uk-UA": "Маркетинг, PR, реклама",
+        "de-DE": "Marketing, PR und Werbung",
+        "fr-FR": "Marketing, relations publiques et publicité",
+        "es-ES": "Mercadotecnia, relaciones públicas y publicidad",
+        "it-IT": "Marketing, pubbliche relazioni e pubblicità",
+        "pl-PL": "Marketing, PR i reklama",
+        "pt-PT": "Marketing, relações públicas e publicidade",
+        "nl-NL": "Marketing, pr en reclame",
+        "cs-CZ": "Marketing, vztahy s veřejností a reklama",
+        "bg-BG": "Маркетинг, връзки с обществеността и реклама"
       }
     },
     "genre.name.military": {
       "translations": {
         "en-US": "Military",
         "ru-RU": "Военное дело: прочее",
-        "uk-UA": "Військова справа — інше"
+        "uk-UA": "Військова справа — інше",
+        "de-DE": "Militärwesen: Sonstiges",
+        "fr-FR": "Affaires militaires : divers",
+        "es-ES": "Temas militares: otros",
+        "it-IT": "Temi militari: altro",
+        "pl-PL": "Wojskowość: pozostałe",
+        "pt-PT": "Temas militares: outros",
+        "nl-NL": "Militaire zaken: overig",
+        "cs-CZ": "Vojenství: ostatní",
+        "bg-BG": "Военно дело: други"
       }
     },
     "genre.name.military_arts": {
       "translations": {
         "en-US": "Military Arts",
         "ru-RU": "Боевые искусства",
-        "uk-UA": "Бойові мистецтва"
+        "uk-UA": "Бойові мистецтва",
+        "de-DE": "Kampfkünste",
+        "fr-FR": "Arts martiaux",
+        "es-ES": "Artes marciales",
+        "it-IT": "Arti marziali",
+        "pl-PL": "Sztuki walki",
+        "pt-PT": "Artes marciais",
+        "nl-NL": "Vechtsporten",
+        "cs-CZ": "Bojová umění",
+        "bg-BG": "Бойни изкуства"
       }
     },
     "genre.name.military_history": {
       "translations": {
         "en-US": "Military History",
         "ru-RU": "Военная история",
-        "uk-UA": "Воєнна історія"
+        "uk-UA": "Воєнна історія",
+        "de-DE": "Militärgeschichte",
+        "fr-FR": "Histoire militaire",
+        "es-ES": "Historia militar",
+        "it-IT": "Storia militare",
+        "pl-PL": "Historia wojskowości",
+        "pt-PT": "História militar",
+        "nl-NL": "Militaire geschiedenis",
+        "cs-CZ": "Vojenské dějiny",
+        "bg-BG": "Военна история"
       }
     },
     "genre.name.military_special": {
       "translations": {
         "en-US": "Special Services",
         "ru-RU": "Спецслужбы",
-        "uk-UA": "Спецслужби"
+        "uk-UA": "Спецслужби",
+        "de-DE": "Nachrichtendienste",
+        "fr-FR": "Services de renseignement",
+        "es-ES": "Servicios de inteligencia",
+        "it-IT": "Servizi di intelligence",
+        "pl-PL": "Służby specjalne",
+        "pt-PT": "Serviços de informações",
+        "nl-NL": "Inlichtingendiensten",
+        "cs-CZ": "Zpravodajské služby",
+        "bg-BG": "Специални служби"
       }
     },
     "genre.name.military_weapon": {
       "translations": {
         "en-US": "Military Equipment and Weapons",
         "ru-RU": "Военная техника и вооружение",
-        "uk-UA": "Військова техніка й озброєння"
+        "uk-UA": "Військова техніка й озброєння",
+        "de-DE": "Militärtechnik und Waffen",
+        "fr-FR": "Matériel militaire et armement",
+        "es-ES": "Equipamiento militar y armamento",
+        "it-IT": "Equipaggiamento militare e armamenti",
+        "pl-PL": "Sprzęt wojskowy i uzbrojenie",
+        "pt-PT": "Equipamento militar e armamento",
+        "nl-NL": "Militair materieel en wapens",
+        "cs-CZ": "Vojenská technika a výzbroj",
+        "bg-BG": "Военна техника и въоръжение"
       }
     },
     "genre.name.music": {
       "translations": {
         "en-US": "Music",
         "ru-RU": "Музыка",
-        "uk-UA": "Музика"
+        "uk-UA": "Музика",
+        "de-DE": "Musik",
+        "fr-FR": "Musique",
+        "es-ES": "Música",
+        "it-IT": "Musica",
+        "pl-PL": "Muzyka",
+        "pt-PT": "Música",
+        "nl-NL": "Muziek",
+        "cs-CZ": "Hudba",
+        "bg-BG": "Музика"
       }
     },
     "genre.name.mystery": {
       "translations": {
         "en-US": "Mystery",
         "ru-RU": "Мистерия",
-        "uk-UA": "Містерія"
+        "uk-UA": "Містерія",
+        "de-DE": "Mysterienspiel",
+        "fr-FR": "Mystère dramatique",
+        "es-ES": "Auto religioso",
+        "it-IT": "Mistero teatrale",
+        "pl-PL": "Misterium",
+        "pt-PT": "Mistério dramático",
+        "nl-NL": "Mysteriespel",
+        "cs-CZ": "Mystérium",
+        "bg-BG": "Мистерия"
       }
     },
     "genre.name.nonf_biography": {
       "translations": {
         "en-US": "Biography & Memoirs",
         "ru-RU": "Биографии и Мемуары",
-        "uk-UA": "Біографії й Мемуари"
+        "uk-UA": "Біографії й Мемуари",
+        "de-DE": "Biografien und Memoiren",
+        "fr-FR": "Biographies et mémoires",
+        "es-ES": "Biografías y memorias",
+        "it-IT": "Biografie e memorie",
+        "pl-PL": "Biografie i wspomnienia",
+        "pt-PT": "Biografias e memórias",
+        "nl-NL": "Biografieën en memoires",
+        "cs-CZ": "Životopisy a paměti",
+        "bg-BG": "Биографии и мемоари"
       }
     },
     "genre.name.nonf_criticism": {
       "translations": {
         "en-US": "Criticism",
         "ru-RU": "Критика",
-        "uk-UA": "Критика"
+        "uk-UA": "Критика",
+        "de-DE": "Kritik",
+        "fr-FR": "Critique",
+        "es-ES": "Crítica",
+        "it-IT": "Critica",
+        "pl-PL": "Krytyka",
+        "pt-PT": "Crítica",
+        "nl-NL": "Kritiek",
+        "cs-CZ": "Kritika",
+        "bg-BG": "Критика"
       }
     },
     "genre.name.nonf_military": {
       "translations": {
         "en-US": "Military docs",
         "ru-RU": "Военная документалистика",
-        "uk-UA": "Воєнна документалістика"
+        "uk-UA": "Воєнна документалістика",
+        "de-DE": "Militärische Dokumentarliteratur",
+        "fr-FR": "Littérature documentaire militaire",
+        "es-ES": "Documentación militar",
+        "it-IT": "Letteratura documentaria militare",
+        "pl-PL": "Wojskowa literatura faktu",
+        "pt-PT": "Literatura documental militar",
+        "nl-NL": "Militaire documentatie",
+        "cs-CZ": "Vojenská literatura faktu",
+        "bg-BG": "Военна документалистика"
       }
     },
     "genre.name.nonf_publicism": {
       "translations": {
         "en-US": "Publicism",
         "ru-RU": "Публицистика",
-        "uk-UA": "Публіцистика"
+        "uk-UA": "Публіцистика",
+        "de-DE": "Publizistik",
+        "fr-FR": "Articles d’opinion et reportages",
+        "es-ES": "Periodismo de opinión y reportajes",
+        "it-IT": "Pubblicistica",
+        "pl-PL": "Publicystyka",
+        "pt-PT": "Artigos de opinião e reportagens",
+        "nl-NL": "Opiniejournalistiek en reportages",
+        "cs-CZ": "Publicistika",
+        "bg-BG": "Публицистика"
       }
     },
     "genre.name.nonfiction": {
       "translations": {
         "en-US": "Misk Nonfiction",
         "ru-RU": "Документальное: Прочее",
-        "uk-UA": "Документальне: Інше"
+        "uk-UA": "Документальне: Інше",
+        "de-DE": "Sonstige Sachliteratur",
+        "fr-FR": "Autres ouvrages non fictionnels",
+        "es-ES": "Otra no ficción",
+        "it-IT": "Altra saggistica",
+        "pl-PL": "Inna literatura faktu",
+        "pt-PT": "Outra não ficção",
+        "nl-NL": "Overige non-fictie",
+        "cs-CZ": "Ostatní literatura faktu",
+        "bg-BG": "Друга нехудожествена литература"
       }
     },
     "genre.name.notes": {
       "translations": {
         "en-US": "Sheet Music",
         "ru-RU": "Партитуры",
-        "uk-UA": "Партитури"
+        "uk-UA": "Партитури",
+        "de-DE": "Noten und Partituren",
+        "fr-FR": "Partitions",
+        "es-ES": "Partituras",
+        "it-IT": "Partiture",
+        "pl-PL": "Nuty i partytury",
+        "pt-PT": "Partituras",
+        "nl-NL": "Bladmuziek",
+        "cs-CZ": "Noty a partitury",
+        "bg-BG": "Ноти и партитури"
       }
     },
     "genre.name.nsf": {
       "translations": {
         "en-US": "Non-Scientific Speculative Fiction",
         "ru-RU": "Ненаучная фантастика",
-        "uk-UA": "Ненаукова фантастика"
+        "uk-UA": "Ненаукова фантастика",
+        "de-DE": "Nichtwissenschaftliche Phantastik",
+        "fr-FR": "Fiction spéculative non scientifique",
+        "es-ES": "Ficción especulativa no científica",
+        "it-IT": "Narrativa speculativa non scientifica",
+        "pl-PL": "Fantastyka nienaukowa",
+        "pt-PT": "Ficção especulativa não científica",
+        "nl-NL": "Niet-wetenschappelijke speculatieve fictie",
+        "cs-CZ": "Nevědecká fantastika",
+        "bg-BG": "Ненаучна фантастика"
       }
     },
     "genre.name.org_behavior": {
       "translations": {
         "en-US": "Corporate Culture",
         "ru-RU": "Корпоративная культура",
-        "uk-UA": "Корпоративна культура"
+        "uk-UA": "Корпоративна культура",
+        "de-DE": "Unternehmenskultur",
+        "fr-FR": "Culture d’entreprise",
+        "es-ES": "Cultura empresarial",
+        "it-IT": "Cultura aziendale",
+        "pl-PL": "Kultura organizacyjna",
+        "pt-PT": "Cultura empresarial",
+        "nl-NL": "Bedrijfscultuur",
+        "cs-CZ": "Firemní kultura",
+        "bg-BG": "Корпоративна култура"
       }
     },
     "genre.name.other": {
       "translations": {
         "en-US": "Other",
         "ru-RU": "Неотсортированное",
-        "uk-UA": "Некласифіковане"
+        "uk-UA": "Некласифіковане",
+        "de-DE": "Nicht einsortiert",
+        "fr-FR": "Non classé",
+        "es-ES": "Sin clasificar",
+        "it-IT": "Non classificato",
+        "pl-PL": "Niesklasyfikowane",
+        "pt-PT": "Sem classificação",
+        "nl-NL": "Niet ingedeeld",
+        "cs-CZ": "Nezařazené",
+        "bg-BG": "Некласифицирани"
       }
     },
     "genre.name.palindromes": {
       "translations": {
         "en-US": "Palindromes",
         "ru-RU": "Палиндромы",
-        "uk-UA": "Паліндроми"
+        "uk-UA": "Паліндроми",
+        "de-DE": "Palindrome",
+        "fr-FR": "Palindromes",
+        "es-ES": "Palíndromos",
+        "it-IT": "Palindromi",
+        "pl-PL": "Palindromy",
+        "pt-PT": "Palíndromos",
+        "nl-NL": "Palindromen",
+        "cs-CZ": "Palindromy",
+        "bg-BG": "Палиндроми"
       }
     },
     "genre.name.palmistry": {
       "translations": {
         "en-US": "Palmistry",
         "ru-RU": "Хиромантия",
-        "uk-UA": "Хіромантія"
+        "uk-UA": "Хіромантія",
+        "de-DE": "Handlesekunst",
+        "fr-FR": "Chiromancie",
+        "es-ES": "Quiromancia",
+        "it-IT": "Chiromanzia",
+        "pl-PL": "Chiromancja",
+        "pt-PT": "Quiromancia",
+        "nl-NL": "Handlijnkunde",
+        "cs-CZ": "Chiromantie",
+        "bg-BG": "Хиромантия"
       }
     },
     "genre.name.paper_work": {
       "translations": {
         "en-US": "Paper Work",
         "ru-RU": "Paper Делопроизводство",
-        "uk-UA": "Діловодство"
+        "uk-UA": "Діловодство",
+        "de-DE": "Schriftgutverwaltung",
+        "fr-FR": "Gestion des documents administratifs",
+        "es-ES": "Gestión documental administrativa",
+        "it-IT": "Gestione documentale",
+        "pl-PL": "Kancelaryjność i obieg dokumentów",
+        "pt-PT": "Gestão documental administrativa",
+        "nl-NL": "Documentbeheer",
+        "cs-CZ": "Spisová služba",
+        "bg-BG": "Деловодство"
       }
     },
     "genre.name.periodic": {
       "translations": {
         "en-US": "Periodic",
         "ru-RU": "Газеты и журналы",
-        "uk-UA": "Газети й журнали"
+        "uk-UA": "Газети й журнали",
+        "de-DE": "Zeitungen und Zeitschriften",
+        "fr-FR": "Journaux et revues",
+        "es-ES": "Periódicos y revistas",
+        "it-IT": "Giornali e riviste",
+        "pl-PL": "Gazety i czasopisma",
+        "pt-PT": "Jornais e revistas",
+        "nl-NL": "Kranten en tijdschriften",
+        "cs-CZ": "Noviny a časopisy",
+        "bg-BG": "Вестници и списания"
       }
     },
     "genre.name.personal_finance": {
       "translations": {
         "en-US": "Personal Finance",
         "ru-RU": "Личные финансы",
-        "uk-UA": "Особисті фінанси"
+        "uk-UA": "Особисті фінанси",
+        "de-DE": "Persönliche Finanzen",
+        "fr-FR": "Finances personnelles",
+        "es-ES": "Finanzas personales",
+        "it-IT": "Finanza personale",
+        "pl-PL": "Finanse osobiste",
+        "pt-PT": "Finanças pessoais",
+        "nl-NL": "Persoonlijke financiën",
+        "cs-CZ": "Osobní finance",
+        "bg-BG": "Лични финанси"
       }
     },
     "genre.name.poetry": {
       "translations": {
         "en-US": "Poetry",
         "ru-RU": "Поэзия",
-        "uk-UA": "Поезія"
+        "uk-UA": "Поезія",
+        "de-DE": "Lyrik",
+        "fr-FR": "Poésie",
+        "es-ES": "Poesía",
+        "it-IT": "Poesia",
+        "pl-PL": "Poezja",
+        "pt-PT": "Poesia",
+        "nl-NL": "Poëzie",
+        "cs-CZ": "Poezie",
+        "bg-BG": "Поезия"
       }
     },
     "genre.name.popadanec": {
       "translations": {
         "en-US": "Transported-to-Another-World Fiction",
         "ru-RU": "Попаданцы",
-        "uk-UA": "Потраплянці"
+        "uk-UA": "Потраплянці",
+        "de-DE": "Reisen in andere Welten",
+        "fr-FR": "Fictions de transport vers un autre monde",
+        "es-ES": "Ficción de viajes a otros mundos",
+        "it-IT": "Storie di trasferimento in altri mondi",
+        "pl-PL": "Fantastyka o przeniesieniu do innego świata",
+        "pt-PT": "Ficção de viagens para outros mundos",
+        "nl-NL": "Fictie over belanden in een andere wereld",
+        "cs-CZ": "Příběhy o přenesení do jiného světa",
+        "bg-BG": "Фантастика за попадане в друг свят"
       }
     },
     "genre.name.popular_business": {
       "translations": {
         "en-US": "Popular Business",
         "ru-RU": "О бизнесе популярно",
-        "uk-UA": "Про бізнес популярно"
+        "uk-UA": "Про бізнес популярно",
+        "de-DE": "Wirtschaft allgemeinverständlich",
+        "fr-FR": "Le monde des affaires pour tous",
+        "es-ES": "Negocios para todos",
+        "it-IT": "Divulgazione sul mondo degli affari",
+        "pl-PL": "Biznes w przystępnej formie",
+        "pt-PT": "Negócios para todos",
+        "nl-NL": "Zakendoen voor iedereen",
+        "cs-CZ": "Podnikání pro každého",
+        "bg-BG": "Популярно за бизнеса"
       }
     },
     "genre.name.prose": {
       "translations": {
         "en-US": "Prose",
         "ru-RU": "Проза",
-        "uk-UA": "Проза"
+        "uk-UA": "Проза",
+        "de-DE": "Prosa",
+        "fr-FR": "Prose",
+        "es-ES": "Prosa",
+        "it-IT": "Prosa",
+        "pl-PL": "Proza",
+        "pt-PT": "Prosa",
+        "nl-NL": "Proza",
+        "cs-CZ": "Próza",
+        "bg-BG": "Проза"
       }
     },
     "genre.name.prose_classic": {
       "translations": {
         "en-US": "Classical Prose",
         "ru-RU": "Классическая проза",
-        "uk-UA": "Класична проза"
+        "uk-UA": "Класична проза",
+        "de-DE": "Klassische Prosa",
+        "fr-FR": "Prose classique",
+        "es-ES": "Prosa clásica",
+        "it-IT": "Prosa classica",
+        "pl-PL": "Proza klasyczna",
+        "pt-PT": "Prosa clássica",
+        "nl-NL": "Klassiek proza",
+        "cs-CZ": "Klasická próza",
+        "bg-BG": "Класическа проза"
       }
     },
     "genre.name.prose_contemporary": {
       "translations": {
         "en-US": "Contemporary Prose",
         "ru-RU": "Современная проза",
-        "uk-UA": "Сучасна проза"
+        "uk-UA": "Сучасна проза",
+        "de-DE": "Zeitgenössische Prosa",
+        "fr-FR": "Prose contemporaine",
+        "es-ES": "Prosa contemporánea",
+        "it-IT": "Prosa contemporanea",
+        "pl-PL": "Proza współczesna",
+        "pt-PT": "Prosa contemporânea",
+        "nl-NL": "Hedendaags proza",
+        "cs-CZ": "Současná próza",
+        "bg-BG": "Съвременна проза"
       }
     },
     "genre.name.prose_counter": {
       "translations": {
         "en-US": "Counterculture",
         "ru-RU": "Контркультура",
-        "uk-UA": "Контркультура"
+        "uk-UA": "Контркультура",
+        "de-DE": "Gegenkultur",
+        "fr-FR": "Contre-culture",
+        "es-ES": "Contracultura",
+        "it-IT": "Controcultura",
+        "pl-PL": "Kontrkultura",
+        "pt-PT": "Contracultura",
+        "nl-NL": "Tegencultuur",
+        "cs-CZ": "Kontrakultura",
+        "bg-BG": "Контракултура"
       }
     },
     "genre.name.prose_epic": {
       "translations": {
         "en-US": "Epic Fiction",
         "ru-RU": "Эпопея",
-        "uk-UA": "Епопея"
+        "uk-UA": "Епопея",
+        "de-DE": "Epische Prosa",
+        "fr-FR": "Fiction épique",
+        "es-ES": "Narrativa épica",
+        "it-IT": "Narrativa epica",
+        "pl-PL": "Proza epicka",
+        "pt-PT": "Narrativa épica",
+        "nl-NL": "Episch proza",
+        "cs-CZ": "Epická próza",
+        "bg-BG": "Епическа проза"
       }
     },
     "genre.name.prose_game": {
       "translations": {
         "en-US": "Game book",
         "ru-RU": "Книга-игра",
-        "uk-UA": "Книжки-ігри"
+        "uk-UA": "Книжки-ігри",
+        "de-DE": "Spielbuch",
+        "fr-FR": "Livre-jeu",
+        "es-ES": "Libro juego",
+        "it-IT": "Librogame",
+        "pl-PL": "Książka paragrafowa",
+        "pt-PT": "Livro-jogo",
+        "nl-NL": "Spelboek",
+        "cs-CZ": "Gamebook",
+        "bg-BG": "Книга игра"
       }
     },
     "genre.name.prose_history": {
       "translations": {
         "en-US": "Historical Prose",
         "ru-RU": "Историческая проза",
-        "uk-UA": "Історична проза"
+        "uk-UA": "Історична проза",
+        "de-DE": "Historische Prosa",
+        "fr-FR": "Prose historique",
+        "es-ES": "Prosa histórica",
+        "it-IT": "Prosa storica",
+        "pl-PL": "Proza historyczna",
+        "pt-PT": "Prosa histórica",
+        "nl-NL": "Historisch proza",
+        "cs-CZ": "Historická próza",
+        "bg-BG": "Историческа проза"
       }
     },
     "genre.name.prose_magic": {
       "translations": {
         "en-US": "Magic realism",
         "ru-RU": "Магический реализм",
-        "uk-UA": "Магічний реалізм"
+        "uk-UA": "Магічний реалізм",
+        "de-DE": "Magischer Realismus",
+        "fr-FR": "Réalisme magique",
+        "es-ES": "Realismo mágico",
+        "it-IT": "Realismo magico",
+        "pl-PL": "Realizm magiczny",
+        "pt-PT": "Realismo mágico",
+        "nl-NL": "Magisch realisme",
+        "cs-CZ": "Magický realismus",
+        "bg-BG": "Магически реализъм"
       }
     },
     "genre.name.prose_military": {
       "translations": {
         "en-US": "Military",
         "ru-RU": "Военная проза",
-        "uk-UA": "Воєнна проза"
+        "uk-UA": "Воєнна проза",
+        "de-DE": "Militärprosa",
+        "fr-FR": "Fiction militaire",
+        "es-ES": "Narrativa militar",
+        "it-IT": "Narrativa militare",
+        "pl-PL": "Proza wojskowa",
+        "pt-PT": "Ficção militar",
+        "nl-NL": "Militaire fictie",
+        "cs-CZ": "Vojenská próza",
+        "bg-BG": "Военна проза"
       }
     },
     "genre.name.prose_rus_classic": {
       "translations": {
         "en-US": "Russian Classics",
         "ru-RU": "Русская классика",
-        "uk-UA": "Російська класика"
+        "uk-UA": "Російська класика",
+        "de-DE": "Russische Klassiker",
+        "fr-FR": "Classiques russes",
+        "es-ES": "Clásicos rusos",
+        "it-IT": "Classici russi",
+        "pl-PL": "Klasyka rosyjska",
+        "pt-PT": "Clássicos russos",
+        "nl-NL": "Russische klassieken",
+        "cs-CZ": "Ruská klasika",
+        "bg-BG": "Руска класика"
       }
     },
     "genre.name.prose_sentimental": {
       "translations": {
         "en-US": "Sentimental Prose",
         "ru-RU": "Сентиментальная проза",
-        "uk-UA": "Сентиментальна проза"
+        "uk-UA": "Сентиментальна проза",
+        "de-DE": "Gefühlsbetonte Prosa",
+        "fr-FR": "Prose sentimentale",
+        "es-ES": "Prosa sentimental",
+        "it-IT": "Prosa sentimentale",
+        "pl-PL": "Proza sentymentalna",
+        "pt-PT": "Prosa sentimental",
+        "nl-NL": "Sentimenteel proza",
+        "cs-CZ": "Sentimentální próza",
+        "bg-BG": "Сантиментална проза"
       }
     },
     "genre.name.prose_su_classics": {
       "translations": {
         "en-US": "Soviet Classics",
         "ru-RU": "Советская классика",
-        "uk-UA": "Совєтська класика"
+        "uk-UA": "Совєтська класика",
+        "de-DE": "Sowjetische Klassiker",
+        "fr-FR": "Classiques soviétiques",
+        "es-ES": "Clásicos soviéticos",
+        "it-IT": "Classici sovietici",
+        "pl-PL": "Klasyka radziecka",
+        "pt-PT": "Clássicos soviéticos",
+        "nl-NL": "Sovjetklassiekers",
+        "cs-CZ": "Sovětská klasika",
+        "bg-BG": "Съветска класика"
       }
     },
     "genre.name.proverbs": {
       "translations": {
         "en-US": "Proverbs",
         "ru-RU": "Пословицы, поговорки",
-        "uk-UA": "Прислів’я та приказки"
+        "uk-UA": "Прислів’я та приказки",
+        "de-DE": "Sprichwörter und Redensarten",
+        "fr-FR": "Proverbes et dictons",
+        "es-ES": "Refranes y dichos",
+        "it-IT": "Proverbi e detti",
+        "pl-PL": "Przysłowia i powiedzenia",
+        "pt-PT": "Provérbios e ditados",
+        "nl-NL": "Spreekwoorden en gezegden",
+        "cs-CZ": "Přísloví a rčení",
+        "bg-BG": "Пословици и поговорки"
       }
     },
     "genre.name.psy_childs": {
       "translations": {
         "en-US": "Child Psychology",
         "ru-RU": "Детская психология",
-        "uk-UA": "Дитяча психологія"
+        "uk-UA": "Дитяча психологія",
+        "de-DE": "Kinderpsychologie",
+        "fr-FR": "Psychologie de l’enfant",
+        "es-ES": "Psicología infantil",
+        "it-IT": "Psicologia infantile",
+        "pl-PL": "Psychologia dziecięca",
+        "pt-PT": "Psicologia infantil",
+        "nl-NL": "Kinderpsychologie",
+        "cs-CZ": "Dětská psychologie",
+        "bg-BG": "Детска психология"
       }
     },
     "genre.name.psy_sex_and_family": {
       "translations": {
         "en-US": "Sex and family",
         "ru-RU": "Секс и семейная психология",
-        "uk-UA": "Секс і сімейна психологія"
+        "uk-UA": "Секс і сімейна психологія",
+        "de-DE": "Sexualität und Familienpsychologie",
+        "fr-FR": "Sexualité et psychologie familiale",
+        "es-ES": "Sexualidad y psicología familiar",
+        "it-IT": "Sessualità e psicologia familiare",
+        "pl-PL": "Seksualność i psychologia rodziny",
+        "pt-PT": "Sexualidade e psicologia familiar",
+        "nl-NL": "Seksualiteit en gezinspsychologie",
+        "cs-CZ": "Sexualita a psychologie rodiny",
+        "bg-BG": "Сексуалност и семейна психология"
       }
     },
     "genre.name.psy_theraphy": {
       "translations": {
         "en-US": "Psychotherapy and Counseling",
         "ru-RU": "Психотерапия и консультирование",
-        "uk-UA": "Психотерапія й консультування"
+        "uk-UA": "Психотерапія й консультування",
+        "de-DE": "Psychotherapie und Beratung",
+        "fr-FR": "Psychothérapie et accompagnement",
+        "es-ES": "Psicoterapia y orientación psicológica",
+        "it-IT": "Psicoterapia e consulenza",
+        "pl-PL": "Psychoterapia i poradnictwo",
+        "pt-PT": "Psicoterapia e aconselhamento",
+        "nl-NL": "Psychotherapie en counseling",
+        "cs-CZ": "Psychoterapie a poradenství",
+        "bg-BG": "Психотерапия и консултиране"
       }
     },
     "genre.name.real_estate": {
       "translations": {
         "en-US": "Real Estate",
         "ru-RU": "Real Недвижимость",
-        "uk-UA": "Нерухомість"
+        "uk-UA": "Нерухомість",
+        "de-DE": "Immobilien",
+        "fr-FR": "Immobilier",
+        "es-ES": "Bienes inmuebles",
+        "it-IT": "Immobili",
+        "pl-PL": "Nieruchomości",
+        "pt-PT": "Imobiliário",
+        "nl-NL": "Vastgoed",
+        "cs-CZ": "Nemovitosti",
+        "bg-BG": "Недвижими имоти"
       }
     },
     "genre.name.ref_dict": {
       "translations": {
         "en-US": "Dictionaries",
         "ru-RU": "Словари",
-        "uk-UA": "Словники"
+        "uk-UA": "Словники",
+        "de-DE": "Wörterbücher",
+        "fr-FR": "Dictionnaires",
+        "es-ES": "Diccionarios",
+        "it-IT": "Dizionari",
+        "pl-PL": "Słowniki",
+        "pt-PT": "Dicionários",
+        "nl-NL": "Woordenboeken",
+        "cs-CZ": "Slovníky",
+        "bg-BG": "Речници"
       }
     },
     "genre.name.ref_encyc": {
       "translations": {
         "en-US": "Encyclopedias",
         "ru-RU": "Энциклопедии",
-        "uk-UA": "Енциклопедії"
+        "uk-UA": "Енциклопедії",
+        "de-DE": "Enzyklopädien",
+        "fr-FR": "Encyclopédies",
+        "es-ES": "Enciclopedias",
+        "it-IT": "Enciclopedie",
+        "pl-PL": "Encyklopedie",
+        "pt-PT": "Enciclopédias",
+        "nl-NL": "Encyclopedieën",
+        "cs-CZ": "Encyklopedie",
+        "bg-BG": "Енциклопедии"
       }
     },
     "genre.name.ref_guide": {
       "translations": {
         "en-US": "Guides and Manuals",
         "ru-RU": "Руководства",
-        "uk-UA": "Довідники й посібники"
+        "uk-UA": "Довідники й посібники",
+        "de-DE": "Leitfäden und Handbücher",
+        "fr-FR": "Guides et manuels",
+        "es-ES": "Guías y manuales",
+        "it-IT": "Guide e manuali",
+        "pl-PL": "Przewodniki i poradniki",
+        "pt-PT": "Guias e manuais",
+        "nl-NL": "Gidsen en handleidingen",
+        "cs-CZ": "Průvodce a manuály",
+        "bg-BG": "Ръководства и наръчници"
       }
     },
     "genre.name.ref_ref": {
       "translations": {
         "en-US": "Reference",
         "ru-RU": "Справочники",
-        "uk-UA": "Довідники"
+        "uk-UA": "Довідники",
+        "de-DE": "Nachschlagewerke",
+        "fr-FR": "Ouvrages de référence",
+        "es-ES": "Obras de consulta",
+        "it-IT": "Opere di consultazione",
+        "pl-PL": "Kompendia",
+        "pt-PT": "Obras de referência",
+        "nl-NL": "Naslagwerken",
+        "cs-CZ": "Příručky",
+        "bg-BG": "Справочници"
       }
     },
     "genre.name.reference": {
       "translations": {
         "en-US": "Misk References",
         "ru-RU": "Справочная литература: Прочее",
-        "uk-UA": "Довідкова література: Інше"
+        "uk-UA": "Довідкова література: Інше",
+        "de-DE": "Sonstige Nachschlagewerke",
+        "fr-FR": "Autres ouvrages de référence",
+        "es-ES": "Otras obras de consulta",
+        "it-IT": "Altre opere di consultazione",
+        "pl-PL": "Inne kompendia",
+        "pt-PT": "Outras obras de referência",
+        "nl-NL": "Overige naslagwerken",
+        "cs-CZ": "Ostatní příruční literatura",
+        "bg-BG": "Други справочни издания"
       }
     },
     "genre.name.religion": {
       "translations": {
         "en-US": "Religion: Other",
         "ru-RU": "Религия и духовность: Прочее",
-        "uk-UA": "Релігія і Духовність: Інше"
+        "uk-UA": "Релігія і Духовність: Інше",
+        "de-DE": "Religion und Spiritualität: Sonstiges",
+        "fr-FR": "Religion et spiritualité : divers",
+        "es-ES": "Religión y espiritualidad: otras",
+        "it-IT": "Religione e spiritualità: altro",
+        "pl-PL": "Religia i duchowość: pozostałe",
+        "pt-PT": "Religião e espiritualidade: outros",
+        "nl-NL": "Religie en spiritualiteit: overig",
+        "cs-CZ": "Náboženství a spiritualita: ostatní",
+        "bg-BG": "Религия и духовност: други"
       }
     },
     "genre.name.religion_budda": {
       "translations": {
         "en-US": "Buddhism",
         "ru-RU": "Буддизм",
-        "uk-UA": "Буддизм"
+        "uk-UA": "Буддизм",
+        "de-DE": "Buddhismus",
+        "fr-FR": "Bouddhisme",
+        "es-ES": "Budismo",
+        "it-IT": "Buddhismo",
+        "pl-PL": "Buddyzm",
+        "pt-PT": "Budismo",
+        "nl-NL": "Boeddhisme",
+        "cs-CZ": "Buddhismus",
+        "bg-BG": "Будизъм"
       }
     },
     "genre.name.religion_catholicism": {
       "translations": {
         "en-US": "Catholicism",
         "ru-RU": "Католицизм",
-        "uk-UA": "Католицизм"
+        "uk-UA": "Католицизм",
+        "de-DE": "Katholizismus",
+        "fr-FR": "Catholicisme",
+        "es-ES": "Catolicismo",
+        "it-IT": "Cattolicesimo",
+        "pl-PL": "Katolicyzm",
+        "pt-PT": "Catolicismo",
+        "nl-NL": "Katholicisme",
+        "cs-CZ": "Katolicismus",
+        "bg-BG": "Католицизъм"
       }
     },
     "genre.name.religion_christianity": {
       "translations": {
         "en-US": "Christianity",
         "ru-RU": "Христианство",
-        "uk-UA": "Християнство"
+        "uk-UA": "Християнство",
+        "de-DE": "Christentum",
+        "fr-FR": "Christianisme",
+        "es-ES": "Cristianismo",
+        "it-IT": "Cristianesimo",
+        "pl-PL": "Chrześcijaństwo",
+        "pt-PT": "Cristianismo",
+        "nl-NL": "Christendom",
+        "cs-CZ": "Křesťanství",
+        "bg-BG": "Християнство"
       }
     },
     "genre.name.religion_esoterics": {
       "translations": {
         "en-US": "Esoterics",
         "ru-RU": "Эзотерика",
-        "uk-UA": "Езотерика"
+        "uk-UA": "Езотерика",
+        "de-DE": "Esoterik",
+        "fr-FR": "Ésotérisme",
+        "es-ES": "Esoterismo",
+        "it-IT": "Esoterismo",
+        "pl-PL": "Ezoteryka",
+        "pt-PT": "Esoterismo",
+        "nl-NL": "Esoterie",
+        "cs-CZ": "Ezoterika",
+        "bg-BG": "Езотерика"
       }
     },
     "genre.name.religion_hinduism": {
       "translations": {
         "en-US": "Hinduism",
         "ru-RU": "Индуизм",
-        "uk-UA": "Індуїзм"
+        "uk-UA": "Індуїзм",
+        "de-DE": "Hinduismus",
+        "fr-FR": "Hindouisme",
+        "es-ES": "Hinduismo",
+        "it-IT": "Induismo",
+        "pl-PL": "Hinduizm",
+        "pt-PT": "Hinduísmo",
+        "nl-NL": "Hindoeïsme",
+        "cs-CZ": "Hinduismus",
+        "bg-BG": "Индуизъм"
       }
     },
     "genre.name.religion_islam": {
       "translations": {
         "en-US": "Islam",
         "ru-RU": "Ислам",
-        "uk-UA": "Іслам"
+        "uk-UA": "Іслам",
+        "de-DE": "Islam",
+        "fr-FR": "Islam",
+        "es-ES": "Islam",
+        "it-IT": "Islam",
+        "pl-PL": "Islam",
+        "pt-PT": "Islão",
+        "nl-NL": "Islam",
+        "cs-CZ": "Islám",
+        "bg-BG": "Ислям"
       }
     },
     "genre.name.religion_judaism": {
       "translations": {
         "en-US": "Judaism",
         "ru-RU": "Иудаизм",
-        "uk-UA": "Юдаїзм"
+        "uk-UA": "Юдаїзм",
+        "de-DE": "Judentum",
+        "fr-FR": "Judaïsme",
+        "es-ES": "Judaísmo",
+        "it-IT": "Ebraismo",
+        "pl-PL": "Judaizm",
+        "pt-PT": "Judaísmo",
+        "nl-NL": "Jodendom",
+        "cs-CZ": "Judaismus",
+        "bg-BG": "Юдаизъм"
       }
     },
     "genre.name.religion_orthodoxy": {
       "translations": {
         "en-US": "Orthodoxy",
         "ru-RU": "Православие",
-        "uk-UA": "Православ’я"
+        "uk-UA": "Православ’я",
+        "de-DE": "Orthodoxes Christentum",
+        "fr-FR": "Christianisme orthodoxe",
+        "es-ES": "Cristianismo ortodoxo",
+        "it-IT": "Cristianesimo ortodosso",
+        "pl-PL": "Prawosławie",
+        "pt-PT": "Cristianismo ortodoxo",
+        "nl-NL": "Orthodox christendom",
+        "cs-CZ": "Pravoslaví",
+        "bg-BG": "Православие"
       }
     },
     "genre.name.religion_paganism": {
       "translations": {
         "en-US": "Paganism",
         "ru-RU": "Язычество",
-        "uk-UA": "Язичництво"
+        "uk-UA": "Язичництво",
+        "de-DE": "Heidentum",
+        "fr-FR": "Paganisme",
+        "es-ES": "Paganismo",
+        "it-IT": "Paganesimo",
+        "pl-PL": "Pogaństwo",
+        "pt-PT": "Paganismo",
+        "nl-NL": "Heidendom",
+        "cs-CZ": "Pohanství",
+        "bg-BG": "Езичество"
       }
     },
     "genre.name.religion_protestantism": {
       "translations": {
         "en-US": "Protestantism",
         "ru-RU": "Протестантизм",
-        "uk-UA": "Протестантизм"
+        "uk-UA": "Протестантизм",
+        "de-DE": "Protestantismus",
+        "fr-FR": "Protestantisme",
+        "es-ES": "Protestantismo",
+        "it-IT": "Protestantesimo",
+        "pl-PL": "Protestantyzm",
+        "pt-PT": "Protestantismo",
+        "nl-NL": "Protestantisme",
+        "cs-CZ": "Protestantismus",
+        "bg-BG": "Протестантство"
       }
     },
     "genre.name.religion_rel": {
       "translations": {
         "en-US": "Religion",
         "ru-RU": "Религия",
-        "uk-UA": "Релігія"
+        "uk-UA": "Релігія",
+        "de-DE": "Religion",
+        "fr-FR": "Religion",
+        "es-ES": "Religión",
+        "it-IT": "Religione",
+        "pl-PL": "Religia",
+        "pt-PT": "Religião",
+        "nl-NL": "Religie",
+        "cs-CZ": "Náboženství",
+        "bg-BG": "Религия"
       }
     },
     "genre.name.religion_self": {
       "translations": {
         "en-US": "Self-perfection",
         "ru-RU": "Самосовершенствование",
-        "uk-UA": "Самовдосконалення"
+        "uk-UA": "Самовдосконалення",
+        "de-DE": "Selbstentwicklung",
+        "fr-FR": "Développement personnel",
+        "es-ES": "Desarrollo personal",
+        "it-IT": "Crescita personale",
+        "pl-PL": "Rozwój osobisty",
+        "pt-PT": "Desenvolvimento pessoal",
+        "nl-NL": "Persoonlijke ontwikkeling",
+        "cs-CZ": "Osobní rozvoj",
+        "bg-BG": "Личностно развитие"
       }
     },
     "genre.name.riddles": {
       "translations": {
         "en-US": "Riddles",
         "ru-RU": "Загадки",
-        "uk-UA": "Загадки"
+        "uk-UA": "Загадки",
+        "de-DE": "Rätsel",
+        "fr-FR": "Devinettes",
+        "es-ES": "Adivinanzas",
+        "it-IT": "Indovinelli",
+        "pl-PL": "Zagadki",
+        "pt-PT": "Adivinhas",
+        "nl-NL": "Raadsels",
+        "cs-CZ": "Hádanky",
+        "bg-BG": "Гатанки"
       }
     },
     "genre.name.roman": {
       "translations": {
         "en-US": "Novel",
         "ru-RU": "Роман",
-        "uk-UA": "Роман"
+        "uk-UA": "Роман",
+        "de-DE": "Roman",
+        "fr-FR": "Roman",
+        "es-ES": "Novela",
+        "it-IT": "Romanzo",
+        "pl-PL": "Powieść",
+        "pt-PT": "Romance",
+        "nl-NL": "Roman",
+        "cs-CZ": "Román",
+        "bg-BG": "Роман"
       }
     },
     "genre.name.sagas": {
       "translations": {
         "en-US": "Sagas",
         "ru-RU": "Семейный роман/Семейная сага",
-        "uk-UA": "Сімейні саги"
+        "uk-UA": "Сімейні саги",
+        "de-DE": "Familiensagas",
+        "fr-FR": "Sagas familiales",
+        "es-ES": "Sagas familiares",
+        "it-IT": "Saghe familiari",
+        "pl-PL": "Sagi rodzinne",
+        "pt-PT": "Sagas familiares",
+        "nl-NL": "Familiesaga’s",
+        "cs-CZ": "Rodinné ságy",
+        "bg-BG": "Семейни саги"
       }
     },
     "genre.name.scenarios": {
       "translations": {
         "en-US": "Scenarios",
         "ru-RU": "Сценарии",
-        "uk-UA": "Сценарії"
+        "uk-UA": "Сценарії",
+        "de-DE": "Drehbücher und Szenarien",
+        "fr-FR": "Scénarios",
+        "es-ES": "Guiones",
+        "it-IT": "Sceneggiature",
+        "pl-PL": "Scenariusze",
+        "pt-PT": "Guiões",
+        "nl-NL": "Scenario’s",
+        "cs-CZ": "Scénáře",
+        "bg-BG": "Сценарии"
       }
     },
     "genre.name.sci_abstract": {
       "translations": {
         "en-US": "Abstract",
         "ru-RU": "Рефераты",
-        "uk-UA": "Реферати"
+        "uk-UA": "Реферати",
+        "de-DE": "Referate und Zusammenfassungen",
+        "fr-FR": "Exposés et résumés",
+        "es-ES": "Trabajos y resúmenes",
+        "it-IT": "Relazioni e sintesi",
+        "pl-PL": "Referaty i streszczenia",
+        "pt-PT": "Trabalhos e resumos",
+        "nl-NL": "Referaten en samenvattingen",
+        "cs-CZ": "Referáty a shrnutí",
+        "bg-BG": "Реферати и резюмета"
       }
     },
     "genre.name.sci_anachem": {
       "translations": {
         "en-US": "Analytical Chemistry",
         "ru-RU": "Аналитическая химия",
-        "uk-UA": "Аналітична хімія"
+        "uk-UA": "Аналітична хімія",
+        "de-DE": "Analytische Chemie",
+        "fr-FR": "Chimie analytique",
+        "es-ES": "Química analítica",
+        "it-IT": "Chimica analitica",
+        "pl-PL": "Chemia analityczna",
+        "pt-PT": "Química analítica",
+        "nl-NL": "Analytische chemie",
+        "cs-CZ": "Analytická chemie",
+        "bg-BG": "Аналитична химия"
       }
     },
     "genre.name.sci_biochem": {
       "translations": {
         "en-US": "Biochemistry",
         "ru-RU": "Биохимия",
-        "uk-UA": "Біохімія"
+        "uk-UA": "Біохімія",
+        "de-DE": "Biochemie",
+        "fr-FR": "Biochimie",
+        "es-ES": "Bioquímica",
+        "it-IT": "Biochimica",
+        "pl-PL": "Biochemia",
+        "pt-PT": "Bioquímica",
+        "nl-NL": "Biochemie",
+        "cs-CZ": "Biochemie",
+        "bg-BG": "Биохимия"
       }
     },
     "genre.name.sci_biology": {
       "translations": {
         "en-US": "Biology",
         "ru-RU": "Биология",
-        "uk-UA": "Біологія"
+        "uk-UA": "Біологія",
+        "de-DE": "Biologie",
+        "fr-FR": "Biologie",
+        "es-ES": "Biología",
+        "it-IT": "Biologia",
+        "pl-PL": "Biologia",
+        "pt-PT": "Biologia",
+        "nl-NL": "Biologie",
+        "cs-CZ": "Biologie",
+        "bg-BG": "Биология"
       }
     },
     "genre.name.sci_biophys": {
       "translations": {
         "en-US": "Biophysics",
         "ru-RU": "Биофизика",
-        "uk-UA": "Біофізика"
+        "uk-UA": "Біофізика",
+        "de-DE": "Biophysik",
+        "fr-FR": "Biophysique",
+        "es-ES": "Biofísica",
+        "it-IT": "Biofisica",
+        "pl-PL": "Biofizyka",
+        "pt-PT": "Biofísica",
+        "nl-NL": "Biofysica",
+        "cs-CZ": "Biofyzika",
+        "bg-BG": "Биофизика"
       }
     },
     "genre.name.sci_botany": {
       "translations": {
         "en-US": "Botany",
         "ru-RU": "Ботаника",
-        "uk-UA": "Ботаніка"
+        "uk-UA": "Ботаніка",
+        "de-DE": "Botanik",
+        "fr-FR": "Botanique",
+        "es-ES": "Botánica",
+        "it-IT": "Botanica",
+        "pl-PL": "Botanika",
+        "pt-PT": "Botânica",
+        "nl-NL": "Plantkunde",
+        "cs-CZ": "Botanika",
+        "bg-BG": "Ботаника"
       }
     },
     "genre.name.sci_build": {
       "translations": {
         "en-US": "Building",
         "ru-RU": "Строительство и сопромат",
-        "uk-UA": "Будівництво й опір матеріалів"
+        "uk-UA": "Будівництво й опір матеріалів",
+        "de-DE": "Bauwesen und Festigkeitslehre",
+        "fr-FR": "Construction et résistance des matériaux",
+        "es-ES": "Construcción y resistencia de materiales",
+        "it-IT": "Edilizia e resistenza dei materiali",
+        "pl-PL": "Budownictwo i wytrzymałość materiałów",
+        "pt-PT": "Construção e resistência dos materiais",
+        "nl-NL": "Bouwkunde en sterkteleer",
+        "cs-CZ": "Stavebnictví a pevnost materiálů",
+        "bg-BG": "Строителство и съпротивление на материалите"
       }
     },
     "genre.name.sci_business": {
       "translations": {
         "en-US": "Business",
         "ru-RU": "Деловая литература",
-        "uk-UA": "Ділова література"
+        "uk-UA": "Ділова література",
+        "de-DE": "Wirtschaftsliteratur",
+        "fr-FR": "Littérature d’affaires",
+        "es-ES": "Literatura empresarial",
+        "it-IT": "Letteratura d’impresa",
+        "pl-PL": "Literatura biznesowa",
+        "pt-PT": "Literatura empresarial",
+        "nl-NL": "Bedrijfsliteratuur",
+        "cs-CZ": "Literatura o podnikání",
+        "bg-BG": "Бизнес литература"
       }
     },
     "genre.name.sci_chem": {
       "translations": {
         "en-US": "Chemistry",
         "ru-RU": "Химия",
-        "uk-UA": "Хімія"
+        "uk-UA": "Хімія",
+        "de-DE": "Chemie",
+        "fr-FR": "Chimie",
+        "es-ES": "Química",
+        "it-IT": "Chimica",
+        "pl-PL": "Chemia",
+        "pt-PT": "Química",
+        "nl-NL": "Scheikunde",
+        "cs-CZ": "Chemie",
+        "bg-BG": "Химия"
       }
     },
     "genre.name.sci_cosmos": {
       "translations": {
         "en-US": "Cosmos",
         "ru-RU": "Астрономия и Космос",
-        "uk-UA": "Астрономія й космос"
+        "uk-UA": "Астрономія й космос",
+        "de-DE": "Astronomie und Weltall",
+        "fr-FR": "Astronomie et espace",
+        "es-ES": "Astronomía y espacio",
+        "it-IT": "Astronomia e spazio",
+        "pl-PL": "Astronomia i kosmos",
+        "pt-PT": "Astronomia e espaço",
+        "nl-NL": "Sterrenkunde en ruimte",
+        "cs-CZ": "Astronomie a vesmír",
+        "bg-BG": "Астрономия и космос"
       }
     },
     "genre.name.sci_crib": {
       "translations": {
         "en-US": "Cribs",
         "ru-RU": "Шпаргалки",
-        "uk-UA": "Шпаргалки"
+        "uk-UA": "Шпаргалки",
+        "de-DE": "Spickzettel und Lernhilfen",
+        "fr-FR": "Fiches et aide-mémoire",
+        "es-ES": "Chuletas y fichas de estudio",
+        "it-IT": "Bigini e schede di studio",
+        "pl-PL": "Ściągi i pomoce do nauki",
+        "pt-PT": "Cábulas e fichas de estudo",
+        "nl-NL": "Spiekbriefjes en leerhulpen",
+        "cs-CZ": "Taháky a studijní pomůcky",
+        "bg-BG": "Пищови и учебни помагала"
       }
     },
     "genre.name.sci_culture": {
       "translations": {
         "en-US": "Cultural Science",
         "ru-RU": "Культурология",
-        "uk-UA": "Культурологія"
+        "uk-UA": "Культурологія",
+        "de-DE": "Kulturwissenschaft",
+        "fr-FR": "Études culturelles",
+        "es-ES": "Estudios culturales",
+        "it-IT": "Studi culturali",
+        "pl-PL": "Kulturoznawstwo",
+        "pt-PT": "Estudos culturais",
+        "nl-NL": "Cultuurwetenschappen",
+        "cs-CZ": "Kulturologie",
+        "bg-BG": "Културология"
       }
     },
     "genre.name.sci_ecology": {
       "translations": {
         "en-US": "Ecology",
         "ru-RU": "Экология",
-        "uk-UA": "Екологія"
+        "uk-UA": "Екологія",
+        "de-DE": "Ökologie",
+        "fr-FR": "Écologie",
+        "es-ES": "Ecología",
+        "it-IT": "Ecologia",
+        "pl-PL": "Ekologia",
+        "pt-PT": "Ecologia",
+        "nl-NL": "Ecologie",
+        "cs-CZ": "Ekologie",
+        "bg-BG": "Екология"
       }
     },
     "genre.name.sci_economy": {
       "translations": {
         "en-US": "Economy",
         "ru-RU": "Экономика",
-        "uk-UA": "Економіка"
+        "uk-UA": "Економіка",
+        "de-DE": "Wirtschaft",
+        "fr-FR": "Économie",
+        "es-ES": "Economía",
+        "it-IT": "Economia",
+        "pl-PL": "Gospodarka",
+        "pt-PT": "Economia",
+        "nl-NL": "Economie",
+        "cs-CZ": "Ekonomika",
+        "bg-BG": "Икономика"
       }
     },
     "genre.name.sci_geo": {
       "translations": {
         "en-US": "Geology",
         "ru-RU": "Геология и география",
-        "uk-UA": "Геологія й географія"
+        "uk-UA": "Геологія й географія",
+        "de-DE": "Geologie und Geografie",
+        "fr-FR": "Géologie et géographie",
+        "es-ES": "Geología y geografía",
+        "it-IT": "Geologia e geografia",
+        "pl-PL": "Geologia i geografia",
+        "pt-PT": "Geologia e geografia",
+        "nl-NL": "Geologie en geografie",
+        "cs-CZ": "Geologie a zeměpis",
+        "bg-BG": "Геология и география"
       }
     },
     "genre.name.sci_history": {
       "translations": {
         "en-US": "History",
         "ru-RU": "История",
-        "uk-UA": "Історія"
+        "uk-UA": "Історія",
+        "de-DE": "Geschichte",
+        "fr-FR": "Histoire",
+        "es-ES": "Historia",
+        "it-IT": "Storia",
+        "pl-PL": "Historia",
+        "pt-PT": "História",
+        "nl-NL": "Geschiedenis",
+        "cs-CZ": "Dějiny",
+        "bg-BG": "История"
       }
     },
     "genre.name.sci_juris": {
       "translations": {
         "en-US": "Jurisprudence",
         "ru-RU": "Юриспруденция",
-        "uk-UA": "Юриспруденція"
+        "uk-UA": "Юриспруденція",
+        "de-DE": "Rechtswissenschaft",
+        "fr-FR": "Sciences juridiques",
+        "es-ES": "Ciencias jurídicas",
+        "it-IT": "Scienze giuridiche",
+        "pl-PL": "Nauki prawne",
+        "pt-PT": "Ciências jurídicas",
+        "nl-NL": "Rechtsgeleerdheid",
+        "cs-CZ": "Právní věda",
+        "bg-BG": "Правознание"
       }
     },
     "genre.name.sci_linguistic": {
       "translations": {
         "en-US": "Linguistics",
         "ru-RU": "Языкознание",
-        "uk-UA": "Мовознавство"
+        "uk-UA": "Мовознавство",
+        "de-DE": "Sprachwissenschaft",
+        "fr-FR": "Linguistique",
+        "es-ES": "Lingüística",
+        "it-IT": "Linguistica",
+        "pl-PL": "Językoznawstwo",
+        "pt-PT": "Linguística",
+        "nl-NL": "Taalwetenschap",
+        "cs-CZ": "Lingvistika",
+        "bg-BG": "Езикознание"
       }
     },
     "genre.name.sci_math": {
       "translations": {
         "en-US": "Mathematics",
         "ru-RU": "Математика",
-        "uk-UA": "Математика"
+        "uk-UA": "Математика",
+        "de-DE": "Mathematik",
+        "fr-FR": "Mathématiques",
+        "es-ES": "Matemáticas",
+        "it-IT": "Matematica",
+        "pl-PL": "Matematyka",
+        "pt-PT": "Matemática",
+        "nl-NL": "Wiskunde",
+        "cs-CZ": "Matematika",
+        "bg-BG": "Математика"
       }
     },
     "genre.name.sci_medicine": {
       "translations": {
         "en-US": "Medicine",
         "ru-RU": "Медицина",
-        "uk-UA": "Медицина"
+        "uk-UA": "Медицина",
+        "de-DE": "Medizin",
+        "fr-FR": "Médecine",
+        "es-ES": "Medicina",
+        "it-IT": "Medicina",
+        "pl-PL": "Medycyna",
+        "pt-PT": "Medicina",
+        "nl-NL": "Geneeskunde",
+        "cs-CZ": "Lékařství",
+        "bg-BG": "Медицина"
       }
     },
     "genre.name.sci_medicine_alternative": {
       "translations": {
         "en-US": "Alternative medicine",
         "ru-RU": "Альтернативная медицина",
-        "uk-UA": "Альтернативна медицина"
+        "uk-UA": "Альтернативна медицина",
+        "de-DE": "Alternativmedizin",
+        "fr-FR": "Médecines alternatives",
+        "es-ES": "Medicina alternativa",
+        "it-IT": "Medicina alternativa",
+        "pl-PL": "Medycyna alternatywna",
+        "pt-PT": "Medicina alternativa",
+        "nl-NL": "Alternatieve geneeskunde",
+        "cs-CZ": "Alternativní medicína",
+        "bg-BG": "Алтернативна медицина"
       }
     },
     "genre.name.sci_metal": {
       "translations": {
         "en-US": "Metallurgy",
         "ru-RU": "Металлургия",
-        "uk-UA": "Металургія"
+        "uk-UA": "Металургія",
+        "de-DE": "Metallurgie",
+        "fr-FR": "Métallurgie",
+        "es-ES": "Metalurgia",
+        "it-IT": "Metallurgia",
+        "pl-PL": "Metalurgia",
+        "pt-PT": "Metalurgia",
+        "nl-NL": "Metallurgie",
+        "cs-CZ": "Hutnictví",
+        "bg-BG": "Металургия"
       }
     },
     "genre.name.sci_orgchem": {
       "translations": {
         "en-US": "Organic Chemistry",
         "ru-RU": "Органическая химия",
-        "uk-UA": "Органічна хімія"
+        "uk-UA": "Органічна хімія",
+        "de-DE": "Organische Chemie",
+        "fr-FR": "Chimie organique",
+        "es-ES": "Química orgánica",
+        "it-IT": "Chimica organica",
+        "pl-PL": "Chemia organiczna",
+        "pt-PT": "Química orgânica",
+        "nl-NL": "Organische chemie",
+        "cs-CZ": "Organická chemie",
+        "bg-BG": "Органична химия"
       }
     },
     "genre.name.sci_pedagogy": {
       "translations": {
         "en-US": "Pedagogy",
         "ru-RU": "Педагогика",
-        "uk-UA": "Педагогіка"
+        "uk-UA": "Педагогіка",
+        "de-DE": "Pädagogik",
+        "fr-FR": "Pédagogie",
+        "es-ES": "Pedagogía",
+        "it-IT": "Pedagogia",
+        "pl-PL": "Pedagogika",
+        "pt-PT": "Pedagogia",
+        "nl-NL": "Pedagogiek",
+        "cs-CZ": "Pedagogika",
+        "bg-BG": "Педагогика"
       }
     },
     "genre.name.sci_philology": {
       "translations": {
         "en-US": "Philology",
         "ru-RU": "Литературоведение",
-        "uk-UA": "Літературознавство"
+        "uk-UA": "Літературознавство",
+        "de-DE": "Literaturwissenschaft",
+        "fr-FR": "Études littéraires",
+        "es-ES": "Estudios literarios",
+        "it-IT": "Studi letterari",
+        "pl-PL": "Literaturoznawstwo",
+        "pt-PT": "Estudos literários",
+        "nl-NL": "Literatuurwetenschap",
+        "cs-CZ": "Literární věda",
+        "bg-BG": "Литературознание"
       }
     },
     "genre.name.sci_philosophy": {
       "translations": {
         "en-US": "Philosophy",
         "ru-RU": "Философия",
-        "uk-UA": "Філософія"
+        "uk-UA": "Філософія",
+        "de-DE": "Philosophie",
+        "fr-FR": "Philosophie",
+        "es-ES": "Filosofía",
+        "it-IT": "Filosofia",
+        "pl-PL": "Filozofia",
+        "pt-PT": "Filosofia",
+        "nl-NL": "Filosofie",
+        "cs-CZ": "Filozofie",
+        "bg-BG": "Философия"
       }
     },
     "genre.name.sci_phys": {
       "translations": {
         "en-US": "Physics",
         "ru-RU": "Физика",
-        "uk-UA": "Фізика"
+        "uk-UA": "Фізика",
+        "de-DE": "Physik",
+        "fr-FR": "Physique",
+        "es-ES": "Física",
+        "it-IT": "Fisica",
+        "pl-PL": "Fizyka",
+        "pt-PT": "Física",
+        "nl-NL": "Natuurkunde",
+        "cs-CZ": "Fyzika",
+        "bg-BG": "Физика"
       }
     },
     "genre.name.sci_physchem": {
       "translations": {
         "en-US": "Physical chemistry",
         "ru-RU": "Физическая химия",
-        "uk-UA": "Фізична хімія"
+        "uk-UA": "Фізична хімія",
+        "de-DE": "Physikalische Chemie",
+        "fr-FR": "Chimie physique",
+        "es-ES": "Fisicoquímica",
+        "it-IT": "Chimica fisica",
+        "pl-PL": "Chemia fizyczna",
+        "pt-PT": "Química física",
+        "nl-NL": "Fysische chemie",
+        "cs-CZ": "Fyzikální chemie",
+        "bg-BG": "Физикохимия"
       }
     },
     "genre.name.sci_politics": {
       "translations": {
         "en-US": "Politics",
         "ru-RU": "Политика",
-        "uk-UA": "Політика"
+        "uk-UA": "Політика",
+        "de-DE": "Politik",
+        "fr-FR": "Politique",
+        "es-ES": "Política",
+        "it-IT": "Politica",
+        "pl-PL": "Polityka",
+        "pt-PT": "Política",
+        "nl-NL": "Politiek",
+        "cs-CZ": "Politika",
+        "bg-BG": "Политика"
       }
     },
     "genre.name.sci_popular": {
       "translations": {
         "en-US": "Science popular",
         "ru-RU": "Научпоп",
-        "uk-UA": "Науково-популярне"
+        "uk-UA": "Науково-популярне",
+        "de-DE": "Populärwissenschaft",
+        "fr-FR": "Vulgarisation scientifique",
+        "es-ES": "Divulgación científica",
+        "it-IT": "Divulgazione scientifica",
+        "pl-PL": "Popularyzacja nauki",
+        "pt-PT": "Divulgação científica",
+        "nl-NL": "Populaire wetenschap",
+        "cs-CZ": "Popularizace vědy",
+        "bg-BG": "Научнопопулярна литература"
       }
     },
     "genre.name.sci_psychology": {
       "translations": {
         "en-US": "Psychology",
         "ru-RU": "Психология",
-        "uk-UA": "Психологія"
+        "uk-UA": "Психологія",
+        "de-DE": "Psychologie",
+        "fr-FR": "Psychologie",
+        "es-ES": "Psicología",
+        "it-IT": "Psicologia",
+        "pl-PL": "Psychologia",
+        "pt-PT": "Psicologia",
+        "nl-NL": "Psychologie",
+        "cs-CZ": "Psychologie",
+        "bg-BG": "Психология"
       }
     },
     "genre.name.sci_radio": {
       "translations": {
         "en-US": "Radio",
         "ru-RU": "Радиоэлектроника",
-        "uk-UA": "Радіоелектроніка"
+        "uk-UA": "Радіоелектроніка",
+        "de-DE": "Funktechnik und Elektronik",
+        "fr-FR": "Radioélectronique",
+        "es-ES": "Radioelectrónica",
+        "it-IT": "Radioelettronica",
+        "pl-PL": "Radioelektronika",
+        "pt-PT": "Radioeletrónica",
+        "nl-NL": "Radio-elektronica",
+        "cs-CZ": "Radioelektronika",
+        "bg-BG": "Радиоелектроника"
       }
     },
     "genre.name.sci_religion": {
       "translations": {
         "en-US": "Religious Studies",
         "ru-RU": "Религиоведение",
-        "uk-UA": "Релігієзнавство"
+        "uk-UA": "Релігієзнавство",
+        "de-DE": "Religionswissenschaft",
+        "fr-FR": "Sciences des religions",
+        "es-ES": "Estudios religiosos",
+        "it-IT": "Scienze delle religioni",
+        "pl-PL": "Religioznawstwo",
+        "pt-PT": "Estudos religiosos",
+        "nl-NL": "Religiewetenschappen",
+        "cs-CZ": "Religionistika",
+        "bg-BG": "Религиознание"
       }
     },
     "genre.name.sci_social_studies": {
       "translations": {
         "en-US": "Social studies",
         "ru-RU": "Обществознание",
-        "uk-UA": "Суспільствознавство"
+        "uk-UA": "Суспільствознавство",
+        "de-DE": "Sozialkunde",
+        "fr-FR": "Études sociales",
+        "es-ES": "Estudios sociales",
+        "it-IT": "Studi sociali",
+        "pl-PL": "Wiedza o społeczeństwie",
+        "pt-PT": "Estudos sociais",
+        "nl-NL": "Maatschappijleer",
+        "cs-CZ": "Společenské vědy",
+        "bg-BG": "Обществознание"
       }
     },
     "genre.name.sci_state": {
       "translations": {
         "en-US": "State science",
         "ru-RU": "Государство и право",
-        "uk-UA": "Держава і право"
+        "uk-UA": "Держава і право",
+        "de-DE": "Staat und Recht",
+        "fr-FR": "État et droit",
+        "es-ES": "Estado y derecho",
+        "it-IT": "Stato e diritto",
+        "pl-PL": "Państwo i prawo",
+        "pt-PT": "Estado e direito",
+        "nl-NL": "Staat en recht",
+        "cs-CZ": "Stát a právo",
+        "bg-BG": "Държава и право"
       }
     },
     "genre.name.sci_tech": {
       "translations": {
         "en-US": "Technical",
         "ru-RU": "Технические",
-        "uk-UA": "Технічні"
+        "uk-UA": "Технічні",
+        "de-DE": "Technische Literatur",
+        "fr-FR": "Ouvrages techniques",
+        "es-ES": "Literatura técnica",
+        "it-IT": "Letteratura tecnica",
+        "pl-PL": "Literatura techniczna",
+        "pt-PT": "Literatura técnica",
+        "nl-NL": "Technische literatuur",
+        "cs-CZ": "Technická literatura",
+        "bg-BG": "Техническа литература"
       }
     },
     "genre.name.sci_textbook": {
       "translations": {
         "en-US": "Textbook",
         "ru-RU": "Учебники",
-        "uk-UA": "Підручники"
+        "uk-UA": "Підручники",
+        "de-DE": "Lehrbücher",
+        "fr-FR": "Manuels scolaires et universitaires",
+        "es-ES": "Libros de texto",
+        "it-IT": "Libri di testo",
+        "pl-PL": "Podręczniki",
+        "pt-PT": "Manuais escolares e universitários",
+        "nl-NL": "Leerboeken",
+        "cs-CZ": "Učebnice",
+        "bg-BG": "Учебници"
       }
     },
     "genre.name.sci_transport": {
       "translations": {
         "en-US": "Transport",
         "ru-RU": "Транспорт и авиация",
-        "uk-UA": "Транспорт і авіація"
+        "uk-UA": "Транспорт і авіація",
+        "de-DE": "Verkehr und Luftfahrt",
+        "fr-FR": "Transports et aviation",
+        "es-ES": "Transporte y aviación",
+        "it-IT": "Trasporti e aviazione",
+        "pl-PL": "Transport i lotnictwo",
+        "pt-PT": "Transportes e aviação",
+        "nl-NL": "Vervoer en luchtvaart",
+        "cs-CZ": "Doprava a letectví",
+        "bg-BG": "Транспорт и авиация"
       }
     },
     "genre.name.sci_veterinary": {
       "translations": {
         "en-US": "Veterinary",
         "ru-RU": "Ветеринария",
-        "uk-UA": "Ветеринарія"
+        "uk-UA": "Ветеринарія",
+        "de-DE": "Veterinärmedizin",
+        "fr-FR": "Médecine vétérinaire",
+        "es-ES": "Veterinaria",
+        "it-IT": "Medicina veterinaria",
+        "pl-PL": "Weterynaria",
+        "pt-PT": "Medicina veterinária",
+        "nl-NL": "Diergeneeskunde",
+        "cs-CZ": "Veterinární lékařství",
+        "bg-BG": "Ветеринарна медицина"
       }
     },
     "genre.name.sci_zoo": {
       "translations": {
         "en-US": "Zoology",
         "ru-RU": "Зоология",
-        "uk-UA": "Зоологія"
+        "uk-UA": "Зоологія",
+        "de-DE": "Zoologie",
+        "fr-FR": "Zoologie",
+        "es-ES": "Zoología",
+        "it-IT": "Zoologia",
+        "pl-PL": "Zoologia",
+        "pt-PT": "Zoologia",
+        "nl-NL": "Dierkunde",
+        "cs-CZ": "Zoologie",
+        "bg-BG": "Зоология"
       }
     },
     "genre.name.science": {
       "translations": {
         "en-US": "Misk Science, Education",
         "ru-RU": "Научно-образовательная: Прочее",
-        "uk-UA": "Науково-освітня: Інше"
+        "uk-UA": "Науково-освітня: Інше",
+        "de-DE": "Wissenschaft und Bildung: Sonstiges",
+        "fr-FR": "Sciences et éducation : divers",
+        "es-ES": "Ciencia y educación: otros",
+        "it-IT": "Scienza e istruzione: altro",
+        "pl-PL": "Nauka i edukacja: pozostałe",
+        "pt-PT": "Ciência e educação: outros",
+        "nl-NL": "Wetenschap en onderwijs: overig",
+        "cs-CZ": "Věda a vzdělávání: ostatní",
+        "bg-BG": "Наука и образование: други"
       }
     },
     "genre.name.screenplays": {
       "translations": {
         "en-US": "Screenplays",
         "ru-RU": "Киносценарии",
-        "uk-UA": "Кіносценарії"
+        "uk-UA": "Кіносценарії",
+        "de-DE": "Filmdrehbücher",
+        "fr-FR": "Scénarios de films",
+        "es-ES": "Guiones cinematográficos",
+        "it-IT": "Sceneggiature cinematografiche",
+        "pl-PL": "Scenariusze filmowe",
+        "pt-PT": "Guiões cinematográficos",
+        "nl-NL": "Filmscenario’s",
+        "cs-CZ": "Filmové scénáře",
+        "bg-BG": "Киносценарии"
       }
     },
     "genre.name.sf": {
       "translations": {
         "en-US": "Science Fiction",
         "ru-RU": "Научная фантастика",
-        "uk-UA": "Наукова фантастика"
+        "uk-UA": "Наукова фантастика",
+        "de-DE": "Science-Fiction",
+        "fr-FR": "Science-fiction",
+        "es-ES": "Ciencia ficción",
+        "it-IT": "Fantascienza",
+        "pl-PL": "Fantastyka naukowa",
+        "pt-PT": "Ficção científica",
+        "nl-NL": "Sciencefiction",
+        "cs-CZ": "Sci-fi",
+        "bg-BG": "Научна фантастика"
       }
     },
     "genre.name.sf_action": {
       "translations": {
         "en-US": "Action SF",
         "ru-RU": "Боевая фантастика",
-        "uk-UA": "Бойова фантастика"
+        "uk-UA": "Бойова фантастика",
+        "de-DE": "Action-Science-Fiction",
+        "fr-FR": "Science-fiction d’action",
+        "es-ES": "Ciencia ficción de acción",
+        "it-IT": "Fantascienza d’azione",
+        "pl-PL": "Fantastyka naukowa akcji",
+        "pt-PT": "Ficção científica de ação",
+        "nl-NL": "Actiegerichte sciencefiction",
+        "cs-CZ": "Akční sci-fi",
+        "bg-BG": "Екшън фантастика"
       }
     },
     "genre.name.sf_cyberpunk": {
       "translations": {
         "en-US": "Cyberpunk",
         "ru-RU": "Киберпанк",
-        "uk-UA": "Кіберпанк"
+        "uk-UA": "Кіберпанк",
+        "de-DE": "Cyberpunk",
+        "fr-FR": "Cyberpunk",
+        "es-ES": "Ciberpunk",
+        "it-IT": "Cyberpunk",
+        "pl-PL": "Cyberpunk",
+        "pt-PT": "Ciberpunk",
+        "nl-NL": "Cyberpunk",
+        "cs-CZ": "Kyberpunk",
+        "bg-BG": "Киберпънк"
       }
     },
     "genre.name.sf_detective": {
       "translations": {
         "en-US": "Detective SF",
         "ru-RU": "Детективная фантастика",
-        "uk-UA": "Детективна фантастика"
+        "uk-UA": "Детективна фантастика",
+        "de-DE": "Science-Fiction-Krimis",
+        "fr-FR": "Science-fiction policière",
+        "es-ES": "Ciencia ficción policíaca",
+        "it-IT": "Fantascienza investigativa",
+        "pl-PL": "Kryminał science fiction",
+        "pt-PT": "Ficção científica policial",
+        "nl-NL": "Detective-sciencefiction",
+        "cs-CZ": "Detektivní sci-fi",
+        "bg-BG": "Криминална фантастика"
       }
     },
     "genre.name.sf_epic": {
       "translations": {
         "en-US": "Epic SF",
         "ru-RU": "Эпическая фантастика",
-        "uk-UA": "Епічна фантастика"
+        "uk-UA": "Епічна фантастика",
+        "de-DE": "Epische Science-Fiction",
+        "fr-FR": "Science-fiction épique",
+        "es-ES": "Ciencia ficción épica",
+        "it-IT": "Fantascienza epica",
+        "pl-PL": "Epicka fantastyka naukowa",
+        "pt-PT": "Ficção científica épica",
+        "nl-NL": "Epische sciencefiction",
+        "cs-CZ": "Epická sci-fi",
+        "bg-BG": "Епическа фантастика"
       }
     },
     "genre.name.sf_etc": {
       "translations": {
         "en-US": "Other SF",
         "ru-RU": "Фантастика: прочее",
-        "uk-UA": "Фантастика — інше"
+        "uk-UA": "Фантастика — інше",
+        "de-DE": "Sonstige Phantastik",
+        "fr-FR": "Autres fictions de l’imaginaire",
+        "es-ES": "Otra literatura fantástica",
+        "it-IT": "Altra narrativa fantastica",
+        "pl-PL": "Pozostała fantastyka",
+        "pt-PT": "Outra literatura fantástica",
+        "nl-NL": "Overige fantastische literatuur",
+        "cs-CZ": "Ostatní fantastika",
+        "bg-BG": "Друга фантастика"
       }
     },
     "genre.name.sf_fantasy": {
       "translations": {
         "en-US": "Fantasy",
         "ru-RU": "Фэнтези",
-        "uk-UA": "Фентезі"
+        "uk-UA": "Фентезі",
+        "de-DE": "Fantasy",
+        "fr-FR": "Fantasy",
+        "es-ES": "Fantasía",
+        "it-IT": "Fantasy",
+        "pl-PL": "Fantasy",
+        "pt-PT": "Fantasia",
+        "nl-NL": "Fantasy",
+        "cs-CZ": "Fantasy",
+        "bg-BG": "Фентъзи"
       }
     },
     "genre.name.sf_fantasy_city": {
       "translations": {
         "en-US": "Urban Fantasy",
         "ru-RU": "Городское фэнтези",
-        "uk-UA": "Міське фентезі"
+        "uk-UA": "Міське фентезі",
+        "de-DE": "Urban Fantasy",
+        "fr-FR": "Fantasy urbaine",
+        "es-ES": "Fantasía urbana",
+        "it-IT": "Fantasy urbano",
+        "pl-PL": "Fantasy miejskie",
+        "pt-PT": "Fantasia urbana",
+        "nl-NL": "Stedelijke fantasy",
+        "cs-CZ": "Městská fantasy",
+        "bg-BG": "Градско фентъзи"
       }
     },
     "genre.name.sf_fantasy_irony": {
       "translations": {
         "en-US": "Ironic Fantasy",
         "ru-RU": "Ироническое фэнтези",
-        "uk-UA": "Іронічне фентезі"
+        "uk-UA": "Іронічне фентезі",
+        "de-DE": "Ironische Fantasy",
+        "fr-FR": "Fantasy ironique",
+        "es-ES": "Fantasía irónica",
+        "it-IT": "Fantasy ironico",
+        "pl-PL": "Fantasy ironiczne",
+        "pt-PT": "Fantasia irónica",
+        "nl-NL": "Ironische fantasy",
+        "cs-CZ": "Ironická fantasy",
+        "bg-BG": "Иронично фентъзи"
       }
     },
     "genre.name.sf_heroic": {
       "translations": {
         "en-US": "Heroic SF",
         "ru-RU": "Героическая фантастика",
-        "uk-UA": "Героїчна фантастика"
+        "uk-UA": "Героїчна фантастика",
+        "de-DE": "Heroische Science-Fiction",
+        "fr-FR": "Science-fiction héroïque",
+        "es-ES": "Ciencia ficción heroica",
+        "it-IT": "Fantascienza eroica",
+        "pl-PL": "Heroiczna fantastyka naukowa",
+        "pt-PT": "Ficção científica heroica",
+        "nl-NL": "Heroïsche sciencefiction",
+        "cs-CZ": "Hrdinská sci-fi",
+        "bg-BG": "Героична фантастика"
       }
     },
     "genre.name.sf_history": {
       "translations": {
         "en-US": "Alternative history",
         "ru-RU": "Альтернативная история",
-        "uk-UA": "Альтернативна історія"
+        "uk-UA": "Альтернативна історія",
+        "de-DE": "Alternativgeschichte",
+        "fr-FR": "Uchronie",
+        "es-ES": "Ucronía",
+        "it-IT": "Ucronia",
+        "pl-PL": "Historia alternatywna",
+        "pt-PT": "Ucronia",
+        "nl-NL": "Alternatieve geschiedenis",
+        "cs-CZ": "Alternativní historie",
+        "bg-BG": "Алтернативна история"
       }
     },
     "genre.name.sf_horror": {
       "translations": {
         "en-US": "Horror",
         "ru-RU": "Ужасы",
-        "uk-UA": "Жахи"
+        "uk-UA": "Жахи",
+        "de-DE": "Horrorliteratur",
+        "fr-FR": "Littérature d’horreur",
+        "es-ES": "Literatura de terror",
+        "it-IT": "Letteratura dell’orrore",
+        "pl-PL": "Horror",
+        "pt-PT": "Literatura de terror",
+        "nl-NL": "Horrorliteratuur",
+        "cs-CZ": "Horor",
+        "bg-BG": "Ужаси"
       }
     },
     "genre.name.sf_humor": {
       "translations": {
         "en-US": "Humor SF",
         "ru-RU": "Юмористическая фантастика",
-        "uk-UA": "Гумористична фантастика"
+        "uk-UA": "Гумористична фантастика",
+        "de-DE": "Humoristische Science-Fiction",
+        "fr-FR": "Science-fiction humoristique",
+        "es-ES": "Ciencia ficción humorística",
+        "it-IT": "Fantascienza umoristica",
+        "pl-PL": "Humorystyczna fantastyka naukowa",
+        "pt-PT": "Ficção científica humorística",
+        "nl-NL": "Humoristische sciencefiction",
+        "cs-CZ": "Humorná sci-fi",
+        "bg-BG": "Хумористична фантастика"
       }
     },
     "genre.name.sf_irony": {
       "translations": {
         "en-US": "Ironical SF",
         "ru-RU": "Ироническая фантастика",
-        "uk-UA": "Іронічна фантастика"
+        "uk-UA": "Іронічна фантастика",
+        "de-DE": "Ironische Science-Fiction",
+        "fr-FR": "Science-fiction ironique",
+        "es-ES": "Ciencia ficción irónica",
+        "it-IT": "Fantascienza ironica",
+        "pl-PL": "Ironiczna fantastyka naukowa",
+        "pt-PT": "Ficção científica irónica",
+        "nl-NL": "Ironische sciencefiction",
+        "cs-CZ": "Ironická sci-fi",
+        "bg-BG": "Иронична фантастика"
       }
     },
     "genre.name.sf_mystic": {
       "translations": {
         "en-US": "Mysticism",
         "ru-RU": "Мистика",
-        "uk-UA": "Містика"
+        "uk-UA": "Містика",
+        "de-DE": "Mystik",
+        "fr-FR": "Mystique",
+        "es-ES": "Misticismo",
+        "it-IT": "Misticismo",
+        "pl-PL": "Mistyka",
+        "pt-PT": "Misticismo",
+        "nl-NL": "Mystiek",
+        "cs-CZ": "Mystika",
+        "bg-BG": "Мистика"
       }
     },
     "genre.name.sf_postapocalyptic": {
       "translations": {
         "en-US": "Postapocalyptic",
         "ru-RU": "Постапокалипсис",
-        "uk-UA": "Постапокаліпсис"
+        "uk-UA": "Постапокаліпсис",
+        "de-DE": "Postapokalyptische Literatur",
+        "fr-FR": "Fiction post-apocalyptique",
+        "es-ES": "Ficción posapocalíptica",
+        "it-IT": "Narrativa postapocalittica",
+        "pl-PL": "Fantastyka postapokaliptyczna",
+        "pt-PT": "Ficção pós-apocalíptica",
+        "nl-NL": "Postapocalyptische fictie",
+        "cs-CZ": "Postapokalyptická literatura",
+        "bg-BG": "Постапокалиптична фантастика"
       }
     },
     "genre.name.sf_social": {
       "translations": {
         "en-US": "Social SF",
         "ru-RU": "Социально-философская фантастика",
-        "uk-UA": "Соціально-філософська фантастика"
+        "uk-UA": "Соціально-філософська фантастика",
+        "de-DE": "Sozialphilosophische Science-Fiction",
+        "fr-FR": "Science-fiction sociale et philosophique",
+        "es-ES": "Ciencia ficción social y filosófica",
+        "it-IT": "Fantascienza sociale e filosofica",
+        "pl-PL": "Fantastyka naukowa społeczno-filozoficzna",
+        "pt-PT": "Ficção científica social e filosófica",
+        "nl-NL": "Sociaal-filosofische sciencefiction",
+        "cs-CZ": "Sociálně-filozofická sci-fi",
+        "bg-BG": "Социално-философска фантастика"
       }
     },
     "genre.name.sf_space": {
       "translations": {
         "en-US": "Space SF",
         "ru-RU": "Космическая фантастика",
-        "uk-UA": "Космічна фантастика"
+        "uk-UA": "Космічна фантастика",
+        "de-DE": "Weltraum-Science-Fiction",
+        "fr-FR": "Science-fiction spatiale",
+        "es-ES": "Ciencia ficción espacial",
+        "it-IT": "Fantascienza spaziale",
+        "pl-PL": "Kosmiczna fantastyka naukowa",
+        "pt-PT": "Ficção científica espacial",
+        "nl-NL": "Sciencefiction over de ruimte",
+        "cs-CZ": "Vesmírná sci-fi",
+        "bg-BG": "Космическа фантастика"
       }
     },
     "genre.name.sf_space_opera": {
       "translations": {
         "en-US": "Space Opera",
         "ru-RU": "Космоопера",
-        "uk-UA": "Космічна опера"
+        "uk-UA": "Космічна опера",
+        "de-DE": "Space Opera",
+        "fr-FR": "Space opera",
+        "es-ES": "Ópera espacial",
+        "it-IT": "Space opera",
+        "pl-PL": "Opera kosmiczna",
+        "pt-PT": "Ópera espacial",
+        "nl-NL": "Spaceopera",
+        "cs-CZ": "Vesmírná opera",
+        "bg-BG": "Космическа опера"
       }
     },
     "genre.name.sf_stimpank": {
       "translations": {
         "en-US": "Steampunk",
         "ru-RU": "Стимпанк",
-        "uk-UA": "Стімпанк"
+        "uk-UA": "Стімпанк",
+        "de-DE": "Steampunk",
+        "fr-FR": "Steampunk",
+        "es-ES": "Steampunk",
+        "it-IT": "Steampunk",
+        "pl-PL": "Steampunk",
+        "pt-PT": "Steampunk",
+        "nl-NL": "Steampunk",
+        "cs-CZ": "Steampunk",
+        "bg-BG": "Стиймпънк"
       }
     },
     "genre.name.sf_technofantasy": {
       "translations": {
         "en-US": "Technofantasy",
         "ru-RU": "Технофэнтези",
-        "uk-UA": "Технофентезі"
+        "uk-UA": "Технофентезі",
+        "de-DE": "Techno-Fantasy",
+        "fr-FR": "Techno-fantasy",
+        "es-ES": "Tecnofantasía",
+        "it-IT": "Tecnofantasy",
+        "pl-PL": "Technofantasy",
+        "pt-PT": "Tecnofantasia",
+        "nl-NL": "Technofantasy",
+        "cs-CZ": "Technofantasy",
+        "bg-BG": "Технофентъзи"
       }
     },
     "genre.name.short_story": {
       "translations": {
         "en-US": "Short story",
         "ru-RU": "Рассказ",
-        "uk-UA": "Оповідання"
+        "uk-UA": "Оповідання",
+        "de-DE": "Kurzgeschichte",
+        "fr-FR": "Récit court",
+        "es-ES": "Cuento",
+        "it-IT": "Racconto breve",
+        "pl-PL": "Opowiadanie",
+        "pt-PT": "Conto",
+        "nl-NL": "Kort verhaal",
+        "cs-CZ": "Povídka",
+        "bg-BG": "Разказ"
       }
     },
     "genre.name.small_business": {
       "translations": {
         "en-US": "Small Business",
         "ru-RU": "Малый бизнес",
-        "uk-UA": "Малий бізнес"
+        "uk-UA": "Малий бізнес",
+        "de-DE": "Kleinunternehmen",
+        "fr-FR": "Petites entreprises",
+        "es-ES": "Pequeñas empresas",
+        "it-IT": "Piccole imprese",
+        "pl-PL": "Małe przedsiębiorstwa",
+        "pt-PT": "Pequenas empresas",
+        "nl-NL": "Kleine ondernemingen",
+        "cs-CZ": "Malé podniky",
+        "bg-BG": "Малък бизнес"
       }
     },
     "genre.name.song_poetry": {
       "translations": {
         "en-US": "Song Poetry",
         "ru-RU": "Песенная поэзия",
-        "uk-UA": "Пісенна поезія"
+        "uk-UA": "Пісенна поезія",
+        "de-DE": "Lieddichtung",
+        "fr-FR": "Poésie chantée",
+        "es-ES": "Poesía cantada",
+        "it-IT": "Poesia cantata",
+        "pl-PL": "Poezja śpiewana",
+        "pt-PT": "Poesia cantada",
+        "nl-NL": "Liedpoëzie",
+        "cs-CZ": "Písňová poezie",
+        "bg-BG": "Песенна поезия"
       }
     },
     "genre.name.stock": {
       "translations": {
         "en-US": "Stock",
         "ru-RU": "Ценные бумаги, инвестиции",
-        "uk-UA": "Цінні папери, інвестиції"
+        "uk-UA": "Цінні папери, інвестиції",
+        "de-DE": "Wertpapiere und Anlagen",
+        "fr-FR": "Titres et placements",
+        "es-ES": "Valores e inversiones",
+        "it-IT": "Titoli e investimenti",
+        "pl-PL": "Papiery wartościowe i inwestycje",
+        "pt-PT": "Títulos e investimentos",
+        "nl-NL": "Effecten en beleggingen",
+        "cs-CZ": "Cenné papíry a investice",
+        "bg-BG": "Ценни книжа и инвестиции"
       }
     },
     "genre.name.story": {
       "translations": {
         "en-US": "Story",
         "ru-RU": "Новелла",
-        "uk-UA": "Новела"
+        "uk-UA": "Новела",
+        "de-DE": "Novelle",
+        "fr-FR": "Nouvelle",
+        "es-ES": "Relato",
+        "it-IT": "Novella",
+        "pl-PL": "Nowela",
+        "pt-PT": "Novela",
+        "nl-NL": "Novelle",
+        "cs-CZ": "Novela",
+        "bg-BG": "Новела"
       }
     },
     "genre.name.theatre": {
       "translations": {
         "en-US": "Theatre",
         "ru-RU": "Театр",
-        "uk-UA": "Театр"
+        "uk-UA": "Театр",
+        "de-DE": "Theater",
+        "fr-FR": "Théâtre",
+        "es-ES": "Teatro",
+        "it-IT": "Teatro",
+        "pl-PL": "Teatr",
+        "pt-PT": "Teatro",
+        "nl-NL": "Theater",
+        "cs-CZ": "Divadlo",
+        "bg-BG": "Театър"
       }
     },
     "genre.name.thriller": {
       "translations": {
         "en-US": "Thrillers",
         "ru-RU": "Триллеры",
-        "uk-UA": "Трилери"
+        "uk-UA": "Трилери",
+        "de-DE": "Thriller",
+        "fr-FR": "Thrillers",
+        "es-ES": "Novelas de suspense",
+        "it-IT": "Thriller",
+        "pl-PL": "Thrillery",
+        "pt-PT": "Thrillers",
+        "nl-NL": "Thrillers",
+        "cs-CZ": "Thrillery",
+        "bg-BG": "Трилъри"
       }
     },
     "genre.name.thriller_legal": {
       "translations": {
         "en-US": "Legal thriller",
         "ru-RU": "Юридический триллер",
-        "uk-UA": "Юридичний трилер"
+        "uk-UA": "Юридичний трилер",
+        "de-DE": "Justizthriller",
+        "fr-FR": "Thriller judiciaire",
+        "es-ES": "Thriller jurídico",
+        "it-IT": "Thriller giudiziario",
+        "pl-PL": "Thriller prawniczy",
+        "pt-PT": "Thriller jurídico",
+        "nl-NL": "Juridische thriller",
+        "cs-CZ": "Právní thriller",
+        "bg-BG": "Юридически трилър"
       }
     },
     "genre.name.thriller_medical": {
       "translations": {
         "en-US": "Medical thriller",
         "ru-RU": "Медицинский триллер",
-        "uk-UA": "Медичний трилер"
+        "uk-UA": "Медичний трилер",
+        "de-DE": "Medizinthriller",
+        "fr-FR": "Thriller médical",
+        "es-ES": "Thriller médico",
+        "it-IT": "Thriller medico",
+        "pl-PL": "Thriller medyczny",
+        "pt-PT": "Thriller médico",
+        "nl-NL": "Medische thriller",
+        "cs-CZ": "Lékařský thriller",
+        "bg-BG": "Медицински трилър"
       }
     },
     "genre.name.thriller_techno": {
       "translations": {
         "en-US": "Techno Thriller",
         "ru-RU": "Техно триллер",
-        "uk-UA": "Технотрилер"
+        "uk-UA": "Технотрилер",
+        "de-DE": "Technothriller",
+        "fr-FR": "Thriller technologique",
+        "es-ES": "Tecno-thriller",
+        "it-IT": "Techno-thriller",
+        "pl-PL": "Technothriller",
+        "pt-PT": "Tecno-thriller",
+        "nl-NL": "Technothriller",
+        "cs-CZ": "Technothriller",
+        "bg-BG": "Технотрилър"
       }
     },
     "genre.name.trade": {
       "translations": {
         "en-US": "Trade",
         "ru-RU": "Торговля",
-        "uk-UA": "Торгівля"
+        "uk-UA": "Торгівля",
+        "de-DE": "Handel",
+        "fr-FR": "Commerce",
+        "es-ES": "Comercio",
+        "it-IT": "Commercio",
+        "pl-PL": "Handel",
+        "pt-PT": "Comércio",
+        "nl-NL": "Handel",
+        "cs-CZ": "Obchod",
+        "bg-BG": "Търговия"
       }
     },
     "genre.name.tragedy": {
       "translations": {
         "en-US": "Tragedy",
         "ru-RU": "Трагедия",
-        "uk-UA": "Трагедія"
+        "uk-UA": "Трагедія",
+        "de-DE": "Tragödie",
+        "fr-FR": "Tragédie",
+        "es-ES": "Tragedia",
+        "it-IT": "Tragedia",
+        "pl-PL": "Tragedia",
+        "pt-PT": "Tragédia",
+        "nl-NL": "Tragedie",
+        "cs-CZ": "Tragédie",
+        "bg-BG": "Трагедия"
       }
     },
     "genre.name.unfinished": {
       "translations": {
         "en-US": "Unfinished",
         "ru-RU": "Недописанное",
-        "uk-UA": "Недописані твори"
+        "uk-UA": "Недописані твори",
+        "de-DE": "Unvollendete Werke",
+        "fr-FR": "Œuvres inachevées",
+        "es-ES": "Obras inacabadas",
+        "it-IT": "Opere incompiute",
+        "pl-PL": "Utwory niedokończone",
+        "pt-PT": "Obras inacabadas",
+        "nl-NL": "Onvoltooide werken",
+        "cs-CZ": "Nedokončená díla",
+        "bg-BG": "Незавършени произведения"
       }
     },
     "genre.name.vaudeville": {
       "translations": {
         "en-US": "Vaudeville",
         "ru-RU": "Водевиль",
-        "uk-UA": "Водевіль"
+        "uk-UA": "Водевіль",
+        "de-DE": "Vaudeville",
+        "fr-FR": "Vaudeville",
+        "es-ES": "Vodevil",
+        "it-IT": "Vaudeville",
+        "pl-PL": "Wodewil",
+        "pt-PT": "Vodevil",
+        "nl-NL": "Vaudeville",
+        "cs-CZ": "Vaudeville",
+        "bg-BG": "Водевил"
       }
     },
     "genre.name.vers_libre": {
       "translations": {
         "en-US": "Vers libre",
         "ru-RU": "Верлибры",
-        "uk-UA": "Верлібри"
+        "uk-UA": "Верлібри",
+        "de-DE": "Freie Verse",
+        "fr-FR": "Vers libres",
+        "es-ES": "Verso libre",
+        "it-IT": "Verso libero",
+        "pl-PL": "Wiersz wolny",
+        "pt-PT": "Verso livre",
+        "nl-NL": "Vrije verzen",
+        "cs-CZ": "Volný verš",
+        "bg-BG": "Свободен стих"
       }
     },
     "genre.name.visual_arts": {
       "translations": {
         "en-US": "Visual Arts",
         "ru-RU": "Изобразительное искусство, фотография",
-        "uk-UA": "Образотворче мистецтво й фотографія"
+        "uk-UA": "Образотворче мистецтво й фотографія",
+        "de-DE": "Bildende Kunst und Fotografie",
+        "fr-FR": "Arts visuels et photographie",
+        "es-ES": "Artes visuales y fotografía",
+        "it-IT": "Arti visive e fotografia",
+        "pl-PL": "Sztuki wizualne i fotografia",
+        "pt-PT": "Artes visuais e fotografia",
+        "nl-NL": "Beeldende kunst en fotografie",
+        "cs-CZ": "Výtvarné umění a fotografie",
+        "bg-BG": "Визуални изкуства и фотография"
       }
     },
     "genre.name.visual_poetry": {
       "translations": {
         "en-US": "Visual Poetry",
         "ru-RU": "Визуальная поэзия",
-        "uk-UA": "Візуальна поезія"
+        "uk-UA": "Візуальна поезія",
+        "de-DE": "Visuelle Poesie",
+        "fr-FR": "Poésie visuelle",
+        "es-ES": "Poesía visual",
+        "it-IT": "Poesia visiva",
+        "pl-PL": "Poezja wizualna",
+        "pt-PT": "Poesia visual",
+        "nl-NL": "Visuele poëzie",
+        "cs-CZ": "Vizuální poezie",
+        "bg-BG": "Визуална поезия"
       }
     },
     "genre.name.ya": {
       "translations": {
         "en-US": "Young-adult fiction",
         "ru-RU": "Подростковая литература",
-        "uk-UA": "Підліткова література"
+        "uk-UA": "Підліткова література",
+        "de-DE": "Jugendliteratur",
+        "fr-FR": "Romans pour jeunes adultes",
+        "es-ES": "Literatura juvenil",
+        "it-IT": "Narrativa per giovani adulti",
+        "pl-PL": "Literatura młodzieżowa",
+        "pt-PT": "Literatura juvenil",
+        "nl-NL": "Jongerenliteratuur",
+        "cs-CZ": "Literatura pro dospívající",
+        "bg-BG": "Юношеска литература"
       }
     }
   }

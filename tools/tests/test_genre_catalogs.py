@@ -68,17 +68,19 @@ class GenreCatalogTests(unittest.TestCase):
     def test_shared_id_labels_and_per_entry_fallback(self):
         inputs = dict(self.model.entries)
         key = 'genre.name.sf_fantasy'
-        self.assertNotIn('de-DE', inputs[key])
-        inputs[key] = {**inputs[key], 'de-DE': 'Fantasie & Magie'}
-        changed = self.render(inputs)
+        localized = inputs[key]['es-ES'].encode('utf-8')
+        fallback = inputs[key][self.model.source].encode('utf-8')
+        self.assertNotEqual(localized, fallback)
+        inputs[key] = {locale: label for locale, label in inputs[key].items() if locale != 'es-ES'}
+        without_translation = self.render(inputs)
         original = self.render()
-        targets = {f'de-DE/{name}' for name in genres.FILES.values()}
-        self.assertEqual({name for name in changed if changed[name] != original[name]}, targets)
+        targets = {f'es-ES/{name}' for name in genres.FILES.values()}
+        self.assertEqual({name for name in without_translation if without_translation[name] != original[name]}, targets)
         for name in targets:
-            expected = original[name].replace(b' sf_fantasy Fantasy\n', b' sf_fantasy Fantasie & Magie\n')
-            self.assertEqual(changed[name], expected)
-        self.assertIn(' sf_space_opera Космічна опера\n'.encode(), changed['uk-UA/genres.librusec.txt'])
-        self.assertNotIn(b' sf_space_opera ', changed['uk-UA/genres.standard.txt'])
+            expected = original[name].replace(b' sf_fantasy ' + localized + b'\n', b' sf_fantasy ' + fallback + b'\n')
+            self.assertEqual(without_translation[name], expected)
+        self.assertIn(' sf_space_opera Космічна опера\n'.encode(), original['uk-UA/genres.librusec.txt'])
+        self.assertNotIn(b' sf_space_opera ', original['uk-UA/genres.standard.txt'])
 
     def test_malformed_labels_and_ids_are_rejected(self):
         detail = self.model.origins['genre.name.sf_fantasy']
