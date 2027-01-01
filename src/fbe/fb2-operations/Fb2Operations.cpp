@@ -1310,13 +1310,25 @@ Node AddSourceCovers(const Doc& document, const Node& content, const std::vector
     return covers;
 }
 
-void SetBodyLanguage(const Doc& document, const Node& section, const Book& source)
+Node InheritedLanguage(const Node& node)
 {
-    if (AttributeNode(section, L"lang", XmlNamespace)) return;
-    if (const auto language = AttributeNode(source.main, L"lang", XmlNamespace))
-        SetAttribute(document, section, L"xml:lang", Text(language), XmlNamespace);
-    else if (!source.info.language.empty())
-        SetAttribute(document, section, L"xml:lang", source.info.language, XmlNamespace);
+    for (Node ancestor = node; ancestor && ancestor->nodeType == MSXML2::NODE_ELEMENT;
+        ancestor = ancestor->parentNode) {
+        if (const auto language = AttributeNode(ancestor, L"lang", XmlNamespace)) return language;
+    }
+    return {};
+}
+
+void PreserveBodyLanguage(const Doc& document, const Node& target, const Node& sourceBody,
+    const std::wstring& bookLanguage)
+{
+    if (AttributeNode(target, L"lang", XmlNamespace)) return;
+    const auto explicitLanguage = AttributeNode(sourceBody, L"lang", XmlNamespace);
+    const auto sourceLanguage = explicitLanguage ? explicitLanguage : InheritedLanguage(sourceBody);
+    const auto language = sourceLanguage ? Text(sourceLanguage) : bookLanguage;
+    const auto inherited = InheritedLanguage(target->parentNode);
+    if (explicitLanguage || (inherited ? Text(inherited) != language : !language.empty()))
+        SetAttribute(document, target, L"xml:lang", language, XmlNamespace);
 }
 
 using GroupPath = std::vector<std::wstring>;
@@ -1391,7 +1403,7 @@ void MergeDirectBody(const Doc& document, const Node& body, const Book& source, 
             if (chapters == 0) {
                 finishPrelude();
                 if (const auto covers = AddSourceCovers(document, destination, coverPages))
-                    SetBodyLanguage(document, covers, source);
+                    PreserveBodyLanguage(document, covers, source.main, source.info.language);
             } else if (!paths.empty()) {
                 destination = MergeGroup(document, body, paths[chapters], groups);
                 for (const auto& comment : pendingComments) AppendImport(document, destination, comment);
@@ -1399,7 +1411,7 @@ void MergeDirectBody(const Doc& document, const Node& body, const Book& source, 
             }
             ++chapters;
             const auto section = AppendImport(document, destination, child);
-            SetBodyLanguage(document, section, source);
+            PreserveBodyLanguage(document, section, source.main, source.info.language);
             continue;
         }
         const int header = Is(child, L"title") ? 1 : Is(child, L"epigraph") ? 2 : Is(child, L"image") ? 3 : 0;
@@ -1409,7 +1421,7 @@ void MergeDirectBody(const Doc& document, const Node& body, const Book& source, 
         if (prelude && header < previousHeader) finishPrelude();
         if (!prelude) {
             prelude = AppendElement(document, destination, L"section");
-            SetBodyLanguage(document, prelude, source);
+            PreserveBodyLanguage(document, prelude, source.main, source.info.language);
         }
         AppendImport(document, prelude, child);
         previousHeader = header;
@@ -1421,7 +1433,7 @@ void MergeBody(const Doc& document, const Node& body, const Book& source, size_t
     const std::vector<Node>& coverPages, const Cancel& cancel, const std::wstring& wrapperTitle)
 {
     const auto wrapper = AppendElement(document, body, L"section");
-    SetBodyLanguage(document, wrapper, source);
+    PreserveBodyLanguage(document, wrapper, source.main, source.info.language);
     AppendElement(document, AppendElement(document, wrapper, L"title"), L"p")->text =
         (!wrapperTitle.empty() ? wrapperTitle :
             source.info.title.empty() ? NumberedTitle(L"FB2", index) : source.info.title).c_str();
@@ -1642,8 +1654,8 @@ std::wstring AuxiliaryBodyName(const Node& body)
     return name;
 }
 
-void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& incoming,
-    const std::wstring& name, const Cancel& cancel)
+void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& original,
+    const Node& incoming, const std::wstring& bookLanguage, const std::wstring& name, const Cancel& cancel)
 {
     const auto conflict = [&] {
         return Error{EngineText(L"aux_body_conflict",
@@ -1662,8 +1674,9 @@ void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& inc
                 throw conflict();
         }
     }
-    const auto language = Attribute(target, L"lang", XmlNamespace);
-    if (language != Attribute(incoming, L"lang", XmlNamespace))
+    const auto language = InheritedLanguage(original);
+    const auto incomingLanguage = InheritedLanguage(incoming);
+    if (static_cast<bool>(language) != static_cast<bool>(incomingLanguage) || Text(language) != Text(incomingLanguage))
         throw conflict();
 
     for (const auto* singleton : {L"image", L"title"}) {
@@ -1676,7 +1689,9 @@ void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& inc
             Node before = std::wstring_view(singleton) == L"image" ? Child(target, L"title") : Node{};
             if (!before) before = Child(target, L"epigraph");
             if (!before) before = Child(target, L"section");
-            Insert(target, Import(document, nodes.front()), before);
+            const auto added = Insert(target, Import(document, nodes.front()), before);
+            if (Is(added, L"title") && !incomingLanguage)
+                PreserveBodyLanguage(document, added, incoming, bookLanguage);
         }
     }
     const auto firstSection = Child(target, L"section");
@@ -1686,7 +1701,9 @@ void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& inc
         if (Is(child, L"epigraph")) {
             Insert(target, Import(document, child), firstSection);
         } else {
-            AppendImport(document, target, child);
+            const auto added = AppendImport(document, target, child);
+            if (Is(added, L"section") && !incomingLanguage)
+                PreserveBodyLanguage(document, added, incoming, bookLanguage);
         }
     }
 }
@@ -2534,6 +2551,11 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
 
     EnterPhase(OperationPhase::Sections, progress, cancel);
     const auto body = AppendElement(document, root, L"body");
+    const auto language = Text(Child(titleInfo, L"lang"));
+    // The title-info language alone does not provide XML inheritance. Use it
+    // on the body only when it is also the primary book's language.
+    if (!language.empty() && language == primary.info.language)
+        SetAttribute(document, body, L"xml:lang", language, XmlNamespace);
     primaryNodes.bodies.push_back(body);
     MergeGroups groups;
     std::set<std::wstring> otherCoverIds;
@@ -2565,7 +2587,11 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
         result.noteCount += book.info.noteCount;
     }
     EnterPhase(OperationPhase::Notes, progress, cancel);
-    std::map<std::wstring, Node> auxiliaryBodies;
+    struct MergedAuxiliaryBody {
+        Node output;
+        Node original;
+    };
+    std::map<std::wstring, MergedAuxiliaryBody> auxiliaryBodies;
     for (const auto& book : books) {
         for (size_t index = 1; index < book.bodies.size(); ++index) {
             CheckCancelled(cancel);
@@ -2573,17 +2599,20 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
             const auto name = AuxiliaryBodyName(incoming);
             if (!Fb2Quality::IsNoteBody(false, name)) {
                 const auto added = AppendImport(document, root, incoming);
+                PreserveBodyLanguage(document, added, incoming, book.info.language);
                 if (&book == &primary) primaryNodes.bodies.push_back(added);
                 continue;
             }
             const auto existing = auxiliaryBodies.find(name);
             if (existing != auxiliaryBodies.end()) {
-                MergeAuxiliaryBody(document, existing->second, incoming, name, cancel);
-                if (&book == &primary) primaryNodes.bodies.push_back(existing->second);
+                MergeAuxiliaryBody(document, existing->second.output, existing->second.original, incoming,
+                    book.info.language, name, cancel);
+                if (&book == &primary) primaryNodes.bodies.push_back(existing->second.output);
             } else {
                 const auto added = AppendImport(document, root, incoming);
                 if (Attribute(incoming, L"name") != name) SetAttribute(document, added, L"name", name);
-                auxiliaryBodies.emplace(name, added);
+                PreserveBodyLanguage(document, added, incoming, book.info.language);
+                auxiliaryBodies.emplace(name, MergedAuxiliaryBody{added, incoming});
                 if (&book == &primary) primaryNodes.bodies.push_back(added);
             }
         }
