@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FBE>
-	<Name>FictionBook Editor Next Release 3.1.0-rc</Name>
-	<Date>27-12-2026</Date>
-	<Version>3.1.0-rc</Version>
-	<ReleaseTag>v3.1.0-rc</ReleaseTag>
+	<Name>FictionBook Editor Next Release 3.1.0-rc2</Name>
+	<Date>31-12-2026</Date>
+	<Version>3.1.0-rc2</Version>
+	<ReleaseTag>v3.1.0-rc2</ReleaseTag>
 	<ReleaseType>prerelease</ReleaseType>
 	<Beta>true</Beta>
 	<Artifacts>
-		<SetupUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc/FictionBookEditorNext-3.1.0-rc-win32-setup.exe</SetupUrl>
-		<SetupSHA256>27320C2FF544297FFAB34215C42D5DB02BC1F4D7EA65E5072F478E720D0C319C</SetupSHA256>
-		<PortableUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc/FictionBookEditorNext-3.1.0-rc-win32-portable.zip</PortableUrl>
-		<PortableSHA256>4F216ED8FCABFD7F35E9A575D23C48A2D9F12DF23582B30929E7CB3BA5415AC0</PortableSHA256>
+		<SetupUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc2/FictionBookEditorNext-3.1.0-rc2-win32-setup.exe</SetupUrl>
+		<SetupSHA256>D010DD42581A3E9096BAFD5540EB95FBDF642D8D64C40572EADD1B375CD18EC5</SetupSHA256>
+		<PortableUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc2/FictionBookEditorNext-3.1.0-rc2-win32-portable.zip</PortableUrl>
+		<PortableSHA256>97A4F8383F14022F0093577D47913FF663B3994953E54268ACA42945310DB80B</PortableSHA256>
 		<X64>
-			<SetupUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc/FictionBookEditorNext-3.1.0-rc-x64-setup.exe</SetupUrl>
-			<SetupSHA256>70947BBE6A4BE89450D63E9D11F359BD6F0DEEF2E6421EE0D21E93D5AE226FA5</SetupSHA256>
-			<PortableUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc/FictionBookEditorNext-3.1.0-rc-x64-portable.zip</PortableUrl>
-			<PortableSHA256>F4470E941584628AEF352A71D8053E0BA4184072466BD69E1EFE924DB8C39E3B</PortableSHA256>
+			<SetupUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc2/FictionBookEditorNext-3.1.0-rc2-x64-setup.exe</SetupUrl>
+			<SetupSHA256>DC727E161B7A5615F1E6F8EA5254DF7FA9E16F96CD4B88C53522B164E4C67DB4</SetupSHA256>
+			<PortableUrl>https://github.com/sklart/fictionbook-editor-next/releases/download/v3.1.0-rc2/FictionBookEditorNext-3.1.0-rc2-x64-portable.zip</PortableUrl>
+			<PortableSHA256>D5774984DFAA6F5FD0B22AC3524F0E8A261D7E376BFF23263882BCE864CDDAE1</PortableSHA256>
 		</X64>
 	</Artifacts>
 </FBE>

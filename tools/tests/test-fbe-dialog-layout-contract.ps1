@@ -123,8 +123,10 @@ Assert-Contains $rc 'LTEXT           "Build",IDC_STATIC_BUILD,101,21,50,12' 'Abo
 Assert-Contains $rc 'EDITTEXT        IDC_CONTRIBS,70,51,343,91' 'About contributors area must use increased height.'
 Assert-Contains $rc 'IDC_CONTRIBS,70,51,343,91,ES_MULTILINE[^\r\n]*\| WS_BORDER \|' 'About contributors frame must have a visible border.'
 Assert-Contains $rc 'IDC_TEXT_STATUS,"Static",SS_LEFT \| WS_GROUP,24,147,210,17' 'About status must fit inside the dialog with the bottom button row.'
-Assert-Contains $rc 'IDC_WHATS_NEW,240,150,70,14' 'About What''s New button geometry changed.'
-Assert-Contains $rc 'IDC_UPDATE,315,150,49,14' 'About update button geometry changed.'
+# The About footer actions share the OK button row (Y=147).
+$aboutDialog = Get-Dialog 'IDD_ABOUTBOX'
+Assert-Contains $aboutDialog 'IDC_WHATS_NEW,240,147,70,14(?!\d)' 'About What''s New button geometry changed.'
+Assert-Contains $aboutDialog 'IDC_UPDATE,315,147,49,14(?!\d)' 'About update button geometry changed.'
 
 foreach ($control in @(
     'IDC_OPTIONS_SOURCE_SHOW_SPECIAL_CHARS\s+1145',

@@ -5,5 +5,12 @@
     "remoteCommit": "6c4a29b00211eb0430fa0e5e890f1ce5c80f409f",
     "remoteTag": "v2.5.4",
     "reason": "Retain the upstream pin containing fix 91d08b11a727 for OSV-2025-219; v2.5.4 predates this fix."
+  },
+  {
+    "name": "libarchive",
+    "localCommit": "df572f1e45fd4a43586acaf3c6778cfdbc8a83c5",
+    "remoteCommit": "68acf70c1fb6e490e45bbd0c29590945c29a069d",
+    "remoteTag": "v3.8.12",
+    "reason": "Retain the FBE-tested 3.8.12 pin. Comparing both upstream histories found no release-only patches; the pin retains the release ZIP fixes and byte-identical RAR/RAR5 sources, with additional ZIP, 7z, CPIO and archive_entry changes. FBE validated this pin on Win32 and x64, including targeted Win7 SP1 checks."
   }
 ]

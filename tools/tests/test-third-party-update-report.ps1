@@ -110,8 +110,6 @@ finally {
     $env:GITHUB_ACTIONS = $previousActions
 }
 
-Write-Host 'Third-party update report links and single-warning output passed.'
-
 # Exercise the command and its process exit code with deterministic source results.
 $testRoot = Join-Path $root ('build/tests/update-report-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot | Out-Null
@@ -120,6 +118,7 @@ $step = Join-Path $testRoot 'step.ps1'
 $summary = Join-Path $testRoot 'summary.md'
 $hostExe = (Get-Process -Id $PID).Path
 $previousSummary = $env:GITHUB_STEP_SUMMARY
+$output = @()
 try {
     foreach ($file in 'check-third-party-updates.ps1', 'ThirdPartyUpdateReport.ps1') {
         Copy-Item -LiteralPath (Join-Path $root "tools/build/$file") -Destination $testRoot
@@ -162,7 +161,7 @@ function Get-DependencyUpdateInfo($Dependency) {
         $reportPath = (Join-Path $testRoot 'summary.json').Replace("'", "''")
         $command = "& '$($script.Replace("'", "''"))' $($case.Mode) -Dependency $($case.Items) -ReportPath '$reportPath'"
         Set-Content -LiteralPath $step -Value @($command, 'exit $LASTEXITCODE')
-        $output = @(& $hostExe -NoProfile -File $step)
+        $output = @(& $hostExe -NoProfile -File $step *>&1)
         $exitCode = $LASTEXITCODE
         if ($exitCode -ne $case.Exit) { throw "Wrong exit code for $($case.Items): $exitCode." }
         if (@($output | Where-Object { $_ -like '::warning title=Third-party *' }).Count -ne $case.Notices) {
@@ -173,8 +172,15 @@ function Get-DependencyUpdateInfo($Dependency) {
         foreach ($expectedText in $case.Expected) {
             if (!$markdown.Contains($expectedText)) { throw "Missing Summary text for $($case.Items): $expectedText" }
         }
-        Write-Host "$($case.Mode) $($case.Items): exit $exitCode, annotations and Summary passed."
+        $json = Get-Content -LiteralPath (Join-Path $testRoot 'summary.json') -Raw | ConvertFrom-Json
+        if ($json.exitCode -ne $case.Exit -or (Compare-Object @($case.Items -split ',') @($json.results.Status))) {
+            throw "Wrong JSON results for $($case.Items)."
+        }
     }
+}
+catch {
+    $output | Out-String -Stream -Width 400 | ForEach-Object { Write-Host "[TEST] $_" }
+    throw
 }
 finally {
     $env:GITHUB_ACTIONS = $previousActions
@@ -182,3 +188,5 @@ finally {
     Get-ChildItem -LiteralPath $testRoot -File | Remove-Item
     Remove-Item -LiteralPath $testRoot
 }
+
+Write-Host '[TEST] Third-party update report contracts: PASS'

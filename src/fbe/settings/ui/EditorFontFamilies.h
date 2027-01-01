@@ -4,12 +4,17 @@
 #include <vector>
 #include <atlstr.h>
 #include <windows.h>
+#include "SettingsOpenTrace.h"
 
 namespace EditorFontFamilies
 {
 inline thread_local std::vector<CString> installedFamilies;
 
-inline void Invalidate() { installedFamilies.clear(); }
+inline void Invalidate()
+{
+	installedFamilies.clear();
+	SettingsOpenTrace::Detail(L"settings.fonts.cache", L"settings_font_cache=invalidated");
+}
 
 inline int CALLBACK Collect(const ENUMLOGFONTEXW* font, const NEWTEXTMETRICEXW*, DWORD, LPARAM context)
 {
@@ -25,8 +30,11 @@ inline int CALLBACK Collect(const ENUMLOGFONTEXW* font, const NEWTEXTMETRICEXW*,
 inline void Fill(CComboBox& combo, const CString& selected)
 {
 	const auto less = [](const CString& left, const CString& right) { return left.CompareNoCase(right) < 0; };
+	SettingsOpenTrace::Stage fill(L"settings.fonts.fill");
+	SettingsOpenTrace::Detail(L"settings.fonts.cache", installedFamilies.empty() ? L"settings_font_cache=miss" : L"settings_font_cache=hit");
 	if(installedFamilies.empty())
 	{
+		SettingsOpenTrace::Stage enumerate(L"settings.fonts.enumerate");
 		const HWND window = combo;
 		HDC display = ::GetDC(window);
 		if(display != NULL)
@@ -39,6 +47,7 @@ inline void Fill(CComboBox& combo, const CString& selected)
 			std::sort(installedFamilies.begin(), installedFamilies.end(), less);
 		}
 	}
+	SettingsOpenTrace::Count(L"settings.fonts.count", installedFamilies.size());
 	auto names = installedFamilies;
 	const auto match = std::lower_bound(names.begin(), names.end(), selected, less);
 	if(!selected.IsEmpty() && (match == names.end() || match->CompareNoCase(selected) != 0)) names.insert(match, selected);

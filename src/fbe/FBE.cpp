@@ -206,11 +206,11 @@ static bool PrintGenreCatalog()
 	const CString catalog = _Settings.GetGenreCatalog() == GenreCatalog::Librusec ? L"Librusec" : L"Standard";
 	const CString primary = _Settings.GetGenreCatalogFileName();
 	const CString legacy = _Settings.GetGenreCatalogLegacyFileName();
-	const CString resolved = _Settings.ResolveGenreCatalogFileName();
+	const std::wstring resolved = EscapeJson(_Settings.ResolveGenreCatalogFileName().GetString());
 	CString json;
 	json.Format(L"{\"catalog\":\"%s\",\"primaryFile\":\"%s\",\"legacyFile\":\"%s\",\"resolvedFile\":\"%s\"}\r\n",
 	static_cast<LPCWSTR>(catalog), static_cast<LPCWSTR>(primary),
-	static_cast<LPCWSTR>(legacy), static_cast<LPCWSTR>(resolved));
+	static_cast<LPCWSTR>(legacy), resolved.c_str());
 	const int bytes = ::WideCharToMultiByte(CP_UTF8, 0, json, -1, NULL, 0, NULL, NULL); std::vector<char> output(bytes);
 	::WideCharToMultiByte(CP_UTF8, 0, json, -1, &output[0], bytes, NULL, NULL); DWORD written = 0;
 	::WriteFile(::GetStdHandle(STD_OUTPUT_HANDLE), &output[0], bytes - 1, &written, NULL);

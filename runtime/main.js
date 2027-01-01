@@ -2498,7 +2498,8 @@ function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocume
 	TraceScript("J130", "operation=SelectionNamespaces");
 	xml.setProperty("SelectionNamespaces", "xmlns:fb='"+fbNS+"' xmlns:xlink='"+xlNS+"'");
 	if (typeof newDocumentHistory == "string" && typeof newDocumentProgram == "string" && newDocumentProgram != "") {
-		var history = xml.selectSingleNode("/fb:FictionBook/fb:description/fb:document-info/fb:history/fb:p");
+		// Native New supplies a trailing empty paragraph after any imported history.
+		var history = xml.selectSingleNode("/fb:FictionBook/fb:description/fb:document-info/fb:history/fb:*[last()][self::fb:p]");
 		if (!history) failControlled();
 		history.text = newDocumentHistory;
 		history = null;
@@ -4738,6 +4739,7 @@ function MergeContainers(cp,check)
  var first=StructuralChildren(cp), second=StructuralChildren(nx);
  if(!first || !second)
   return StructuralFailure("fbe.structure.merge.layout","The elements contain unsupported content.",check);
+ var secondTitle=null, titleParagraphs=null;
  if(cp.className=="section")
  {
   var firstKind=StructuralSectionKind(cp), secondKind=StructuralSectionKind(nx);
@@ -4747,6 +4749,20 @@ function MergeContainers(cp,check)
   for(var i=0; i<second.length; ++i)
   {
    var headerName=second[i].className;
+   if(second[i].tagName=="DIV" && headerName=="title" && firstKind=="text" &&
+      !StructuralHasExtraAttributes(second[i]))
+   {
+    var paragraphs=StructuralChildren(second[i]);
+    var compatible=paragraphs && paragraphs.length>0;
+    for(var j=0; compatible && j<paragraphs.length; ++j)
+     compatible=paragraphs[j].tagName=="P" && !paragraphs[j].className;
+    if(compatible)
+    {
+     secondTitle=second[i];
+     titleParagraphs=paragraphs;
+     continue;
+    }
+   }
    if(second[i].tagName=="DIV" &&
       (headerName=="title" || headerName=="epigraph" || headerName=="annotation" ||
        (headerName=="image" && !secondBodySeen)))
@@ -4772,10 +4788,24 @@ function MergeContainers(cp,check)
  if(check) return true;
  var parent=cp.parentNode, parentBefore=StructuralNodeOrder(parent);
  var firstBefore=StructuralNodeOrder(cp), secondBefore=StructuralNodeOrder(nx), failed=false;
+ var titleBefore=secondTitle && StructuralNodeOrder(secondTitle);
  window.external.BeginUndoUnit(document,"merge "+cp.className+"s");
  try
  {
-  for(var i=0; i<second.length; ++i) cp.appendChild(second[i]);
+  for(var i=0; i<second.length; ++i)
+  {
+   if(second[i]!=secondTitle) cp.appendChild(second[i]);
+   else
+   {
+    // The classic flat-section merge keeps the second title as subtitles.
+    // Move the existing paragraphs so inline markup and link targets survive.
+    for(var j=0; j<titleParagraphs.length; ++j)
+    {
+     titleParagraphs[j].className="subtitle";
+     cp.appendChild(titleParagraphs[j]);
+    }
+   }
+  }
   nx.removeNode(true);
  }
  catch(error)
@@ -4783,11 +4813,21 @@ function MergeContainers(cp,check)
   failed=true;
   try { StructuralRestoreNodeOrder(parent,parentBefore); } catch(rollbackError) {}
   try { StructuralRestoreNodeOrder(nx,secondBefore); } catch(rollbackError) {}
+  try
+  {
+   if(secondTitle)
+   {
+    StructuralRestoreNodeOrder(secondTitle,titleBefore);
+    for(var j=0; j<titleParagraphs.length; ++j) titleParagraphs[j].removeAttribute("className");
+   }
+  }
+  catch(rollbackError) {}
   try { StructuralRestoreNodeOrder(cp,firstBefore); } catch(rollbackError) {}
  }
  finally { window.external.EndUndoUnit(document); }
  if(failed) return StructuralOperationFailure(StructuralNodeOrderMatches(parent,parentBefore) &&
-  StructuralNodeOrderMatches(cp,firstBefore) && StructuralNodeOrderMatches(nx,secondBefore));
+  StructuralNodeOrderMatches(cp,firstBefore) && StructuralNodeOrderMatches(nx,secondBefore) &&
+  (!secondTitle || StructuralNodeOrderMatches(secondTitle,titleBefore)));
  GoTo(cp);
  return true;
 }

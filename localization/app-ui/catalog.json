@@ -62,6 +62,20 @@
     }
   },
   "seedStrings": {
+    "fbe.settings.new_metadata.group": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "New document metadata", "ru-RU": "Метаданные нового документа", "uk-UA": "Метадані нового документа", "de-DE": "Metadaten für neue Dokumente", "fr-FR": "Métadonnées des nouveaux documents", "es-ES": "Metadatos de documentos nuevos", "it-IT": "Metadati dei nuovi documenti", "pl-PL": "Metadane nowego dokumentu", "pt-PT": "Metadados de novos documentos", "nl-NL": "Metadata van nieuwe documenten", "cs-CZ": "Metadata nového dokumentu", "bg-BG": "Метаданни на нов документ"}},
+    "fbe.settings.new_metadata.enabled": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Use a custom metadata template", "ru-RU": "Использовать пользовательский шаблон метаданных", "uk-UA": "Використовувати власний шаблон метаданих", "de-DE": "Eigene Metadatenvorlage verwenden", "fr-FR": "Utiliser un modèle de métadonnées personnalisé", "es-ES": "Usar una plantilla de metadatos personalizada", "it-IT": "Usa un modello di metadati personalizzato", "pl-PL": "Użyj własnego szablonu metadanych", "pt-PT": "Usar um modelo personalizado de metadados", "nl-NL": "Aangepaste metadatasjabloon gebruiken", "cs-CZ": "Použít vlastní šablonu metadat", "bg-BG": "Използване на потребителски шаблон за метаданни"}},
+    "fbe.settings.new_metadata.import": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Import and check...", "ru-RU": "Импортировать и проверить…", "uk-UA": "Імпортувати й перевірити…", "de-DE": "Importieren und prüfen…", "fr-FR": "Importer et vérifier…", "es-ES": "Importar y comprobar…", "it-IT": "Importa e verifica…", "pl-PL": "Importuj i sprawdź…", "pt-PT": "Importar e verificar…", "nl-NL": "Importeren en controleren…", "cs-CZ": "Importovat a ověřit…", "bg-BG": "Импортиране и проверка…"}},
+    "fbe.settings.new_metadata.reset": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Reset", "ru-RU": "Сбросить", "uk-UA": "Скинути", "de-DE": "Zurücksetzen", "fr-FR": "Réinitialiser", "es-ES": "Restablecer", "it-IT": "Ripristina", "pl-PL": "Resetuj", "pt-PT": "Repor", "nl-NL": "Herstellen", "cs-CZ": "Obnovit", "bg-BG": "Нулиране"}},
+    "fbe.settings.new_metadata.selected": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Custom template selected", "ru-RU": "Выбран пользовательский шаблон", "uk-UA": "Вибрано власний шаблон", "de-DE": "Eigene Vorlage ausgewählt", "fr-FR": "Modèle personnalisé sélectionné", "es-ES": "Plantilla personalizada seleccionada", "it-IT": "Modello personalizzato selezionato", "pl-PL": "Wybrano własny szablon", "pt-PT": "Modelo personalizado selecionado", "nl-NL": "Aangepaste sjabloon geselecteerd", "cs-CZ": "Vybrána vlastní šablona", "bg-BG": "Избран е потребителски шаблон"}},
+    "fbe.settings.new_metadata.builtin": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Built-in template", "ru-RU": "Штатный шаблон", "uk-UA": "Вбудований шаблон", "de-DE": "Integrierte Vorlage", "fr-FR": "Modèle intégré", "es-ES": "Plantilla integrada", "it-IT": "Modello integrato", "pl-PL": "Szablon wbudowany", "pt-PT": "Modelo incorporado", "nl-NL": "Ingebouwde sjabloon", "cs-CZ": "Vestavěná šablona", "bg-BG": "Вграден шаблон"}},
+    "fbe.settings.new_metadata.hint": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Only supported metadata is copied. The source file stays unchanged. Import it again to refresh the template.", "ru-RU": "Копируются только разрешённые метаданные. Исходный файл не изменяется. Чтобы обновить шаблон, импортируйте его повторно.", "uk-UA": "Копіюються лише дозволені метадані. Вихідний файл не змінюється. Щоб оновити шаблон, імпортуйте його знову.", "de-DE": "Nur unterstützte Metadaten werden kopiert. Die Quelldatei bleibt unverändert. Zum Aktualisieren erneut importieren.", "fr-FR": "Seules les métadonnées prises en charge sont copiées. Le fichier source reste intact. Réimportez-le pour actualiser le modèle.", "es-ES": "Solo se copian los metadatos admitidos. El archivo de origen se conserva. Vuelva a importarlo para actualizar la plantilla.", "it-IT": "Vengono copiati solo i metadati supportati. Il file sorgente resta invariato. Importalo di nuovo per aggiornare il modello.", "pl-PL": "Kopiowane są tylko obsługiwane metadane. Plik źródłowy pozostaje bez zmian. Zaimportuj go ponownie, aby odświeżyć szablon.", "pt-PT": "Só são copiados os metadados compatíveis. O ficheiro de origem mantém-se intacto. Importe-o novamente para atualizar o modelo.", "nl-NL": "Alleen ondersteunde metadata worden gekopieerd. Het bronbestand blijft ongewijzigd. Importeer het opnieuw om de sjabloon bij te werken.", "cs-CZ": "Kopírují se pouze podporovaná metadata. Zdrojový soubor zůstane beze změny. Šablonu aktualizujete opětovným importem.", "bg-BG": "Копират се само поддържаните метаданни. Изходният файл остава непроменен. Импортирайте го отново, за да обновите шаблона."}},
+    "fbe.settings.new_metadata.checked": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Imported document authors, source URLs, OCR source, history, genres and language where present. The editor generates the ID, date, version and program. Book title, book authors, text and attachments remain at their built-in defaults.", "ru-RU": "Импортированы доступные авторы документа, URL источников, источник OCR, история, жанры и язык. Редактор создаст идентификатор, дату, версию и сведения о программе. Название и авторы книги, текст и вложения останутся штатными.", "uk-UA": "Імпортовано наявних авторів документа, URL джерел, джерело OCR, історію, жанри й мову. Редактор створить ідентифікатор, дату, версію та відомості про програму. Назва й автори книги, текст і вкладення залишаться типовими.", "de-DE": "Dokumentautoren, Quell-URLs, OCR-Quelle, Verlauf, Genres und Sprache wurden übernommen, soweit vorhanden. Der Editor erzeugt ID, Datum, Version und Programmdaten. Buchtitel, Buchautoren, Text und Anhänge behalten die Standardwerte.", "fr-FR": "Les auteurs du document, les URL sources, la source OCR, l’historique, les genres et la langue ont été importés si disponibles. L’éditeur génère l’identifiant, la date, la version et le programme. Le titre, les auteurs du livre, le texte et les pièces jointes gardent leurs valeurs par défaut.", "es-ES": "Se importaron los autores del documento, las URL de origen, la fuente OCR, el historial, los géneros y el idioma disponibles. El editor genera el identificador, la fecha, la versión y el programa. El título, los autores del libro, el texto y los adjuntos conservan los valores predeterminados.", "it-IT": "Sono stati importati, se presenti, autori del documento, URL delle fonti, fonte OCR, cronologia, generi e lingua. L’editor genera ID, data, versione e programma. Titolo, autori del libro, testo e allegati conservano i valori predefiniti.", "pl-PL": "Zaimportowano dostępnych autorów dokumentu, adresy URL źródeł, źródło OCR, historię, gatunki i język. Edytor tworzy identyfikator, datę, wersję i dane programu. Tytuł i autorzy książki, tekst i załączniki zachowują ustawienia domyślne.", "pt-PT": "Foram importados, quando presentes, os autores do documento, os URL das fontes, a fonte OCR, o histórico, os géneros e o idioma. O editor gera o identificador, a data, a versão e o programa. O título, os autores do livro, o texto e os anexos mantêm os valores predefinidos.", "nl-NL": "Documentauteurs, bron-URL’s, OCR-bron, geschiedenis, genres en taal zijn waar beschikbaar geïmporteerd. De editor genereert ID, datum, versie en programma. Boektitel, boekauteurs, tekst en bijlagen behouden hun standaardwaarden.", "cs-CZ": "Byli importováni dostupní autoři dokumentu, adresy zdrojů, zdroj OCR, historie, žánry a jazyk. Editor vytvoří identifikátor, datum, verzi a údaje o programu. Název a autoři knihy, text a přílohy si ponechají výchozí hodnoty.", "bg-BG": "Импортирани са наличните автори на документа, адресите на източниците, източникът на OCR, историята, жанровете и езикът. Редакторът създава идентификатор, дата, версия и данни за програмата. Заглавието и авторите на книгата, текстът и приложенията запазват стандартните си стойности."}},
+    "fbe.settings.new_metadata.defaults": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Missing or invalid genres, language or document authors use the built-in defaults.", "ru-RU": "Для отсутствующих или некорректных жанров, языка или авторов документа используются штатные значения.", "uk-UA": "Для відсутніх або некоректних жанрів, мови чи авторів документа використовуються типові значення.", "de-DE": "Für fehlende oder ungültige Genres, Sprachen oder Dokumentautoren gelten die Standardwerte.", "fr-FR": "Les genres, la langue ou les auteurs du document manquants ou invalides prennent les valeurs par défaut.", "es-ES": "Los géneros, el idioma o los autores del documento ausentes o no válidos usan los valores predeterminados.", "it-IT": "Per generi, lingua o autori del documento mancanti o non validi si usano i valori predefiniti.", "pl-PL": "Brakujące lub nieprawidłowe gatunki, język lub autorzy dokumentu otrzymają wartości domyślne.", "pt-PT": "Os géneros, o idioma ou os autores do documento em falta ou inválidos usam os valores predefinidos.", "nl-NL": "Bij ontbrekende of ongeldige genres, taal of documentauteurs gelden de standaardwaarden.", "cs-CZ": "Chybějící nebo neplatné žánry, jazyk či autory dokumentu nahradí výchozí hodnoty.", "bg-BG": "За липсващи или невалидни жанрове, език или автори на документа се използват стандартните стойности."}},
+    "fbe.settings.new_metadata.unreadable": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Choose a readable FB2 file on a local drive.", "ru-RU": "Выберите доступный FB2-файл на локальном диске.", "uk-UA": "Виберіть доступний файл FB2 на локальному диску.", "de-DE": "Wählen Sie eine lesbare FB2-Datei auf einem lokalen Laufwerk.", "fr-FR": "Choisissez un fichier FB2 lisible sur un lecteur local.", "es-ES": "Elija un archivo FB2 legible en una unidad local.", "it-IT": "Scegli un file FB2 leggibile su un’unità locale.", "pl-PL": "Wybierz plik FB2 do odczytu na dysku lokalnym.", "pt-PT": "Escolha um ficheiro FB2 legível numa unidade local.", "nl-NL": "Kies een leesbaar FB2-bestand op een lokaal station.", "cs-CZ": "Vyberte čitelný soubor FB2 na místní jednotce.", "bg-BG": "Изберете четим FB2 файл на локално устройство."}},
+    "fbe.settings.new_metadata.too_large": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "The file exceeds 2 MiB or its metadata exceeds 256 KiB.", "ru-RU": "Размер файла превышает 2 МиБ или размер метаданных превышает 256 КиБ.", "uk-UA": "Розмір файлу перевищує 2 МіБ або розмір метаданих перевищує 256 КіБ.", "de-DE": "Die Datei ist größer als 2 MiB oder ihre Metadaten sind größer als 256 KiB.", "fr-FR": "Le fichier dépasse 2 Mio ou ses métadonnées dépassent 256 Kio.", "es-ES": "El archivo supera 2 MiB o sus metadatos superan 256 KiB.", "it-IT": "Il file supera 2 MiB o i metadati superano 256 KiB.", "pl-PL": "Plik przekracza 2 MiB lub jego metadane przekraczają 256 KiB.", "pt-PT": "O ficheiro excede 2 MiB ou os metadados excedem 256 KiB.", "nl-NL": "Het bestand is groter dan 2 MiB of de metadata zijn groter dan 256 KiB.", "cs-CZ": "Soubor překračuje 2 MiB nebo jeho metadata překračují 256 KiB.", "bg-BG": "Файлът надхвърля 2 MiB или метаданните му надхвърлят 256 KiB."}},
+    "fbe.settings.new_metadata.history": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "The history contains unsupported markup, images, identifiers or links.", "ru-RU": "В истории есть неподдерживаемая разметка, изображения, идентификаторы или ссылки.", "uk-UA": "Історія містить непідтримувану розмітку, зображення, ідентифікатори або посилання.", "de-DE": "Der Verlauf enthält nicht unterstützte Auszeichnungen, Bilder, Kennungen oder Links.", "fr-FR": "L’historique contient du balisage, des images, des identifiants ou des liens non pris en charge.", "es-ES": "El historial incluye marcado, imágenes, identificadores o enlaces no admitidos.", "it-IT": "La cronologia contiene marcatura, immagini, identificatori o collegamenti non supportati.", "pl-PL": "Historia zawiera nieobsługiwane znaczniki, obrazy, identyfikatory lub odsyłacze.", "pt-PT": "O histórico contém marcação, imagens, identificadores ou ligações incompatíveis.", "nl-NL": "De geschiedenis bevat niet-ondersteunde opmaak, afbeeldingen, identificatoren of links.", "cs-CZ": "Historie obsahuje nepodporované značky, obrázky, identifikátory nebo odkazy.", "bg-BG": "Историята съдържа неподдържано форматиране, изображения, идентификатори или връзки."}},
+    "fbe.settings.new_metadata.invalid": {"sourcePath": "src/fbe/settings/ui/SettingsCommonPage.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "The FB2 metadata is invalid or cannot be used to create a valid new document.", "ru-RU": "Метаданные FB2 некорректны или из них нельзя создать валидный документ.", "uk-UA": "Метадані FB2 некоректні або з них не можна створити дійсний документ.", "de-DE": "Die FB2-Metadaten sind ungültig oder erlauben kein gültiges neues Dokument.", "fr-FR": "Les métadonnées FB2 sont invalides ou ne permettent pas de créer un document valide.", "es-ES": "Los metadatos FB2 no son válidos o no permiten crear un documento nuevo válido.", "it-IT": "I metadati FB2 non sono validi o non consentono di creare un nuovo documento valido.", "pl-PL": "Metadane FB2 są nieprawidłowe lub nie pozwalają utworzyć poprawnego dokumentu.", "pt-PT": "Os metadados FB2 são inválidos ou não permitem criar um novo documento válido.", "nl-NL": "De FB2-metadata zijn ongeldig of kunnen geen geldig nieuw document opleveren.", "cs-CZ": "Metadata FB2 jsou neplatná nebo z nich nelze vytvořit platný dokument.", "bg-BG": "Метаданните на FB2 са невалидни или не позволяват създаването на валиден документ."}},
+    "fbe.settings.new_metadata.fallback": {"sourcePath": "src/fbe/FBDoc.cpp", "component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "The metadata template could not be used. The built-in defaults were used.", "ru-RU": "Шаблон метаданных недоступен. Применены штатные значения.", "uk-UA": "Не вдалося використати шаблон метаданих. Застосовано типові значення.", "de-DE": "Die Metadatenvorlage konnte nicht verwendet werden. Die Standardwerte wurden verwendet.", "fr-FR": "Le modèle de métadonnées est inutilisable. Les valeurs intégrées ont été utilisées.", "es-ES": "No se pudo usar la plantilla de metadatos. Se aplicaron los valores integrados.", "it-IT": "Impossibile usare il modello di metadati. Sono stati usati i valori predefiniti.", "pl-PL": "Szablon metadanych jest niedostępny. Użyto wartości domyślnych.", "pt-PT": "Não foi possível usar o modelo de metadados. Foram usados os valores incorporados.", "nl-NL": "De metadatasjabloon kon niet worden gebruikt. De ingebouwde waarden zijn gebruikt.", "cs-CZ": "Šablonu metadat nelze použít. Byly použity výchozí hodnoty.", "bg-BG": "Шаблонът за метаданни не може да се използва. Приложени са вградените стойности."}},
     "fbe.settings.rollback_failed": {"component": "fbe.core", "runtimeOnly": true, "translations": {"en-US": "Some files could not be restored. Their recovery copies have been retained beside the original files.", "ru-RU": "Не удалось восстановить некоторые файлы. Их резервные копии сохранены рядом с исходными файлами.", "uk-UA": "Не вдалося відновити деякі файли. Їхні резервні копії збережено поруч з оригіналами.", "de-DE": "Einige Dateien konnten nicht wiederhergestellt werden. Sicherungskopien liegen neben den Originaldateien.", "fr-FR": "Certains fichiers n’ont pas pu être restaurés. Leurs copies de secours sont conservées près des originaux.", "es-ES": "No se pudieron restaurar algunos archivos. Sus copias de seguridad se conservan junto a los originales.", "it-IT": "Impossibile ripristinare alcuni file. Le copie di recupero sono conservate accanto agli originali.", "pl-PL": "Nie udało się przywrócić niektórych plików. Kopie zapasowe zachowano obok oryginałów.", "pt-PT": "Não foi possível restaurar alguns ficheiros. As cópias de recuperação foram mantidas junto dos originais.", "nl-NL": "Sommige bestanden konden niet worden hersteld. Herstelkopieën zijn naast de oorspronkelijke bestanden bewaard.", "cs-CZ": "Některé soubory se nepodařilo obnovit. Jejich záložní kopie zůstaly vedle původních souborů.", "bg-BG": "Някои файлове не могат да бъдат възстановени. Резервните им копия са запазени до оригиналите."}},
     "fbe.settings.hotkeys.reassign": {"sourcePath":"src/fbe/settings/ui/SettingsHotkeysDlg.cpp","resourceId": "", "runtimeOnly": true, "component": "fbe.core", "translations": {"en-US": "This shortcut is already assigned to \"%s\". Reassign it?", "ru-RU": "Сочетание уже назначено команде «%s». Переназначить?", "uk-UA": "Сполучення вже призначено команді «%s». Перепризначити?", "de-DE": "Dieses Tastenkürzel ist bereits „%s“ zugewiesen. Neu zuweisen?", "fr-FR": "Ce raccourci est déjà affecté à « %s ». Le réaffecter ?", "es-ES": "Este atajo ya está asignado a «%s». ¿Reasignarlo?", "it-IT": "La scorciatoia è già assegnata a «%s». Riassegnarla?", "pl-PL": "Skrót jest już przypisany do „%s”. Przypisać ponownie?", "pt-PT": "Este atalho já está atribuído a «%s». Reatribuir?", "nl-NL": "Deze sneltoets is al toegewezen aan ‘%s’. Opnieuw toewijzen?", "cs-CZ": "Zkratka je již přiřazena příkazu „%s“. Přiřadit znovu?", "bg-BG": "Комбинацията вече е зададена на „%s“. Да се преназначи ли?"}},
     "fbe.theme.delete.staged": {"resourceId": "", "runtimeOnly": true, "component": "fbe.core", "translations": {"en-US": "Delete user theme \"%s\" when you click OK? Cancel will keep it.", "ru-RU": "Удалить пользовательскую тему «%s» при нажатии OK? Отмена сохранит её.", "uk-UA": "Видалити тему «%s» після натискання OK? Скасування збереже її.", "de-DE": "Benutzerthema „%s“ mit OK löschen? Abbrechen behält es.", "fr-FR": "Supprimer le thème « %s » avec OK ? Annuler le conservera.", "es-ES": "¿Eliminar el tema «%s» al pulsar OK? Cancelar lo conservará.", "it-IT": "Eliminare il tema «%s» con OK? Annulla lo conserverà.", "pl-PL": "Usunąć motyw „%s” po OK? Anuluj zachowa go.", "pt-PT": "Eliminar o tema «%s» ao premir OK? Cancelar irá mantê-lo.", "nl-NL": "Thema ‘%s’ verwijderen met OK? Annuleren behoudt het.", "cs-CZ": "Odstranit motiv „%s“ po OK? Storno jej zachová.", "bg-BG": "Да се изтрие ли темата „%s“ след OK? Отказ ще я запази."}},
@@ -771,7 +785,7 @@
       "translations": {
         "en-US": "%s has been changed by another application.\nDo you want to reload it?",
         "ru-RU": "Файл %s был изменён другой программой.\nПерезагрузить его?",
-        "uk-UA": "Файл %s було змінено іншою програмою.\nПерезавантажити його?",
+        "uk-UA": "Файл «%s» було змінено іншою програмою.\nПовторно відкрити його?",
         "de-DE": "%s wurde von einer anderen Anwendung geändert.\nNeu laden?",
         "fr-FR": "%s a été modifié par une autre application.\nVoulez-vous le recharger ?",
         "es-ES": "%s ha sido modificado por otra aplicación.\n¿Desea recargarlo?",
@@ -1311,7 +1325,7 @@
       "translations": {
         "en-US": "Subscript",
         "ru-RU": "Подстрочный",
-        "uk-UA": "Субскрипт",
+        "uk-UA": "Нижній індекс",
         "de-DE": "Tiefgestellt",
         "fr-FR": "Indice",
         "es-ES": "Subíndice",
@@ -1329,7 +1343,7 @@
       "translations": {
         "en-US": "Superscript",
         "ru-RU": "Надстрочный",
-        "uk-UA": "Суперскрипт",
+        "uk-UA": "Верхній індекс",
         "de-DE": "Hochgestellt",
         "fr-FR": "Exposant",
         "es-ES": "Superíndice",
@@ -1744,7 +1758,7 @@
       "translations": {
         "en-US": "Navigation",
         "ru-RU": "Навигация",
-        "uk-UA": "Навігація",
+        "uk-UA": "Навіґація",
         "de-DE": "Navigation",
         "fr-FR": "Navigation",
         "es-ES": "Navegación",
@@ -1852,7 +1866,7 @@
       "translations": {
         "en-US": "Insert inline image",
         "ru-RU": "Вставить изображение в текст",
-        "uk-UA": "Додати малюнок до тексту",
+        "uk-UA": "Вставити зображення в тексті",
         "de-DE": "Inline-Bild einfügen",
         "fr-FR": "Insérer une image intégrée",
         "es-ES": "Insertar imagen en línea",
@@ -1906,7 +1920,7 @@
       "translations": {
         "en-US": "Go to matching tag",
         "ru-RU": "Переход на парный тег",
-        "uk-UA": "Перехід на парний тег",
+        "uk-UA": "Перехід на парний теґ",
         "de-DE": "Zum passenden Tag wechseln",
         "fr-FR": "Aller à la balise correspondante",
         "es-ES": "Ir a la etiqueta correspondiente",
@@ -1924,7 +1938,7 @@
       "translations": {
         "en-US": "Go to wrong tag",
         "ru-RU": "Переход к ошибочному тегу",
-        "uk-UA": "Перехід до помилкового тегу",
+        "uk-UA": "Перехід до помилкового теґу",
         "de-DE": "Zum fehlerhaften Tag wechseln",
         "fr-FR": "Aller à la balise incorrecte",
         "es-ES": "Ir a la etiqueta incorrecta",
@@ -1960,7 +1974,7 @@
       "translations": {
         "en-US": "Spell check",
         "ru-RU": "Орфография",
-        "uk-UA": "Орфографія",
+        "uk-UA": "Правопис",
         "de-DE": "Rechtschreibprüfung",
         "fr-FR": "Vérification orthographique",
         "es-ES": "Ortografía",
@@ -2195,7 +2209,7 @@
       "translations": {
         "en-US": "Default hotkey for this command was assigned to \"%s\"! Replace?",
         "ru-RU": "Сочетание по умолчанию для этой команды было зарезервировано для \"%s\"! Заменить?",
-        "uk-UA": "Типове сполучення для цієї команди було зарезервовано для «%s»! Замінити?",
+        "uk-UA": "Типове сполучення для цієї команди було зарезервовано для «%s». Замінити?",
         "de-DE": "Der Standard-Hotkey für diesen Befehl wurde „%s“ zugewiesen! Ersetzen?",
         "fr-FR": "Le raccourci par défaut de cette commande a été assigné à « %s » ! Le remplacer ?",
         "es-ES": "El atajo predeterminado de este comando se asignó a «%s». ¿Reemplazarlo?",
@@ -2213,7 +2227,7 @@
       "translations": {
         "en-US": "Remove outer section",
         "ru-RU": "Удалить внешнюю секцию",
-        "uk-UA": "Видалити зовнішню секцію",
+        "uk-UA": "Вилучити зовнішню секцію",
         "de-DE": "Äußeren Abschnitt entfernen",
         "fr-FR": "Supprimer la section externe",
         "es-ES": "Quitar sección exterior",
@@ -2311,7 +2325,7 @@
       "resourceId": "IDS_HOTKEY_TOOLS_IGNORE_ALL",
       "component": "fbe.core",
       "translations": {
-        "en-US": "Ignore all", "ru-RU": "Игнорировать все", "uk-UA": "Ігнорувати все",
+        "en-US": "Ignore all", "ru-RU": "Игнорировать все", "uk-UA": "Ігнорувати усі",
         "de-DE": "Alle ignorieren", "fr-FR": "Tout ignorer", "es-ES": "Omitir todo",
         "it-IT": "Ignora tutto", "pl-PL": "Ignoruj wszystkie", "pt-PT": "Ignorar tudo",
         "nl-NL": "Alles negeren", "cs-CZ": "Ignorovat vše", "bg-BG": "Игнорирай всички"
@@ -2323,7 +2337,7 @@
       "translations": {
         "en-US": "Wrong shortcut!",
         "ru-RU": "Неправильное сочетание!",
-        "uk-UA": "Хибне сполучення!",
+        "uk-UA": "Хибне сполучення клавіш!",
         "de-DE": "Falsche Tastenkombination!",
         "fr-FR": "Raccourci incorrect !",
         "es-ES": "¡Atajo incorrecto!",
@@ -2395,7 +2409,7 @@
       "translations": {
         "en-US": "Add body",
         "ru-RU": "Добавить элемент body",
-        "uk-UA": "Додати елемент body",
+        "uk-UA": "Додати елемент «body»",
         "de-DE": "Body-Element hinzufügen",
         "fr-FR": "Ajouter un élément body",
         "es-ES": "Añadir elemento body",
@@ -2467,7 +2481,7 @@
       "translations": {
         "en-US": "Save as...",
         "ru-RU": "Сохранить как...",
-        "uk-UA": "Зберегти як...",
+        "uk-UA": "Зберегти як…",
         "de-DE": "Speichern unter...",
         "fr-FR": "Enregistrer sous...",
         "es-ES": "Guardar como...",
@@ -2689,7 +2703,7 @@
       "translations": {
         "en-US": "Add section image",
         "ru-RU": "Вставить картинку секции",
-        "uk-UA": "Вставити малюнок секції",
+        "uk-UA": "Вставити зображення секції",
         "de-DE": "Abschnittsbild hinzufügen",
         "fr-FR": "Ajouter une image de section",
         "es-ES": "Añadir imagen de sección",
@@ -2887,7 +2901,7 @@
       "translations": {
         "en-US": "Insert image",
         "ru-RU": "Вставить изображение",
-        "uk-UA": "Вставити малюнок",
+        "uk-UA": "Вставити зображення",
         "de-DE": "Bild einfügen",
         "fr-FR": "Insérer une image",
         "es-ES": "Insertar imagen",
@@ -4995,7 +5009,7 @@
       "component": "fbe.core",
       "runtimeOnly": true,
       "translations": {
-        "en-US": "HTML files (*.html)", "ru-RU": "HTML-файлы (*.html)", "uk-UA": "HTML-файли (*.html)", "de-DE": "HTML-Dateien (*.html)", "fr-FR": "Fichiers HTML (*.html)", "es-ES": "Archivos HTML (*.html)", "it-IT": "File HTML (*.html)", "pl-PL": "Pliki HTML (*.html)", "pt-PT": "Ficheiros HTML (*.html)", "nl-NL": "HTML-bestanden (*.html)", "cs-CZ": "Soubory HTML (*.html)", "bg-BG": "HTML файлове (*.html)"
+        "en-US": "HTML files (*.html)", "ru-RU": "HTML-файлы (*.html)", "uk-UA": "Файли HTML (*.html)", "de-DE": "HTML-Dateien (*.html)", "fr-FR": "Fichiers HTML (*.html)", "es-ES": "Archivos HTML (*.html)", "it-IT": "File HTML (*.html)", "pl-PL": "Pliki HTML (*.html)", "pt-PT": "Ficheiros HTML (*.html)", "nl-NL": "HTML-bestanden (*.html)", "cs-CZ": "Soubory HTML (*.html)", "bg-BG": "HTML файлове (*.html)"
       }
     },
     "fbe.hotkey.export.filter.text": {"sourcePath":"src/fbe/settings/ui/SettingsHotkeysDlg.cpp",
@@ -6541,7 +6555,7 @@
       "translations": {
         "en-US": "XML comments belonging to unmerged document or metadata fields remain in the source (%s, %s comments).",
         "ru-RU": "XML-комментарии к документу и неперенесённым полям метаданных остались в исходнике (%s, количество: %s).",
-        "uk-UA": "XML-коментарі до документа й неперенесених полів метаданих залишилися у джерелі (%s, кількість: %s).",
+        "uk-UA": "XML-коментарі до документа й не перенесених полів метаданих залишилися у джерелі (%s, кількість: %s).",
         "de-DE": "XML-Kommentare zum Dokument und zu nicht übernommenen Metadatenfeldern bleiben in der Quelle (%s, Anzahl: %s).",
         "fr-FR": "Les commentaires XML du document et des métadonnées non fusionnées restent dans la source (%s, nombre : %s).",
         "es-ES": "Los comentarios XML del documento y de los metadatos no combinados permanecen en el original (%s, cantidad: %s).",
@@ -6709,7 +6723,7 @@
       "translations": {
         "en-US": "Animated GIF is not supported yet.",
         "ru-RU": "Анимированные GIF пока не поддерживаются.",
-        "uk-UA": "Анімовані GIF поки не підтримуються.",
+        "uk-UA": "Анімовані GIF наразі не підтримуються.",
         "de-DE": "Animierte GIFs werden noch nicht unterstützt.",
         "fr-FR": "Les GIF animés ne sont pas encore pris en charge.",
         "es-ES": "Los GIF animados aún no son compatibles.",
@@ -6943,7 +6957,7 @@
       "translations": {
         "en-US": "The embedded ICC profile cannot be converted safely to sRGB; the image was not imported.",
         "ru-RU": "Встроенный ICC-профиль нельзя безопасно преобразовать в sRGB; изображение не импортировано.",
-        "uk-UA": "Вбудований ICC-профіль не можна безпечно перетворити на sRGB; зображення не імпортовано.",
+        "uk-UA": "Вбудований ICC-профіль не можна безпечно перетворити на sRGB. Зображення не імпортовано.",
         "de-DE": "Das eingebettete ICC-Profil kann nicht sicher nach sRGB konvertiert werden; das Bild wurde nicht importiert.",
         "fr-FR": "Le profil ICC intégré ne peut pas être converti en toute sécurité vers sRGB ; l’image n’a pas été importée.",
         "es-ES": "El perfil ICC incorporado no se puede convertir de forma segura a sRGB; la imagen no se importó.",
@@ -7087,7 +7101,7 @@
       "translations": {
         "en-US": "Images",
         "ru-RU": "Изображения",
-        "uk-UA": "Підтримувані зображення",
+        "uk-UA": "Зображення",
         "de-DE": "Unterstützte Bilder",
         "fr-FR": "Images prises en charge",
         "es-ES": "Imágenes compatibles",

@@ -33,6 +33,8 @@ int wmain()
         ExpectCompare(L"3.0.11", L"3.0.12", -1) ||
         ExpectCompare(L"3.0.8", L"3.0.7", 1) ||
         ExpectCompare(L"3.1.0", L"3.0.9", 1) ||
+        ExpectCompare(L"3.1.0-rc", L"3.1.0-rc2", -1) ||
+        ExpectCompare(L"3.1.0-rc2", L"3.1.0", -1) ||
         ExpectCompare(L"3.1.0-alpha", L"3.1.0-alpha.1", -1) ||
         ExpectCompare(L"3.1.0-alpha.1", L"3.1.0-alpha.beta", -1) ||
         ExpectCompare(L"3.1.0-alpha.beta", L"3.1.0-beta", -1) ||

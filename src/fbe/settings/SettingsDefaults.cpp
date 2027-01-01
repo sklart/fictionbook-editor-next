@@ -78,6 +78,7 @@ void CSettings::SetDefaults()
 	m_ins_clear_image		= false;
 	m_create_backup_file		= true;
 	m_show_full_path_in_window_title = false;
+	SetNewDocumentMetadata(false, CString());
 	m_update_channel = UpdateChannel::Stable;
 	m_show_words_excls		= true;
 	// added by SeNS
@@ -87,6 +88,7 @@ void CSettings::SetDefaults()
 	m_custom_dict           = L"custom.dic";
 	m_custom_dict_codepage	= 1251;
 	m_nbsp_char				= L"\u00A0";
+	AcknowledgeNBSPChange();
 	m_showSoftHyphens = false;
 	m_change_kbd_layout_check = false;
 	m_keyb_layout = 0;

@@ -1,6 +1,7 @@
 // SettingsWordsDlg.cpp : Implementation of CSettingsWordsDlg
 
 #include "stdafx.h"
+#include "SettingsOpenTrace.h"
 #include "../words/WordsStore.h"
 #include "../SettingsPaths.h"
 #include "SettingsWordsDlg.h"
@@ -76,11 +77,14 @@ static int (*g_compare_funcs[])(const void*, const void*) =
 CSettingsWordsDlg::CSettingsWordsDlg() : m_sort(0), m_sel_all(false), m_ct(0), m_editidx(-1), m_editActive(false), m_wordsDirty(false)
 {
 	// Keep edits cancelable without coupling the view to persistent settings.
+	SettingsOpenTrace::Stage trace(L"settings.words.copy");
 	m_words = _Settings.m_words;
+	SettingsOpenTrace::Count(L"settings.words.count", m_words.size());
 }
 
 LRESULT CSettingsWordsDlg::OnInitDialog(UINT /* unused: uMsg */, WPARAM /* unused: wParam */, LPARAM /* unused: lParam */, BOOL& /* unused: bHandled */)
 {
+	SettingsOpenTrace::Stage trace(L"settings.words.init");
 	m_list_words = GetDlgItem(IDC_LIST_WORDS);
 	m_list_words.SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
 

@@ -130,6 +130,17 @@ if (IsFbeTestScenario(L"new-document-first-input-runtime")) {
         const DWORD layoutLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_DESCRIPTION_LAYOUT", layout, _countof(layout));
         require(layoutLength && layoutLength < _countof(layout) && _Settings.GetDescriptionLayout() == layout);
         const CString root(directory);
+        stage = "reload legacy settings without metadata";
+        CSettings reloadedSettings;
+        reloadedSettings.SetNewDocumentMetadata(true, CString(L"existing snapshot"));
+        const CString legacyProfile = root + L"\\settings-without-metadata.xml";
+        require(WritePortableStateTestText(legacyProfile,
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+            "<FBE><Settings ID=\"0\"><ShowFullPathInWindowTitle>true</ShowFullPathInWindowTitle></Settings></FBE>"));
+        require(FbeSettings::Store::LoadFile(reloadedSettings, legacyProfile) > 0 &&
+            reloadedSettings.GetShowFullPathInWindowTitle() && !reloadedSettings.UseNewDocumentMetadata() &&
+            reloadedSettings.NewDocumentMetadataSnapshot().IsEmpty());
+        report += "legacy-profile-metadata-reset=PASS\r\n";
         const auto pump = [this] {
             MSG message = {};
             while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
@@ -180,7 +191,7 @@ if (IsFbeTestScenario(L"new-document-first-input-runtime")) {
         if (AU::_ARGS.start_in_desc_mode) {
             stage = "startup in Description";
             require(m_editor_view_state.Current() == DESC && !DocChanged());
-            report = "startup-description=PASS\r\n";
+            report += "startup-description=PASS\r\n";
         } else {
             checkInput(L"startup");
             entry = "menu";

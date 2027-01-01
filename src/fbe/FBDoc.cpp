@@ -19,6 +19,8 @@
 #include "apputils.h"
 
 #include "FBDoc.h"
+#include "document/NewDocumentMetadata.h"
+#include "settings/ProfileFiles.h"
 #include "dom/MshtmlTagSnapshot.h"
 #include "view/VisualDomNormalizer.h"
 #include "scripts/ScriptExecutionContext.h"
@@ -35,9 +37,11 @@
 #include "BackupFileCommit.h"
 #include "testing/RuntimeTestScenarioMode.h"
 #include <chrono>
+#include <atlenc.h>
 #include <new>
 #include <psapi.h>
 #include <shlwapi.h>
+#include <set>
 #include <vector>
 
 extern CElementDescMnr _EDMnr;
@@ -1450,29 +1454,33 @@ bool Doc::LoadImported(HWND hWndParent, const MSXML2::IXMLDOMDocument2Ptr& docum
     return true;
 }
 
+#include "document/NewDocumentMetadata.inl"
+
 bool Doc::CreateBlank(HWND hWndParent)
 {
     try {
-        const HINSTANCE module = _Module.GetModuleInstance();
-        const HRSRC resource = ::FindResourceW(module, MAKEINTRESOURCEW(IDR_NEW_DOCUMENT_FB2), RT_RCDATA);
-        if (!resource) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
-        const DWORD size = ::SizeofResource(module, resource);
-        const HGLOBAL loaded = ::LoadResource(module, resource);
-        const void* bytes = loaded ? ::LockResource(loaded) : nullptr;
-        if (!size || !bytes) CheckError(HRESULT_FROM_WIN32(ERROR_RESOURCE_DATA_NOT_FOUND));
-        IStreamPtr stream;
-        CheckError(::CreateStreamOnHGlobal(nullptr, TRUE, &stream));
-        ULONG written = 0;
-        CheckError(stream->Write(bytes, size, &written));
-        if (written != size) CheckError(STG_E_WRITEFAULT);
-        const LARGE_INTEGER beginning = {};
-        CheckError(stream->Seek(beginning, STREAM_SEEK_SET, nullptr));
+        auto stream = NewDocumentMetadata::EmbeddedBook();
+        bool fallback = false;
+        if(_Settings.UseNewDocumentMetadata()) {
+            const auto personalized = NewDocumentMetadata::FromSnapshot(stream, _Settings.NewDocumentMetadataSnapshot());
+            if(personalized) stream = personalized;
+            else {
+                fallback = true;
+                CheckError(stream->Seek(LARGE_INTEGER{}, STREAM_SEEK_SET, nullptr));
+            }
+        }
         TraceDocumentEvent(L"D120", L"blank book creation from resource", CString());
         if (!LoadFromHTML(hWndParent, CString(), stream, true) || !m_editor.HasDoc() ||
             !m_editor.Document()->body ||
             !MSHTML::IHTMLDocument3Ptr(m_editor.Document())->getElementById(L"fbw_body")) {
             StartupTrace::Error(L"document", L"D201", L"blank book was not loaded");
             return false;
+        }
+        if(fallback) {
+            StartupTrace::Event(L"document", L"D204", L"new document metadata fallback");
+            const CString status = FbeLoadRuntimeStringByKey(L"fbe.settings.new_metadata.fallback",
+                L"The metadata template could not be used. The built-in defaults were used.");
+            ::SendMessage(m_frame, AU::WM_SETSTATUSTEXT, 0, reinterpret_cast<LPARAM>(status.GetString()));
         }
         return true;
     } catch (_com_error& e) {

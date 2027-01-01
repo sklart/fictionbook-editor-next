@@ -375,30 +375,6 @@
 #define IDS_STATUS_PANE_ENCODING         333
 #define IDS_STATUS_PANE_VALIDATION       334
 #define IDS_STATUS_PANE_INSERT_MODE      335
-#define IDB_UPD_CHECK1                  400
-#define IDB_UPD_CHECK2                  401
-#define IDB_UPD_CHECK3                  402
-#define IDB_UPD_CHECK4                  403
-#define IDB_UPD_CHECK5                  404
-#define IDB_UPD_CHECK6                  405
-#define IDB_UPD_CHECK7                  406
-#define IDB_UPD_CHECK8                  407
-#define IDB_UPD_CHECK9                  408
-#define IDB_UPD_CHECK10                 409
-#define IDB_UPD_CHECK11                 410
-#define IDB_UPD_CHECK12                 411
-#define IDB_UPD_CHECK13                 412
-#define IDB_UPD_CHECK14                 413
-#define IDB_UPD_CHECK15                 414
-#define IDB_UPD_CHECK16                 415
-#define IDB_UPD_CHECK17                 416
-#define IDB_UPD_CHECK18                 417
-#define IDB_UPD_CHECK19                 418
-#define IDB_UPD_CHECK20                 419
-#define IDB_UPD_CHECK21                 420
-#define IDB_UPD_CHECK22                 421
-#define IDB_UPD_CHECK23                 422
-#define IDB_UPD_CHECK24                 423
 #define IDC_SPELL_REPLACE               500
 // Dynamic Hunspell suggestions: isolated from FBE commands, plug-ins, scripts
 // and Scintilla's command range beginning at 40000.
@@ -943,7 +919,7 @@
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        300
 #define _APS_NEXT_COMMAND_VALUE         58151
-#define _APS_NEXT_CONTROL_VALUE         6625
+#define _APS_NEXT_CONTROL_VALUE         6631
 #define _APS_NEXT_SYMED_VALUE           133
 #endif
 #endif
@@ -1004,6 +980,12 @@
 #define IDC_PALETTE_DELETE 1838
 
 #define IDD_SETTINGS_COMMON 271
+#define IDC_NEW_METADATA_GROUP          6625
+#define IDC_NEW_METADATA_ENABLED        6626
+#define IDC_NEW_METADATA_STATUS         6627
+#define IDC_NEW_METADATA_IMPORT         6628
+#define IDC_NEW_METADATA_RESET          6629
+#define IDC_EDITOR_NBSP_HISTORY_HINT     6630
 
 #define IDD_SETTINGS_PALETTE_MANAGER 272
 #define IDD_SETTINGS_PALETTE_COPY 273

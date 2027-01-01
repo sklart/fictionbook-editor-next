@@ -23,6 +23,14 @@ int main()
 	Need(FBESearchViewport::PreferredMatchTop(900, 96) == 162, "large viewport relative position");
 	Need(FBESearchViewport::PreferredMatchTop(600, 192) == 128, "high DPI preferred position");
 	Need(FBESearchViewport::ScaleToViewport(300, 600, 400) == 200, "Win32 to MSHTML coordinate scaling");
+	Need(FBESearchViewport::OverlayExtent(1695, 1712) == 1695, "17-pixel scrollbar clips without stretching TextRange geometry");
+	Need(FBESearchViewport::OverlayExtent(1920, 1920) == 1920, "server without a scrollbar");
+	Need(FBESearchViewport::OverlayExtent(1920, 1700) == 1700, "native client constrains the overlay");
+	Need(FBESearchViewport::OverlayExtent(-1, 1700) == 0, "invalid viewport");
+	Need(FBESearchViewport::NbspMarkerSize(7, 24, true) == 6 &&
+		FBESearchViewport::NbspMarkerSize(6, 24, true) == 6, "equal font height and adequate slot widths");
+	Need(FBESearchViewport::NbspMarkerSize(3, 24, true) == 3, "narrow NBSP stays within its slot");
+	Need(FBESearchViewport::NbspMarkerSize(6, 24, false) == 4, "smaller glyph mode");
 
 	Need(FBESearchViewport::ScrollTopForMatch(Input(1000, -200)) == 692, "match above viewport");
 	Need(FBESearchViewport::ScrollTopForMatch(Input(1000, 900)) == 1792, "match below viewport");

@@ -77,6 +77,16 @@
       "format": "keyed-translations-json"
     },
     {
+      "path": "localization/genres/catalog.json",
+      "component": "genres",
+      "entries": "strings",
+      "owner": "Названия жанров и групп в меню Описание",
+      "consumers": "Таблицы Standard и Librusec в Lang",
+      "checks": ["genre-label", "unicode"],
+      "fallback": "en-US для каждой подписи",
+      "format": "keyed-translations-json"
+    },
+    {
       "path": "localization/plugin-ui/catalog.json",
       "component": "plugins",
       "entries": "strings",
@@ -161,7 +171,7 @@
     "tools/build/build-fbv-verb-mui.ps1": "Windows Explorer, надпись команды проверки FB2",
     "runtime/Help": "Справка CHM и локализованные Markdown/HTML",
     "runtime/ScriptCards": "Карточки скриптов, с сохранением авторства и структурной информации",
-    "runtime/genres*.txt*": "Названия и группы жанров по языковым таблицам",
+    "runtime/genres*.txt*": "Исторические таблицы и совместимые алиасы для поставок без Lang",
     "src/fbe/res/new-document.fb2": "Нейтральный встроенный шаблон. Переводимая история — fbe.document.new_history",
     "src/fbe/FBE.rc": "Встроенный fallback, диалоги, меню и Win32-идентификаторы",
     "src/fbv/FBV.rc": "Встроенный fallback валидатора",

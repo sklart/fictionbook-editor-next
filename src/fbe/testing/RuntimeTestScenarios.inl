@@ -308,6 +308,7 @@ __declspec(noinline) LRESULT CMainFrame::RunRuntimeArchiveScenarios(CAtlFile& ou
         return success && m_backgroundRecoveryIdentity == GUID_NULL;
     };
 #include "RuntimeTestFb2Operations.inl"
+#include "RuntimeTestGenrePopup.inl"
 #include "RuntimeTestArchiveAndLifecycle.inl"
     scenarioHandled = false;
     return 0;

@@ -190,29 +190,46 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
     };
     // Measure the idle control before exercising any menu operations. During
     // startup, unrelated system components can still allocate USER objects.
-    // Require two seconds of unchanged counts, then enforce exact equality
-    // throughout the subsequent 100-cycle test. Idle changes are reported.
-    const auto settleResources = [&](CStringA& report) {
+    // Require two seconds of unchanged counts before taking a resource sample.
+    // Shell modal dialogs also need queued activation and teardown dispatched.
+    const auto settleResources = [&](CStringA& report, bool dispatchMessages = false) {
+        const char* phase = dispatchMessages ? "dialog_idle" : "idle";
         auto previous = guiResources();
         const ULONGLONG started = ::GetTickCount64();
         ULONGLONG stableSince = started;
-        report.AppendFormat("idle_start gdi=%lu user=%lu\n", previous.first, previous.second);
+        report.AppendFormat("%s_start gdi=%lu user=%lu\n", phase, previous.first, previous.second);
         while(::GetTickCount64() - started < 10000) {
-            ::Sleep(25);
+            if(dispatchMessages) {
+                MSG pending = {};
+                if(::PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE)) {
+                    if(pending.message == WM_QUIT) {
+                        ::PostQuitMessage(static_cast<int>(pending.wParam));
+                        report.AppendFormat("%s_quit=1\n", phase);
+                        return false;
+                    }
+                    ::TranslateMessage(&pending);
+                    ::DispatchMessageW(&pending);
+                } else {
+                    ::MsgWaitForMultipleObjectsEx(0, nullptr, 25, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                }
+            } else {
+                ::Sleep(25);
+            }
             const auto current = guiResources();
             const ULONGLONG now = ::GetTickCount64();
             if(current != previous) {
-                report.AppendFormat("idle_change elapsed-ms=%llu gdi=%lu->%lu user=%lu->%lu\n",
-                    now - started, previous.first, current.first, previous.second, current.second);
+                report.AppendFormat("%s_change elapsed-ms=%llu gdi=%lu->%lu user=%lu->%lu\n",
+                    phase, now - started, previous.first, current.first, previous.second, current.second);
                 previous = current;
                 stableSince = now;
             }
             if(now - stableSince >= 2000) {
-                report.AppendFormat("idle_stable elapsed-ms=%llu gdi=%lu user=%lu\n", now - started, current.first, current.second);
+                report.AppendFormat("%s_stable elapsed-ms=%llu gdi=%lu user=%lu\n",
+                    phase, now - started, current.first, current.second);
                 return true;
             }
         }
-        report.Append("idle_stability_timeout=1\n");
+        report.AppendFormat("%s_stability_timeout=1\n", phase);
         return false;
     };
     wchar_t resourcePhase[32] = {};
@@ -347,11 +364,18 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
         UpdateStandardSvgMenuIcons(m_MenuBar);
         RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins, true);
     };
+    // Deferred window cleanup can release USER objects during the loop.
+    constexpr auto menuResourcesStable = [](std::pair<DWORD, DWORD> initial, std::pair<DWORD, DWORD> current) {
+        return current.first == initial.first && current.second <= initial.second;
+    };
+    static_assert(menuResourcesStable({2289, 795}, {2289, 794}));
+    static_assert(!menuResourcesStable({2289, 795}, {2289, 796}));
+    static_assert(!menuResourcesStable({2289, 795}, {2290, 794}));
     const auto menuInitial = guiResources();
     for(int cycle = 1; cycle <= 100; ++cycle) {
         refreshMenus();
         const auto current = guiResources();
-        passed = current == menuInitial && passed;
+        passed = menuResourcesStable(menuInitial, current) && passed;
         if(cycle == 10 || cycle == 30 || cycle == 60 || cycle == 100 || current != menuInitial)
             report.AppendFormat("menu_refresh cycle=%d gdi=%lu->%lu user=%lu->%lu\n",
                 cycle, menuInitial.first, current.first, menuInitial.second, current.second);
@@ -541,8 +565,12 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
         for(const auto theme : {INTERFACE_THEME_LIGHT, INTERFACE_THEME_DARK}) {
             ThemeManager::SetSelectedTheme(theme);
             ThemeManager::ApplyToWindow(m_hWnd);
-            DWORD previousGdi = 0, previousUser = 0;
-            for(int cycle = 0; cycle != 2; ++cycle) {
+            std::pair<DWORD, DWORD> baseline = {};
+            // The first pass initializes Shell helpers. Two settled passes
+            // then establish the warmed ceiling. A further pass confirms
+            // any excess against that same ceiling.
+            constexpr int referencePasses = 3;
+            for(int cycle = 0; cycle <= referencePasses + 1; ++cycle) {
                 for(HMENU menu : {importMenu, exportMenu}) {
                     const UINT batchCommand = menu == importMenu ? ID_FILE_BATCH_IMPORT : ID_FILE_BATCH_EXPORT;
                     for(int index = 0; index < ::GetMenuItemCount(menu); ++index) {
@@ -587,33 +615,23 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
                         passed = probe.fileIcon && settingsPassed && probe.noticeIcon && probe.captured && passed;
                     }
                 }
-                // Modal shell windows can queue activation and destruction work as they close.
-                // Measure at idle after dispatching that work, before opening the next cycle.
-                const ULONGLONG settleUntil = ::GetTickCount64() + 150;
-                do {
-                    MSG pending = {};
-                    if(::PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE)) {
-                        if(pending.message == WM_QUIT) {
-                            ::PostQuitMessage(static_cast<int>(pending.wParam));
-                            passed = false;
-                            break;
-                        }
-                        ::TranslateMessage(&pending);
-                        ::DispatchMessageW(&pending);
-                    } else {
-                        ::MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-                    }
-                } while(::GetTickCount64() < settleUntil);
-                ::GdiFlush();
-                const DWORD gdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
-                const DWORD user = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
-                if(cycle != 0) {
-                    report.AppendFormat("theme=%d gdi=%lu->%lu user=%lu->%lu\n",
-                        static_cast<int>(theme), previousGdi, gdi, previousUser, user);
-                    passed = gdi <= previousGdi && user <= previousUser && passed;
+                if(!settleResources(report, true)) {
+                    passed = false;
+                    break;
                 }
-                previousGdi = gdi;
-                previousUser = user;
+                const auto current = guiResources();
+                if(cycle < referencePasses) {
+                    baseline.first = (std::max)(baseline.first, current.first);
+                    if(cycle > 0) baseline.second = (std::max)(baseline.second, current.second);
+                    continue;
+                }
+                const bool gdiExceeded = current.first > baseline.first;
+                const bool userExceeded = current.second > baseline.second;
+                report.AppendFormat("theme=%d gdi=%lu->%lu user=%lu->%lu confirmation=%d\n",
+                    static_cast<int>(theme), baseline.first, current.first, baseline.second, current.second,
+                    cycle > referencePasses);
+                if(!gdiExceeded && !userExceeded) break;
+                if(cycle > referencePasses) passed = false;
             }
         }
         ThemeManager::SetSelectedTheme(originalTheme);

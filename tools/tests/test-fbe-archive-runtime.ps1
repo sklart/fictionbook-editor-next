@@ -7,6 +7,9 @@ param(
 $ErrorActionPreference = 'Stop'
 if(-not (Test-Path -LiteralPath $FbeExe -PathType Leaf)) { throw "Не найден FBE.exe: $FbeExe" }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+}
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Join-Path ([IO.Path]::GetTempPath()) ("fbe-archive-runtime-" + [guid]::NewGuid().ToString('N'))
@@ -21,19 +24,12 @@ function Read-Zip([string]$path) {
 function Expand-ArchiveFixture([string]$fixture, [string]$destination) {
     [IO.File]::WriteAllBytes($destination, [Convert]::FromBase64String((Get-Content -LiteralPath $fixture -Raw).Trim()))
 }
-function ConvertTo-FbeCommandLineArgument([string]$value) {
-    # Start-Process joins an ArgumentList array before CreateProcess.  Quote
-    # paths explicitly so archive names with spaces and Unicode remain one CLI
-    # argument (the production shell already does this).
-    return '"' + $value.Replace('"', '\"') + '"'
-}
 function Invoke-ArchiveFbe([string]$archive, [string]$report, [string]$entry = '', [string]$scenario = 'archive-runtime', [string]$savePath = '') {
     $oldMode,$oldScenario,$oldEntry,$oldSavePath = $env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO,$env:FBE_NEXT_TEST_ARCHIVE_ENTRY,$env:FBE_NEXT_TEST_SAVE_PATH
     try { $env:FBE_NEXT_TEST_MODE='1'; $env:FBE_NEXT_TEST_SCENARIO=$scenario; if($entry) { $env:FBE_NEXT_TEST_ARCHIVE_ENTRY=$entry } else { Remove-Item Env:FBE_NEXT_TEST_ARCHIVE_ENTRY -ErrorAction SilentlyContinue }; if($savePath) { $env:FBE_NEXT_TEST_SAVE_PATH=$savePath } else { Remove-Item Env:FBE_NEXT_TEST_SAVE_PATH -ErrorAction SilentlyContinue }
         # Portable state isolates MRU/recovery from the developer profile.  The
         # watchdog must exceed FBE's own 120-second first-MSHTML timeout.
-        $arguments = '--portable -b {0} {1}' -f (ConvertTo-FbeCommandLineArgument $report), (ConvertTo-FbeCommandLineArgument $archive)
-        $process = Start-Process -FilePath $FbeExe -ArgumentList $arguments -WorkingDirectory (Split-Path $FbeExe) -PassThru
+        $process = $desktop.Start($FbeExe, $isolation.Root, @('--portable', '-b', $report, $archive), @{})
         $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $scenario -Report $report -TimeoutSeconds $TimeoutSeconds
         if($exitCode -ne 0) { $details = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { 'report was not created' }; throw "FBE archive runtime scenario '$scenario' exited ${exitCode}: $details" }
     } finally { foreach($pair in @(@('FBE_NEXT_TEST_MODE',$oldMode),@('FBE_NEXT_TEST_SCENARIO',$oldScenario),@('FBE_NEXT_TEST_ARCHIVE_ENTRY',$oldEntry),@('FBE_NEXT_TEST_SAVE_PATH',$oldSavePath))) { if($null -eq $pair[1]) { Remove-Item ("Env:" + $pair[0]) -ErrorAction SilentlyContinue } else { Set-Item ("Env:" + $pair[0]) $pair[1] } } }
@@ -41,8 +37,7 @@ function Invoke-ArchiveFbe([string]$archive, [string]$report, [string]$entry = '
 function Invoke-TwoPhaseFbe([string]$document, [string]$failedArchive, [string]$report) {
     $oldMode,$oldScenario,$oldFailure = $env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO,$env:FBE_NEXT_TEST_ARCHIVE_FAILURE_PATH
     try { $env:FBE_NEXT_TEST_MODE='1'; $env:FBE_NEXT_TEST_SCENARIO='archive-two-phase-runtime'; $env:FBE_NEXT_TEST_ARCHIVE_FAILURE_PATH=$failedArchive
-        $arguments = '--portable -b {0} {1}' -f (ConvertTo-FbeCommandLineArgument $report), (ConvertTo-FbeCommandLineArgument $document)
-        $process = Start-Process -FilePath $FbeExe -ArgumentList $arguments -WorkingDirectory (Split-Path $FbeExe) -PassThru
+        $process = $desktop.Start($FbeExe, $isolation.Root, @('--portable', '-b', $report, $document), @{})
         $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario 'archive-two-phase-runtime' -Report $report -TimeoutSeconds $TimeoutSeconds
         if($exitCode -ne 0) { $details = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { 'report was not created' }; throw "FBE two-phase runtime test exited ${exitCode}: $details" }
     } finally { foreach($pair in @(@('FBE_NEXT_TEST_MODE',$oldMode),@('FBE_NEXT_TEST_SCENARIO',$oldScenario),@('FBE_NEXT_TEST_ARCHIVE_FAILURE_PATH',$oldFailure))) { if($null -eq $pair[1]) { Remove-Item ("Env:" + $pair[0]) -ErrorAction SilentlyContinue } else { Set-Item ("Env:" + $pair[0]) $pair[1] } } }
@@ -50,17 +45,23 @@ function Invoke-TwoPhaseFbe([string]$document, [string]$failedArchive, [string]$
 function Invoke-RecoveryFbe([string]$scenario, [string]$report, [string]$archive = '') {
     $oldMode,$oldScenario = $env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO
     try { Set-IsolatedRuntimeStage -Isolation $isolation -Stage $scenario; $env:FBE_NEXT_TEST_MODE='1'; $env:FBE_NEXT_TEST_SCENARIO=$scenario
-        $arguments = '--portable -b {0}' -f (ConvertTo-FbeCommandLineArgument $report)
-        if($archive) { $arguments += ' ' + (ConvertTo-FbeCommandLineArgument $archive) }
-        $process = Start-Process -FilePath $FbeExe -ArgumentList $arguments -WorkingDirectory (Split-Path $FbeExe) -PassThru
+        $arguments = @('--portable', '-b', $report)
+        if ($archive) { $arguments += $archive }
+        $process = $desktop.Start($FbeExe, $isolation.Root, $arguments, @{})
         $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $scenario -Report $report -TimeoutSeconds $TimeoutSeconds
         if($exitCode -ne 0) { $details = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { 'report was not created' }; throw "FBE recovery runtime scenario '$scenario' exited ${exitCode}: $details" }
     } finally { foreach($pair in @(@('FBE_NEXT_TEST_MODE',$oldMode),@('FBE_NEXT_TEST_SCENARIO',$oldScenario))) { if($null -eq $pair[1]) { Remove-Item ("Env:" + $pair[0]) -ErrorAction SilentlyContinue } else { Set-Item ("Env:" + $pair[0]) $pair[1] } } }
 }
 $isolation = $null
+$desktop = $null
 $passed = $false
 try {
-    $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'ArchiveRuntimeData'; $FbeExe = $isolation.Exe; $portableData = $isolation.DataPath
+    # Bundled card provisioning is exercised separately. Keep that startup
+    # worker from competing with archive recovery in the Win32 ASan process.
+    $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'ArchiveRuntimeData' -WithoutBundledScriptCards
+    $FbeExe = $isolation.Exe
+    $portableData = $isolation.DataPath
+    $desktop = [FbeHiddenWindowsDesktop]::new()
     $book = '<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><first-name>Runtime</first-name><last-name>Test</last-name></author><book-title>Archive runtime</book-title><lang>en</lang></title-info><document-info><author><nickname>FBE Next</nickname></author><program-used>FBE Next</program-used><date value="2026-09-10">10 September 2026</date><id>11111111-1111-1111-1111-111111111111</id><version>1.0</version></document-info></description><body><section><p>ARCHIVE_RUNTIME_BEFORE</p></section></body></FictionBook>'
     $zip = Join-Path $root 'Книга с пробелом.fb2.zip'; $report = Join-Path $root 'single.txt'; New-Zip $zip @{ 'book.fb2'=$book; 'cover.txt'='unchanged' }; $before = Read-Zip $zip
     Invoke-ArchiveFbe $zip $report
@@ -111,4 +112,11 @@ try {
     if(-not [Linq.Enumerable]::SequenceEqual([byte[]]$externalSnapshot, [IO.File]::ReadAllBytes($external)) -or (Get-FileHash -LiteralPath $external -Algorithm SHA256).Hash -cne $externalHash) { throw 'Blocked recovery Save changed the externally modified ZIP.' }
     Write-Host 'FBE.exe archive ZIP and two-phase runtime integration passed.'
     $passed = $true
-} finally { if ($isolation) { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed ([bool]$passed) }; Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+} finally {
+    try {
+        if ($isolation) { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed ([bool]$passed) }
+    } finally {
+        if ($desktop) { $desktop.Dispose() }
+        Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}

@@ -87,6 +87,7 @@ class CMainCommandBar : public WTL::CCommandBarCtrlImpl<CMainCommandBar>
 	int m_cachedMenuIconSize = 0;
 	int ScaledImage(int index, int size);
 	int MenuIconSize() const;
+	void DrawSubmenuArrow(const DRAWITEMSTRUCT& item) const;
 
 	struct IconMetrics {
 		CMainCommandBar& bar;

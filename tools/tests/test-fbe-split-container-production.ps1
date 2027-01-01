@@ -4,7 +4,7 @@ param(
     [string]$FbeExe = (Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe'),
     [int]$TimeoutSeconds = 90,
     [Alias('Case')]
-    [string]$CaseId,
+    [string[]]$CaseId,
     [switch]$KeepArtifacts
 )
 
@@ -43,6 +43,9 @@ function Assert-Fb2Schema([string]$Path) {
 		@{ id = 'split-stanza-caret'; body = '<section><p>Anchor</p><poem><stanza><v>abcdef</v></stanza></poem></section>'; position = 'middle'; container = 'stanza'; containerId = ''; caret = $true },
 		@{ id = 'split-section-title-caret'; body = '<section id="target-section-title-caret"><title><p>Existing title</p></title><p>abcdef</p></section>'; position = 'middle'; containerId = 'target-section-title-caret'; caret = $true },
 		@{ id = 'split-section-end-caret'; body = '<section id="target-section-end-caret"><p>abc</p></section>'; position = 'middle'; containerId = 'target-section-end-caret'; caret = $true },
+        @{ id = 'split-before-single-title'; body = '<section id="split-target"><p>FIRST</p><p>abc</p></section><section id="untouched"><title><p>NEIGHBOR TITLE</p></title><p><a l:href="#untouched">NEIGHBOR BODY</a></p></section>'; position = 'middle'; containerId = 'split-target'; caret = $true; untouched = 'untouched' },
+        @{ id = 'split-before-multi-title'; body = '<section id="split-target"><p>FIRST</p><p>abc</p><p>LAST</p></section><section id="untouched"><title><p>NEIGHBOR FIRST TITLE</p><p>NEIGHBOR SECOND TITLE</p></title><p>NEIGHBOR BODY</p></section>'; position = 'middle'; containerId = 'split-target'; caret = $true; untouched = 'untouched' },
+        @{ id = 'split-stanza-before-paragraph'; body = '<section><p>FIRST</p><poem><stanza><v>FIRST VERSE</v><v>abc</v></stanza></poem><p id="untouched">AFTER POEM</p></section>'; position = 'middle'; container = 'stanza'; containerId = ''; caret = $true; untouched = 'untouched' },
         @{ id = 'split-section-start'; body = '<section id="target-section-start"><p>First</p><p>Last</p></section>'; position = 'start'; containerId = 'target-section-start'; rejected = $true },
         @{ id = 'split-section-end'; body = '<section id="target-section-end"><p>First</p><p>Last</p></section>'; position = 'end'; containerId = 'target-section-end' },
         @{ id = 'split-stanza-middle'; body = '<section><p>Anchor</p><poem><stanza><v>First</v><v>Middle</v></stanza></poem></section>'; position = 'middle'; container = 'stanza'; containerId = '' },
@@ -50,8 +53,11 @@ function Assert-Fb2Schema([string]$Path) {
 		,@{ id = 'split-fault-before'; route = 'wrapper'; body = '<section id="fault-before"><p>First</p><p>Last</p></section>'; position = 'middle'; containerId = 'fault-before'; fault = 'before-mutation'; documentChanged = $false }
 		,@{ id = 'split-fault-after'; route = 'wrapper'; body = '<section id="fault-after"><p>First</p><p>Last</p></section>'; position = 'middle'; containerId = 'fault-after'; fault = 'after-first-mutation'; documentChanged = $true }
     )
-    if($CaseId -and -not (@($cases | ForEach-Object { $_.id }) -contains $CaseId)) { throw "Unknown Split runtime case: $CaseId" }
-    $selectedCases = @($cases | Where-Object { -not $CaseId -or $_.id -eq $CaseId })
+    $knownCaseIds = @($cases | ForEach-Object { $_.id })
+    foreach ($requested in $CaseId) {
+        if ($requested -notin $knownCaseIds) { throw "Unknown Split runtime case: $requested" }
+    }
+    $selectedCases = @($cases | Where-Object { -not $CaseId -or $_.id -in $CaseId })
     $selected = $selectedCases.Count; $started = 0; $completed = 0; $passed = 0; $failed = 0
     if($selected -eq 0) { throw 'No Split runtime cases were selected.' }
     foreach($testCase in $selectedCases) {
@@ -62,7 +68,12 @@ function Assert-Fb2Schema([string]$Path) {
         $report = Join-Path $directory ($case.id + '.tsv')
         $reopenReport = Join-Path $directory ($case.id + '.reopen.tsv')
         $trace = Join-Path $directory ($case.id + '.trace.tsv')
-        @("<?xml version=`"1.0`" encoding=`"utf-8`"?>", "<FictionBook xmlns=`"http://www.gribuser.ru/xml/fictionbook/2.0`" xmlns:l=`"http://www.w3.org/1999/xlink`"><description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>$($case.id)</book-title><lang>en</lang></title-info><document-info><program-used>test</program-used><id>$($case.id)</id><version>1.0</version></document-info></description><body>$($case.body)</body></FictionBook>") | Set-Content -LiteralPath $fixture -Encoding utf8
+        @("<?xml version=`"1.0`" encoding=`"utf-8`"?>", "<FictionBook xmlns=`"http://www.gribuser.ru/xml/fictionbook/2.0`" xmlns:l=`"http://www.w3.org/1999/xlink`"><description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>$($case.id)</book-title><lang>en</lang></title-info><document-info><author><nickname>Test</nickname></author><program-used>test</program-used><date>2026-01-01</date><id>$($case.id)</id><version>1.0</version></document-info></description><body>$($case.body)</body></FictionBook>") | Set-Content -LiteralPath $fixture -Encoding utf8
+        if ($case.ContainsKey('untouched')) {
+            $originalFixture = Join-Path $directory ($case.id + '.before.fb2')
+            Copy-Item -LiteralPath $fixture -Destination $originalFixture
+            Assert-Fb2Schema $originalFixture
+        }
 		$oldMode, $oldScenario, $oldPosition, $oldContainer, $oldContainerId, $oldReject, $oldTrace, $oldTraceCase, $oldFault, $oldRoute, $oldCaret, $oldSelectionStart, $oldSelectionEnd = $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO, $env:FBE_NEXT_TEST_SPLIT_POSITION, $env:FBE_NEXT_TEST_SPLIT_CONTAINER_CLASS, $env:FBE_NEXT_TEST_SPLIT_CONTAINER_ID, $env:FBE_NEXT_TEST_SPLIT_EXPECT_REJECT, $env:FBE_NEXT_TEST_STRUCTURE_TRACE, $env:FBE_NEXT_TEST_STRUCTURE_CASE, $env:FBE_NEXT_TEST_SPLIT_FAULT, $env:FBE_NEXT_TEST_STRUCTURE_ROUTE, $env:FBE_NEXT_TEST_SPLIT_CARET, $env:FBE_NEXT_TEST_SPLIT_SELECTION_START, $env:FBE_NEXT_TEST_SPLIT_SELECTION_END
         try {
             $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = 'split-container'; $env:FBE_NEXT_TEST_SPLIT_POSITION = $case.position
@@ -119,6 +130,22 @@ function Assert-Fb2Schema([string]$Path) {
 				if(@($traceRows | Where-Object { $_.event -in @('exception','failure') }).Count) { throw "Split trace has a failure for $($case.id)." }
 			}
             Assert-Fb2Schema $fixture
+            if ($case.ContainsKey('untouched')) {
+                [xml]$original = Get-Content -LiteralPath $originalFixture -Raw
+                [xml]$savedBook = Get-Content -LiteralPath $fixture -Raw
+                $xpath = "//*[@id='$($case.untouched)']"
+                $beforeNodes = @($original.SelectNodes($xpath))
+                $afterNodes = @($savedBook.SelectNodes($xpath))
+                if ($beforeNodes.Count -ne 1 -or $afterNodes.Count -ne 1 -or
+                    $beforeNodes[0].ParentNode.LocalName -ne $afterNodes[0].ParentNode.LocalName -or
+                    $beforeNodes[0].OuterXml -cne $afterNodes[0].OuterXml) {
+                    throw "Split moved or changed content outside the selected container for $($case.id)."
+                }
+                $expectedPrevious = if ($case['container'] -eq 'stanza') { 'poem' } else { 'section' }
+                if ($afterNodes[0].PreviousSibling.LocalName -ne $expectedPrevious) {
+                    throw "Split changed the location of untouched content for $($case.id)."
+                }
+            }
             if($case.ContainsKey('backlink')) {
                 $savedXml = Get-Content -Raw -LiteralPath $fixture
                 if($savedXml -notmatch 'id="target-section-middle"' -or $savedXml -notmatch 'href="#target-section-middle"') { throw "Split did not preserve the moved id/backlink for $($case.id)." }
@@ -141,8 +168,8 @@ function Assert-Fb2Schema([string]$Path) {
         $completed++; $passed++
         } catch {
             $failed++
-            foreach($evidence in @($fixture, $report, $trace, $reopenReport)) {
-                if(Test-Path -LiteralPath $evidence -PathType Leaf) { Copy-Item -LiteralPath $evidence -Destination $isolation.Root -Force }
+            foreach($evidence in @($fixture, (Join-Path $directory ($case.id + '.before.fb2')), $report, $trace, $reopenReport)) {
+                if($evidence -and (Test-Path -LiteralPath $evidence -PathType Leaf)) { Copy-Item -LiteralPath $evidence -Destination $isolation.Root -Force }
             }
             Write-Host "Split scenario counters: selected=$selected started=$started completed=$completed passed=$passed failed=$failed"
             throw

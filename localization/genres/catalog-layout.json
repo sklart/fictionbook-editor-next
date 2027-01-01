@@ -1,0 +1,634 @@
+{
+  "formatVersion": 1,
+  "legacyIds": {
+    "economics_ref": "Historical Standard ID, absent from FictionBookGenres.xsd. Kept for existing catalogs and metadata."
+  },
+  "catalogs": {
+    "standard": [
+      {
+        "group": "science-fiction",
+        "genres": [
+          "sf_history",
+          "sf_action",
+          "sf_epic",
+          "sf_heroic",
+          "sf_detective",
+          "sf_cyberpunk",
+          "sf_space",
+          "sf_social",
+          "sf_horror",
+          "sf_humor",
+          "sf_fantasy",
+          "sf",
+          "child_sf",
+          "love_sf"
+        ]
+      },
+      {
+        "group": "detective",
+        "genres": [
+          "det_classic",
+          "det_police",
+          "det_action",
+          "det_irony",
+          "det_history",
+          "det_espionage",
+          "det_crime",
+          "det_political",
+          "det_maniac",
+          "det_hard",
+          "thriller",
+          "detective",
+          "sf_detective",
+          "child_det",
+          "love_detective"
+        ]
+      },
+      {
+        "group": "prose",
+        "genres": [
+          "prose_classic",
+          "prose_history",
+          "prose_contemporary",
+          "prose_counter",
+          "prose_rus_classic",
+          "prose_su_classics",
+          "prose_military",
+          "humor_prose",
+          "child_prose"
+        ],
+        "alternateOrder": {
+          "locales": [
+            "ru-RU",
+            "uk-UA"
+          ],
+          "genres": [
+            "prose_classic",
+            "prose_history",
+            "prose_contemporary",
+            "prose_counter",
+            "prose_rus_classic",
+            "prose_su_classics",
+            "humor_prose",
+            "prose_military",
+            "child_prose"
+          ]
+        }
+      },
+      {
+        "group": "romance",
+        "genres": [
+          "love_contemporary",
+          "love_history",
+          "love_detective",
+          "love_short",
+          "love_erotica",
+          "love_sf"
+        ]
+      },
+      {
+        "group": "adventure",
+        "genres": [
+          "adv_western",
+          "adv_history",
+          "adv_indian",
+          "adv_maritime",
+          "adv_geo",
+          "adv_animal",
+          "adventure",
+          "child_adv"
+        ]
+      },
+      {
+        "group": "children",
+        "genres": [
+          "child_tale",
+          "child_verse",
+          "child_prose",
+          "child_sf",
+          "child_det",
+          "child_adv",
+          "child_education",
+          "children"
+        ]
+      },
+      {
+        "group": "poetry-and-drama",
+        "genres": [
+          "poetry",
+          "dramaturgy",
+          "humor_verse",
+          "child_verse"
+        ],
+        "alternateOrder": {
+          "locales": [
+            "ru-RU",
+            "uk-UA"
+          ],
+          "genres": [
+            "dramaturgy",
+            "poetry",
+            "humor_verse",
+            "child_verse"
+          ]
+        }
+      },
+      {
+        "group": "antique",
+        "genres": [
+          "antique_ant",
+          "antique_european",
+          "antique_russian",
+          "antique_east",
+          "antique_myths",
+          "antique"
+        ]
+      },
+      {
+        "group": "science",
+        "genres": [
+          "sci_history",
+          "sci_psychology",
+          "sci_culture",
+          "sci_religion",
+          "sci_philosophy",
+          "sci_politics",
+          "sci_juris",
+          "sci_linguistic",
+          "sci_medicine",
+          "sci_phys",
+          "sci_math",
+          "sci_chem",
+          "sci_biology",
+          "sci_tech",
+          "science",
+          "adv_animal"
+        ]
+      },
+      {
+        "group": "computers",
+        "genres": [
+          "comp_www",
+          "comp_programming",
+          "comp_hard",
+          "comp_soft",
+          "comp_db",
+          "comp_osnet",
+          "computers"
+        ]
+      },
+      {
+        "group": "reference",
+        "genres": [
+          "ref_encyc",
+          "ref_dict",
+          "ref_ref",
+          "ref_guide",
+          "reference"
+        ]
+      },
+      {
+        "group": "nonfiction",
+        "genres": [
+          "nonf_biography",
+          "nonf_publicism",
+          "nonf_criticism",
+          "nonfiction",
+          "design",
+          "adv_animal"
+        ]
+      },
+      {
+        "group": "religion",
+        "genres": [
+          "religion_rel",
+          "religion_esoterics",
+          "religion_self",
+          "religion",
+          "sci_religion"
+        ]
+      },
+      {
+        "group": "humor",
+        "genres": [
+          "humor_anecdote",
+          "humor_prose",
+          "humor_verse",
+          "humor"
+        ]
+      },
+      {
+        "group": "home",
+        "genres": [
+          "home_cooking",
+          "home_pets",
+          "home_crafts",
+          "home_entertain",
+          "home_health",
+          "home_garden",
+          "home_diy",
+          "home_sport",
+          "home_sex",
+          "home",
+          "geo_guides"
+        ]
+      },
+      {
+        "group": "economy",
+        "genres": [
+          "job_hunting",
+          "management",
+          "marketing",
+          "banking",
+          "stock",
+          "accounting",
+          "global_economy",
+          "economics",
+          "industries",
+          "org_behavior",
+          "personal_finance",
+          "real_estate",
+          "popular_business",
+          "small_business",
+          "paper_work",
+          "economics_ref"
+        ]
+      }
+    ],
+    "librusec": [
+      {
+        "group": "science-fiction",
+        "genres": [
+          "sf_history",
+          "sf_action",
+          "sf_epic",
+          "sf_heroic",
+          "sf_detective",
+          "sf_cyberpunk",
+          "sf_space",
+          "sf_social",
+          "sf_horror",
+          "sf_humor",
+          "sf_fantasy",
+          "sf",
+          "child_sf",
+          "sf_fantasy_city",
+          "sf_postapocalyptic",
+          "love_sf",
+          "gothic_novel",
+          "nsf",
+          "fairy_fantasy",
+          "sf_etc",
+          "sf_irony",
+          "sf_fantasy_irony",
+          "sf_mystic",
+          "sf_space_opera",
+          "sf_stimpank",
+          "sf_technofantasy",
+          "popadanec",
+          "historical_fantasy",
+          "humor_fantasy"
+        ]
+      },
+      {
+        "group": "detective",
+        "genres": [
+          "sf_detective",
+          "det_classic",
+          "det_police",
+          "det_action",
+          "det_irony",
+          "det_history",
+          "det_espionage",
+          "det_crime",
+          "det_political",
+          "det_maniac",
+          "det_hard",
+          "thriller",
+          "detective",
+          "love_detective",
+          "child_det",
+          "thriller_legal",
+          "thriller_medical",
+          "thriller_techno",
+          "det_cozy"
+        ]
+      },
+      {
+        "group": "prose",
+        "genres": [
+          "prose",
+          "prose_classic",
+          "prose_history",
+          "prose_contemporary",
+          "prose_counter",
+          "prose_rus_classic",
+          "prose_su_classics",
+          "prose_military",
+          "aphorisms",
+          "essay",
+          "story",
+          "great_story",
+          "short_story",
+          "roman",
+          "extravaganza",
+          "epistolary_fiction",
+          "prose_epic",
+          "prose_magic",
+          "sagas",
+          "dissident",
+          "prose_sentimental"
+        ]
+      },
+      {
+        "group": "romance",
+        "genres": [
+          "love_contemporary",
+          "love_history",
+          "love_detective",
+          "love_short",
+          "love_erotica",
+          "love",
+          "love_sf",
+          "love_hard",
+          "det_cozy"
+        ]
+      },
+      {
+        "group": "adventure",
+        "genres": [
+          "adv_western",
+          "adv_history",
+          "adv_indian",
+          "adv_maritime",
+          "adv_geo",
+          "adv_animal",
+          "adventure",
+          "child_adv"
+        ]
+      },
+      {
+        "group": "children",
+        "genres": [
+          "child_tale",
+          "child_verse",
+          "child_prose",
+          "child_sf",
+          "child_det",
+          "child_adv",
+          "child_education",
+          "children",
+          "child_folklore",
+          "prose_game"
+        ]
+      },
+      {
+        "group": "poetry",
+        "genres": [
+          "child_verse",
+          "poetry",
+          "humor_verse",
+          "fable",
+          "vers_libre",
+          "visual_poetry",
+          "lyrics",
+          "palindromes",
+          "song_poetry",
+          "experimental_poetry",
+          "epic_poetry",
+          "in_verse"
+        ]
+      },
+      {
+        "group": "antique",
+        "genres": [
+          "antique_ant",
+          "antique_european",
+          "antique_russian",
+          "antique_east",
+          "antique_myths",
+          "antique"
+        ]
+      },
+      {
+        "group": "science",
+        "genres": [
+          "sci_history",
+          "sci_psychology",
+          "sci_culture",
+          "sci_religion",
+          "sci_philosophy",
+          "sci_politics",
+          "sci_business",
+          "sci_juris",
+          "sci_linguistic",
+          "sci_medicine",
+          "sci_phys",
+          "sci_math",
+          "sci_chem",
+          "sci_biology",
+          "sci_tech",
+          "science",
+          "sci_biochem",
+          "sci_physchem",
+          "sci_anachem",
+          "sci_orgchem",
+          "sci_economy",
+          "sci_state",
+          "sci_biophys",
+          "sci_geo",
+          "sci_cosmos",
+          "sci_medicine_alternative",
+          "sci_philology",
+          "sci_pedagogy",
+          "sci_social_studies",
+          "sci_ecology",
+          "military_history",
+          "sci_veterinary",
+          "sci_zoo",
+          "sci_botany",
+          "sci_textbook",
+          "sci_crib",
+          "sci_abstract",
+          "foreign_language",
+          "psy_childs",
+          "psy_theraphy",
+          "psy_sex_and_family"
+        ]
+      },
+      {
+        "group": "computers",
+        "genres": [
+          "comp_www",
+          "comp_programming",
+          "comp_hard",
+          "comp_soft",
+          "comp_db",
+          "comp_osnet",
+          "computers",
+          "comp_dsp"
+        ]
+      },
+      {
+        "group": "reference",
+        "genres": [
+          "ref_encyc",
+          "ref_dict",
+          "ref_ref",
+          "ref_guide",
+          "reference",
+          "design",
+          "geo_guides"
+        ]
+      },
+      {
+        "group": "religion",
+        "genres": [
+          "religion_rel",
+          "religion_esoterics",
+          "religion_self",
+          "religion",
+          "religion_budda",
+          "religion_christianity",
+          "religion_orthodoxy",
+          "religion_catholicism",
+          "religion_protestantism",
+          "religion_hinduism",
+          "religion_islam",
+          "religion_judaism",
+          "astrology",
+          "palmistry",
+          "religion_paganism"
+        ]
+      },
+      {
+        "group": "humor",
+        "genres": [
+          "sf_humor",
+          "humor_anecdote",
+          "humor_prose",
+          "humor_verse",
+          "humor",
+          "comedy",
+          "humor_satire"
+        ]
+      },
+      {
+        "group": "home",
+        "genres": [
+          "home_cooking",
+          "home_pets",
+          "home_crafts",
+          "home_entertain",
+          "home_health",
+          "home_garden",
+          "home_diy",
+          "home_sport",
+          "home_sex",
+          "home",
+          "home_collecting"
+        ]
+      },
+      {
+        "group": "technology",
+        "genres": [
+          "sci_tech",
+          "sci_transport",
+          "sci_metal",
+          "sci_radio",
+          "sci_build",
+          "auto_regulations",
+          "architecture_book"
+        ]
+      },
+      {
+        "group": "other",
+        "genres": [
+          "other",
+          "notes",
+          "periodic",
+          "music",
+          "cine",
+          "theatre",
+          "fanfiction",
+          "unfinished",
+          "visual_arts"
+        ]
+      },
+      {
+        "group": "economy",
+        "genres": [
+          "banking",
+          "accounting",
+          "global_economy",
+          "paper_work",
+          "org_behavior",
+          "personal_finance",
+          "small_business",
+          "marketing",
+          "real_estate",
+          "popular_business",
+          "industries",
+          "job_hunting",
+          "ya",
+          "management",
+          "stock",
+          "economics",
+          "trade"
+        ]
+      },
+      {
+        "group": "nonfiction",
+        "genres": [
+          "adv_geo",
+          "adv_animal",
+          "nonf_biography",
+          "nonf_publicism",
+          "nonf_criticism",
+          "nonfiction",
+          "nonf_military",
+          "sci_popular"
+        ]
+      },
+      {
+        "group": "drama",
+        "genres": [
+          "dramaturgy",
+          "drama",
+          "screenplays",
+          "comedy",
+          "mystery",
+          "scenarios",
+          "tragedy",
+          "vaudeville"
+        ]
+      },
+      {
+        "group": "folklore",
+        "genres": [
+          "humor_anecdote",
+          "epic",
+          "child_folklore",
+          "riddles",
+          "folk_songs",
+          "folk_tale",
+          "proverbs",
+          "folklore",
+          "limerick"
+        ]
+      },
+      {
+        "group": "military",
+        "genres": [
+          "prose_military",
+          "nonf_military",
+          "military_history",
+          "military_weapon",
+          "military_arts",
+          "military_special",
+          "military"
+        ]
+      }
+    ]
+  }
+}

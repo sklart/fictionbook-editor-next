@@ -408,7 +408,7 @@ BEGIN
     PUSHBUTTON "Cancel",IDCANCEL,172,103,62,14
 END
 
-IDD_SETTINGS_COMMON DIALOGEX 0, 0, 300, 292
+IDD_SETTINGS_COMMON DIALOGEX 0, 0, 300, 346
 STYLE DS_SETFONT | WS_CHILD | WS_SYSMENU
 FONT 8, "MS Shell Dlg 2", 400, 0, 0x1
 BEGIN
@@ -430,13 +430,18 @@ BEGIN
     GROUPBOX "Updates",IDC_FBE_NEXT_UPDATES_GROUP,7,226,286,42
     LTEXT "Update channel:",IDC_UPDATE_CHANNEL_LABEL,14,241,85,9
     COMBOBOX IDC_UPDATE_CHANNEL,108,239,178,55,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    GROUPBOX "New document metadata",IDC_NEW_METADATA_GROUP,7,274,286,65
+    CONTROL "Use a custom metadata template",IDC_NEW_METADATA_ENABLED,"Button",BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP,14,286,266,16
+    LTEXT "Built-in template",IDC_NEW_METADATA_STATUS,14,305,266,10
+    PUSHBUTTON "Import and check...",IDC_NEW_METADATA_IMPORT,14,319,121,14
+    PUSHBUTTON "Reset",IDC_NEW_METADATA_RESET,141,319,67,14
 END
 
-IDD_SETTINGS_EDITOR DIALOGEX 0, 0, 300, 327
+IDD_SETTINGS_EDITOR DIALOGEX 0, 0, 300, 350
 STYLE DS_SETFONT | WS_CHILD | WS_SYSMENU
 FONT 8, "MS Shell Dlg 2", 400, 0, 0x1
 BEGIN
-    GROUPBOX        "Font and text",IDC_OPTIONS_BODY_GROUP,7,7,286,106
+    GROUPBOX        "Font and text",IDC_OPTIONS_BODY_GROUP,7,7,286,129
     LTEXT           "Editor font:",IDC_OPTIONS_BODY_FONT,14,20,90,16
     COMBOBOX        IDC_FONT,127,19,157,75,CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | CBS_SORT | WS_VSCROLL | WS_TABSTOP
     LTEXT           "Font size:",IDC_OPTIONS_FONT_SIZE,14,39,90,14
@@ -445,17 +450,18 @@ BEGIN
     PUSHBUTTON      "",IDC_FG,127,57,28,13
     LTEXT           "Display NBSP as:",IDC_SETTINGS_OTHER_NBSP_LABEL,14,79,110,14
     COMBOBOX        IDC_NBSP_CHAR,127,77,157,70,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    CONTROL         "Show soft hyphens",IDC_SHOW_SOFT_HYPHENS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,94,267,13
-    GROUPBOX        "Editor background",IDC_EDITOR_BACKGROUND_GROUP,7,120,286,88
-    LTEXT           "Background:",IDC_OPTIONS_BACKGROUND_COLOR,14,133,90,14
-    PUSHBUTTON      "",IDC_BG,127,131,28,13
-    LTEXT           "Background image:",IDC_EDITOR_BACKGROUND_IMAGE_LABEL,14,152,110,13
-    COMBOBOX        IDC_EDITOR_BACKGROUND_IMAGE,127,150,157,90,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON      "Browse...",IDC_EDITOR_BACKGROUND_BROWSE,127,169,100,14
-    LTEXT           "Layout:",IDC_EDITOR_BACKGROUND_LAYOUT_LABEL,14,188,110,14
-    COMBOBOX        IDC_EDITOR_BACKGROUND_LAYOUT,127,186,157,70,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    GROUPBOX        "Preview",IDC_EDITOR_PREVIEW_GROUP,7,215,286,104
-    CONTROL         "",IDC_EDITOR_BACKGROUND_PREVIEW,"Static",SS_LEFT,14,228,270,83
+    CONTROL         "",IDC_EDITOR_NBSP_HISTORY_HINT,"Static",SS_LEFT | NOT WS_VISIBLE,14,94,270,22
+    CONTROL         "Show soft hyphens",IDC_SHOW_SOFT_HYPHENS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,117,267,13
+    GROUPBOX        "Editor background",IDC_EDITOR_BACKGROUND_GROUP,7,143,286,88
+    LTEXT           "Background:",IDC_OPTIONS_BACKGROUND_COLOR,14,156,90,14
+    PUSHBUTTON      "",IDC_BG,127,154,28,13
+    LTEXT           "Background image:",IDC_EDITOR_BACKGROUND_IMAGE_LABEL,14,175,110,13
+    COMBOBOX        IDC_EDITOR_BACKGROUND_IMAGE,127,173,157,90,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "Browse...",IDC_EDITOR_BACKGROUND_BROWSE,127,192,100,14
+    LTEXT           "Layout:",IDC_EDITOR_BACKGROUND_LAYOUT_LABEL,14,211,110,14
+    COMBOBOX        IDC_EDITOR_BACKGROUND_LAYOUT,127,209,157,70,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    GROUPBOX        "Preview",IDC_EDITOR_PREVIEW_GROUP,7,238,286,104
+    CONTROL         "",IDC_EDITOR_BACKGROUND_PREVIEW,"Static",SS_LEFT,14,251,270,83
 END
 
 IDD_SETTINGS_SPELLING DIALOGEX 0, 0, 300, 126
@@ -721,9 +727,9 @@ BEGIN
                     "SysLink",0x0,101,35,308,8
     EDITTEXT        IDC_CONTRIBS,70,51,343,91,ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | ES_WANTRETURN | WS_BORDER | WS_VSCROLL | NOT WS_TABSTOP
     CONTROL         "Static",IDC_TEXT_STATUS,"Static",SS_LEFT | WS_GROUP,24,147,210,17
-    CONTROL         "",IDC_PIC_UPDATE,"Static",SS_BITMAP,9,150,9,9
-      PUSHBUTTON      "Update now",IDC_UPDATE,315,150,49,14,NOT WS_VISIBLE
-      PUSHBUTTON      "What's new...",IDC_WHATS_NEW,240,150,70,14,NOT WS_VISIBLE
+    CONTROL         "",IDC_PIC_UPDATE,"Static",SS_LEFT,8,149,10,10
+    PUSHBUTTON      "Update now",IDC_UPDATE,315,147,49,14,NOT WS_VISIBLE
+    PUSHBUTTON      "What's new...",IDC_WHATS_NEW,240,147,70,14,NOT WS_VISIBLE
 END
 
 IDD_ADDIMAGE DIALOGEX 0, 0, 220, 78
@@ -986,30 +992,6 @@ IDB_AB_BANNER           BITMAP                  "res\\Fb2-shema.bmp"
 IDB_UPD_OK              BITMAP                  "res\\ok.bmp"
 IDB_UPD_ERR             BITMAP                  "res\\error.bmp"
 IDB_UPD_UPDATE          BITMAP                  "res\\update.bmp"
-IDB_UPD_CHECK1          BITMAP                  "res\\Icon_02.bmp"
-IDB_UPD_CHECK2          BITMAP                  "res\\Icon_03.bmp"
-IDB_UPD_CHECK3          BITMAP                  "res\\Icon_04.bmp"
-IDB_UPD_CHECK4          BITMAP                  "res\\Icon_05.bmp"
-IDB_UPD_CHECK5          BITMAP                  "res\\Icon_06.bmp"
-IDB_UPD_CHECK6          BITMAP                  "res\\Icon_07.bmp"
-IDB_UPD_CHECK7          BITMAP                  "res\\Icon_08.bmp"
-IDB_UPD_CHECK8          BITMAP                  "res\\Icon_09.bmp"
-IDB_UPD_CHECK9          BITMAP                  "res\\Icon_10.bmp"
-IDB_UPD_CHECK10         BITMAP                  "res\\Icon_11.bmp"
-IDB_UPD_CHECK11         BITMAP                  "res\\Icon_12.bmp"
-IDB_UPD_CHECK12         BITMAP                  "res\\Icon_13.bmp"
-IDB_UPD_CHECK13         BITMAP                  "res\\Icon_14.bmp"
-IDB_UPD_CHECK14         BITMAP                  "res\\Icon_15.bmp"
-IDB_UPD_CHECK15         BITMAP                  "res\\Icon_16.bmp"
-IDB_UPD_CHECK16         BITMAP                  "res\\Icon_17.bmp"
-IDB_UPD_CHECK17         BITMAP                  "res\\Icon_18.bmp"
-IDB_UPD_CHECK18         BITMAP                  "res\\Icon_19.bmp"
-IDB_UPD_CHECK19         BITMAP                  "res\\Icon_20.bmp"
-IDB_UPD_CHECK20         BITMAP                  "res\\Icon_21.bmp"
-IDB_UPD_CHECK21         BITMAP                  "res\\Icon_22.bmp"
-IDB_UPD_CHECK22         BITMAP                  "res\\Icon_23.bmp"
-IDB_UPD_CHECK23         BITMAP                  "res\\Icon_24.bmp"
-IDB_UPD_CHECK24         BITMAP                  "res\\Icon_25.bmp"
 IDB_CENTER              RCDATA                  "res\\center.png"
 IDB_ORANGE              RCDATA                  "res\\orange.png"
 IDB_GREEN               RCDATA                  "res\\green.png"

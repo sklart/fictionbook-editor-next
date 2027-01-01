@@ -12,6 +12,7 @@ import tempfile
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+import genre_catalogs
 from weblate_quality import (ENCODED_AMPERSAND, checks, mnemonic_conflicts, preset_placeholder,
                              validate_translation)
 
@@ -314,6 +315,9 @@ class Catalogs:
             if (key not in self.origins or self.origins[key]["catalog"] != claim["runtime"]
                     or self.shadows.get(key) != claim["legacyRc2"] or self.origins[key].get("kind") != "VALUE"):
                 raise ValueError(f"{key}: не подтверждён владелец runtime или запись RC2.")
+        self.genre_layout = None
+        if 'genres' in self.components:
+            self.load_genre_layout()
         self.overrides = registry["overrides"]["path"]
         self.read_overrides(registry["overrides"])
         if registry["menuGroups"].keys() - self.origins.keys():
@@ -381,6 +385,29 @@ class Catalogs:
         self.origins[key] = detail
         self.entries[key] = dict(entry["translations"])
 
+    def load_genre_layout(self):
+        self.genre_layout = self.load(genre_catalogs.LAYOUT)
+        # The schema is a trusted validation input, not a translatable JSON source.
+        keys = [key for key, detail in self.origins.items() if detail['weblateComponent'] == 'genres']
+        self.raw[genre_catalogs.SCHEMA] = self.read(genre_catalogs.SCHEMA)
+        references, ids = genre_catalogs.contexts(self.genre_layout, self.raw[genre_catalogs.SCHEMA],
+                                                  keys, self.languages)
+        for key in keys:
+            detail = self.origins[key]
+            genre = ids.get(key)
+            for locale, label in self.entries[key].items():
+                error = genre_catalogs.label_error(label, genre)
+                if error:
+                    raise ValueError(f'{key}/{locale}: {error}')
+            detail['translatorContext'] = {
+                'purpose': 'FictionBook genre title' if genre else 'Genre menu group heading',
+                'location': 'Description → Genre → ' + ', '.join(references[key]),
+                'element': 'Genre item' if genre else 'Menu group',
+                'source': 'https://github.com/sklart/fictionbook-editor-next/blob/master/' + genre_catalogs.LAYOUT,
+                'notes': (f'Genre ID {genre} is saved in FB2. Translate the label only.' if genre else
+                          'Translate this heading without changing the catalog structure.'),
+            }
+
     def read_overrides(self, spec):
         if spec != {"path": "localization/installer-ui/european-overrides.json",
                     "entries": "locales", "component": "installer"}:
@@ -422,7 +449,7 @@ class Catalogs:
         }
         if self.registry.get("translatorContextVersion") == 1:
             for name, component in manifest["components"].items():
-                component["weblateFlags"] = ["discard:auto-safe-html"] if name == "editor" else []
+                component["weblateFlags"] = ["discard:auto-safe-html"] if name in {"editor", "genres"} else []
         files = {"manifest.json": encode(manifest), "key-map.json": encode(self.origins)}
         for component in self.components:
             keys = [key for key, origin in self.origins.items() if origin["weblateComponent"] == component]
@@ -439,6 +466,9 @@ class Catalogs:
                 continue
             for locale in self.languages:
                 if not self.entries[key].get(locale, "").strip():
+                    if (detail["weblateComponent"] == "genres" and locale != self.source
+                            and not (previous and previous.entries.get(key, {}).get(locale))):
+                        continue  # New genre locales use per-label English fallback.
                     known = self.baseline.get(detail["catalog"], {}).get(key, [])
                     if locale not in known or (previous and previous.entries.get(key, {}).get(locale, "").strip()):
                         yield f"{key}/{locale}: отсутствует перевод."
@@ -925,6 +955,9 @@ def arguments():
     export.add_argument("--output-directory", type=Path)
     export.add_argument("--component")
     export.add_argument("--check", action="store_true")
+    genres = commands.add_parser("genres")
+    genres.add_argument("--output-directory", required=True, type=Path)
+    genres.add_argument("--check", action="store_true")
     inventory = commands.add_parser("inventory")
     inventory.add_argument("--baseline-ref")
     snapshot = commands.add_parser("hosted-snapshot")
@@ -967,6 +1000,22 @@ def run(args, report):
         if args.apply:
             apply_hosted_context(updates)
         report["contextUpdates"] = updates
+    elif args.command == "genres":
+        if current.genre_layout is None:
+            raise ValueError("Каталоги жанров не зарегистрированы.")
+        # Windows runners may give us an 8.3 spelling for their temporary directory.
+        directory = args.output_directory.resolve()
+        assets = dict(genre_catalogs.render(current.genre_layout, current.entries,
+                                            current.languages, current.source))
+        files = {directory / name: content for name, content in assets.items()}
+        observations = {path: existing(path) for path in files}
+        if args.check:
+            report["errors"].extend(f"Требуется синхронизация таблицы жанров: {path.relative_to(directory)}"
+                                    for path, content in files.items() if observations[path] != content)
+        else:
+            directory.mkdir(parents=True, exist_ok=True)
+            commit_files(directory, files, observations)
+        report["files"] = list(assets)
     elif args.command == "inventory":
         if args.baseline_ref:
             base_sha = revision(root, args.baseline_ref)
@@ -983,7 +1032,7 @@ def run(args, report):
             for issue in report["inventory"][field]:
                 report["errors"].append(f'{issue["key"]}/{issue["locale"]}: {field}')
     elif args.command == "export":
-        registered = {name for name in current.raw}
+        registered = {name for name in current.raw if name.endswith(".json")}
         candidates = {path.relative_to(root).as_posix() for path in (root / "localization").rglob("*.json")
                       if path.relative_to(root).parts[1] != "weblate"}
         if candidates != registered:

@@ -11,6 +11,7 @@
 #include "UpdateChannel.h"
 #include "Settings.h"
 #include "../version.h"
+#include <gdiplus.h>
 
 extern CSettings _Settings;
 
@@ -299,24 +300,106 @@ namespace
 
 }
 
-LRESULT CTransparentBitmap::OnPaint(UINT, WPARAM, LPARAM, BOOL&)
+CAboutUpdateIndicator::~CAboutUpdateIndicator()
+{
+	if (m_gdiplusToken) Gdiplus::GdiplusShutdown(m_gdiplusToken);
+}
+
+void CAboutUpdateIndicator::StartAnimation()
+{
+	if (!IsWindow()) return;
+	if (!m_gdiplusToken)
+	{
+		Gdiplus::GdiplusStartupInput input;
+		if (Gdiplus::GdiplusStartup(&m_gdiplusToken, &input, nullptr) != Gdiplus::Ok)
+			m_gdiplusToken = 0;
+	}
+	m_bitmap = nullptr;
+	m_busy = true;
+	m_animationStart = ::GetTickCount64();
+	BOOL animate = TRUE;
+	::SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0);
+	m_rotate = m_gdiplusToken && animate && SetTimer(AnimationTimer, 16) != 0;
+	Invalidate(FALSE);
+}
+
+void CAboutUpdateIndicator::SetBitmap(HBITMAP bitmap)
+{
+	if (m_rotate) KillTimer(AnimationTimer);
+	m_rotate = false;
+	m_busy = false;
+	m_bitmap = bitmap;
+	if (IsWindow()) Invalidate(FALSE);
+}
+
+LRESULT CAboutUpdateIndicator::OnTimer(UINT, WPARAM timer, LPARAM, BOOL& handled)
+{
+	handled = timer == AnimationTimer;
+	if (handled && m_rotate && IsWindowVisible() && !::IsIconic(GetParent()))
+		Invalidate(FALSE);
+	return 0;
+}
+
+LRESULT CAboutUpdateIndicator::OnPaint(UINT, WPARAM, LPARAM, BOOL&)
 {
 	RECT rect{};
 	GetClientRect(&rect);
 	CPaintDC dc(m_hWnd);
-	dc.FillSolidRect(&rect, ThemeManager::WindowColor());
+	if (rect.right > 0 && rect.bottom > 0)
+	{
+		CMemoryDC buffer(dc, rect);
+		Paint(buffer, rect);
+	}
+	return 0;
+}
+
+LRESULT CAboutUpdateIndicator::OnPrintClient(UINT, WPARAM wParam, LPARAM, BOOL&)
+{
+	RECT rect{};
+	GetClientRect(&rect);
+	if (wParam) Paint(reinterpret_cast<HDC>(wParam), rect);
+	return 0;
+}
+
+void CAboutUpdateIndicator::Paint(HDC dc, const RECT& rect)
+{
+	const HWND parent = GetParent();
+	const HBRUSH background = reinterpret_cast<HBRUSH>(::SendMessageW(parent, WM_CTLCOLORDLG,
+		reinterpret_cast<WPARAM>(dc), reinterpret_cast<LPARAM>(parent)));
+	::FillRect(dc, &rect, background ? background : ::GetSysColorBrush(COLOR_3DFACE));
+
+	if (m_busy && m_gdiplusToken)
+	{
+		const float width = static_cast<float>(rect.right);
+		const float height = static_cast<float>(rect.bottom);
+		const float size = (std::min)(width, height);
+		const float stroke = (std::max)(1.0f, size * 0.13f);
+		const float diameter = size - 2.0f * stroke;
+		if (diameter <= 0.0f) return;
+		const COLORREF foreground = ThemeManager::TextColor();
+		Gdiplus::Pen pen(Gdiplus::Color(GetRValue(foreground), GetGValue(foreground), GetBValue(foreground)), stroke);
+		pen.SetStartCap(Gdiplus::LineCapRound);
+		pen.SetEndCap(Gdiplus::LineCapRound);
+		Gdiplus::Graphics graphics(dc);
+		graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+		constexpr ULONGLONG revolutionMs = 1000;
+		const ULONGLONG elapsed = m_rotate ? (::GetTickCount64() - m_animationStart) % revolutionMs : 0;
+		const float angle = -90.0f + static_cast<float>(elapsed) * (360.0f / revolutionMs);
+		graphics.DrawArc(&pen, (width - diameter) / 2.0f, (height - diameter) / 2.0f,
+			diameter, diameter, angle, 250.0f);
+		return;
+	}
 
 	BITMAP source{};
 	CDC memory;
 	if (!m_bitmap || GetObjectW(m_bitmap, sizeof(source), &source) != sizeof(source) ||
 		!memory.CreateCompatibleDC(dc))
-		return 0;
+		return;
 	const HBITMAP oldBitmap = memory.SelectBitmap(m_bitmap);
-	if (!oldBitmap) return 0;
-	dc.TransparentBlt(0, 0, rect.right, rect.bottom, memory, 0, 0,
-		source.bmWidth, source.bmHeight, m_transparentColor);
+	if (!oldBitmap) return;
+	::TransparentBlt(dc, 0, 0, rect.right, rect.bottom, memory, 0, 0,
+		source.bmWidth, source.bmHeight, RGB(0, 0, 0));
 	memory.SelectBitmap(oldBitmap);
-	return 0;
 }
 
 LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
@@ -335,7 +418,11 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	// WM_GETMINMAXINFO otherwise locks the original DPI-scaled size before
 	// the work-area fit has an opportunity to adjust it.
 	m_bAllowResize = true;
-	m_workAreaFit.Fit(m_hWnd);
+	RECT templateClient{0, 0, 420, 165}; // IDD_ABOUTBOX client size in dialog units
+	if (::MapDialogRect(m_hWnd, &templateClient))
+		m_workAreaFit.Fit(m_hWnd, SIZE{templateClient.right, templateClient.bottom});
+	else
+		m_workAreaFit.Fit(m_hWnd);
 	m_bAllowResize = false;
 	UpdateAppIcon();
 
@@ -378,12 +465,7 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_WhatsNewButton.SetWindowText(FbeLoadRuntimeStringByKey(L"fbe.about.whats_new", L"What's new..."));
 	SetWhatsNewButtonVisible(false);
 
-	m_AnimIdx = 0;
 	m_UpdatePict.SubclassWindow(GetDlgItem(IDC_PIC_UPDATE));
-	m_UpdatePict.m_transparentColor = RGB(0,0,0);
-	for (int i=0; i<ANIM_SIZE; i++)
-		m_AnimBitmaps[i].LoadBitmap(IDB_UPD_CHECK1+i);
-	m_UpdatePict.SetBitmap(m_AnimBitmaps[0]);
 
 	m_StatusBitmaps[0].LoadBitmap(IDB_UPD_OK);
 	m_StatusBitmaps[1].LoadBitmap(IDB_UPD_UPDATE);
@@ -503,6 +585,7 @@ void CAboutDlg::CheckUpdate()
 
 	int   nTaskID = AddDownload(ht);
     m_monitor.reset (new CDownloadMonitor(m_hWnd, nTaskID));
+	m_UpdatePict.StartAnimation();
 }
 
 LRESULT CAboutDlg::OnWhatsNew(WORD, WORD, HWND, BOOL&)
@@ -532,6 +615,7 @@ LRESULT CAboutDlg::OnUpdate(WORD, WORD /* unused: wID */, HWND, BOOL&)
 		m_TotalDownloadSize = 0;
 		int   nTaskID = AddDownload(ht);
 		m_monitor.reset (new CDownloadMonitor(m_hWnd, nTaskID));
+		m_UpdatePict.StartAnimation();
 	}
 	return 0L;
 }
@@ -612,9 +696,6 @@ LRESULT CAboutDlg::OnUpdateProgressUI (UINT, WPARAM wParam, LPARAM /* unused: lP
         m_monitor.reset();
         return 0;
     }
-
-	if (m_AnimIdx >= ANIM_SIZE) m_AnimIdx = 0;
-	m_UpdatePict.SetBitmap(m_AnimBitmaps[m_AnimIdx++]);
 
     if (!AcceptReceivedData(p))
 	{

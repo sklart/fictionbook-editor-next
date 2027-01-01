@@ -208,18 +208,6 @@ public:
 
 };
 
-static void CenterChildWindow(CWindow parent, CWindow child)
-{
-	RECT rcParent, rcChild;
-	parent.GetWindowRect(&rcParent);
-	child.GetWindowRect(&rcChild);
-	int parentW = rcParent.right - rcParent.left;;
-	int parentH = rcParent.bottom - rcParent.top;
-	int childW = rcChild.right - rcChild.left;
-	int childH = rcChild.bottom - rcChild.top;
-	child.MoveWindow(rcParent.left + parentW/2 - childW/2, rcParent.top + parentH/2 - childH/2, childW, childH);
-}
-
 class CAddImageDlg : public CDialogImpl<CAddImageDlg>
 {
     void FitLocalizedLayout()
@@ -311,7 +299,7 @@ public:
 		::SetDlgItemText(m_hWnd, IDYES, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_addimage.yes", L"Insert"));
 		::SetDlgItemText(m_hWnd, IDCANCEL, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_addimage.no", L"No"));
 		FitLocalizedLayout();
-		::CenterChildWindow(GetParent(), m_hWnd);
+		CenterWindow(GetParent());
 		CButton btn(GetDlgItem(IDC_ADDIMAGE_ASKAGAIN));
 		btn.SetCheck(!_Settings.GetInsImageAsking());
 		return 0;
@@ -371,7 +359,8 @@ enum : UINT {
 	WM_FINALIZE_HTML_PASTE = WM_APP + 48,
 	WM_DESCRIPTION_FOCUS_CHANGED = WM_APP + 49,
 	WM_REFRESH_NBSP_MARKERS = WM_APP + 50,
-	WM_SEARCH_DIALOG_CLOSED = WM_APP + 51
+	WM_SEARCH_DIALOG_CLOSED = WM_APP + 51,
+	WM_REFRESH_SEARCH_HIGHLIGHTS = WM_APP + 52
 };
 }
 class CSearchHighlightOverlay;
@@ -559,6 +548,7 @@ protected:
 	long m_shyCacheWidth = 0, m_shyCacheHeight = 0;
 	bool m_destroying_overlays = false;
 	bool m_nbspRefreshPending = false;
+	bool m_searchHighlightRefreshPending = false;
 	bool m_search_highlights_active = false;
 	bool m_search_overlay_app_active = true;
 	HWND m_source_search_window = nullptr;
@@ -605,6 +595,7 @@ protected:
 	void QueueNbspMarkerRefresh();
 	void InvalidateSoftHyphenGeometry() { m_shyRectCache.Clear(); }
 	LRESULT OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnRefreshSearchHighlights(UINT, WPARAM, LPARAM, BOOL&);
 	std::size_t VisibleNbspMarkerCountForTest() const;
 	std::size_t VisibleSoftHyphenMarkerCountForTest() const;
 	bool CaptureSoftHyphenViewForTest(LPCWSTR file) const;
@@ -675,6 +666,7 @@ public:
     MESSAGE_HANDLER(WM_SETFOCUS, OnFocus)
     MESSAGE_HANDLER(WM_SIZE, OnSize)
 	MESSAGE_HANDLER(AU::WM_REFRESH_NBSP_MARKERS, OnRefreshNbspMarkers)
+	MESSAGE_HANDLER(AU::WM_REFRESH_SEARCH_HIGHLIGHTS, OnRefreshSearchHighlights)
 	MESSAGE_HANDLER(AU::WM_FINALIZE_REPLACE_ALL_COMPLETION, OnFinalizeReplaceAllCompletion)
 	MESSAGE_HANDLER(AU::WM_FINALIZE_DROP, OnFinalizeDrop)
 	MESSAGE_HANDLER(AU::WM_FINALIZE_HTML_PASTE, OnDeferredHtmlPaste)
@@ -1147,7 +1139,7 @@ public:
   // HTMLDocumentEvents2
   void __stdcall	  OnSelChange(IDispatch *evt);
 	void __stdcall OnScroll(IDispatch *evt);
-	void __stdcall OnWindowScroll(IDispatch*) { QueueNbspMarkerRefresh(); }
+	void __stdcall OnWindowScroll(IDispatch*) { UpdateSearchHighlightsForScroll(); }
   VARIANT_BOOL __stdcall  OnContextMenu(IDispatch *evt);
   VARIANT_BOOL __stdcall  OnClick(IDispatch *evt);
 	VARIANT_BOOL __stdcall  OnMouseDown(IDispatch *evt);

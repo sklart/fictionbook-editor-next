@@ -680,6 +680,9 @@ jobs:
           name: prerelease-p0-${{ github.sha }}
           path: |
             out/tests/prerelease-p0/**
+            out/tests/custom-new-document-metadata/summary.json
+            out/tests/settings-open-trace/ordinary-settings.csv
+            out/tests/settings-open-trace/settings-open.log
             out/build-provenance/ReleaseVerification-Release.json
           if-no-files-found: error
           retention-days: 14
@@ -834,7 +837,9 @@ jobs:
     needs: [scope, validate]
     if: needs.scope.outputs.mode == 'STANDARD' || needs.scope.outputs.mode == 'FULL'
     runs-on: windows-2022
-    timeout-minutes: 165
+    timeout-minutes: ${{ needs.scope.outputs.mode == 'FULL' && 240 || 165 }}
+    outputs:
+      verified-inputs-id: ${{ steps.x64-compiled.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -976,6 +981,57 @@ jobs:
           $identity = Get-FbeReleaseVerificationIdentity -RepositoryRoot (Get-Location).Path -Platform x64 -Configuration Release -ReleaseVersion $releaseVersion
           $arguments = @{ Platform='x64'; FullValidation=$true; AllowUserComRegistration=$true; SkipLocalizationPreflight=$true; SkipUpdateManifest=$true; ReleaseVersion=$releaseVersion }
           Invoke-FbeVerifiedChild -Script ./tools/build/verify-release.ps1 -Arguments $arguments -ReceiptPath out/x64/build-provenance/ReleaseVerification-Release.json -Identity $identity -VerificationId (Get-FbeVerificationId -Platform x64) -FullValidation
+      - name: Check completeness of verified x64 packaging inputs
+        if: steps.x64-release-verification.outcome == 'success'
+        shell: pwsh
+        run: |
+          $required = @(
+            'out/x64/Release/FBE.exe'
+            'out/x64/Release/FBE.pdb'
+            'out/x64/Release/FBV.exe'
+            'out/x64/Release/FBEConvertCLI.exe'
+            'out/x64/Release/Plugins/ExportDOCX.dll'
+            'out/x64/editor-runtime/Scintilla.dll'
+            'out/x64/editor-runtime/Lexilla.dll'
+            'out/x64/build-provenance/CommonCore-Release.json'
+            'out/x64/build-provenance/Runtime-Release.json'
+            'out/x64/build-provenance/ReleaseVerification-Release.json'
+            'out/Release/Lang/Shell/FBVVerbResources.dll'
+            'out/package/shell-build/Win32/Release/FBShell.dll'
+            'out/package/shell-build/Win32/Release/FBShell.pdb'
+            'out/package/shell-build/x64/Release/FBShell.dll'
+            'out/package/shell-build/x64/Release/FBShell.pdb'
+          )
+          $missing = @($required | Where-Object { !(Test-Path -LiteralPath $_ -PathType Leaf) })
+          if ($missing.Count) { throw "Verified x64 packaging inputs are missing: $($missing -join ', ')" }
+      - name: Upload verified x64 compiled inputs
+        id: x64-compiled
+        if: steps.x64-release-verification.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FictionBookEditorNext-${{ github.sha }}-x64-compiled-${{ github.run_attempt }}
+          # The common ancestor is out. Keep the paths required by create-release.ps1.
+          path: |
+            out/x64/Release
+            out/x64/editor-runtime
+            out/x64/build-provenance
+            out/Release/Lang/Shell
+            out/package/shell-build
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload verified x64 DOCX matrix inputs
+        if: steps.x64-release-verification.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docx-matrix-x64-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            out/x64/Release/FBEConvertCLI.exe
+            out/x64/Release/Plugins/ExportDOCX.dll
+            out/x64/build-provenance/CommonCore-Release.json
+            out/x64/build-provenance/Runtime-Release.json
+            out/x64/build-provenance/ReleaseVerification-Release.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload full x64 P0 reports and release verification receipt
         if: always() && steps.x64-release-verification.outcome != 'skipped' && steps.x64-release-verification.outcome != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -983,6 +1039,9 @@ jobs:
           name: prerelease-p0-x64-full-${{ github.sha }}
           path: |
             out/x64/tests/prerelease-p0/**
+            out/x64/tests/custom-new-document-metadata/summary.json
+            out/x64/tests/settings-open-trace/ordinary-settings.csv
+            out/x64/tests/settings-open-trace/settings-open.log
             out/x64/build-provenance/ReleaseVerification-Release.json
           if-no-files-found: warn
       - name: Preserve x64 FULL Recovery Lifecycle evidence
@@ -1005,9 +1064,40 @@ jobs:
             out/x64/tests/shy-undo-matrix/**
             out/x64/tests/runtime-failure/**
           if-no-files-found: warn
+  package-x64:
+    needs: [scope, native-x64]
+    if: needs.scope.outputs.mode == 'FULL'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 1
+      - name: Require the verified x64 artifact ID
+        shell: pwsh
+        env:
+          VERIFIED_X64_ARTIFACT_ID: ${{ needs.native-x64.outputs.verified-inputs-id }}
+        run: |
+          if ($env:VERIFIED_X64_ARTIFACT_ID -notmatch '^[1-9][0-9]*$') {
+            throw 'The verified x64 artifact ID is missing or invalid.'
+          }
+      - name: Download verified x64 compiled inputs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.native-x64.outputs.verified-inputs-id }}
+          path: out
+          digest-mismatch: error
+      - name: Ensure NSIS 3.13 for x64 packaging
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          choco upgrade nsis --version=3.13.0 --no-progress --yes
+          if ($LASTEXITCODE) { throw 'NSIS installation failed.' }
+          ./tools/build/resolve-nsis.ps1 | Out-Null
       - name: Package verified x64 FULL
         id: x64-package
-        if: needs.scope.outputs.mode == 'FULL' && steps.x64-release-verification.outcome == 'success'
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
@@ -1019,18 +1109,6 @@ jobs:
           }
           elseif ($env:FBE_REHEARSAL_VERSION) { $arguments.ReleaseTag = 'v' + $env:FBE_REHEARSAL_VERSION; $arguments.Prerelease = $true }
           Invoke-FbeCheckedScriptChild -Script ./tools/build/create-release.ps1 -Arguments $arguments
-      - name: Upload verified x64 DOCX matrix inputs
-        if: needs.scope.outputs.mode == 'FULL'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: docx-matrix-x64-${{ github.sha }}-${{ github.run_attempt }}
-          path: |
-            out/x64/Release/FBEConvertCLI.exe
-            out/x64/Release/Plugins/ExportDOCX.dll
-            out/x64/build-provenance/CommonCore-Release.json
-            out/x64/build-provenance/Runtime-Release.json
-            out/x64/build-provenance/ReleaseVerification-Release.json
-          if-no-files-found: error
       - name: Upload x64 Portable GUI verification summaries
         if: always() && steps.x64-package.outcome != 'skipped' && steps.x64-package.outcome != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1039,15 +1117,19 @@ jobs:
           path: out/x64/tests/portable-gui-state/**/summary.json
           if-no-files-found: warn
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: needs.scope.outputs.mode == 'FULL'
         with:
-          name: FictionBookEditorNext-${{ github.sha }}-x64-release
+          name: FictionBookEditorNext-${{ github.sha }}-x64-release-${{ github.run_attempt }}
           path: out/x64/artifacts
           if-no-files-found: error
+          retention-days: 14
 
   package:
-    if: github.event_name != 'pull_request'
-    needs: [scope, validate, build, native-x64]
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' &&
+      needs.scope.result == 'success' && needs.validate.result == 'success' &&
+      needs.build.result == 'success' && needs.native-x64.result == 'success' &&
+      (needs.scope.outputs.mode != 'FULL' || needs.package-x64.result == 'success')
+    needs: [scope, validate, build, native-x64, package-x64]
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -1171,7 +1253,7 @@ jobs:
         if: needs.scope.outputs.mode == 'FULL'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: FictionBookEditorNext-${{ github.sha }}-x64-release
+          name: FictionBookEditorNext-${{ github.sha }}-x64-release-${{ github.run_attempt }}
           path: out/x64/artifacts
       - name: Collect independently verified release architectures
         shell: pwsh
@@ -1380,12 +1462,12 @@ jobs:
 
   manual-full-gate:
     if: always() && needs.scope.outputs.mode == 'FULL'
-    needs: [scope, validate, build, native-x64, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste]
+    needs: [scope, validate, build, native-x64, package-x64, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every full validation job
-        if: ${{ needs.scope.result != 'success' || needs.validate.result != 'success' || needs.build.result != 'success' || needs.native-x64.result != 'success' || needs.package.result != 'success' || needs.release-asan.result != 'success' || needs.release-ubsan.result != 'success' || needs.release-scripts.result != 'success' || needs.release-docs.result != 'success' || needs.community-runtime.result != 'success' || needs.description-paste.result != 'success' }}
+        if: ${{ needs.scope.result != 'success' || needs.validate.result != 'success' || needs.build.result != 'success' || needs.native-x64.result != 'success' || needs.package-x64.result != 'success' || needs.package.result != 'success' || needs.release-asan.result != 'success' || needs.release-ubsan.result != 'success' || needs.release-scripts.result != 'success' || needs.release-docs.result != 'success' || needs.community-runtime.result != 'success' || needs.description-paste.result != 'success' }}
         run: exit 1
       - run: echo "Full validation passed"
 
