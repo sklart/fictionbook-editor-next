@@ -75,7 +75,7 @@ foreach ($language in $expectedLanguages) {
         if (-not $json.module -or [string]::IsNullOrWhiteSpace([string]$json.module)) {
             throw "Runtime JSON-файл $jsonPath не содержит module."
         }
-        if (-not $json.strings -or $json.strings.PSObject.Properties.Count -eq 0) {
+        if (-not $json.strings -or @($json.strings.PSObject.Properties).Count -eq 0) {
             throw "Runtime JSON-файл $jsonPath не содержит строк."
         }
     }
