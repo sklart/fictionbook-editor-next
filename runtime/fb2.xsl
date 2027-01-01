@@ -189,10 +189,17 @@
  
   <!-- text -->
   <xsl:template match="f:p | f:v">
-    <p><xsl:call-template name="id"/><xsl:call-template name="style"/><xsl:call-template name="language"/><xsl:apply-templates/></p>
+    <p><xsl:call-template name="id"/><xsl:call-template name="style"/><xsl:call-template name="language"/>
+      <!-- A plain FB2 paragraph can intentionally consist of NBSPs. Remember
+           its origin because legacy visual placeholders may contain the same text. -->
+      <xsl:if test="self::f:p and not(*) and contains(., '&#160;') and not(normalize-space(translate(., '&#160;', ' ')))">
+        <xsl:attribute name="data-fbe-fb2-nbsp">1</xsl:attribute>
+      </xsl:if>
+      <xsl:apply-templates/>
+    </p>
   </xsl:template>
   <xsl:template match="f:empty-line">
-    <p><xsl:call-template name="id"/></p>
+    <p data-fbe-fb2-empty-line="1"><xsl:call-template name="id"/></p>
   </xsl:template>
   <xsl:template match="f:text-author | f:subtitle">
     <p class="{local-name()}">

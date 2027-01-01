@@ -1827,11 +1827,16 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
   // target on Save/Reopen, so keep it as a paragraph when it has an id.
   if(!date && !language.length() && U::scmp(cls, L"td") && U::scmp(cls, L"th") && !id.length())
   {
-	if (!first || (first->nodeType == NODE_TEXT && !first->nextSibling &&
-		U::is_whitespace(first->nodeValue.bstrVal)))
+	const _variant_t plainText(first && first->nodeType == NODE_TEXT && !first->nextSibling
+		? first->nodeValue : _variant_t());
+	const bool whitespace = plainText.vt == VT_BSTR && plainText.bstrVal && U::is_whitespace(plainText.bstrVal);
+	const bool explicitNbsp = whitespace && wcschr(plainText.bstrVal, L'\u00A0') &&
+		U::scmp(AU::GetAttrB(p, L"data-fbe-fb2-nbsp"), L"1") == 0;
+	if (!first || (whitespace && !explicitNbsp))
 	{
 		MSHTML::IHTMLElementPtr pParent = MSHTML::IHTMLElementPtr(p)->parentElement;
-		if (forceEmptyLine || MSHTML::IHTMLElement3Ptr(p)->inflateBlock == VARIANT_TRUE)
+		if (forceEmptyLine || MSHTML::IHTMLElement3Ptr(p)->inflateBlock == VARIANT_TRUE ||
+			U::scmp(AU::GetAttrB(p, L"data-fbe-fb2-empty-line"), L"1") == 0)
 		{
 			if(pParent && U::scmp(pParent->className, L"stanza") == 0)
 			{

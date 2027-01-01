@@ -229,13 +229,7 @@ StructuralOperationResult BodyStructuralEditor::SplitContainer(bool checkOnly, S
 		Before(L"new-container-create"); MSHTML::IHTMLElementPtr next(m_document->createElement(L"DIV")); next->className = parent->className; After(L"new-container-create");
 		_bstr_t className = parent->className;
 
-		Before(L"title-prototype-create"); MSHTML::IHTMLElementPtr parentTitle(m_document->createElement(L"DIV")); After(L"title-prototype-create");
 		MSHTML::IHTMLElementCollectionPtr parentChildren = parent->children;
-		{
-			MSHTML::IHTMLElementPtr firstChild = parentChildren->item(0);
-			if (!U::scmp(firstChild->tagName, L"DIV") && !U::scmp(firstChild->className, L"title")) parentTitle->innerHTML = firstChild->outerHTML;
-			else parentTitle = NULL;
-		}
 
 		MSHTML::IMarkupPointerPtr selectionStart, selectionEnd, elementBegin, elementEnd;
 		Before(L"selection-start-pointer-create"); HRESULT hr = m_markupServices->CreateMarkupPointer(&selectionStart); Hr(L"selection-start-pointer-create", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
@@ -243,44 +237,97 @@ StructuralOperationResult BodyStructuralEditor::SplitContainer(bool checkOnly, S
 		Before(L"element-start-pointer-create"); hr = m_markupServices->CreateMarkupPointer(&elementBegin); Hr(L"element-start-pointer-create", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
 		Before(L"element-end-pointer-create"); hr = m_markupServices->CreateMarkupPointer(&elementEnd); Hr(L"element-end-pointer-create", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
 
-		Before(L"title-range-create"); MSHTML::IHTMLTxtRangePtr titleRange(range->duplicate()); After(L"title-range-create");
-		Before(L"selection-pointers-move"); hr = m_markupServices->MovePointersToRange(titleRange, selectionStart, selectionEnd); Hr(L"selection-pointers-move", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
-		U::ElTextHTML title(titleRange->htmlText, titleRange->text);
-		Before(L"pre-range-create"); MSHTML::IHTMLTxtRangePtr preRange(range->duplicate()); After(L"pre-range-create");
-		Before(L"element-start-pointer-move"); hr = elementBegin->MoveAdjacentToElement(parent, MSHTML::ELEM_ADJ_AfterBegin); Hr(L"element-start-pointer-move", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
-		Before(L"pre-range-move"); hr = m_markupServices->MoveRangeToPointers(elementBegin, selectionStart, preRange); Hr(L"pre-range-move", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
-		U::ElTextHTML pre(preRange->htmlText, preRange->text);
-
-		const bool hasTitle = !title.text.IsEmpty();
-		if (hasTitle && title.html.Find(L"<P") == -1) title.html = CString(L"<P>") + title.html + L"</P>";
-
-		// Build the replacement while it is detached.  MSHTML records the
-		// insertion itself as the undoable mutation; filling an already attached
-		// DIV leaves its child markup outside that transaction on older engines.
-		Before(L"post-range-create"); MSHTML::IHTMLTxtRangePtr postRange(range->duplicate()); After(L"post-range-create");
+		Before(L"selection-pointers-move"); hr = m_markupServices->MovePointersToRange(range, selectionStart, selectionEnd); Hr(L"selection-pointers-move", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
 		Before(L"element-end-pointer-move"); hr = elementEnd->MoveAdjacentToElement(parent, MSHTML::ELEM_ADJ_BeforeEnd); Hr(L"element-end-pointer-move", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
-		long tailIsInsideContainer = FALSE;
-		hr = selectionEnd->IsLeftOf(elementEnd, &tailIsInsideContainer);
-		if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
-		Before(L"post-range-move"); hr = m_markupServices->MoveRangeToPointers(selectionEnd, elementEnd, postRange); Hr(L"post-range-move", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
-		const bool postCollapsed = postRange->compareEndPoints(L"StartToEnd", postRange) == 0;
-		U::ElTextHTML post(postRange->htmlText, postRange->text);
-		const bool hasContent = !post.html.IsEmpty();
-		if (selectionCollapsed && hasContent && !tailIsInsideContainer)
-			return StructuralOperationResult::NotApplicable();
-		const CString id(static_cast<const wchar_t*>(parent->id));
-		if (hasContent && post.html.Find(L"<P") == -1) post.html = CString(L"<P>") + post.html + L"</P>";
-		title.html.Remove(L'\r'); title.html.Remove(L'\n'); post.html.Remove(L'\r'); post.html.Remove(L'\n');
-		if (post.html.Find(L"<P>&nbsp;</P>") == 0 && post.html.GetLength() > 13 && hasTitle && title.html.Find(L"<P>&nbsp;</P>") != title.html.GetLength() - 14) post.html.Delete(0, 13);
-		if (hasContent) {
-			if (post.html == L"<P>&nbsp;</P>") post.html += L"<P>&nbsp;</P>";
-			Before(L"new-container-content"); next->innerHTML = post.html.AllocSysString(); After(L"new-container-content");
-		} else {
-			Before(L"empty-paragraph-create"); MSHTML::IHTMLElementPtr paragraph(m_document->createElement(L"P")); MSHTML::IHTMLElement3Ptr(paragraph)->inflateBlock = VARIANT_TRUE; MSHTML::IHTMLElement2Ptr(next)->insertAdjacentElement(L"beforeEnd", paragraph); After(L"empty-paragraph-create");
+
+		// Copy markup into a detached container. TextRange::htmlText emits a
+		// literal NBSP for an inflated, childless P and can omit trailing empty
+		// paragraphs. Re-parsing that HTML changes both text and line structure.
+		// The temporary paragraph gives the target pointer a detached markup.
+		const auto appendEmptyParagraph = [&](MSHTML::IHTMLElementPtr owner) {
+			MSHTML::IHTMLElementPtr paragraph(m_document->createElement(L"P"));
+			MSHTML::IHTMLElement3Ptr(paragraph)->inflateBlock = VARIANT_TRUE;
+			MSHTML::IHTMLDOMNodePtr(owner)->appendChild(MSHTML::IHTMLDOMNodePtr(paragraph));
+			return paragraph;
+		};
+		const auto copyFragment = [&](MSHTML::IHTMLElementPtr owner, MSHTML::IMarkupPointerPtr begin,
+			MSHTML::IMarkupPointerPtr endPointer, bool keepEmpty) -> HRESULT {
+			const auto anchor = appendEmptyParagraph(owner);
+			MSHTML::IMarkupPointerPtr destination;
+			HRESULT result = m_markupServices->CreateMarkupPointer(&destination);
+			if (SUCCEEDED(result)) result = destination->MoveAdjacentToElement(anchor, MSHTML::ELEM_ADJ_BeforeBegin);
+			if (SUCCEEDED(result)) result = m_markupServices->raw_Copy(begin, endPointer, destination);
+			if (FAILED(result)) return result;
+			const MSHTML::IHTMLDOMNodePtr anchorNode(anchor);
+			if (!keepEmpty || anchorNode->previousSibling) anchorNode->removeNode(VARIANT_TRUE);
+			return S_OK;
+		};
+		const auto clearCopiedParagraphId = [](MSHTML::IHTMLElementPtr owner, MSHTML::IHTMLElementPtr original) {
+			const _bstr_t originalId(original->id);
+			MSHTML::IHTMLElementPtr first(MSHTML::IHTMLDOMNodePtr(owner)->firstChild);
+			if (originalId.length() && first && !U::scmp(first->tagName, L"P") &&
+				!U::scmp(first->id, originalId)) first->removeAttribute(L"id", 0);
+		};
+		const auto directParagraph = [&](MSHTML::IHTMLElementPtr leaf) -> MSHTML::IHTMLElementPtr {
+			while (leaf && leaf != parent && leaf->parentElement != parent) leaf = leaf->parentElement;
+			return leaf && leaf != parent && !U::scmp(leaf->tagName, L"P") ? leaf : nullptr;
+		};
+		const auto isAtEdge = [&](MSHTML::IMarkupPointerPtr point, MSHTML::IHTMLElementPtr paragraph,
+			MSHTML::_ELEMENT_ADJACENCY edge) {
+			CheckError(elementBegin->MoveAdjacentToElement(paragraph, edge));
+			long atEdge = FALSE;
+			CheckError(point->IsEqualTo(elementBegin, &atEdge));
+			return atEdge != FALSE;
+		};
+		const MSHTML::IHTMLElementPtr startParagraph = directParagraph(start->parentElement());
+		const bool atParagraphStart = startParagraph &&
+			isAtEdge(selectionStart, startParagraph, MSHTML::ELEM_ADJ_AfterBegin);
+		// When the selection ends at the end of a nonempty paragraph, the
+		// paragraph's closing tag belongs to the title, not to the tail.
+		const MSHTML::IHTMLElementPtr endParagraph = directParagraph(end->parentElement());
+		const bool tailStartsInsideParagraph = endParagraph &&
+			!isAtEdge(selectionEnd, endParagraph, MSHTML::ELEM_ADJ_AfterBegin);
+		MSHTML::IMarkupPointerPtr tailStart = selectionEnd;
+		if (tailStartsInsideParagraph && isAtEdge(selectionEnd, endParagraph, MSHTML::ELEM_ADJ_BeforeEnd)) {
+			hr = elementBegin->MoveAdjacentToElement(endParagraph, MSHTML::ELEM_ADJ_AfterEnd);
+			if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
+			tailStart = elementBegin;
 		}
+		long hasTail = FALSE;
+		hr = tailStart->IsLeftOf(elementEnd, &hasTail);
+		if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
+		Before(L"new-container-content");
+		if (hasTail) {
+			hr = copyFragment(next, tailStart, elementEnd, true);
+			if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
+			if (tailStart == selectionEnd && tailStartsInsideParagraph) clearCopiedParagraphId(next, endParagraph);
+		} else appendEmptyParagraph(next);
+		After(L"new-container-content");
+
+		const CString id(static_cast<const wchar_t*>(parent->id));
+		const bool hasTitle = !selectionCollapsed && _bstr_t(range->text).length() != 0;
 		if (hasTitle) {
-			Before(L"title-create"); MSHTML::IHTMLElementPtr nextTitle(m_document->createElement(L"DIV")); nextTitle->className = L"title"; MSHTML::IHTMLElement2Ptr(next)->insertAdjacentElement(L"afterBegin", nextTitle); nextTitle->innerHTML = title.html.AllocSysString(); FbeVisualDom::KillDivs(nextTitle); FbeVisualDom::KillStyles(nextTitle); After(L"title-create");
+			Before(L"title-create");
+			MSHTML::IHTMLElementPtr nextTitle(m_document->createElement(L"DIV"));
+			nextTitle->className = L"title";
+			hr = copyFragment(nextTitle, selectionStart, selectionEnd, false);
+			if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
+			FbeVisualDom::KillDivs(nextTitle);
+			FbeVisualDom::KillStyles(nextTitle);
+			FbeVisualDom::PackText(nextTitle, m_document);
+			if (startParagraph && !atParagraphStart) clearCopiedParagraphId(nextTitle, startParagraph);
+			MSHTML::IHTMLDOMNodePtr nextNode(next);
+			MSHTML::IHTMLDOMNodePtr first(nextNode->firstChild);
+			nextNode->insertBefore(MSHTML::IHTMLDOMNodePtr(nextTitle), first.GetInterfacePtr());
+			After(L"title-create");
 			if (m_trace) m_trace->After(L"title-dom-after-create", static_cast<const wchar_t*>(next->innerHTML));
+		}
+
+		// Move complete paragraphs without leaving a duplicate, empty P
+		// behind. A partial paragraph keeps its original anchor on the left.
+		if (atParagraphStart) {
+			hr = selectionStart->MoveAdjacentToElement(startParagraph, MSHTML::ELEM_ADJ_BeforeBegin);
+			if (FAILED(hr)) return StructuralOperationResult::Failed(hr);
 		}
 		// Detached construction above is not a document mutation.  Start the
 		// unit immediately before changing the source container or inserting next.
@@ -297,28 +344,14 @@ StructuralOperationResult BodyStructuralEditor::SplitContainer(bool checkOnly, S
 			After(L"fault-after-first-mutation"); undo.Close();
 			return StructuralOperationResult::Failed(E_FAIL, true);
 		}
-		if (pre.html.Find(L"<P") == -1) pre.html = pre.html.IsEmpty() ? L"<P>&nbsp;</P>" : CString(L"<P>") + pre.html + L"</P>";
-		auto replaceChildren = [&](MSHTML::IHTMLElementPtr destination, const CString& html, const wchar_t* phase) {
-			Before(phase); MSHTML::IHTMLElementPtr staging(m_document->createElement(L"DIV")); staging->innerHTML = html.AllocSysString();
-			MSHTML::IHTMLDOMNodePtr destinationNode(destination), stagingNode(staging);
-			while (destinationNode->firstChild) { MSHTML::IHTMLDOMNodePtr(destinationNode->firstChild)->removeNode(VARIANT_TRUE); }
-			while (stagingNode->firstChild) { MSHTML::IHTMLDOMNodePtr node(stagingNode->firstChild); destinationNode->appendChild(node); }
-			After(phase);
-		};
 		Before(L"source-cleanup");
-		if (selectionCollapsed) {
-			// TextRange editing may join the next block across the container's
-			// closing tag, even when the tail has no text or HTML. Delete a
-			// nonempty tail using the original markup boundaries instead.
-			if (hasContent && tailIsInsideContainer) {
-				hr = m_markupServices->raw_remove(selectionEnd, elementEnd);
-				Hr(L"remove-container-tail", hr);
-				if (FAILED(hr)) return StructuralOperationResult::Failed(hr, documentChanged);
-			}
-		} else {
-			range->pasteHTML(L"");
-			if (!postCollapsed && postRange->compareEndPoints(L"StartToEnd", postRange) != 0)
-				postRange->pasteHTML(L"");
+		long removeSourceTail = FALSE;
+		hr = selectionStart->IsLeftOf(elementEnd, &removeSourceTail);
+		if (FAILED(hr)) return StructuralOperationResult::Failed(hr, documentChanged);
+		if (removeSourceTail) {
+			hr = m_markupServices->raw_remove(selectionStart, elementEnd);
+			Hr(L"remove-container-tail", hr);
+			if (FAILED(hr)) return StructuralOperationResult::Failed(hr, documentChanged);
 		}
 		FbeVisualDom::FixupParagraphs(parent); FbeVisualDom::PackText(parent, m_document);
 		FbeVisualDom::FixupParagraphs(next); FbeVisualDom::PackText(next, m_document);
@@ -332,11 +365,10 @@ StructuralOperationResult BodyStructuralEditor::SplitContainer(bool checkOnly, S
 		if (parentChildren->length == 1) { MSHTML::IHTMLElementPtr child = parentChildren->item(0); if (!U::scmp(child->tagName, L"DIV") && !U::scmp(child->className, className.GetBSTR())) { Before(L"source-wrapper-remove"); hr = m_markupServices->RemoveElement(child); Hr(L"source-wrapper-remove", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr, documentChanged); } }
 		MSHTML::IHTMLElementCollectionPtr nextChildren = next->children;
 		if (nextChildren->length == 1) { MSHTML::IHTMLElementPtr child = nextChildren->item(0); if (!U::scmp(child->tagName, L"DIV") && !U::scmp(child->className, className.GetBSTR())) { Before(L"new-wrapper-remove"); hr = m_markupServices->RemoveElement(child); Hr(L"new-wrapper-remove", hr); if (FAILED(hr)) return StructuralOperationResult::Failed(hr, documentChanged); } }
-		CString titleSection;
-		if (parentTitle) { titleSection = parentTitle->innerHTML.GetBSTR(); titleSection += L"<P>&nbsp;</P>"; }
-		CString parentText(static_cast<LPCWSTR>(parent->innerText)); parentText.Remove(L'\r'); parentText.Remove(L'\n');
-		CString titleText(parentTitle ? static_cast<LPCWSTR>(parentTitle->innerText) : L""); titleText.Remove(L'\r'); titleText.Remove(L'\n');
-		if (parentTitle && !U::scmp(parentText, titleText)) replaceChildren(parent, titleSection, L"source-title-replace");
+		parentChildren = parent->children;
+		const MSHTML::IHTMLElementPtr firstRemaining(parentChildren->length ? parentChildren->item(0L) : nullptr);
+		if (!firstRemaining || (parentChildren->length == 1 && !U::scmp(firstRemaining->className, L"title")))
+			appendEmptyParagraph(parent);
 		Before(L"undo-end"); undo.Close(); After(L"undo-end");
 		documentChanged = true;
 		Before(L"selection-update");
