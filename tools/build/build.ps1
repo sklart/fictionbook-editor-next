@@ -53,6 +53,11 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'ArtifactTasks.ps1')
+if (!(Test-FbeArtifactEntryActive -ExclusiveBuild)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind $(if ($Sanitizer -eq 'None') { 'Build' } else { 'SanitizerBuild' }) -ExclusiveBuild
+    exit $LASTEXITCODE
+}
 . (Join-Path $PSScriptRoot 'UpdateVersion.ps1')
 . (Join-Path $PSScriptRoot 'editor-runtime-helpers.ps1')
 

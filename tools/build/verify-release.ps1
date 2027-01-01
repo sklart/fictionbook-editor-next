@@ -39,6 +39,11 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'ArtifactTasks.ps1')
+if (!(Test-FbeArtifactEntryActive)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Test
+    exit $LASTEXITCODE
+}
 if ($SkipClipboardRuntime -and $FullValidation) {
     throw 'SkipClipboardRuntime is supported only by the default contour; FullValidation has not been audited for clipboard use.'
 }
