@@ -19,6 +19,9 @@ jobs:
         run: |
           ./tools/tests/test-artifact-task-lifecycle.ps1
           ./tools/tests/test-artifact-disk-guard.ps1
+      - name: Verify the private OLE staging contract
+        shell: pwsh
+        run: ./tools/tests/test-ci-ole-runtime-staging.ps1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.24.0
