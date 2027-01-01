@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <atlctrls.h>
 #include "resource.h"
+#include "FindResultsThumbRelease.h"
 #include "settings\\ui\\SettingsTooltips.h"
 
 class CFBEView;
@@ -55,6 +56,8 @@ private:
 	bool m_traceList = false;
 	bool m_win7List = false;
 	bool m_userScrolled = false;
+	bool m_guardThumbRelease = false;
+	ThumbReleaseState m_thumbRelease;
 	UINT m_dpi = 96;
 	std::uint64_t m_revision = 0;
 };

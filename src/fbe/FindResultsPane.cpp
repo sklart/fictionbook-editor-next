@@ -11,9 +11,21 @@
 
 namespace {
 
-// On Win7 SP1, ListView's deferred focus-visibility callback can override
-// a later user scrollbar gesture. Keep this native timer ID scoped to Win7.
-constexpr UINT_PTR Win7FocusVisibilityTimer = 43;
+// The private ListView callback was observed on Win7 SP1 and separately on
+// Win11 Win32 in standalone traces during tracking and after release.
+constexpr UINT_PTR FocusVisibilityTimer = 43;
+
+bool NeedsThumbReleaseGuard()
+{
+#if defined(_WIN64)
+	return false;
+#else
+	SYSTEM_INFO system{};
+	::GetNativeSystemInfo(&system);
+	return system.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64 &&
+		ThemeManager::IsWindows11OrLater();
+#endif
+}
 
 void TraceFindResultsList(HWND list, const wchar_t* phase, UINT message, WPARAM parameter) noexcept
 {
@@ -61,7 +73,7 @@ LRESULT CALLBACK CFindResultsPane::OnListMessage(HWND list, UINT message, WPARAM
 			pane.m_userScrolled = false;
 			break;
 		case WM_TIMER:
-			if (wParam == Win7FocusVisibilityTimer && lParam == 0 && pane.m_userScrolled)
+			if (wParam == FocusVisibilityTimer && lParam == 0 && pane.m_userScrolled)
 			{
 				::KillTimer(list, wParam);
 				if (pane.m_traceList) TraceFindResultsList(list, L"search.list.superseded_visibility", message, wParam);
@@ -70,9 +82,67 @@ LRESULT CALLBACK CFindResultsPane::OnListMessage(HWND list, UINT message, WPARAM
 			break;
 		}
 	}
+	if (pane.m_guardThumbRelease)
+	{
+		switch (message)
+		{
+		case WM_NCLBUTTONDOWN:
+			if (wParam == HTVSCROLL) pane.m_thumbRelease.Begin();
+			else pane.m_thumbRelease.Reset();
+			break;
+		case WM_KILLFOCUS:
+		case WM_CANCELMODE:
+		case WM_LBUTTONDOWN:
+		case WM_LBUTTONDBLCLK:
+		case WM_MOUSEWHEEL:
+		case WM_KEYDOWN:
+		case LVM_ENSUREVISIBLE:
+		case LVM_SCROLL:
+		case LVM_SETITEMSTATE:
+		case LVM_SETITEMCOUNT:
+			pane.m_thumbRelease.Reset();
+			break;
+		case WM_TIMER:
+			if (wParam == FocusVisibilityTimer && lParam == 0 &&
+				pane.m_thumbRelease.ConsumeVisibility(::GetTickCount64(), ListView_GetTopIndex(list)))
+			{
+				::KillTimer(list, wParam);
+				if (pane.m_traceList) TraceFindResultsList(list, L"search.list.superseded_visibility", message, wParam);
+				return 0;
+			}
+			break;
+		}
+	}
+	const bool thumbScroll = pane.m_guardThumbRelease && message == WM_VSCROLL && lParam == 0;
+	const auto scrollCode = LOWORD(wParam);
+	const int previousTop = thumbScroll && scrollCode == SB_THUMBTRACK ? ListView_GetTopIndex(list) : 0;
+	const auto dispatch = [&] {
+		const auto result = ::DefSubclassProc(list, message, wParam, lParam);
+		if (thumbScroll)
+		{
+			switch (scrollCode)
+			{
+			case SB_THUMBTRACK:
+				pane.m_thumbRelease.Track(previousTop, ListView_GetTopIndex(list));
+				break;
+			case SB_THUMBPOSITION:
+				pane.m_thumbRelease.Commit();
+				break;
+			case SB_ENDSCROLL:
+				pane.m_thumbRelease.End(::GetTickCount64(), ListView_GetTopIndex(list));
+				break;
+			default:
+				pane.m_thumbRelease.Reset();
+				break;
+			}
+		}
+		if (pane.m_guardThumbRelease && message == WM_NCLBUTTONDOWN && wParam == HTVSCROLL)
+			pane.m_thumbRelease.FinishTracking();
+		return result;
+	};
 	if (message == WM_NCDESTROY)
 		::RemoveWindowSubclass(list, OnListMessage, id);
-	if (!pane.m_traceList) return ::DefSubclassProc(list, message, wParam, lParam);
+	if (!pane.m_traceList) return dispatch();
 
 	switch (message)
 	{
@@ -92,12 +162,12 @@ LRESULT CALLBACK CFindResultsPane::OnListMessage(HWND list, UINT message, WPARAM
 	case LVM_SETITEMSTATE:
 		TraceFindResultsList(list, L"search.list.message.begin", message, wParam);
 		{
-			const auto result = ::DefSubclassProc(list, message, wParam, lParam);
+			const auto result = dispatch();
 			TraceFindResultsList(list, L"search.list.message.end", message, wParam);
 			return result;
 		}
 	}
-	return ::DefSubclassProc(list, message, wParam, lParam);
+	return dispatch();
 }
 
 int CFindResultsPane::Scale(int logicalPixels) const { return UiMetrics::ScaleForDpi(logicalPixels, m_dpi); }
@@ -113,7 +183,8 @@ LRESULT CFindResultsPane::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 	m_traceList = StartupTrace::Enabled() &&
 		::GetEnvironmentVariableW(L"FBE_NEXT_SEARCH_SCROLL_TRACE", scrollTrace, _countof(scrollTrace)) == 1 &&
 		scrollTrace[0] == L'1';
-	if (m_win7List || m_traceList)
+	m_guardThumbRelease = NeedsThumbReleaseGuard();
+	if (m_win7List || m_guardThumbRelease || m_traceList)
 		::SetWindowSubclass(m_list, OnListMessage, 1, reinterpret_cast<DWORD_PTR>(this));
 	m_status.Create(m_hWnd, childBounds, NULL, WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOTIFY | SS_ENDELLIPSIS, 0, IDC_FIND_RESULTS_STATUS);
 	m_list.SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
@@ -129,6 +200,7 @@ LRESULT CFindResultsPane::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 
 void CFindResultsPane::ApplyDpi()
 {
+	m_thumbRelease.Reset();
 	if (!m_hWnd) return;
 	m_dpi = UiMetrics::DpiForWindow(m_hWnd);
 	HFONT replacement = UiMetrics::CreateDialogFontForDpi(m_dpi);
@@ -164,7 +236,8 @@ void CFindResultsPane::LayoutChildren()
 	m_list.Invalidate(FALSE);
 }
 
-LRESULT CFindResultsPane::OnSize(UINT, WPARAM, LPARAM, BOOL&) { LayoutChildren(); return 0; }
+LRESULT CFindResultsPane::OnSize(UINT, WPARAM, LPARAM, BOOL&) {
+	m_thumbRelease.Reset(); LayoutChildren(); return 0; }
 LRESULT CFindResultsPane::OnDpiChanged(UINT, WPARAM, LPARAM, BOOL&) { ApplyDpi(); return 0; }
 LRESULT CFindResultsPane::OnNcDestroy(UINT, WPARAM, LPARAM, BOOL& handled)
 {
@@ -240,6 +313,7 @@ void CFindResultsPane::Refresh()
 
 LRESULT CFindResultsPane::OnHide(WORD, WORD, HWND, BOOL&)
 {
+	m_thumbRelease.Reset();
 	// The immediate parent is the nested splitter; the frame owns visibility.
 	const HWND frame = ::GetAncestor(m_hWnd, GA_ROOT);
 	if (frame != NULL) ::SendMessage(frame, AU::WM_HIDE_FIND_RESULTS_PANE, 0, 0);
@@ -247,6 +321,7 @@ LRESULT CFindResultsPane::OnHide(WORD, WORD, HWND, BOOL&)
 }
 LRESULT CFindResultsPane::OnItemActivate(int, LPNMHDR header, BOOL&)
 {
+	m_thumbRelease.Reset();
 	const NMLISTVIEW* item = reinterpret_cast<const NMLISTVIEW*>(header);
 	if (m_view != NULL && item != NULL && item->iItem >= 0 && (m_revision != m_view->FindResultsRevision() || !m_view->SelectFindResult(static_cast<std::size_t>(item->iItem)))) Refresh();
 	return 0;
