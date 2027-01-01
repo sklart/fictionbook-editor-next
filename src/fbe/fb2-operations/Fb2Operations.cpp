@@ -29,6 +29,7 @@ constexpr wchar_t BookNamespace[] = L"http://www.gribuser.ru/xml/fictionbook/2.0
 constexpr wchar_t LinkNamespace[] = L"http://www.w3.org/1999/xlink";
 constexpr wchar_t XmlNamespace[] = L"http://www.w3.org/XML/1998/namespace";
 constexpr wchar_t NamespaceDeclaration[] = L"http://www.w3.org/2000/xmlns/";
+constexpr wchar_t OutputDeclaration[] = L"version=\"1.0\" encoding=\"UTF-8\"";
 
 void CheckCancelled(const Cancel& cancel)
 {
@@ -134,6 +135,18 @@ Doc NewDocument()
     document->setProperty(L"UseInlineSchema", _variant_t(false));
     document->setProperty(L"SelectionLanguage", L"XPath");
     return document;
+}
+
+Doc NewOutputDocument()
+{
+    const auto document = NewDocument();
+    document->appendChild(document->createProcessingInstruction(L"xml", OutputDeclaration));
+    return document;
+}
+
+bool IsXmlDeclaration(const Node& node)
+{
+    return node->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION && String(node->nodeName) == L"xml";
 }
 
 std::wstring ParseMessage(const MSXML2::IXMLDOMParseErrorPtr& error)
@@ -1615,7 +1628,8 @@ void CopyPrimaryRootComments(const Doc& document, const Node& root, const Book& 
     for (Node node = primary.document->firstChild; node; node = node->nextSibling) {
         CheckCancelled(cancel);
         if (node->nodeType == MSXML2::NODE_ELEMENT) beforeRoot = false;
-        if (node->nodeType == MSXML2::NODE_COMMENT)
+        if (node->nodeType == MSXML2::NODE_COMMENT ||
+            (node->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION && !IsXmlDeclaration(node)))
             Insert(Node(document), Import(document, node), beforeRoot ? root : Node{});
     }
 }
@@ -2459,7 +2473,7 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
         }
         if (index == primaryIndex) primaryIds = std::move(renamed);
     }
-    const auto document = NewDocument();
+    const auto document = NewOutputDocument();
     const auto& primary = books[primaryIndex];
     const auto root = document->appendChild(Import(document, primary.root, false));
     ImportedRootNodes primaryNodes;
@@ -2707,10 +2721,11 @@ uint64_t SplitBinaryBytes(const Node& binary, const Cancel& cancel)
 
 uint64_t SharedSplitBytes(const Book& book, const Cancel& cancel)
 {
-    uint64_t bytes = SerializedUtf8Bytes(book.root->cloneNode(VARIANT_FALSE)) + SplitBodyBytes(book.main, cancel);
+    uint64_t bytes = std::wstring_view(OutputDeclaration).size() + std::wstring_view(L"<?xml ?>\r\n").size() +
+        SerializedUtf8Bytes(book.root->cloneNode(VARIANT_FALSE)) + SplitBodyBytes(book.main, cancel);
     for (Node child = book.document->firstChild; child; child = child->nextSibling) {
         CheckCancelled(cancel);
-        if (child->nodeType != MSXML2::NODE_ELEMENT) bytes += SerializedUtf8Bytes(child);
+        if (child->nodeType != MSXML2::NODE_ELEMENT && !IsXmlDeclaration(child)) bytes += SerializedUtf8Bytes(child);
     }
     for (Node child = book.root->firstChild; child; child = child->nextSibling) {
         CheckCancelled(cancel);
@@ -2969,13 +2984,13 @@ Doc ProjectSplit(const IndexedSplitSource& source, const SplitScope& scope, bool
     const OperationProgress& progress)
 {
     const auto& book = source.book;
-    const auto document = NewDocument();
+    const auto document = NewOutputDocument();
     const Node documentNode(document);
     Node root;
     for (Node child = book.document->firstChild; child; child = child->nextSibling) {
         CheckCancelled(cancel);
         if (child == book.root) root = documentNode->appendChild(Import(document, child, false));
-        else AppendImport(document, documentNode, child);
+        else if (!IsXmlDeclaration(child)) AppendImport(document, documentNode, child);
     }
     if (!root) throw _com_error(E_UNEXPECTED);
 
