@@ -1676,8 +1676,10 @@ void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& ori
     }
     const auto language = InheritedLanguage(original);
     const auto incomingLanguage = InheritedLanguage(incoming);
-    if (static_cast<bool>(language) != static_cast<bool>(incomingLanguage) || Text(language) != Text(incomingLanguage))
+    if (language && incomingLanguage && Text(language) != Text(incomingLanguage))
         throw conflict();
+    const auto effective = incomingLanguage ? Text(incomingLanguage) : bookLanguage;
+    const bool preserveLanguage = Text(InheritedLanguage(target)) != effective;
 
     for (const auto* singleton : {L"image", L"title"}) {
         const auto nodes = Children(incoming, singleton);
@@ -1690,7 +1692,7 @@ void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& ori
             if (!before) before = Child(target, L"epigraph");
             if (!before) before = Child(target, L"section");
             const auto added = Insert(target, Import(document, nodes.front()), before);
-            if (Is(added, L"title") && !incomingLanguage)
+            if (Is(added, L"title") && preserveLanguage)
                 PreserveBodyLanguage(document, added, incoming, bookLanguage);
         }
     }
@@ -1699,10 +1701,16 @@ void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& ori
         CheckCancelled(cancel);
         if (Is(child, L"image") || Is(child, L"title")) continue;
         if (Is(child, L"epigraph")) {
-            Insert(target, Import(document, child), firstSection);
+            const auto added = Insert(target, Import(document, child), firstSection);
+            // FB2 allows xml:lang on the text children of an epigraph.
+            if (preserveLanguage)
+                for (Node content = added->firstChild; content; content = content->nextSibling)
+                    if (Is(content, L"p") || Is(content, L"poem") ||
+                        Is(content, L"cite") || Is(content, L"text-author"))
+                        PreserveBodyLanguage(document, content, incoming, bookLanguage);
         } else {
             const auto added = AppendImport(document, target, child);
-            if (Is(added, L"section") && !incomingLanguage)
+            if (Is(added, L"section") && preserveLanguage)
                 PreserveBodyLanguage(document, added, incoming, bookLanguage);
         }
     }

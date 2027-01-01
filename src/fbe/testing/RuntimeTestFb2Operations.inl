@@ -932,7 +932,8 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             matches(combined, L"//f:body[@name='notes' and @xml:lang='en']/f:section[not(@xml:lang)]") == 2);
         const auto mixedLanguages = Merge({
             {{}, substitute(firstXml, L"<lang>en</lang>", L"<lang>ru</lang>")},
-            {{}, substitute(secondXml, L"<lang>en</lang>", L"<lang>uk</lang>")}}, 0);
+            {{}, substitute(substitute(secondXml, L"<lang>en</lang>", L"<lang>uk</lang>"),
+                L"<body name=\"notes\">", L"<body name=\"notes\"><epigraph><p>Note preface</p></epigraph>")}}, 0);
         Validate(mixedLanguages.document, schema);
         check("merge-mixed-languages-on-wrappers-and-notes",
             matches(mixedLanguages.document,
@@ -940,7 +941,9 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             matches(mixedLanguages.document,
                 L"/f:FictionBook/f:body[1]/f:section[2][@xml:lang='uk']//f:section[@xml:lang='en']") == 1 &&
             matches(mixedLanguages.document,
-                L"//f:body[@name='notes' and @xml:lang='ru']/f:section[@id='fb2_2_n1' and @xml:lang='uk']") == 1);
+                L"//f:body[@name='notes' and @xml:lang='ru']/f:section[@id='fb2_2_n1' and @xml:lang='uk']") == 1 &&
+            matches(mixedLanguages.document,
+                L"//f:body[@name='notes']/f:epigraph/f:p[@xml:lang='uk' and .='Note preface']") == 1);
         check("merge-distinct-authors", matches(combined, L"//f:title-info/f:author") == 2 &&
             matches(combined, L"//f:document-info/f:author") == 1 &&
             matches(combined, L"//f:document-info/f:id[.='fixture-id']") == 0);

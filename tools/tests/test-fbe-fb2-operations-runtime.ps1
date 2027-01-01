@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$FbeExe, [int]$TimeoutSeconds = 90, [string[]]$CorpusBooks,
-    [string]$SplitCorpusBook, [switch]$BatchOnly,
+    [string]$SplitCorpusBook, [switch]$BatchOnly, [switch]$KeepArtifacts,
     [ValidateRange(1,600)][int]$LocalizedLayoutTimeoutSeconds = $TimeoutSeconds)
 
 $ErrorActionPreference = 'Stop'
@@ -429,7 +429,7 @@ try {
     $env:FBE_FB2_OPERATIONS_SPLIT_CORPUS = $oldSplitCorpus
     $env:FBE_FB2_OPERATIONS_ZIP_FIXTURE = $oldZipFixture
     $env:FBE_FB2_OPERATIONS_BATCH_ONLY = $oldBatchOnly
-    Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
+    Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed -KeepArtifacts:$KeepArtifacts -PreserveContents:$KeepArtifacts
 }
 
 # Expected nonzero CLI results must not leak into the CI step's exit status.
