@@ -5,7 +5,61 @@
 #include "apputils.h"
 #include "FBEView.h"
 #include "RuntimeLocalization.h"
+#include "StartupTrace.h"
 #include "UiMetrics.h"
+
+namespace {
+
+void TraceFindResultsList(HWND list, const wchar_t* phase, UINT message, WPARAM parameter) noexcept
+{
+	wchar_t details[256]{};
+	_snwprintf_s(details, _TRUNCATE,
+		L"search_wm=0x%04X; search_arg_low=%u; search_arg_high=%u; search_top=%d; "
+		L"search_selected=%d; search_focused_item=%d; search_has_focus=%d; count=%d",
+		message, static_cast<unsigned>(LOWORD(parameter)), static_cast<unsigned>(HIWORD(parameter)),
+		ListView_GetTopIndex(list),
+		ListView_GetNextItem(list, -1, LVNI_SELECTED), ListView_GetNextItem(list, -1, LVNI_FOCUSED),
+		::GetFocus() == list, ListView_GetItemCount(list));
+	try {
+		StartupTrace::Event(L"search", phase, details);
+	} catch (...) {
+		// Diagnostic failures must not interrupt native ListView processing.
+	}
+}
+
+LRESULT CALLBACK TraceFindResultsScroll(HWND list, UINT message, WPARAM wParam, LPARAM lParam,
+	UINT_PTR id, DWORD_PTR)
+{
+	switch (message)
+	{
+	case WM_NCDESTROY:
+		::RemoveWindowSubclass(list, TraceFindResultsScroll, id);
+		break;
+	case WM_VSCROLL:
+	case WM_CAPTURECHANGED:
+	case WM_CANCELMODE:
+	case WM_MOUSEWHEEL:
+	case WM_NCLBUTTONDOWN:
+	case WM_NCLBUTTONUP:
+	case WM_SETFOCUS:
+	case WM_KILLFOCUS:
+	case WM_TIMER:
+	case WM_WINDOWPOSCHANGED:
+	case LVM_ENSUREVISIBLE:
+	case LVM_SCROLL:
+	case LVM_SETITEMCOUNT:
+	case LVM_SETITEMSTATE:
+		TraceFindResultsList(list, L"search.list.message.begin", message, wParam);
+		{
+			const auto result = ::DefSubclassProc(list, message, wParam, lParam);
+			TraceFindResultsList(list, L"search.list.message.end", message, wParam);
+			return result;
+		}
+	}
+	return ::DefSubclassProc(list, message, wParam, lParam);
+}
+
+}
 
 int CFindResultsPane::Scale(int logicalPixels) const { return UiMetrics::ScaleForDpi(logicalPixels, m_dpi); }
 
@@ -15,6 +69,11 @@ LRESULT CFindResultsPane::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 	m_header.Create(m_hWnd, childBounds, NULL, WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOTIFY | static_cast<DWORD>(SS_ENDELLIPSIS), 0, static_cast<UINT>(IDC_STATIC));
 	m_close.Create(m_hWnd, childBounds, L"\x00D7", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 0, IDCANCEL);
 	m_list.Create(m_hWnd, childBounds, NULL, WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | LVS_REPORT | LVS_OWNERDATA | LVS_SHOWSELALWAYS | LVS_SINGLESEL, 0, IDC_FIND_RESULTS_LIST);
+	wchar_t scrollTrace[2]{};
+	if (StartupTrace::Enabled() &&
+		::GetEnvironmentVariableW(L"FBE_NEXT_SEARCH_SCROLL_TRACE", scrollTrace, _countof(scrollTrace)) == 1 &&
+		scrollTrace[0] == L'1')
+		::SetWindowSubclass(m_list, TraceFindResultsScroll, 1, 0);
 	m_status.Create(m_hWnd, childBounds, NULL, WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOTIFY | SS_ENDELLIPSIS, 0, IDC_FIND_RESULTS_STATUS);
 	m_list.SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
 	m_tooltips.Initialize(m_hWnd);
