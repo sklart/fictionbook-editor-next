@@ -133,6 +133,6 @@ function stage2ProgressEnd(){try{var e=window.external;assert2(e.EndProgress(sta
     if($locked){$locked.Dispose()}
     $env:TEMP,$env:TMP=$oldTemp,$oldTmp
     $env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO,$env:FBE_NEXT_SCRIPT_API_ROOT,$env:FBE_NEXT_TEST_SETTINGS_DIRECTORY=$oldMode,$oldScenario,$oldRoot,$oldSettings
-    if(-not ([IO.Path]::GetFullPath($iso.Root).StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()),[StringComparison]::OrdinalIgnoreCase))){throw 'Unsafe isolation root'}
+    if ((Split-Path -Parent $iso.Root) -ine (Get-IsolatedFbeRoot)) { throw 'Unsafe isolation root' }
     Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
 }

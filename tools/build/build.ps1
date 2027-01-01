@@ -53,6 +53,11 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'ArtifactTasks.ps1')
+if (!(Test-FbeArtifactEntryActive -ExclusiveBuild -Kind $(if ($Sanitizer -eq 'None') { 'Build' } else { 'SanitizerBuild' }) -Arguments $PSBoundParameters)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind $(if ($Sanitizer -eq 'None') { 'Build' } else { 'SanitizerBuild' }) -ExclusiveBuild
+    exit $LASTEXITCODE
+}
 . (Join-Path $PSScriptRoot 'UpdateVersion.ps1')
 . (Join-Path $PSScriptRoot 'editor-runtime-helpers.ps1')
 
@@ -620,6 +625,7 @@ foreach ($name in $bundledPluginDlls + $bundledPluginSymbols + @('ImportEPUB.lib
     }
 }
 
+Assert-FbeArtifactSpace (Get-FbeArtifactPolicy) Build -Checkpoint -Destinations @($commonOutput, $BatchOutputDirectory)
 & $msbuild (Join-Path $repoRoot "FBE.sln") /m /nr:false /t:Build `
     $properties /v:minimal /nologo
 

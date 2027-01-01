@@ -28,9 +28,9 @@ try {
                 # executable and data stay together, so interrupted-run cleanup can
                 # still find the process and remove the whole relocated installation.
                 $oldRoot = [IO.Path]::GetFullPath($iso.Root)
-                $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+                $tempRoot = (Get-IsolatedFbeRoot)
                 if ((Split-Path -Parent $oldRoot) -ne $tempRoot -or
-                    [IO.Path]::GetFileName($oldRoot) -notmatch '^fr-[0-9a-f]{32}$' -or
+                    [IO.Path]::GetFileName($oldRoot) -notmatch '^fr-(?:[0-9a-f]{16}|[0-9a-f]{32})$' -or
                     ((Get-Item -LiteralPath $oldRoot).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unexpected disposable runtime: $oldRoot" }
                 $dataName = [IO.Path]::GetFileName($iso.DataPath)
                 $movedRuntime = Join-Path $tempRoot ('fr-' + [guid]::NewGuid().ToString('N'))

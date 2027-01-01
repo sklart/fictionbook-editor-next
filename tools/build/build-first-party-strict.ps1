@@ -10,6 +10,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ArtifactTasks.ps1')
+if (!(Test-FbeArtifactEntryActive -ExclusiveBuild -Kind Build -Arguments $PSBoundParameters)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Build -ExclusiveBuild
+    exit $LASTEXITCODE
+}
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch $(if ($Platform -eq 'x64') { 'x64' } else { 'x86' }) -HostArch x64 -PlatformToolset $PlatformToolset -VcVarsVersion 14.44
 $msbuild = Join-Path ${env:VSINSTALLDIR} 'MSBuild\Current\Bin\MSBuild.exe'

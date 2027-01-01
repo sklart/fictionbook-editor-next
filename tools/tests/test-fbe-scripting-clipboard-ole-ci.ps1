@@ -27,6 +27,11 @@ $userName='fbeole'+$id.Substring(0,10)
 $taskName='FBE-OLE-'+$id
 $root=Join-Path $env:PUBLIC ('fo-'+$id.Substring(0,10))
 $userCreated=$false;$taskCreated=$false;$rootCreated=$false;$batchGranted=$false
+. (Join-Path $PSScriptRoot '../build/ArtifactTasks.ps1')
+if (!$ProbeOnly) {
+    . (Join-Path $PSScriptRoot 'CiOleRuntimeStaging.ps1')
+    Assert-FbeArtifactSpace (Get-FbeArtifactPolicy) Test -Destinations @($root)
+}
 # The PowerShell Task Scheduler registration API does not guarantee the batch
 # logon right assigned by the interactive Task Scheduler wizard.
 Add-Type -TypeDefinition @'
@@ -78,33 +83,24 @@ try {
     }
     Set-Acl -LiteralPath $root -AclObject $acl
     if(!$ProbeOnly) {
+        $repoRoot=(Get-FbeArtifactPolicy).Paths.Repository
+        Copy-FbeCiOleRuntimeStaging $repoRoot $root -FullNativeMatrix:$FullNativeMatrix
         $runtime=New-Item -ItemType Directory -Path (Join-Path $root 'runtime')
         Get-ChildItem -LiteralPath (Split-Path -Parent $source) -Force | Copy-Item -Destination $runtime.FullName -Recurse -Force
-    }
-    foreach($file in @('test-fbe-scripting-stage3c.ps1','RuntimeTestIsolation.ps1')) {
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
-    }
-    if(!$ProbeOnly) {
-        # Keep the native driver's expected repository-relative evidence path
-        # entirely inside the new private staging directory.
-        $privateTests=Join-Path $root 'tools/tests'
-        New-Item -ItemType Directory -Force -Path $privateTests | Out-Null
-        New-Item -ItemType Directory -Force -Path (Join-Path $root 'build') | Out-Null
         if($FullNativeMatrix) { New-Item -ItemType File -Path (Join-Path $root 'full-native-matrix') | Out-Null }
-        foreach($file in @('test-fbe-native-copy-paste-runtime.ps1','test-fbe-html-paste-runtime.ps1','test-named-palette-core-runtime.ps1','RuntimeTestIsolation.ps1','RuntimeClipboardSnapshot.ps1')) {
-            Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $privateTests
-        }
     }
     $worker=@'
 $ErrorActionPreference='Stop'
 try {
     $env:GITHUB_ACTIONS='true';$env:RUNNER_ENVIRONMENT='github-hosted'
-    $env:TEMP=$PSScriptRoot;$env:TMP=$PSScriptRoot
     $env:FBE_RUNTIME_FAILURE_ARTIFACTS=Join-Path $PSScriptRoot 'evidence'
     $env:FBE_NEXT_CLIPBOARD_CI_ACCOUNT='@@SID@@'
     if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $env:FBE_NEXT_CLIPBOARD_CI_ACCOUNT) { throw 'Private CI logon identity mismatch' }
     if (@@PROBE@@) { 'Private batch logon: PASS (no FBE/Clipboard access)' | Set-Content (Join-Path $PSScriptRoot 'result.txt') }
     else {
+        $temp=Join-Path $PSScriptRoot 'tmp'
+        [IO.Directory]::CreateDirectory($temp) | Out-Null
+        $env:TEMP=$temp;$env:TMP=$temp
         Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -128,7 +124,7 @@ public static class FbePrivateClipboardStation {
         $cases=if($fullMatrix){@('char','word','paragraph','within','between','section','formatted','repeat','cross-document')}else{@('word','formatted')}
         $stageStatus='FAIL';$nativeStatus='FAIL';$stageError='';$nativeError=''
         try {
-            & (Join-Path $PSScriptRoot 'test-fbe-scripting-stage3c.ps1') -FbeExe (Join-Path $PSScriptRoot 'runtime/FBE.exe') -Part clipboard-ole -Mode portable *>&1 |
+            & (Join-Path $PSScriptRoot 'tools/tests/test-fbe-scripting-stage3c.ps1') -FbeExe (Join-Path $PSScriptRoot 'runtime/FBE.exe') -Part clipboard-ole -Mode portable *>&1 |
                 Out-File (Join-Path $evidence 'ole-stage3c.log') -Encoding utf8
             $stageStatus='PASS'
         } catch { $stageError=$_.Exception.Message }
@@ -250,6 +246,8 @@ public static class FbePrivateClipboardStation {
     try {
         $evidence=Join-Path $root 'evidence'
         if($rootCreated -and (Test-Path -LiteralPath $evidence -PathType Container)) {
+            # Validate the completed evidence tree before copying from the private account.
+            $null = Get-FbeArtifactTree $evidence
             $outputPrefix=if($Platform -eq 'x64'){'../../out/x64'}else{'../../out'}
             $archive=Join-Path $PSScriptRoot "$outputPrefix/tests/clipboard-ole/$id"
             New-Item -ItemType Directory -Path $archive -Force -ErrorAction Stop | Out-Null
@@ -261,7 +259,11 @@ public static class FbePrivateClipboardStation {
     if($userCreated){try{Remove-LocalUser -Name $userName -ErrorAction Stop}catch{$cleanupErrors.Add('Disposable account cleanup: '+$_.Exception.Message)}}
     # Only this exact, newly created directory can be removed.
     if ((Split-Path -Parent ([IO.Path]::GetFullPath($root))) -ne [IO.Path]::GetFullPath($env:PUBLIC)) {throw 'Unexpected CI staging path'}
-    if($rootCreated -and -not $evidenceError -and -not $cleanupErrors.Count -and (Test-Path -LiteralPath $root)){Remove-Item -LiteralPath $root -Recurse -Force}
+    if($rootCreated -and -not $evidenceError -and -not $cleanupErrors.Count -and (Test-Path -LiteralPath $root)){
+        $entries=@(Get-FbeArtifactTree $root)
+        Remove-FbeArtifactTreeItems $entries
+        [IO.Directory]::Delete($root,$false)
+    }
     if($evidenceError){throw "Clipboard evidence copy failed; staging retained at ${root}: $evidenceError"}
     if($cleanupErrors.Count){throw "Clipboard cleanup failed; staging retained at ${root}: $($cleanupErrors -join '; ')"}
 }

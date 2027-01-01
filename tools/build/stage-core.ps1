@@ -10,6 +10,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ArtifactTasks.ps1')
+if (!(Test-FbeArtifactEntryActive -ExclusiveBuild -Kind Package -Arguments $PSBoundParameters)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Package -ExclusiveBuild
+    exit $LASTEXITCODE
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 . (Join-Path $PSScriptRoot 'PackageLayout.ps1')
 $layout = Get-FbePackageLayout -RepositoryRoot $repoRoot

@@ -79,6 +79,31 @@ PR gate. Diagnostic evidence supplements behavioral tests.
 
 # Generated outputs and verification
 
+## Task artifact lifecycle
+
+- Start Codex sessions at the FBE repository root. Prefer the standard build,
+  packaging and test entry points. For a script without built-in task
+  handling, run `tools/build/Invoke-ArtifactTask.ps1 -ScriptPath <script>`
+  with the appropriate `-Kind` and optional `-Arguments` hashtable.
+- Use the task's `TEMP` and `TMP` for one-off PowerShell, Python, compiler
+  and profiler scratch. Keep accepted evidence in an explicit output
+  directory under `out` and reuse compatible Release outputs, dependencies
+  and incremental compiler objects.
+- Check free space before a disk-intensive operation. Avoid spare copies of
+  build trees and never redirect to another drive to bypass a disk-space
+  check. For existing external candidate files, record exact paths and
+  obtain separate authorization before deletion.
+- Before every final response, including analysis, documentation and
+  interrupted work, run `tools/build/Complete-ArtifactTask.ps1`. Report
+  the cleanup status, reclaimed space and any deferred task or protected
+  evidence. The repository Stop hook repeats this check in Codex clients
+  that load and trust project hooks.
+- Keep registered temporary work within the task. Wait for any subprocesses
+  started by a task and collect necessary evidence before the wrapper exits.
+  Leave unverified, live or reparse-point paths for explicit inspection.
+
+See [управление артефактами сборки](docs/build-artifact-management.ru.md).
+
 - `build` and `out` are generated. Do not add tracked configuration there.
 - Do not commit generated source artifacts from local MIDL, test or staging
   runs unless an explicit tracked-generated policy and freshness check exists.

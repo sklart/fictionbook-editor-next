@@ -6,6 +6,11 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ArtifactTasks.ps1')
+if (!(Test-FbeArtifactEntryActive -ExclusiveBuild -Kind Package -Arguments $PSBoundParameters)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Package -ExclusiveBuild
+    exit $LASTEXITCODE
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $core = (Resolve-Path -LiteralPath $CoreDirectory).Path
 $integration = (Resolve-Path -LiteralPath $IntegrationDirectory).Path

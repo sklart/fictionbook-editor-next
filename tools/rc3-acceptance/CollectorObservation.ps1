@@ -35,7 +35,7 @@ function Get-Rc3CollectorObservation {
         $runtimePath = [IO.Path]::GetDirectoryName($imagePath)
         $tempPath = [IO.Path]::GetFullPath($ExpectedTempRoot).TrimEnd('\')
         if ([IO.Path]::GetFileName($imagePath) -ine 'FBE.exe' -or
-            [IO.Path]::GetFileName($runtimePath) -notmatch '^fr-[0-9a-f]{32}$' -or
+            [IO.Path]::GetFileName($runtimePath) -notmatch '^fr-(?:[0-9a-f]{16}|[0-9a-f]{32})$' -or
             [IO.Path]::GetDirectoryName($runtimePath).TrimEnd('\') -ine $tempPath) { throw 'image outside isolated runtime' }
     } catch { $reasons += 'observed image is not in the isolated runtime' }
     if ($DumpCount -gt 0) { $reasons += "collector produced $DumpCount crash dump(s)" }

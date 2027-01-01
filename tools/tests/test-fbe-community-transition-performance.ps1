@@ -9,6 +9,11 @@ param(
  [ValidateRange(1,600)][int]$TimeoutSeconds=600
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot '../build/ArtifactTasks.ps1')
+if (!(Test-FbeArtifactEntryActive -Kind Test -Arguments $PSBoundParameters)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Test
+    exit $LASTEXITCODE
+}
 . (Join-Path $PSScriptRoot RuntimeTestIsolation.ps1)
 $evidence=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EvidenceDirectory)
 New-Item -ItemType Directory -Path $evidence -Force | Out-Null

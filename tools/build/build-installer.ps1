@@ -3,6 +3,11 @@
 param([string]$CoreDirectory, [string]$IntegrationDirectory, [string]$OutputDirectory, [string]$OutputFile,
     [ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ArtifactTasks.ps1')
+if (!(Test-FbeArtifactEntryActive -ExclusiveBuild -Kind Package -Arguments $PSBoundParameters)) {
+    Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Package -ExclusiveBuild
+    exit $LASTEXITCODE
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $CoreDirectory) { $CoreDirectory = Join-Path $repoRoot 'out\stage\Core' }
 if (-not $IntegrationDirectory) { $IntegrationDirectory = Join-Path $repoRoot 'out\stage\Integration' }
@@ -46,6 +51,12 @@ try {
     if ($longestInputPath -ge 260) {
         $temporaryName = 'fbi-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
         $aliasPath = Join-Path ([IO.Path]::GetTempPath()) $temporaryName
+        if ($aliasPath.Length + $longestInputPath - $inputPath.Length -ge 260) {
+            # Only a short junction is external. All payload files remain in
+            # the verified staging directory and finally removes the alias.
+            $aliasPath = Join-Path (Join-Path $env:LOCALAPPDATA 'Temp') $temporaryName
+            Assert-FbeArtifactPath $aliasPath
+        }
         if ($aliasPath.Length + $longestInputPath - $inputPath.Length -ge 260) {
             throw 'The Windows temporary directory is too deeply nested for the NSIS payload.'
         }

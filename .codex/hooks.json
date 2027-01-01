@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh -NoLogo -NoProfile -File tools/build/Complete-ArtifactTask.ps1 -Hook",
+            "timeout": 25
+          }
+        ]
+      }
+    ]
+  }
+}
