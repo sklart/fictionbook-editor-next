@@ -40,7 +40,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot 'ArtifactTasks.ps1')
-if (!(Test-FbeArtifactEntryActive)) {
+if (!(Test-FbeArtifactEntryActive -Kind Test -Arguments $PSBoundParameters)) {
     Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Test
     exit $LASTEXITCODE
 }

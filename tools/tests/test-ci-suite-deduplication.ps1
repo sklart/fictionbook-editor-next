@@ -64,11 +64,16 @@ if (-not $fb2Step.Success -or $compileAt -lt 0 -or $fb2Step.Index -le $compileAt
     throw 'FB2 operation and icon checks must have a bounded step between the Release Win32 build and later runtime suites.'
 }
 $isolation = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
-foreach ($code in @('Resolve-Path -LiteralPath $FbeExe', "Join-Path ([IO.Path]::GetTempPath())", "'portable.ini'",
+foreach ($code in @('Resolve-Path -LiteralPath $FbeExe', '(Get-FbeArtifactPolicy).Paths.Runtime',
+    'Assert-FbeArtifactPath $runtimeRoot', 'Get-IsolatedFbeRoot', 'Get-FbeArtifactTree', "'portable.ini'",
     'Join-Path $Isolation.DataPath', '$Process.WaitForExit($TimeoutSeconds * 1000)',
     'Stop-IsolatedRuntimeProcess $Process', '$null = $Process.Handle', '$Process.Kill()', '$Process.WaitForExit(10000)',
     '$env:FBE_RUNTIME_FAILURE_ARTIFACTS')) {
     if (-not $isolation.Contains($code)) { throw "Runtime isolation contract is missing $code." }
+}
+$runtimeCreation = [regex]::Match($isolation, '(?ms)^function New-IsolatedFbeRuntime\s*\{.*?(?=^function |\z)').Value
+if ($runtimeCreation -notmatch '(?m)Join-Path \(Get-IsolatedFbeRoot\) \(''fr-'' \+ \[guid\]::NewGuid\(\)\.ToString\(''N''\)\)\s*\r?$') {
+    throw 'Runtime creation must use the managed root and keep the full GUID required by the installed-mode registry guard.'
 }
 # A missing process exit code must fail before any caller can interpret it as 0.
 $waitForExit = [regex]::Match($isolation, '(?ms)^function Wait-IsolatedFbeProcess\s*\{.*?(?=^function |\z)').Value

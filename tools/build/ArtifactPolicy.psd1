@@ -1,5 +1,9 @@
 @{
-    MinimumFreeBytes = @{
+    SystemReserveBytes = 2GB
+    SystemWarningBytes = 4GB
+    WorkReserveBytes = 512MB
+    WorkWarningBytes = 1GB
+    EstimatedWriteBytes = @{
         Build = 2GB
         SanitizerBuild = 3GB
         Package = 768MB

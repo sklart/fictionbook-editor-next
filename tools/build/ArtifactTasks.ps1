@@ -28,17 +28,61 @@ function Assert-FbeArtifactPath([string]$Path) {
     }
 }
 
-function Assert-FbeArtifactSpace($Policy, [string]$Kind) {
-    $required = [long]$Policy.Limits.MinimumFreeBytes[$Kind]
+function Assert-FbeArtifactSpace {
+    param($Policy, [string]$Kind, [string[]]$Destinations = @(), [switch]$Checkpoint,
+        [string]$SystemPath = [Environment]::GetFolderPath([Environment+SpecialFolder]::Windows),
+        [scriptblock]$ReadVolume = {
+            param($Root)
+            $drive = [IO.DriveInfo]::new($Root)
+            if (!$drive.IsReady) { throw 'Volume is not ready.' }
+            $drive.AvailableFreeSpace
+        })
+
+    if (!$Policy.Limits.EstimatedWriteBytes.ContainsKey($Kind)) { throw "Unknown artifact operation: $Kind" }
+    if ($Kind -eq 'Scratch') { return }
+    if (!$SystemPath) { throw 'Cannot determine the Windows system volume.' }
+    $systemVolume = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($SystemPath))
+    $volumes = @{}
+    $volumes[$systemVolume] = @{ reserve = [long]$Policy.Limits.SystemReserveBytes; warning = [long]$Policy.Limits.SystemWarningBytes; estimate = 0L; system = $true }
+    $estimate = if ($Checkpoint) { 0L } else { [long]$Policy.Limits.EstimatedWriteBytes[$Kind] }
+    foreach ($path in @($Policy.Paths.Out) + $Destinations) {
+        if (!$path) { continue }
+        Assert-FbeArtifactPath $path
+        $volume = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($path))
+        if (!$volumes.ContainsKey($volume)) {
+            $volumes[$volume] = @{ reserve = [long]$Policy.Limits.WorkReserveBytes; warning = [long]$Policy.Limits.WorkWarningBytes; estimate = 0L; system = $false }
+        }
+        $volumes[$volume].estimate = $estimate
+    }
+
+    $override = 0L
     if ($env:FBE_ARTIFACT_MIN_FREE_BYTES) {
         if ($env:FBE_ARTIFACT_MIN_FREE_BYTES -notmatch '^\d{1,19}$' -or
-            -not [long]::TryParse($env:FBE_ARTIFACT_MIN_FREE_BYTES, [ref]$required)) {
+            -not [long]::TryParse($env:FBE_ARTIFACT_MIN_FREE_BYTES, [ref]$override)) {
             throw 'FBE_ARTIFACT_MIN_FREE_BYTES must be a nonnegative byte count.'
         }
     }
-    $available = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Policy.Paths.Out)).AvailableFreeSpace
-    if ($available -lt $required) {
-        throw "Insufficient artifact disk space: required=$required bytes; available=$available bytes; path=$($Policy.Paths.Out)"
+
+    $failures = @(foreach ($volume in ($volumes.Keys | Sort-Object)) {
+        $limit = $volumes[$volume]
+        $role = if ($limit.system) { 'system' } else { 'destination' }
+        $required = [Math]::Max($override, $limit.reserve + $limit.estimate)
+        try {
+            $reading = & $ReadVolume $volume
+            if ($null -eq $reading -or [long]$reading -lt 0) { throw 'No available-space measurement.' }
+            $available = [long]$reading
+        } catch {
+            "volume=$volume ($role), available=unknown, reserve=$($limit.reserve), estimatedWrite=$($limit.estimate), required=$required bytes ($($_.Exception.Message))"
+            continue
+        }
+        if ($available -lt $required) {
+            "volume=$volume ($role), available=$available, reserve=$($limit.reserve), estimatedWrite=$($limit.estimate), required=$required bytes"
+        } elseif ($available - $limit.estimate -lt $limit.warning) {
+            Write-Warning "Low disk space on $volume ($role): available=$available, reserve=$($limit.reserve), estimatedWrite=$($limit.estimate) bytes."
+        }
+    })
+    if ($failures.Count) {
+        throw "Insufficient artifact disk space: $($failures -join ' | '). Run Complete-ArtifactTask.ps1 and recheck free space before retrying."
     }
 }
 
@@ -70,9 +114,12 @@ function Get-FbeActiveArtifactTask($Policy) {
     }
 }
 
-function Test-FbeArtifactEntryActive([switch]$ExclusiveBuild) {
-    $active = Get-FbeActiveArtifactTask (Get-FbeArtifactPolicy)
-    return ($null -ne $active -and (!$ExclusiveBuild -or $env:FBE_ARTIFACT_BUILD_LOCK -ceq $active.Owner.token))
+function Test-FbeArtifactEntryActive([switch]$ExclusiveBuild, [string]$Kind, [System.Collections.IDictionary]$Arguments = @{}) {
+    $policy = Get-FbeArtifactPolicy
+    $active = Get-FbeActiveArtifactTask $policy
+    if (!$active -or ($ExclusiveBuild -and $env:FBE_ARTIFACT_BUILD_LOCK -cne $active.Owner.token)) { return $false }
+    if ($Kind) { Assert-FbeArtifactSpace $policy $Kind -Destinations @(Get-FbeArtifactDestinations $Arguments $Kind) }
+    return $true
 }
 
 function Enter-FbeArtifactLock([string]$Path, [int]$Attempts = 20) {
@@ -92,6 +139,7 @@ function Get-FbeArtifactTree([string]$Directory) {
     $pending = [Collections.Generic.Stack[string]]::new()
     $pending.Push($Directory)
     while ($pending.Count) {
+        Assert-FbeArtifactCleanupTime
         $parent = $pending.Pop()
         Assert-FbeArtifactPath $parent
         foreach ($entry in Get-ChildItem -LiteralPath $parent -Force -ErrorAction Stop) {
@@ -104,26 +152,36 @@ function Get-FbeArtifactTree([string]$Directory) {
     }
 }
 
+function Assert-FbeArtifactCleanupTime {
+    $deadline = Get-Variable -Name 'FbeArtifactDeadlineUtc' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    if ($deadline -and [DateTime]::UtcNow -ge $deadline) {
+        throw 'Artifact cleanup reached its time budget. Run Complete-ArtifactTask.ps1 manually to continue.'
+    }
+}
+
 function Get-FbeArtifactFileBytes($Files) {
     $bytes = 0L
     foreach ($file in $Files) { $bytes += [long]$file.Length }
     $bytes
 }
 
-function Remove-FbeArtifactTreeItems($Entries) {
+function Remove-FbeArtifactTreeItems($Entries, [hashtable]$Tally) {
     foreach ($entry in $Entries) {
         if ($entry.PSIsContainer) { continue }
+        Assert-FbeArtifactCleanupTime
         Assert-FbeArtifactPath $entry.FullName
         [IO.File]::SetAttributes($entry.FullName, ($entry.Attributes -band (-bnot [IO.FileAttributes]::ReadOnly)))
         [IO.File]::Delete($entry.FullName)
+        if ($null -ne $Tally) { $Tally.files++; $Tally.bytes += $entry.Length }
     }
     foreach ($entry in ($Entries | Where-Object PSIsContainer | Sort-Object { $_.FullName.Length } -Descending)) {
+        Assert-FbeArtifactCleanupTime
         Assert-FbeArtifactPath $entry.FullName
         [IO.Directory]::Delete($entry.FullName, $false)
     }
 }
 
-function Remove-FbeOwnedArtifactTask($Policy, [string]$Id, [string]$Token) {
+function Remove-FbeOwnedArtifactTask($Policy, [string]$Id, [string]$Token, [hashtable]$Tally = @{files=0;bytes=0L}) {
     if ($Id -cnotmatch '^[0-9a-f]{12}$') { throw 'Invalid artifact task ID.' }
     $directory = Join-Path $Policy.Paths.Tasks $Id
     Assert-FbeArtifactPath $directory
@@ -137,9 +195,7 @@ function Remove-FbeOwnedArtifactTask($Policy, [string]$Id, [string]$Token) {
     if (@($entries | Where-Object { $_.Name -in '.fbe-runtime-owner.json','.git' }).Count) {
         throw "Task contains a test runtime or Git checkout that requires its own finalizer: $directory"
     }
-    $files = @($entries | Where-Object { !$_.PSIsContainer })
-    $bytes = Get-FbeArtifactFileBytes $files
-    Remove-FbeArtifactTreeItems $entries
+    Remove-FbeArtifactTreeItems $entries $Tally
     [IO.File]::Delete($marker)
     try { [IO.Directory]::Delete($directory, $false) }
     catch {
@@ -149,14 +205,14 @@ function Remove-FbeOwnedArtifactTask($Policy, [string]$Id, [string]$Token) {
         }
         throw
     }
-    @{ files = $files.Count; bytes = $bytes }
+    $Tally
 }
 
 function Test-FbeAbandonedArtifactWorkers($Owner, [string]$Directory) {
     # A worker may outlive its parent after forced termination. Refuse recovery
     # if process inspection fails or a worker can still own the directory.
     try {
-        $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+        $processes = @(Get-CimInstance Win32_Process -OperationTimeoutSec 3 -ErrorAction Stop)
         foreach ($process in $processes) {
             if ($process.ProcessId -eq $PID) { continue }
             if ($process.ParentProcessId -eq $Owner.pid -and
@@ -172,39 +228,48 @@ function Test-FbeAbandonedArtifactWorkers($Owner, [string]$Directory) {
     } catch { return $true }
 }
 
-function Invoke-FbeArtifactRecovery($Policy, [switch]$DryRun) {
+function Invoke-FbeArtifactRecovery($Policy, [switch]$DryRun, [switch]$IncludeProtected) {
     $results = [Collections.Generic.List[object]]::new()
     if (![IO.Directory]::Exists($Policy.Paths.Tasks)) { return }
     $lock = Enter-FbeArtifactLock (Join-Path $Policy.Paths.Tasks '.registry.lock')
     try {
-        foreach ($entry in Get-ChildItem -LiteralPath $Policy.Paths.Tasks -Directory -Force -ErrorAction Stop) {
-            if ($entry.Name -cnotmatch '^[0-9a-f]{12}$') { continue }
+        foreach ($entry in Get-ChildItem -LiteralPath $Policy.Paths.Tasks -Force -ErrorAction Stop) {
+            if ($entry.Name -eq '.registry.lock' -and !$entry.PSIsContainer) { continue }
+            if (!$entry.PSIsContainer -or $entry.Name -cnotmatch '^[0-9a-f]{12}$') {
+                if ($IncludeProtected) { $results.Add(@{ path=$entry.FullName; status='DEFERRED'; reason='Unrecognized task directory' }) }
+                continue
+            }
+            $counts = @{ files=0; bytes=0L }
             try {
+                Assert-FbeArtifactCleanupTime
                 $owner = Get-FbeArtifactOwner $entry.FullName
                 if (!$owner) {
-                    $results.Add(@{ id = $entry.Name; status = 'DEFERRED'; reason = 'Missing owner marker' })
+                    $results.Add(@{ id = $entry.Name; path=$entry.FullName; status = 'DEFERRED'; reason = 'Missing owner marker' })
                     continue
                 }
-                if (Test-FbeArtifactOwnerAlive $owner) { continue }
+                if (Test-FbeArtifactOwnerAlive $owner) {
+                    if ($IncludeProtected) { $results.Add(@{ id=$entry.Name; path=$entry.FullName; status='PROTECTED'; reason='Live task' }) }
+                    continue
+                }
                 if (Test-FbeAbandonedArtifactWorkers $owner $entry.FullName) {
-                    $results.Add(@{ id = $entry.Name; status = 'DEFERRED'; reason = 'Worker still active or inaccessible' })
+                    $results.Add(@{ id = $entry.Name; path=$entry.FullName; status = 'DEFERRED'; reason = 'Worker still active or inaccessible' })
                     continue
                 }
                 if ($DryRun) {
                     $results.Add(@{ id = $entry.Name; status = 'WOULD_CLEAN'; path = $entry.FullName })
                     continue
                 }
-                $result = Remove-FbeOwnedArtifactTask $Policy $owner.id $owner.token
-                $results.Add(@{ id = $entry.Name; status = 'PASS'; files = $result.files; bytes = $result.bytes })
+                $null = Remove-FbeOwnedArtifactTask $Policy $owner.id $owner.token -Tally $counts
+                $results.Add(@{ id = $entry.Name; path=$entry.FullName; status = 'PASS'; files = $counts.files; bytes = $counts.bytes })
             } catch {
-                $results.Add(@{ id = $entry.Name; status = 'DEFERRED'; reason = $_.Exception.Message })
+                $results.Add(@{ id = $entry.Name; path=$entry.FullName; status = 'DEFERRED'; reason = $_.Exception.Message; files=$counts.files; bytes=$counts.bytes })
             }
         }
     } finally { $lock.Dispose() }
     $results.ToArray()
 }
 
-function Limit-FbeArtifactFiles([string]$Directory, [string]$Pattern, [long]$MaxBytes, [int]$Days) {
+function Limit-FbeArtifactFiles([string]$Directory, [string]$Pattern, [long]$MaxBytes, [int]$Days, [hashtable]$Tally) {
     if (![IO.Directory]::Exists($Directory)) { return }
     Assert-FbeArtifactPath $Directory
     $files = @(Get-ChildItem -LiteralPath $Directory -File -Filter $Pattern -Force -ErrorAction Stop |
@@ -214,8 +279,10 @@ function Limit-FbeArtifactFiles([string]$Directory, [string]$Pattern, [long]$Max
     $cutoff = if ($Days -gt 0) { [DateTime]::UtcNow.AddDays(-$Days) } else { [DateTime]::MinValue }
     foreach ($file in $files) {
         if ($file.LastWriteTimeUtc -ge $cutoff -and $total -le $MaxBytes) { break }
+        Assert-FbeArtifactCleanupTime
         Assert-FbeArtifactPath $file.FullName
         [IO.File]::Delete($file.FullName)
+        if ($null -ne $Tally) { $Tally.files++; $Tally.bytes += $file.Length }
         $total -= $file.Length
     }
 }
@@ -227,12 +294,16 @@ function Write-FbeArtifactReceipt($Policy, $Receipt) {
         $name = $Receipt.id + '.json'
         $path = Join-Path $Policy.Paths.Logs $name
         Assert-FbeArtifactPath $path
-        [IO.File]::WriteAllText($path, ($Receipt | ConvertTo-Json -Compress -Depth 4))
-        Limit-FbeArtifactFiles $Policy.Paths.Logs '????????????.json' $Policy.Limits.LogBytes $Policy.Limits.LogDays
+        $rotation = @{files=0;bytes=0L}
+        $Receipt.logRotation = $rotation
+        $reserve = [Text.Encoding]::UTF8.GetByteCount(($Receipt | ConvertTo-Json -Compress -Depth 6)) + 64
+        if ($reserve -gt $Policy.Limits.LogBytes) { throw 'Cleanup receipt would exceed the log budget.' }
+        Limit-FbeArtifactFiles $Policy.Paths.Logs '????????????.json' ($Policy.Limits.LogBytes - $reserve) $Policy.Limits.LogDays -Tally $rotation
+        [IO.File]::WriteAllText($path, ($Receipt | ConvertTo-Json -Compress -Depth 6))
     } finally { $lock.Dispose() }
 }
 
-function Limit-FbeRuntimeDiagnostics($Policy, [long]$ReserveBytes = 0) {
+function Limit-FbeRuntimeDiagnostics($Policy, [long]$ReserveBytes = 0, [hashtable]$Tally) {
     $directory = $Policy.Paths.Diagnostics
     if (![IO.Directory]::Exists($directory)) { return }
     Assert-FbeArtifactPath $directory
@@ -251,42 +322,66 @@ function Limit-FbeRuntimeDiagnostics($Policy, [long]$ReserveBytes = 0) {
     foreach ($bundle in $bundles) { $total += $bundle.Bytes }
     foreach ($bundle in ($bundles | Sort-Object Finished,Path)) {
         if ($bundle.Finished -ge $cutoff -and $total + $ReserveBytes -le $Policy.Limits.DiagnosticBytes) { break }
-        Remove-FbeArtifactTreeItems @($bundle.Items | Where-Object FullName -NE $bundle.Marker)
+        Remove-FbeArtifactTreeItems @($bundle.Items | Where-Object FullName -NE $bundle.Marker) $Tally
+        $markerBytes = (Get-Item -LiteralPath $bundle.Marker -Force).Length
         [IO.File]::Delete($bundle.Marker)
+        if ($null -ne $Tally) { $Tally.files++; $Tally.bytes += $markerBytes }
         [IO.Directory]::Delete($bundle.Path, $false)
         $total -= $bundle.Bytes
     }
 }
 
-function Invoke-FbeArtifactRetention($Policy) {
-    if (![IO.Directory]::Exists($Policy.Paths.Tasks)) { return }
+function Invoke-FbeArtifactRetention($Policy, [switch]$Report) {
     if ([IO.Directory]::Exists($Policy.Paths.Cache)) {
+        $item = @{ path=$Policy.Paths.Cache; kind='cache'; status='NOTHING_TO_CLEAN'; files=0; bytes=0L }
         $lock = $null
         try { $lock = Enter-FbeArtifactLock (Join-Path $Policy.Paths.Cache '.use.lock') -Attempts 1 }
-        catch [IO.IOException] { Write-Verbose 'Archive cache is in use, its producer enforces the limit.' }
+        catch [IO.IOException] {
+            $item.status = if (($_.Exception.HResult -band 0xffff) -in 32,33) { 'PROTECTED' } else { 'DEFERRED' }
+            $item.reason=$_.Exception.Message
+        }
         if ($lock) {
-            try { Limit-FbeArtifactFiles $Policy.Paths.Cache 'fbe-cache-*' $Policy.Limits.CacheBytes 0 }
+            try { Limit-FbeArtifactFiles $Policy.Paths.Cache 'fbe-cache-*' $Policy.Limits.CacheBytes 0 -Tally $item }
+            catch { $item.status='DEFERRED'; $item.reason=$_.Exception.Message }
             finally { $lock.Dispose() }
         }
+        if ($item.files -and $item.status -eq 'NOTHING_TO_CLEAN') { $item.status='PASS' }
+        if ($Report) { $item }
     }
     if ([IO.Directory]::Exists($Policy.Paths.Diagnostics)) {
+        $item = @{ path=$Policy.Paths.Diagnostics; kind='diagnostics'; status='NOTHING_TO_CLEAN'; files=0; bytes=0L }
         $mutex = [Threading.Mutex]::new($false, 'Local\FbeRuntimeEvidenceBudget')
         $acquired = $false
         try {
             try { $acquired = $mutex.WaitOne(0) }
             catch [Threading.AbandonedMutexException] { $acquired = $true }
-            if ($acquired) { Limit-FbeRuntimeDiagnostics $Policy }
+            if ($acquired) { Limit-FbeRuntimeDiagnostics $Policy -Tally $item }
+            else { $item.status='PROTECTED'; $item.reason='Runtime diagnostics are in use' }
+        } catch { $item.status='DEFERRED'; $item.reason=$_.Exception.Message
         } finally {
             if ($acquired) { $mutex.ReleaseMutex() }
             $mutex.Dispose()
         }
+        if ($item.files -and $item.status -eq 'NOTHING_TO_CLEAN') { $item.status='PASS' }
+        if ($Report) { $item }
+    }
+    if ([IO.Directory]::Exists($Policy.Paths.Logs)) {
+        $item = @{ path=$Policy.Paths.Logs; kind='logs'; status='NOTHING_TO_CLEAN'; files=0; bytes=0L }
+        $lock = $null
+        try {
+            $lock = Enter-FbeArtifactLock (Join-Path $Policy.Paths.Logs '.receipts.lock') -Attempts 1
+            Limit-FbeArtifactFiles $Policy.Paths.Logs '????????????.json' $Policy.Limits.LogBytes $Policy.Limits.LogDays -Tally $item
+        } catch { $item.status='DEFERRED'; $item.reason=$_.Exception.Message }
+        finally { if ($lock) { $lock.Dispose() } }
+        if ($item.files -and $item.status -eq 'NOTHING_TO_CLEAN') { $item.status='PASS' }
+        if ($Report) { $item }
     }
 }
 
 function Invoke-FbeArtifactTask {
-    param([string]$Name, [string]$Kind, [scriptblock]$Operation, [switch]$ExclusiveBuild)
+    param([string]$Name, [string]$Kind, [scriptblock]$Operation, [switch]$ExclusiveBuild, [string[]]$Destinations = @())
     $policy = Get-FbeArtifactPolicy
-    Assert-FbeArtifactSpace $policy $Kind
+    Assert-FbeArtifactSpace $policy $Kind -Destinations $Destinations
     $active = Get-FbeActiveArtifactTask $policy
     if ($active) {
         if (!$ExclusiveBuild -or $env:FBE_ARTIFACT_BUILD_LOCK -ceq $active.Owner.token) {
@@ -321,7 +416,8 @@ function Invoke-FbeArtifactTask {
     try {
         $recovered = @(Invoke-FbeArtifactRecovery $policy)
         if ($recovered.Count) { Write-Verbose ($recovered | ConvertTo-Json -Compress) }
-        Invoke-FbeArtifactRetention $policy
+        $receipt.recovery = $recovered
+        $receipt.retention = @(Invoke-FbeArtifactRetention $policy -Report)
         if ($ExclusiveBuild) { $buildLock = Enter-FbeArtifactLock (Join-Path $policy.Paths.Out '.build-output.lock') }
         $registryLock = Enter-FbeArtifactLock (Join-Path $policy.Paths.Tasks '.registry.lock')
         try {
@@ -346,23 +442,24 @@ function Invoke-FbeArtifactTask {
     } finally {
         foreach ($key in $old.Keys) { [Environment]::SetEnvironmentVariable($key, $old[$key], 'Process') }
         if ($registered) {
+            $counts = @{ files=0; bytes=0L }
             try {
                 for ($attempt = 0; $attempt -lt 3; $attempt++) {
                     try {
-                        $removed = Remove-FbeOwnedArtifactTask $policy $id $owner.token
+                        $null = Remove-FbeOwnedArtifactTask $policy $id $owner.token -Tally $counts
                         break
                     } catch {
                         if ($attempt -eq 2) { throw }
                         Start-Sleep -Milliseconds 200
                     }
                 }
-                $receipt.cleanup = if ($removed.files) { 'PASS' } else { 'NOTHING_TO_CLEAN' }
-                $receipt.files = $removed.files
-                $receipt.bytes = $removed.bytes
+                $receipt.cleanup = if ($counts.files) { 'PASS' } else { 'NOTHING_TO_CLEAN' }
             } catch {
                 $receipt.reason = $_.Exception.Message
                 Write-Warning "Artifact cleanup DEFERRED for ${id}: $($receipt.reason)"
             }
+            $receipt.files = $counts.files
+            $receipt.bytes = $counts.bytes
             $receipt.finishedUtc = [DateTime]::UtcNow.ToString('o')
             try { Write-FbeArtifactReceipt $policy $receipt }
             catch { Write-Warning "Could not write artifact cleanup receipt for ${id}: $_" }
@@ -372,10 +469,20 @@ function Invoke-FbeArtifactTask {
     $global:LASTEXITCODE = $receipt.exitCode
 }
 
+function Get-FbeArtifactDestinations([System.Collections.IDictionary]$Arguments, [string]$Kind) {
+    foreach ($key in @('OutputDirectory','OutputFile','BatchOutputDirectory','ArtifactDirectory','EvidenceDirectory','VerificationReport')) {
+        if ($Arguments[$key]) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath([string]$Arguments[$key]) }
+    }
+    if ($Kind -eq 'Test' -and $env:FBE_RUNTIME_ISOLATION_ROOT) {
+        $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:FBE_RUNTIME_ISOLATION_ROOT)
+    }
+}
+
 function Invoke-FbeArtifactEntry([string]$Path, [System.Collections.IDictionary]$Arguments, [string]$Kind, [switch]$ExclusiveBuild) {
     # Re-enter the normal parameter binder with the original arguments. The
     # active scope is inherited by downstream scripts and native tools.
-    Invoke-FbeArtifactTask -Name ([IO.Path]::GetFileNameWithoutExtension($Path)) -Kind $Kind -ExclusiveBuild:$ExclusiveBuild -Operation {
+    $destinations = @(Get-FbeArtifactDestinations $Arguments $Kind)
+    Invoke-FbeArtifactTask -Name ([IO.Path]::GetFileNameWithoutExtension($Path)) -Kind $Kind -ExclusiveBuild:$ExclusiveBuild -Destinations $destinations -Operation {
         & $Path @Arguments
     }
 }

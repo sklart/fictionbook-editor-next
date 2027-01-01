@@ -4,7 +4,7 @@ param([string]$CoreDirectory, [string]$IntegrationDirectory, [string]$OutputDire
     [ValidateSet('Win32','x64')][string]$Platform = 'Win32')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ArtifactTasks.ps1')
-if (!(Test-FbeArtifactEntryActive -ExclusiveBuild)) {
+if (!(Test-FbeArtifactEntryActive -ExclusiveBuild -Kind Package -Arguments $PSBoundParameters)) {
     Invoke-FbeArtifactEntry -Path $PSCommandPath -Arguments $PSBoundParameters -Kind Package -ExclusiveBuild
     exit $LASTEXITCODE
 }

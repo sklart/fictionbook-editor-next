@@ -33,7 +33,7 @@ function New-IsolatedFbeScratchDirectory {
     if ([string]::IsNullOrWhiteSpace($Name) -or $Name -match '[\\/:*?"<>|]') { throw 'Invalid isolated test name.' }
     Remove-AbandonedIsolatedFbeRuntimes
     Assert-IsolatedFbeFreeSpace
-    $root = Join-Path (Get-IsolatedFbeRoot) ('fr-' + [guid]::NewGuid().ToString('N').Substring(0,16))
+    $root = Join-Path (Get-IsolatedFbeRoot) ('fr-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
     try {
         $dataName = "$Name-" + [guid]::NewGuid().ToString('N')
@@ -73,9 +73,9 @@ function New-IsolatedFbeRuntime {
         }
     }
     Assert-IsolatedFbeFreeSpace -RequiredBytes ($payloadBytes + 256MB)
-    # Keep this deliberately shallow: bundled user-script names are long and
-    # the legacy script host still observes MAX_PATH.
-    $root = Join-Path (Get-IsolatedFbeRoot) ('fr-' + [guid]::NewGuid().ToString('N').Substring(0,16))
+    # Keep the parent shallow. Installed-mode registry isolation requires
+    # the complete 32-digit GUID in the runtime directory name.
+    $root = Join-Path (Get-IsolatedFbeRoot) ('fr-' + [guid]::NewGuid().ToString('N'))
     $runtime = $root
     New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
     try {
@@ -110,19 +110,34 @@ function Remove-AbandonedIsolatedFbeRuntimes {
     $temp = Get-IsolatedFbeRoot
     $lockPath = Join-Path $temp 'fbe-runtime-cleanup.lock'
     try { $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
-    catch [IO.IOException] { return }
+    catch [IO.IOException] {
+        if ($PassThru) { @{path=$temp;status='DEFERRED';reason='Runtime cleanup lock unavailable'} }
+        return
+    }
     try {
         foreach ($entry in @(Get-ChildItem -LiteralPath $temp -Directory -Filter 'fr-*' -ErrorAction Stop)) {
-            if ($entry.Name -notmatch '^fr-(?:[0-9a-f]{16}|[0-9a-f]{32})$' -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            if ($entry.Name -notmatch '^fr-(?:[0-9a-f]{16}|[0-9a-f]{32})$' -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                if ($PassThru) { @{path=$entry.FullName;status='DEFERRED';reason='Unrecognized or linked runtime directory'} }
+                continue
+            }
             $marker = Join-Path $entry.FullName '.fbe-runtime-owner.json'
-            if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { continue }
+            if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) {
+                if ($PassThru) { @{path=$entry.FullName;status='DEFERRED';reason='Missing runtime owner marker'} }
+                continue
+            }
+            $counts = @{files=0;bytes=0L}
             try {
+                Assert-FbeArtifactPath $marker
                 $owner = Get-Content -LiteralPath $marker -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-                if ($owner.version -ne 1 -or $owner.pid -le 0 -or $owner.startTicks -le 0 -or $owner.dataName -notmatch '^[^\\/:*?"<>|]+-[0-9a-f]{32}$') { continue }
+                if ($owner.version -ne 1 -or $owner.pid -le 0 -or $owner.startTicks -le 0 -or $owner.dataName -notmatch '^[^\\/:*?"<>|]+-[0-9a-f]{32}$') {
+                    throw 'Invalid runtime owner marker'
+                }
                 $process = Get-Process -Id $owner.pid -ErrorAction SilentlyContinue
                 if ($process) {
-                    try { if ($process.StartTime.ToUniversalTime().Ticks -eq [long]$owner.startTicks) { continue } }
-                    catch { continue }
+                    if ($process.StartTime.ToUniversalTime().Ticks -eq [long]$owner.startTicks) {
+                        if ($PassThru) { @{path=$entry.FullName;status='PROTECTED';reason='Live runtime'} }
+                        continue
+                    }
                 }
                 $sourceRuntime = if ($null -ne $owner.PSObject.Properties['sourceRuntime']) { [string]$owner.sourceRuntime } else { '' }
                 $isolation = [pscustomobject]@{ Root = $entry.FullName; Exe = Join-Path $entry.FullName 'FBE.exe'; DataPath = Join-Path $entry.FullName $owner.dataName; SourceRuntime = $sourceRuntime }
@@ -131,10 +146,10 @@ function Remove-AbandonedIsolatedFbeRuntimes {
                     if ($PassThru) { @{ id = $entry.Name; path = $entry.FullName; status = 'WOULD_CLEAN' } }
                     continue
                 }
-                Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $false -PreserveContents:$preserveContents
-                if ($PassThru) { @{ id = $entry.Name; path = $entry.FullName; status = 'PASS' } }
+                Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $false -PreserveContents:$preserveContents -CleanupTally $counts
+                if ($PassThru) { @{ id = $entry.Name; path = $entry.FullName; status = 'PASS'; files=$counts.files; bytes=$counts.bytes } }
             } catch {
-                if ($PassThru) { @{ id = $entry.Name; path = $entry.FullName; status = 'DEFERRED'; reason = $_.Exception.Message } }
+                if ($PassThru) { @{ id = $entry.Name; path = $entry.FullName; status = 'DEFERRED'; reason = $_.Exception.Message; files=$counts.files; bytes=$counts.bytes } }
                 else { Write-Warning "Could not clean abandoned runtime $($entry.FullName): $_" }
             }
         }
@@ -406,7 +421,7 @@ function Wait-IsolatedFbeProcess {
 }
 
 function Complete-IsolatedFbeRuntime {
-    param([Parameter(Mandatory)]$Isolation, [Parameter(Mandatory)][bool]$Passed, [switch]$KeepArtifacts, [switch]$PreserveContents)
+    param([Parameter(Mandatory)]$Isolation, [Parameter(Mandatory)][bool]$Passed, [switch]$KeepArtifacts, [switch]$PreserveContents, [hashtable]$CleanupTally)
     $tempRoot = Get-IsolatedFbeRoot
     $root = [IO.Path]::GetFullPath($Isolation.Root).TrimEnd('\')
     if ((Split-Path -Parent $root) -ine $tempRoot -or (Split-Path -Leaf $root) -notmatch '^fr-(?:[0-9a-f]{16}|[0-9a-f]{32})$') {
@@ -415,8 +430,9 @@ function Complete-IsolatedFbeRuntime {
     if ((Get-Item -LiteralPath $root -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) {
         throw "Refusing to clean a linked runtime root: $root"
     }
-    $linked = @(Get-ChildItem -LiteralPath $root -Recurse -Force -ErrorAction Stop | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | Select-Object -First 1)
-    if ($linked.Count) { throw "Refusing to clean a runtime containing a reparse point: $($linked[0].FullName)" }
+    foreach ($entry in Get-FbeArtifactTree $root) {
+        if ($entry.Name -eq '.git') { throw "Refusing to clean a runtime containing Git metadata: $root" }
+    }
     $marker = Join-Path $root '.fbe-runtime-owner.json'
     if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { throw "Refusing to clean an unowned runtime: $root" }
     $ownerText = Get-Content -LiteralPath $marker -Raw -ErrorAction Stop
@@ -543,9 +559,8 @@ function Complete-IsolatedFbeRuntime {
     if ($processFailures.Count) { throw "Could not verify disposable runtime process cleanup: $($processFailures -join ' ') Runtime retained: $root" }
     # A locked payload file can make recursive cleanup partial. Leave the
     # validated owner marker available so the caller can retry safely.
-    Get-ChildItem -LiteralPath $root -Force -ErrorAction Stop |
-        Where-Object { $_.FullName -ine $marker } |
-        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop }
+    $cleanupEntries = @(Get-FbeArtifactTree $root | Where-Object FullName -NE $marker)
+    Remove-FbeArtifactTreeItems $cleanupEntries $CleanupTally
     Remove-Item -LiteralPath $marker -Force -ErrorAction Stop
     try {
         [IO.Directory]::Delete($root)
