@@ -132,11 +132,6 @@ function Get-DevelopmentToolUpdateInfo {
                     $result.Status = 'UpdateBlocked'
                     $result.CompatibilityStatus = 'UpdateBlocked'
                     $result.Compatibility = 'The verified Windows x64 archive and MSI lack i386 UBSan and profile libraries. Recheck when matching i386 compiler-rt can be built reproducibly or a new release supplies it.'
-                } elseif ($Entry.Name -ceq 'resvg-py' -and $Entry.Provider -ceq 'pypi' -and
-                          $Entry.LocalVersion -ceq '0.5.0' -and $latest.Version -ceq '0.6.0') {
-                    $result.Status = 'UpdateBlocked'
-                    $result.CompatibilityStatus = 'UpdateBlocked'
-                    $result.Compatibility = 'With Python 3.15.3, Pillow 13.0.0 and OxiPNG 10.2.1, resvg-py 0.6.0 changes RGBA pixels in all 11 committed toolbar PNGs and fails generate-toolbar-hidpi.py --check.'
                 } elseif ($Entry.Name -in 'llvm-static','llvm-runtime','osv-scanner' -and 'x64' -notin $result.WindowsArchitectures) {
                     $result.Status = 'UpdateBlocked'
                     $result.CompatibilityStatus = 'UpdateBlocked'

@@ -30,7 +30,8 @@ jobs:
           pwsh -NoLogo -NoProfile -File tools/tests/test-development-tool-updates.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           pwsh -NoLogo -NoProfile -File tools/tests/test-third-party-update-report.ps1
-          exit $LASTEXITCODE
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Write-Host 'Dependency monitor contracts: PASS'
 
       - name: Check third-party libraries, dictionaries and tools
         env:
