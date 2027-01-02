@@ -536,7 +536,7 @@ void CEditorBackgroundPreview::EnsureFontForDpi()
 	const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
 	if(m_font != NULL && m_fontDpi == dpi) return;
 	if(m_font) ::DeleteObject(m_font);
-	m_font = ::CreateFont(-::MulDiv(m_size, dpi, 72), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+	m_font = ::CreateFont(-::MulDiv(m_size, static_cast<int>(dpi), 72), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
 		DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, m_face);
 	m_fontDpi = dpi;
 }
@@ -581,7 +581,7 @@ LRESULT CEditorBackgroundPreview::OnPaint(UINT, WPARAM, LPARAM, BOOL&)
 	const int contentHeight = PaintPreview(dc, rc, GetScrollPos(SB_VERT));
 	SCROLLINFO info = { sizeof(info), SIF_RANGE | SIF_PAGE | SIF_DISABLENOSCROLL };
 	info.nMax = (std::max)(0, contentHeight - 1);
-	info.nPage = rc.bottom;
+	info.nPage = static_cast<UINT>(rc.bottom);
 	SetScrollInfo(SB_VERT, &info, TRUE);
 	if(GetFocus() == m_hWnd && (::SendMessageW(m_hWnd, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS) == 0)
 	{
@@ -595,7 +595,7 @@ void CEditorBackgroundPreview::ScrollPreview(int command, int lines)
 {
 	SCROLLINFO info = { sizeof(info), SIF_ALL };
 	if(!GetScrollInfo(SB_VERT, &info)) return;
-	const int line = (std::max)(1, ::MulDiv(m_size, UiMetrics::DpiForWindow(m_hWnd), 72));
+	const int line = (std::max)(1, ::MulDiv(m_size, static_cast<int>(UiMetrics::DpiForWindow(m_hWnd)), 72));
 	int position = info.nPos;
 	switch(command)
 	{
