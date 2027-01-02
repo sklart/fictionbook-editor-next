@@ -12,7 +12,7 @@ try {
     @'
 <?xml version="1.0" encoding="utf-8"?>
 <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
-<description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>Smart Spellcheck</book-title><lang>ru</lang></title-info><document-info><id>smart-spellcheck</id><version>1.0</version></document-info></description>
+<description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>Smart Spellcheck</book-title><lang>ru</lang></title-info><document-info><author><first-name>T</first-name><last-name>T</last-name></author><date value="2000-01-01">2000-01-01</date><id>smart-spellcheck</id><version>1.0</version></document-info></description>
 <body><section><p>&#1082;&#1085;<strong>&#1080;&#1075;</strong><emphasis>a</emphasis></p></section></body>
 </FictionBook>
 '@ | Set-Content -LiteralPath $fixture -Encoding utf8

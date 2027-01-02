@@ -246,6 +246,7 @@ public:
 	SPELL_RESULT CheckWord(CString word);
 	void SetCheckRussianYoUsage(bool enabled);
 	void SetSmartSpellcheck(SmartSpellcheck::Options options);
+	unsigned GetTestSmartRenderStyleCreations() const { return m_smartRenderStyleCreations; }
 	bool CheckRussianYoUsage(CString word, CString* correction = nullptr);
 	CStrings* GetSuggestions(CString word);
 	void ClearMarks(int elemID);
@@ -304,6 +305,9 @@ protected:
 	MSHTML::IHTMLRenderStylePtr m_irsYo;
 	enum SmartRenderStyle { SmartLetters, SmartBoth, MixedLetters, MixedBoth, MixedWord, SmartRenderStyles };
 	MSHTML::IHTMLRenderStylePtr m_smartStyles[SmartRenderStyles];
+	int m_smartStyleAppearance = -1;
+	unsigned m_smartRenderStyleCreations = 0;
+	void UpdateSmartRenderAppearance(int appearance);
 	SmartSpellcheck::Options m_smartOptions;
 	std::map<CString, uint32_t> m_smartLetters;
 	std::set<long> m_smartVisible;

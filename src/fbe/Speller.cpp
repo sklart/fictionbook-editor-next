@@ -370,9 +370,9 @@ void CSpeller::AttachDocument(MSHTML::IHTMLDocumentPtr doc)
 	// cansel spell check and destroy dialog
 	EndDocumentCheck();
 
-	// Segments belong to the previous MSHTML document.
+	// Segments and styles belong to the previous MSHTML document.
 	ClearAllMarks();
-	for (auto& style : m_smartStyles) style = nullptr;
+	UpdateSmartRenderAppearance(-1);
 
 	// clear collected ID's
 	m_uniqIDs.clear();
@@ -427,7 +427,7 @@ void CSpeller::DetachDocument()
 	m_impStart = nullptr; m_impEnd = nullptr; m_undoSrv = nullptr;
 	ClearAllMarks(); m_uniqIDs.clear(); m_yoUsageCache.clear();
 	m_smartLetters.clear();
-	for (auto& style : m_smartStyles) style = nullptr;
+	UpdateSmartRenderAppearance(-1);
 	m_checkedPageParagraphs.clear(); m_dictionaryWordResults.clear();
 	m_IgnoreWords.RemoveAll(); m_ChangeWords.RemoveAll(); m_ChangeWordsTo.RemoveAll();
 	m_CurrentSpellWord.Empty();
@@ -1010,6 +1010,17 @@ void CSpeller::MarkWords(MSHTML::IHTMLElementPtr elem, long uniqID, CWords& word
 	}
 }
 
+void CSpeller::UpdateSmartRenderAppearance(int appearance)
+{
+	if (appearance >= 0)
+	{
+		if (appearance == m_smartStyleAppearance) return;
+		ClearAllMarks();
+	}
+	for (auto& style : m_smartStyles) style = nullptr;
+	m_smartStyleAppearance = appearance;
+}
+
 MSHTML::IHTMLRenderStylePtr CSpeller::GetSmartRenderStyle(SmartRenderStyle index)
 {
 	auto& style = m_smartStyles[index];
@@ -1017,6 +1028,7 @@ MSHTML::IHTMLRenderStylePtr CSpeller::GetSmartRenderStyle(SmartRenderStyle index
 	try
 	{
 		style = m_doc4->createRenderStyle(_bstr_t());
+		++m_smartRenderStyleCreations;
 		const bool mixed = index == MixedWord || index == MixedLetters || index == MixedBoth;
 		const bool highContrast = ThemeManager::IsHighContrast();
 		const char* color = highContrast ? "WindowText" :
@@ -1245,6 +1257,7 @@ void CSpeller::CheckElement(MSHTML::IHTMLElementPtr elem, long uniqID)
 
 	const bool empty = CString(innerText).Trim().IsEmpty();
 	const bool smart = !(m_smartOptions == SmartSpellcheck::Options{});
+	if (smart) UpdateSmartRenderAppearance(ThemeManager::IsHighContrast() ? 2 : static_cast<int>(ThemeManager::IsDark()));
 	if (uniqID < 0)
 	{
 		if (empty && (!smart || m_ElementHighlights.empty())) return;
@@ -1308,11 +1321,9 @@ void CSpeller::CheckCurrentPage()
 		yoAppearance = ThemeManager::IsHighContrast() ? 2 : static_cast<int>(ThemeManager::IsDark());
 	if (versionBefore < 0 || versionBefore != m_checkedMarkupVersion || yoAppearance != m_checkedYoAppearance)
 		m_checkedPageParagraphs.clear();
-	if (smart && yoAppearance != m_checkedYoAppearance)
-	{
-		ClearAllMarks();
-		for (auto& style : m_smartStyles) style = nullptr;
-	}
+	// Render styles are scoped to the document and theme. Switching through
+	// Classic must not recreate them on the next visit to an advanced mode.
+	if (smart) UpdateSmartRenderAppearance(yoAppearance);
 	m_checkedYoAppearance = yoAppearance;
 	m_smartBudget = 12;
 	std::set<long> visible;
