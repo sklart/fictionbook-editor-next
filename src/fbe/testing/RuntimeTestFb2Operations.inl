@@ -926,6 +926,24 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         check("merge-comments-and-languages", matches(combined, L"//comment()[.=' retain this ']") == 2 &&
             matches(combined, L"//f:section[@xml:lang='en']") >= 2 &&
             matches(combined, L"//f:body[@name='comments']/f:section") == 4);
+        check("merge-one-language-inherited-with-authored-overrides",
+            matches(combined, L"/f:FictionBook/f:body[1][@xml:lang='en']/f:section[not(@xml:lang)]") == 2 &&
+            matches(combined, L"/f:FictionBook/f:body[1]/f:section//f:section[@xml:lang='en']") == 2 &&
+            matches(combined, L"//f:body[@name='notes' and @xml:lang='en']/f:section[not(@xml:lang)]") == 2);
+        const auto mixedLanguages = Merge({
+            {{}, substitute(firstXml, L"<lang>en</lang>", L"<lang>ru</lang>")},
+            {{}, substitute(substitute(secondXml, L"<lang>en</lang>", L"<lang>uk</lang>"),
+                L"<body name=\"notes\">", L"<body name=\"notes\"><epigraph><p>Note preface</p></epigraph>")}}, 0);
+        Validate(mixedLanguages.document, schema);
+        check("merge-mixed-languages-on-wrappers-and-notes",
+            matches(mixedLanguages.document,
+                L"/f:FictionBook/f:body[1][@xml:lang='ru']/f:section[1][not(@xml:lang)]") == 1 &&
+            matches(mixedLanguages.document,
+                L"/f:FictionBook/f:body[1]/f:section[2][@xml:lang='uk']//f:section[@xml:lang='en']") == 1 &&
+            matches(mixedLanguages.document,
+                L"//f:body[@name='notes' and @xml:lang='ru']/f:section[@id='fb2_2_n1' and @xml:lang='uk']") == 1 &&
+            matches(mixedLanguages.document,
+                L"//f:body[@name='notes']/f:epigraph/f:p[@xml:lang='uk' and .='Note preface']") == 1);
         check("merge-distinct-authors", matches(combined, L"//f:title-info/f:author") == 2 &&
             matches(combined, L"//f:document-info/f:author") == 1 &&
             matches(combined, L"//f:document-info/f:id[.='fixture-id']") == 0);

@@ -6,6 +6,8 @@ int wmain()
     using namespace FbeDiagnosticPrivacy;
     if(Details(L"PRIVATE_USER; hr=0x80070005; book=PRIVATE_BOOK; path=C:\\private\\book.fb2; <p>private</p>") != L"hr=0x80070005; details=omitted") return 1;
     if(Details(L"count=book; duration=42; base64=QUFBQUFB") != L"duration=42; details=omitted") return 2;
+    if(Details(L"search_wm=0x0115; search_arg_low=4; search_top=79; search_selected=-1; search_focused_item=PRIVATE_BOOK; query=PRIVATE_QUERY")
+        != L"search_wm=0x0115; search_arg_low=4; search_top=79; search_selected=-1; details=omitted") return 11;
     if(Identifier(L"A; code=INJECTED") || Identifier(L"C:\\private") || Number(L"42 PRIVATE_BOOK")) return 3;
     if(DeploymentContext::CurrentMode()!=DeploymentContext::Mode::Portable) return 4;
     const std::wstring directory=DeploymentContext::DiagnosticsDirectory();

@@ -1,10 +1,27 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$FbeExe, [int]$TimeoutSeconds = 90, [string[]]$CorpusBooks,
-    [string]$SplitCorpusBook, [switch]$BatchOnly,
+    [string]$SplitCorpusBook, [switch]$BatchOnly, [switch]$KeepArtifacts,
     [ValidateRange(1,600)][int]$LocalizedLayoutTimeoutSeconds = $TimeoutSeconds)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+function Assert-Fb2Serialization([IO.Stream]$Stream) {
+    $reader = [IO.StreamReader]::new($Stream, [Text.UTF8Encoding]::new($false, $true), $false, 1024, $true)
+    try { $serialized = $reader.ReadToEnd() }
+    finally { $reader.Dispose() }
+    if (!$serialized.StartsWith('<?xml version="1.0" encoding="UTF-8"?>', [StringComparison]::Ordinal)) {
+        throw 'Expected an XML 1.0 UTF-8 declaration before all other bytes, without a BOM.'
+    }
+    $document = [Xml.XmlDocument]::new()
+    $document.PreserveWhitespace = $true
+    $document.LoadXml($serialized)
+    if ($document.DocumentElement.LocalName -cne 'FictionBook' -or
+        $document.DocumentElement.NamespaceURI -cne 'http://www.gribuser.ru/xml/fictionbook/2.0') {
+        throw 'The output root is outside the FB2 namespace.'
+    }
+    $document
+}
+
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'fb2-operations'
 $passed = $false
 $oldMode = $env:FBE_NEXT_TEST_MODE
@@ -116,6 +133,18 @@ try {
             if ((Get-FileHash -LiteralPath $inputHash.Path).Hash -ne $inputHash.Hash) { throw 'A corpus input was modified.' }
         }
         if ($exitCode -ne 0 -or $evidence -notmatch '(?m)^result=PASS\r?$') { throw "FB2 operations scenario failed: $evidence" }
+        if (!$BatchOnly) {
+            $archiveFile = [IO.File]::OpenRead("$report.compressed.fb2.zip")
+            try {
+                $archive = [IO.Compression.ZipArchive]::new($archiveFile, [IO.Compression.ZipArchiveMode]::Read)
+                try {
+                    if ($archive.Entries.Count -ne 1) { throw 'Expected exactly one FB2 in the output ZIP.' }
+                    $entryStream = $archive.Entries[0].Open()
+                    try { $null = Assert-Fb2Serialization $entryStream }
+                    finally { $entryStream.Dispose() }
+                } finally { $archive.Dispose() }
+            } finally { $archiveFile.Dispose() }
+        }
         if ($evidence -notmatch '(?m)^batch-directory-changes-and-partial-publication=1\r?$') { throw 'Directory change regressions did not run.' }
         foreach ($original in $beforeRoots) {
             if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
@@ -255,6 +284,9 @@ try {
     if ($LASTEXITCODE -ne 0 -or $outputs.Count -ne 1 -or $publication -notmatch [regex]::Escape($outputs[0].Name)) {
         throw "The CLI JSON plan failed to publish the result. $publication"
     }
+    $mergeStream = [IO.File]::OpenRead($outputs[0].FullName)
+    try { $null = Assert-Fb2Serialization $mergeStream }
+    finally { $mergeStream.Dispose() }
     $resultHash = Get-FileHash -LiteralPath $outputs[0].FullName
     $conflict = & $cli -FbeExe $isolation.Exe -PlanFile $planPath -Run
     if ($LASTEXITCODE -ne 1 -or -not $conflict -or @(Get-ChildItem -LiteralPath $batchOutput -Force).Count -ne 1) {
@@ -336,13 +368,24 @@ try {
     $splitOutput = Join-Path $batchFolder 'Части книги'
     $null = New-Item -ItemType Directory -Path $splitInput, $splitOutput -Force
     $splitSource = Join-Path $splitInput 'Две главы.fb2'
-    $fixtureText.Replace('</body>', '<section><p>Second chapter.</p></section></body>') |
+    ('<?xml version="1.0" encoding="UTF-8"?>' + "<?head retained?>`n" +
+        $fixtureText.Replace('</body>', '<section><p>Second chapter.</p></section></body>') + '<?tail retained?>') |
         Set-Content -LiteralPath $splitSource -Encoding UTF8
     $splitHash = (Get-FileHash -LiteralPath $splitSource).Hash
     $splitReport = & $cli -FbeExe $isolation.Exe -ProfilesFile $profilesPath -Profile 'Мои книги' -Grouping split -SourceFolder $splitInput -Destination $splitOutput -Run
     if ($LASTEXITCODE -ne 0 -or @(Get-ChildItem -LiteralPath $splitOutput -File -Filter '*.fb2').Count -ne 2 -or
         (Get-FileHash -LiteralPath $splitSource).Hash -ne $splitHash) {
         throw "The CLI split failed or changed the input. $splitReport"
+    }
+    foreach ($splitFile in Get-ChildItem -LiteralPath $splitOutput -File -Filter '*.fb2') {
+        $splitStream = [IO.File]::OpenRead($splitFile.FullName)
+        try {
+            $splitDocument = Assert-Fb2Serialization $splitStream
+            if ($splitDocument.SelectNodes("/processing-instruction('head')[following-sibling::*]").Count -ne 1 -or
+                $splitDocument.SelectNodes("/processing-instruction('tail')[preceding-sibling::*]").Count -ne 1) {
+                throw 'Split changed the order of document-level processing instructions.'
+            }
+        } finally { $splitStream.Dispose() }
     }
 
     $seriesInput = Join-Path $batchFolder 'Серии'
@@ -386,7 +429,7 @@ try {
     $env:FBE_FB2_OPERATIONS_SPLIT_CORPUS = $oldSplitCorpus
     $env:FBE_FB2_OPERATIONS_ZIP_FIXTURE = $oldZipFixture
     $env:FBE_FB2_OPERATIONS_BATCH_ONLY = $oldBatchOnly
-    Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
+    Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed -KeepArtifacts:$KeepArtifacts -PreserveContents:$KeepArtifacts
 }
 
 # Expected nonzero CLI results must not leak into the CI step's exit status.
