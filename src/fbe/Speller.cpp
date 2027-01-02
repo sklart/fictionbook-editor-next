@@ -370,9 +370,9 @@ void CSpeller::AttachDocument(MSHTML::IHTMLDocumentPtr doc)
 	// cansel spell check and destroy dialog
 	EndDocumentCheck();
 
-	// clear previous marks
-	m_ElementHighlights.clear();
-	m_checkedPageParagraphs.clear();
+	// Segments and styles belong to the previous MSHTML document.
+	ClearAllMarks();
+	UpdateSmartRenderAppearance(-1);
 
 	// clear collected ID's
 	m_uniqIDs.clear();
@@ -425,7 +425,9 @@ void CSpeller::DetachDocument()
 	try { EndDocumentCheck(); } catch (const _com_error&) { }
 	m_prevSelRange = nullptr; m_selRange = nullptr;
 	m_impStart = nullptr; m_impEnd = nullptr; m_undoSrv = nullptr;
-	m_ElementHighlights.clear(); m_uniqIDs.clear(); m_yoUsageCache.clear();
+	ClearAllMarks(); m_uniqIDs.clear(); m_yoUsageCache.clear();
+	m_smartLetters.clear();
+	UpdateSmartRenderAppearance(-1);
 	m_checkedPageParagraphs.clear(); m_dictionaryWordResults.clear();
 	m_IgnoreWords.RemoveAll(); m_ChangeWords.RemoveAll(); m_ChangeWordsTo.RemoveAll();
 	m_CurrentSpellWord.Empty();
@@ -438,6 +440,8 @@ void CSpeller::DetachDocument()
 
 void CSpeller::SetDocumentLanguage()
 {
+	if (m_ihrs && !(m_smartOptions == SmartSpellcheck::Options{})) ClearAllMarks();
+	m_smartLetters.clear();
 	m_checkedPageParagraphs.clear();
 	m_dictionaryWordResults.clear();
 	m_yoUsageCache.clear();
@@ -502,15 +506,39 @@ CString CSpeller::GetSelWord()
 //
 // Do a spell-check and append popup menu (if nessasary)
 // 
+static MSHTML::IHTMLElementPtr GetParagraphContainer(MSHTML::IHTMLElementPtr elem);
+
+bool CSpeller::IsMixedSelection(const CString& word)
+{
+	if (!m_smartOptions.mixed || word.IsEmpty() || m_IgnoreWords.Find(word) >= 0 ||
+		FbeCustomDictionaryContains(m_CustomDict, word)) return false;
+	const auto range = GetSelWordRange();
+	if (!range) return false;
+	const auto paragraph = GetParagraphContainer(range->parentElement());
+	if (!paragraph) return false;
+	const auto prefix = range->duplicate();
+	if (FAILED(prefix->moveToElementText(paragraph)) ||
+		FAILED(prefix->setEndPoint(L"EndToStart", range))) return false;
+	const CString text(static_cast<LPCWSTR>(paragraph->innerText));
+	const CString left(static_cast<LPCWSTR>(prefix->text));
+	if (text.Left(left.GetLength()) != left) return false;
+	int offset = left.GetLength();
+	while (offset < text.GetLength() && (text[offset] == L' ' || text[offset] == L'\u00a0')) ++offset;
+	if (text.Mid(offset, word.GetLength()) != word) return false;
+	return SmartSpellcheck::MixedScript({word.GetString(), static_cast<size_t>(word.GetLength())},
+		{text.GetString(), static_cast<size_t>(text.GetLength())}, offset) != 0;
+}
+
 void CSpeller::AppendSpellMenu (HMENU menu)
 {
 	CString word = GetSelWord();
 	if (word.IsEmpty()) return;
 	
 	const SPELL_RESULT category = CheckWord(word);
-	if (category == SPELL_MISSPELL || category == SPELL_YO_WARNING)
+	const bool mixed = category != SPELL_YO_WARNING && IsMixedSelection(word);
+	if (category == SPELL_MISSPELL || category == SPELL_YO_WARNING || mixed)
 	{
-		CStrings* suggestions = category == SPELL_YO_WARNING ? new CStrings() : GetSuggestions(word);
+		CStrings* suggestions = category == SPELL_MISSPELL ? GetSuggestions(word) : new CStrings();
 		if(category == SPELL_YO_WARNING)
 		{
 			CString correction;
@@ -520,8 +548,8 @@ void CSpeller::AppendSpellMenu (HMENU menu)
 		m_menuSuggestions = suggestions;
 		const int suggestionCount = m_menuSuggestions->GetSize();
 		const int commandCapacity = ID_SPELL_REPLACE_LAST - ID_SPELL_REPLACE_FIRST + 1;
-		// Bundled Hunspell limits suggest() to MAXSUGGESTION (15), well inside
-		// the reserved command range.  Do not trim or reorder this list.
+		// Bundled Hunspell supplies up to 15 entries. The OCR candidate budget
+		// also fits within the reserved command range.
 		if (suggestionCount > commandCapacity) {
 			ATLASSERT(FALSE);
 			return;
@@ -534,6 +562,13 @@ void CSpeller::AppendSpellMenu (HMENU menu)
 			const CString label = FbeLoadRuntimeStringByKey(L"fbe.spelling.yo.warning",
 				L"Possible incorrect use of ё");
 			::AppendMenu(menu, MF_STRING | MF_GRAYED, 0, label);
+		}
+		if (mixed)
+		{
+			const CString label = FbeLoadRuntimeStringByKey(L"fbe.spelling.mixed.warning",
+				L"Possible mixture of Cyrillic and Latin letters");
+			::AppendMenu(menu, MF_STRING | MF_GRAYED, 0, label);
+			m_CurrentSpellWord = word;
 		}
 		const int primarySuggestionCount = numSuggestions < 8 ? numSuggestions : 8;
 		for (int i=0; i<primarySuggestionCount; i++)
@@ -592,7 +627,7 @@ void CSpeller::Replace(CString word)
 void CSpeller::IgnoreAll(CString word)
 {
 	if (word.IsEmpty()) word = GetSelWord();
-	if (CheckWord(word) != SPELL_OK)
+	if (CheckWord(word) != SPELL_OK || IsMixedSelection(word))
 	{
 		m_IgnoreWords.Add(FbeRemoveSoftHyphens(word));
 		m_yoUsageCache.clear();
@@ -605,7 +640,7 @@ void CSpeller::IgnoreAll(CString word)
 void CSpeller::AddToDictionary()
 {
 	CString word = GetSelWord();
-	if (CheckWord(word) != SPELL_OK) AddToDictionary(word);
+	if (CheckWord(word) != SPELL_OK || IsMixedSelection(word)) AddToDictionary(word);
 }
 
 void CSpeller::AddToDictionary(CString word)
@@ -618,6 +653,7 @@ void CSpeller::AddToDictionary(CString word)
 	const CStringA encoded = FbeEncodeDictionaryWord(FbePrepareDictionaryWord(word), m_codePage);
 	Hunspell_add(currDict, encoded);
 	m_dictionaryWordResults.clear();
+	m_smartLetters.clear();
 	// The persisted spelling retains every original character except SHY.
 	m_CustomDict.Add(word);
 	m_yoUsageCache.clear();
@@ -646,7 +682,9 @@ Hunhandle* CSpeller::GetDictionary(CString word)
 		// try to detect Russian language: too dirty but simple
 		// 0x0 - English or other latin, 0x4 - Russian
 		unsigned char* sData = (unsigned char*)word.GetString();
-		if (sData[1] == 0x4)
+		const bool ocrLeadingDigit = m_smartOptions.ocr && m_isRussianDocument && word.GetLength() >= 2 &&
+			(word[0] == L'0' || word[0] == L'3') && SmartSpellcheck::Script(word[1]) == SmartSpellcheck::Alphabet::Cyrillic;
+		if (sData[1] == 0x4 || ocrLeadingDigit)
 		{
 			// Russian language detected
 			currDict = m_Dictionaries[LANG_RU].handle;
@@ -663,31 +701,67 @@ CStrings* CSpeller::GetSuggestions(CString word)
 {
 	word = FbePrepareDictionaryWord(word);
 
-	CStrings* suggestions = new CStrings();
+	auto suggestions = std::make_unique<CStrings>();
 	Hunhandle* currDict = GetDictionary(word);
 	if (!currDict)
-		return suggestions;
+		return suggestions.release();
 
 	// Encode using the same normalized input path as SpellCheck.
 	CStringA str = FbeEncodeDictionaryWord(word, m_codePage);
-	char **list = NULL;
-	int listLength = 0;
+	struct HunspellList
+	{
+		Hunhandle* dictionary;
+		char** items = nullptr;
+		int count = 0;
+		~HunspellList() { if (items) Hunspell_free_list(dictionary, &items, count); }
+	} list{currDict};
 
-	try { listLength = Hunspell_suggest(currDict, &list, str); }
-	catch(...) { return suggestions; }
+	if (m_testCountHunspell) ++m_testHunspellCalls.suggest;
+	try { list.count = Hunspell_suggest(currDict, &list.items, str); }
+	catch(...) { return suggestions.release(); }
 
-	if (listLength <= 0 || !list)
-		return suggestions;
+	const bool smart = m_smartOptions.ocr || m_smartOptions.style != SmartSpellcheck::Style::Classic;
+	if (smart && SmartSpellcheck::SafeOffsets({word.GetString(), static_cast<size_t>(word.GetLength())}))
+	{
+		std::vector<CString> candidates;
+		if (list.items && list.count > 0)
+		{
+			candidates.reserve(list.count);
+			for (int i = 0; i < list.count; ++i)
+				candidates.push_back(FbeDecodeDictionaryWord(list.items[i], m_codePage));
+		}
+		const auto alphabet = currDict == m_Dictionaries[LANG_RU].handle ||
+			m_Lang == LANG_UA || m_Lang == LANG_BY || m_Lang == LANG_BG ?
+			SmartSpellcheck::Alphabet::Cyrillic : SmartSpellcheck::Alphabet::Latin;
+		if (m_smartOptions.ocr)
+			for (const auto& value : SmartSpellcheck::OcrCandidates(word.GetString(), alphabet))
+			{
+				const CString candidate(value.c_str());
+				if (std::find(candidates.begin(), candidates.end(), candidate) != candidates.end()) continue;
+				if (m_testCountHunspell) ++m_testHunspellCalls.spell;
+				if (Hunspell_spell(currDict, FbeEncodeDictionaryWord(candidate, m_codePage)) != 0)
+					candidates.push_back(candidate);
+			}
 
-	char** p = list;
-	for (int i=0; i<listLength; i++)
+		std::vector<std::wstring_view> views;
+		for (const auto& candidate : candidates)
+			views.emplace_back(candidate.GetString(), candidate.GetLength());
+		const auto ranked = SmartSpellcheck::Rank(word.GetString(), views, m_smartOptions.ocr, alphabet);
+		if (m_smartLetters.size() >= 512) m_smartLetters.clear();
+		m_smartLetters.insert_or_assign(word, SmartSpellcheck::ConfidentLetters(ranked));
+		for (const auto& item : ranked) suggestions->Add(candidates[item.index]);
+		return suggestions.release();
+	}
+	if (list.count <= 0 || !list.items)
+		return suggestions.release();
+	char** p = list.items;
+	for (int i=0; i<list.count; i++)
 	{
 		CString s = FbeDecodeDictionaryWord(*p, m_codePage);
 		suggestions->Add(s);
 		p++;
 	}
-	Hunspell_free_list(currDict, &list, listLength);
-	return suggestions;
+	return suggestions.release();
 }
 
 //
@@ -722,6 +796,7 @@ SPELL_RESULT CSpeller::SpellCheck(CString word)
 			if (currDict == m_Dictionaries[LANG_RU].handle) checkWord.Replace(L"\u0451", L"\u0435");
 			const CStringA encoded = FbeEncodeDictionaryWord(checkWord, m_codePage);
 			try {
+				if (m_testCountHunspell) ++m_testHunspellCalls.spell;
 				spellResult = static_cast<SPELL_RESULT>(Hunspell_spell(currDict, encoded));
 				// Ignore and replacement lists apply below on every call.
 				if (cacheable) {
@@ -756,6 +831,49 @@ SPELL_RESULT CSpeller::SpellCheck(CString word)
 		}
 	}
 	return spellResult;
+}
+
+void CSpeller::SetSmartSpellcheck(SmartSpellcheck::Options options)
+{
+	if (m_smartOptions == options) return;
+	m_smartOptions = options;
+	m_dictionaryWordResults.clear();
+	m_smartLetters.clear();
+	ClearAllMarks();
+	HighlightMisspells();
+}
+
+uint32_t CSpeller::AnalyzeMisspelling(const CString& word)
+{
+	const std::wstring_view text(word.GetString(), word.GetLength());
+	if (!SmartSpellcheck::SafeOffsets(text)) return 0;
+	const auto found = m_smartLetters.find(word);
+	if (found != m_smartLetters.end()) return found->second;
+	if (!m_smartBudget) return 0;
+	--m_smartBudget;
+	Hunhandle* dictionary = GetDictionary(word);
+	if (!dictionary) return 0;
+
+	const auto alphabet = dictionary == m_Dictionaries[LANG_RU].handle ||
+		m_Lang == LANG_UA || m_Lang == LANG_BY || m_Lang == LANG_BG ?
+		SmartSpellcheck::Alphabet::Cyrillic : SmartSpellcheck::Alphabet::Latin;
+	const auto variants = SmartSpellcheck::BackgroundCandidates(text, m_smartOptions.ocr, alphabet);
+	std::vector<std::wstring_view> accepted;
+	for (const auto& variant : variants)
+	{
+		// Avoid proposing a number, mixed-script token, or identifier as a word.
+		if (!std::all_of(variant.begin(), variant.end(), [alphabet](wchar_t c) {
+			return SmartSpellcheck::Script(c) == alphabet;
+		})) continue;
+		if (m_testCountHunspell) ++m_testHunspellCalls.spell;
+		if (Hunspell_spell(dictionary, FbeEncodeDictionaryWord(variant.c_str(), m_codePage)) != 0)
+			accepted.emplace_back(variant);
+	}
+	const auto ranked = SmartSpellcheck::Rank(text, accepted, m_smartOptions.ocr, alphabet);
+	const uint32_t letters = SmartSpellcheck::ConfidentLetters(ranked);
+	if (m_smartLetters.size() >= 512) m_smartLetters.clear();
+	m_smartLetters.emplace(word, letters);
+	return letters;
 }
 
 void CSpeller::SetCheckRussianYoUsage(bool enabled)
@@ -823,13 +941,25 @@ SPELL_RESULT CSpeller::CheckWord(CString word)
 void CSpeller::MarkWords(MSHTML::IHTMLElementPtr elem, long uniqID, CWords& words,
 	const CString& text)
 {
-	struct Run { int first, last; SPELL_RESULT category; };
+	struct Run { int first, last; SPELL_RESULT category; uint32_t letters; bool mixed; };
+	const bool classic = m_smartOptions.style == SmartSpellcheck::Style::Classic;
+	const std::wstring_view paragraph(text.GetString(), text.GetLength());
 	std::vector<Run> runs;
 	for (int index = 0; index < words.GetSize(); ++index)
 	{
-		const SPELL_RESULT category = CheckWord(words.GetValueAt(index));
-		if (category != SPELL_MISSPELL && category != SPELL_YO_WARNING) continue;
-		bool join = category == SPELL_MISSPELL && !runs.empty() &&
+		const CString& word = words.GetValueAt(index);
+		const SPELL_RESULT category = CheckWord(word);
+		const uint32_t mixedLetters = m_smartOptions.mixed && category != SPELL_YO_WARNING &&
+			category != SPELL_CHANGEALL ?
+			SmartSpellcheck::MixedScript({word.GetString(), static_cast<size_t>(word.GetLength())},
+				paragraph, words.GetKeyAt(index)) : 0;
+		const bool mixed = mixedLetters && !FbeCustomDictionaryContains(m_CustomDict, word) &&
+			m_IgnoreWords.Find(word) < 0;
+		if (category != SPELL_MISSPELL && category != SPELL_YO_WARNING && !mixed) continue;
+		const uint32_t letters = mixed ? mixedLetters :
+			(!classic && category == SPELL_MISSPELL ? AnalyzeMisspelling(word) : 0);
+		bool join = category == SPELL_MISSPELL && !mixed && !letters && !runs.empty() &&
+			!runs.back().mixed && !runs.back().letters &&
 			runs.back().category == category && runs.back().last == index - 1;
 		if (join)
 		{
@@ -838,7 +968,7 @@ void CSpeller::MarkWords(MSHTML::IHTMLElementPtr elem, long uniqID, CWords& word
 				if (text[offset] != L' ' && text[offset] != L'\x00a0') { join = false; break; }
 		}
 		if (join) runs.back().last = index;
-		else runs.push_back({ index, index, category });
+		else runs.push_back({ index, index, category, letters, mixed });
 	}
 	if (runs.empty()) return;
 	MSHTML::IMarkupPointerPtr cursor, limit, start, end, last;
@@ -868,19 +998,138 @@ void CSpeller::MarkWords(MSHTML::IHTMLElementPtr elem, long uniqID, CWords& word
 			_bstr_t lastWord(words.GetValueAt(run.last));
 			if (last->findText(lastWord, FINDTEXT_MATCHCASE, end, NULL) == S_FALSE) continue;
 		}
-		MSHTML::IDisplayPointerPtr displayStart, displayEnd;
-		m_ids->CreateDisplayPointer(&displayStart);
-		displayStart->MoveToMarkupPointer(start, NULL);
-		m_ids->CreateDisplayPointer(&displayEnd);
-		displayEnd->MoveToMarkupPointer(end, NULL);
-		MSHTML::IHighlightSegmentPtr segment;
+		if (!classic && run.letters &&
+			AddLetterMarks(uniqID, start, end, words.GetValueAt(run.first), run.letters, run.mixed))
+			continue;
 		if (run.category == SPELL_YO_WARNING && m_irsYo)
 			m_irsYo->textDecorationColor = ThemeManager::IsHighContrast() ? "WindowText" :
 				(ThemeManager::IsDark() ? "#d7ba72" : "#9a6b00");
-		m_ihrs->AddSegment(displayStart, displayEnd,
-			run.category == SPELL_YO_WARNING && m_irsYo ? m_irsYo : m_irs, &segment);
-		m_ElementHighlights.emplace(uniqID, segment);
+		const auto mixedStyle = run.mixed ? GetSmartRenderStyle(MixedWord) : MSHTML::IHTMLRenderStylePtr{};
+		AddMark(uniqID, start, end, mixedStyle ? mixedStyle :
+			(run.category == SPELL_YO_WARNING && m_irsYo ? m_irsYo : m_irs));
 	}
+}
+
+void CSpeller::UpdateSmartRenderAppearance(int appearance)
+{
+	if (appearance >= 0)
+	{
+		if (appearance == m_smartStyleAppearance) return;
+		ClearAllMarks();
+	}
+	for (auto& style : m_smartStyles) style = nullptr;
+	m_smartStyleAppearance = appearance;
+}
+
+MSHTML::IHTMLRenderStylePtr CSpeller::GetSmartRenderStyle(SmartRenderStyle index)
+{
+	auto& style = m_smartStyles[index];
+	if (style) return style;
+	try
+	{
+		style = m_doc4->createRenderStyle(_bstr_t());
+		++m_smartRenderStyleCreations;
+		const bool mixed = index == MixedWord || index == MixedLetters || index == MixedBoth;
+		const bool highContrast = ThemeManager::IsHighContrast();
+		const char* color = highContrast ? "WindowText" :
+			(mixed ? (ThemeManager::IsDark() ? "#9dc7ff" : "#174f9c") :
+				(ThemeManager::IsDark() ? "#ff9696" : "#a81229"));
+		style->defaultTextSelection = "false";
+		style->textBackgroundColor = "transparent";
+		style->textColor = index == MixedWord ? "transparent" : color;
+		if (index == SmartBoth || index == MixedBoth || index == MixedWord || highContrast)
+		{
+			style->textDecoration = "underline";
+			style->textDecorationColor = color;
+			style->textUnderlineStyle = mixed || highContrast ? "dotted" : "wave";
+		}
+	}
+	catch (const _com_error&)
+	{
+		style = nullptr;
+	}
+	return style;
+}
+
+bool CSpeller::AddMark(long id, MSHTML::IMarkupPointer* start, MSHTML::IMarkupPointer* end,
+	MSHTML::IHTMLRenderStyle* style)
+{
+	MSHTML::IDisplayPointerPtr displayStart, displayEnd;
+	MSHTML::IHighlightSegmentPtr segment;
+	if (FAILED(m_ids->raw_CreateDisplayPointer(&displayStart)) ||
+		FAILED(m_ids->raw_CreateDisplayPointer(&displayEnd)) ||
+		FAILED(displayStart->raw_MoveToMarkupPointer(start, nullptr)) ||
+		FAILED(displayEnd->raw_MoveToMarkupPointer(end, nullptr)) ||
+		FAILED(m_ihrs->raw_AddSegment(displayStart, displayEnd, style, &segment)) || !segment)
+		return false;
+	m_ElementHighlights.emplace(id, segment);
+	return true;
+}
+
+bool CSpeller::AddLetterMarks(long id, MSHTML::IMarkupPointer* start, MSHTML::IMarkupPointer* end,
+	const CString& word, uint32_t letters, bool mixed)
+{
+	const bool combined = m_smartOptions.style == SmartSpellcheck::Style::Combined;
+	MSHTML::IMarkupPointerPtr cursor;
+	if (FAILED(m_ims->raw_CreateMarkupPointer(&cursor)) || FAILED(cursor->raw_MoveToPointer(start))) return false;
+	std::vector<MSHTML::IMarkupPointerPtr> boundaries;
+	boundaries.emplace_back(start);
+	bool prior = (letters & 1) != 0;
+	int remainingContexts = 128;
+	for (int i = 0; i < word.GetLength(); ++i)
+	{
+		// Traverse UTF-16 text directly. Display caret movement may normalize
+		// an endpoint to the other side of a tag and force layout of the page.
+		while (true)
+		{
+			MSHTML::_MARKUP_CONTEXT_TYPE context{};
+			MSHTML::IHTMLElementPtr element;
+			long length = 1;
+			wchar_t character{};
+			if (--remainingContexts < 0 ||
+				FAILED(cursor->raw_right(TRUE, &context, &element, &length, &character)))
+				return false;
+			if (context == MSHTML::CONTEXT_TYPE_Text)
+			{
+				if (length != 1 || character != word[i]) return false;
+				break;
+			}
+			if (context != MSHTML::CONTEXT_TYPE_EnterScope && context != MSHTML::CONTEXT_TYPE_ExitScope)
+				return false;
+		}
+		if (i + 1 == word.GetLength()) break;
+		const bool next = (letters & (uint32_t{1} << (i + 1))) != 0;
+		if (next == prior) continue;
+		MSHTML::IMarkupPointerPtr boundary;
+		if (FAILED(m_ims->raw_CreateMarkupPointer(&boundary)) || FAILED(boundary->raw_MoveToPointer(cursor)))
+			return false;
+		boundaries.push_back(boundary);
+		prior = next;
+	}
+	long equal = FALSE;
+	if (FAILED(cursor->raw_IsEqualTo(end, &equal)) || !equal) return false;
+	boundaries.emplace_back(end);
+	const auto colored = GetSmartRenderStyle(mixed ? (combined ? MixedBoth : MixedLetters) :
+		(combined ? SmartBoth : SmartLetters));
+	const auto underline = mixed ? GetSmartRenderStyle(MixedWord) : m_irs;
+	if (!colored || (combined && !underline)) return false;
+	bool marked = (letters & 1) != 0;
+	const auto firstNew = m_ElementHighlights.upper_bound(id);
+	auto lastExisting = firstNew == m_ElementHighlights.begin() ? m_ElementHighlights.end() : std::prev(firstNew);
+	for (size_t i = 1; i < boundaries.size(); ++i, marked = !marked)
+	{
+		if ((marked || combined) && !AddMark(id, boundaries[i - 1], boundaries[i], marked ? colored : underline))
+		{
+			auto added = lastExisting == m_ElementHighlights.end() ? m_ElementHighlights.begin() : std::next(lastExisting);
+			while (added != firstNew)
+			{
+				m_ihrs->raw_RemoveSegment(added->second);
+				added = m_ElementHighlights.erase(added);
+			}
+			return false;
+		}
+	}
+	return true;
 }
 
 size_t CSpeller::TestHighlightedWords(long elementID, LPCWSTR expectedWord)
@@ -922,9 +1171,10 @@ size_t CSpeller::TestHighlightedWords(long elementID, LPCWSTR expectedWord)
 void CSpeller::ClearAllMarks()
 {
 	m_checkedPageParagraphs.clear();
+	m_smartVisible.clear();
 	for (HIGHLIGHT itr : m_ElementHighlights)
 	{
-		m_ihrs->RemoveSegment(itr.second);
+		if (m_ihrs && itr.second) m_ihrs->raw_RemoveSegment(itr.second);
 	}
 	m_ElementHighlights.clear();
 }
@@ -943,7 +1193,7 @@ void CSpeller::ClearMarks (int elemID)
 		lastElement = m_ElementHighlights.upper_bound(elemID);
 		for ( ; itr != lastElement; ++itr)
 			if (itr->second) 
-				m_ihrs->RemoveSegment(itr->second);
+				m_ihrs->raw_RemoveSegment(itr->second);
 
 		m_ElementHighlights.erase(elemID);
 	}
@@ -1005,18 +1255,28 @@ void CSpeller::CheckElement(MSHTML::IHTMLElementPtr elem, long uniqID)
 
 	CString innerText(static_cast<LPCWSTR>(elem->innerText));
 
-	if (!innerText.Trim().IsEmpty())
+	const bool empty = CString(innerText).Trim().IsEmpty();
+	const bool smart = !(m_smartOptions == SmartSpellcheck::Options{});
+	if (smart) UpdateSmartRenderAppearance(ThemeManager::IsHighContrast() ? 2 : static_cast<int>(ThemeManager::IsDark()));
+	if (uniqID < 0)
 	{
-		if (uniqID < 0)	uniqID = MSHTML::IHTMLUniqueNamePtr(elem)->uniqueNumber;
-
-		// Inline edits affect the entire paragraph, so refresh its existing marks
-		// before splitting and checking its text.
-		ClearMarks(uniqID);
-
-		// tokenize and spellcheck
-		splitter->Split(&innerText, &words);
-		MarkWords(elem, uniqID, words, innerText);
+		if (empty && (!smart || m_ElementHighlights.empty())) return;
+		const long before = smart && m_mkc ? m_mkc->GetVersionNumber() : -1;
+		uniqID = MSHTML::IHTMLUniqueNamePtr(elem)->uniqueNumber;
+		if (before >= 0)
+		{
+			const bool newId = m_uniqIDs.insert(uniqID).second;
+			const long after = m_mkc->GetVersionNumber();
+			if (newId && after > before && after - before == 1) AdvanceVersionNumber(m_doc2, before, after);
+		}
 	}
+	ClearMarks(uniqID);
+	if (empty) return;
+	m_smartBudget = 4;
+	if (smart) m_smartVisible.insert(uniqID);
+
+	splitter->Split(&innerText, &words);
+	MarkWords(elem, uniqID, words, innerText);
 }
 
 // 
@@ -1056,11 +1316,17 @@ void CSpeller::CheckCurrentPage()
 	MSHTML::IMarkupContainer2Ptr versionMarkup(m_mkc);
 	const long versionBefore = versionMarkup ? versionMarkup->GetVersionNumber() : -1;
 	int yoAppearance = -1;
-	if (m_checkRussianYoUsage && m_isRussianDocument)
+	const bool smart = !(m_smartOptions == SmartSpellcheck::Options{});
+	if ((m_checkRussianYoUsage && m_isRussianDocument) || smart)
 		yoAppearance = ThemeManager::IsHighContrast() ? 2 : static_cast<int>(ThemeManager::IsDark());
 	if (versionBefore < 0 || versionBefore != m_checkedMarkupVersion || yoAppearance != m_checkedYoAppearance)
 		m_checkedPageParagraphs.clear();
+	// Render styles are scoped to the document and theme. Switching through
+	// Classic must not recreate them on the next visit to an advanced mode.
+	if (smart) UpdateSmartRenderAppearance(yoAppearance);
 	m_checkedYoAppearance = yoAppearance;
+	m_smartBudget = 12;
+	std::set<long> visible;
 	wchar_t testMode[2] = {};
 	const bool collectDiagnostic = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", testMode, _countof(testMode)) == 1 && testMode[0] == L'1';
 	std::pair< std::set<long>::iterator, bool > pr;
@@ -1091,6 +1357,7 @@ void CSpeller::CheckCurrentPage()
 	{
 		if (collectDiagnostic) ++m_testVisitedParagraphs;
 		currNum = MSHTML::IHTMLUniqueNamePtr(elem)->uniqueNumber;
+		if (smart) visible.insert(currNum);
 		
 		// Getting uniqueNumber from IHTMLUniqueName interface changes
 		// the internal HTML document version. We need to correct this
@@ -1117,6 +1384,12 @@ void CSpeller::CheckCurrentPage()
 		elem = GetNextParagraph(elem, m_fbw_body);
 	}
 	
+	if (smart)
+	{
+		for (long id : m_smartVisible)
+			if (visible.find(id) == visible.end()) ClearMarks(id);
+		m_smartVisible.swap(visible);
+	}
 	if (versionBefore >= 0 && versionMarkup == m_mkc && versionDocument == m_doc2) {
 		const long versionAfter = versionMarkup->GetVersionNumber();
 		if (versionAfter >= versionBefore && versionAfter - versionBefore == numChanges) {

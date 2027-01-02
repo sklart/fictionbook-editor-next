@@ -84,6 +84,7 @@ void CSettings::SetDefaults()
 	m_usespell_check		= true;
 	m_highlght_check		= true;
 	m_check_russian_yo_usage = false;
+	SetSmartSpellcheck({});
 	m_custom_dict           = L"custom.dic";
 	m_custom_dict_codepage	= 1251;
 	m_nbsp_char				= L"\u00A0";

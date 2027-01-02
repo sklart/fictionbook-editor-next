@@ -738,6 +738,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="fb2-operations\Fb2Operations.h" />
     <ClInclude Include="fb2-operations\Fb2OperationOutput.h" />
     <ClInclude Include="fb2-operations\Fb2OperationsDialog.h" />
+    <ClInclude Include="SmartSpellcheck.h" />
     <ClInclude Include="SpellText.h" />
     <ClInclude Include="CustomDictionaryIO.h" />
     <ClInclude Include="Splitter.h" />

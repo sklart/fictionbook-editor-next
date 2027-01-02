@@ -125,6 +125,9 @@ const wchar_t SEARCH_TEMPLATES_PANEL_PINNED_KEY[] = L"SearchTemplatesPanelPinned
 // Added by SeNS
 const wchar_t USESPELLER_CHECK_KEY[]	= L"UseSpellChecker";
 const wchar_t HIGHLIGHT_CHECK_KEY[]		= L"HighlightMisspells";
+const wchar_t SPELL_HIGHLIGHT_STYLE_KEY[] = L"SpellHighlightStyle";
+const wchar_t SPELL_OCR_KEY[] = L"SpellOcr";
+const wchar_t SPELL_MIXED_KEY[] = L"SpellMixedScript";
 const wchar_t RUSSIAN_YO_USAGE_KEY[]	= L"CheckRussianYoUsage";
 const wchar_t CUSTOM_DICT_KEY[]			= L"CustomDict";
 const wchar_t CUSTOM_DICT_CODEPAGE_KEY[]= L"CustomDictCodePage";
@@ -222,6 +225,9 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.push_back(USESPELLER_CHECK_KEY);
 	properties.push_back(HIGHLIGHT_CHECK_KEY);
 	properties.push_back(RUSSIAN_YO_USAGE_KEY);
+	properties.push_back(SPELL_HIGHLIGHT_STYLE_KEY);
+	properties.push_back(SPELL_OCR_KEY);
+	properties.push_back(SPELL_MIXED_KEY);
 	properties.push_back(CUSTOM_DICT_KEY);
 	properties.push_back(CUSTOM_DICT_CODEPAGE_KEY);
 	properties.push_back(NBSPCHAR_KEY);
@@ -529,6 +535,9 @@ bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 		property = GetStringedProperty(&m_highlght_check, KEY_BOOL);
 		return true;
 	}
+	else if(sProperty == SPELL_HIGHLIGHT_STYLE_KEY) { property = GetStringedProperty(&m_spellHighlightStyle, KEY_INT); return true; }
+	else if(sProperty == SPELL_OCR_KEY) { property = GetStringedProperty(&m_spellOcr, KEY_BOOL); return true; }
+	else if(sProperty == SPELL_MIXED_KEY) { property = GetStringedProperty(&m_spellMixed, KEY_BOOL); return true; }
 	else if(sProperty == RUSSIAN_YO_USAGE_KEY)
 	{
 		property = GetStringedProperty(&m_check_russian_yo_usage, KEY_BOOL);
@@ -977,6 +986,13 @@ bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 		m_highlght_check = StrToBool(sValue.GetStringValue());
 		return true;
 	}
+	else if(sProperty == SPELL_HIGHLIGHT_STYLE_KEY)
+	{
+		m_spellHighlightStyle = static_cast<int>(SmartSpellcheck::ParseStyle(StrToInt(sValue.GetStringValue())));
+		return true;
+	}
+	else if(sProperty == SPELL_OCR_KEY) { m_spellOcr = StrToBool(sValue.GetStringValue()); return true; }
+	else if(sProperty == SPELL_MIXED_KEY) { m_spellMixed = StrToBool(sValue.GetStringValue()); return true; }
 	else if(sProperty == RUSSIAN_YO_USAGE_KEY)
 	{
 		m_check_russian_yo_usage = StrToBool(sValue.GetStringValue());

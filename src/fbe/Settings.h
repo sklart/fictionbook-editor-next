@@ -2,6 +2,7 @@
 
 #include "UpdateChannel.h"
 #include "CaretPreferences.h"
+#include "SmartSpellcheck.h"
 
 // Shared by SettingsSourcePage and CMainFrame; must target the main window.
 #define WM_FBE_APPLY_XML_SOURCE_THEME (WM_APP + 0x145)
@@ -211,6 +212,9 @@ class CSettings : public ISerializable, public IObjectFactory
 	bool		m_usespell_check;
 	bool		m_highlght_check;
 	bool		m_check_russian_yo_usage;
+	int m_spellHighlightStyle = 0;
+	bool m_spellOcr = false;
+	bool m_spellMixed = false;
 	CString		m_custom_dict;
 	DWORD		m_custom_dict_codepage;
 	CString		m_nbsp_char;
@@ -404,6 +408,16 @@ public:
 	bool    GetUseSpellChecker()const;
 	bool	GetHighlightMisspells()const;
 	bool	GetCheckRussianYoUsage()const;
+	SmartSpellcheck::Options GetSmartSpellcheck() const
+	{
+		return {SmartSpellcheck::ParseStyle(m_spellHighlightStyle), m_spellOcr, m_spellMixed};
+	}
+	void SetSmartSpellcheck(SmartSpellcheck::Options options)
+	{
+		m_spellHighlightStyle = static_cast<int>(options.style);
+		m_spellOcr = options.ocr;
+		m_spellMixed = options.mixed;
+	}
 	CString GetCustomDict()const;
 	DWORD	GetCustomDictCodepage()const;
 	CString GetNBSPChar()const;

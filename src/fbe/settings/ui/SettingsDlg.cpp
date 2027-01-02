@@ -1977,6 +1977,31 @@ bool CSettingsDlg::ProbeLayout()
 			browse.right < group.right && browse.bottom < group.bottom;
 	};
 	passed = passed && spellingGeometry();
+	const auto smartSpellingGeometry = [&]() {
+		const CRect group = controlRect(spellingGroup);
+		const auto rect = [&](int id) { return controlRect(m_spellingPage->GetDlgItem(id)); };
+		const auto inside = [&](const CRect& item) {
+			return item.Width() > 0 && item.Height() > 0 &&
+				item.left >= group.left && item.top >= group.top &&
+				item.right <= group.right && item.bottom <= group.bottom;
+		};
+		const CRect label = rect(IDC_SPELL_STYLE_LABEL);
+		const HWND style = m_spellingPage->GetDlgItem(IDC_SPELL_STYLE);
+		CRect combo = controlRect(style);
+		COMBOBOXINFO info = {sizeof(info)};
+		if (!::GetComboBoxInfo(style, &info)) return false;
+		combo.bottom = combo.top + max(info.rcItem.bottom, info.rcButton.bottom);
+		const CRect ocr = rect(IDC_SPELL_OCR), mixed = rect(IDC_SPELL_MIXED);
+		const CRect previewLabel = rect(IDC_SPELL_PREVIEW_LABEL), preview = rect(IDC_SPELL_PREVIEW);
+		const CRect defaults = rect(IDC_SPELL_DEFAULTS);
+		return inside(label) && inside(combo) && inside(ocr) && inside(mixed) &&
+			inside(previewLabel) && inside(preview) && inside(defaults) &&
+			controlRect(dictionaryField).bottom <= label.top && label.bottom <= combo.top &&
+			combo.bottom <= ocr.top && ocr.bottom <= mixed.top && mixed.bottom <= previewLabel.top &&
+			previewLabel.bottom <= preview.top && preview.right <= defaults.left &&
+			CComboBox(style).GetCount() == 3;
+	};
+	passed = smartSpellingGeometry() && passed;
 	const int originalDictionaryWidth = controlRect(dictionaryField).Width();
 	const int originalButtonLeft = controlRect(dictionaryButton).left;
 	const UINT spellingEnabled = static_cast<UINT>(m_spellingPage->SendDlgItemMessage(IDC_USESPELLCHECKER, BM_GETCHECK));
@@ -2270,9 +2295,15 @@ bool CSettingsDlg::ProbeLayout()
 		::GetFocus() == m_navigation;
 	const UINT originalLayoutDpi = m_layoutDpi;
 	checkpoint("settings-layout-keyboard-and-focus");
-	for(const UINT probeDpi : { 96U, 120U, 144U, 192U })
+	for(const UINT probeDpi : { 96U, 120U, 144U, 168U, 192U })
 	{
 		::SendMessageW(m_hWnd, WM_DPICHANGED, MAKELONG(probeDpi, probeDpi), 0);
+		SelectPage(SettingsPageId::Spelling);
+		const bool spellingFits = spellingGeometry() && smartSpellingGeometry();
+		CStringA spellingDpiLabel;
+		spellingDpiLabel.Format("settings-layout-spelling-dpi-%u", probeDpi);
+		passed = spellingFits && passed;
+		checkpoint(spellingDpiLabel);
 		SelectPage(SettingsPageId::Words);
 		passed = passed && controlRect(m_navigation).bottom == controlRect(m_wordsPage->m_hWnd).bottom && wordsGeometry();
 		SelectPage(SettingsPageId::Appearance);

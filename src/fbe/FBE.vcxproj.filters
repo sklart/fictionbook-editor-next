@@ -625,6 +625,9 @@
     <ClInclude Include="Speller.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="SmartSpellcheck.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="SpellText.h">
       <Filter>Header Files</Filter>
     </ClInclude>

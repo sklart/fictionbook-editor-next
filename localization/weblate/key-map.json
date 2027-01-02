@@ -40948,6 +40948,40 @@
     "valuePath": "/strings/fbe.settings.spelling.browse_title/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.settings.spelling.classic": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "IDD_SETTINGS_SPELLING",
+    "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.settings.spelling.classic/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.spelling.combined": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "IDD_SETTINGS_SPELLING",
+    "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.settings.spelling.combined/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.settings.spelling.create_failed": {
     "catalog": "localization/app-ui/catalog.json",
     "checks": {
@@ -40961,6 +40995,23 @@
     "resourceId": "",
     "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
     "valuePath": "/seedStrings/fbe.settings.spelling.create_failed/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.spelling.defaults": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "CONTROL",
+    "resource": "IDD_SETTINGS_SPELLING",
+    "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
+    "targetId": "IDC_SPELL_DEFAULTS",
+    "valuePath": "/strings/fbe.settings.spelling.defaults/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.settings.spelling.filter.all_files": {
@@ -40997,6 +41048,57 @@
     "valuePath": "/strings/fbe.settings.spelling.filter.dictionary/translations/{locale}",
     "weblateComponent": "editor"
   },
+  "fbe.settings.spelling.letters": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "IDD_SETTINGS_SPELLING",
+    "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.settings.spelling.letters/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.spelling.mixed": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "CONTROL",
+    "resource": "IDD_SETTINGS_SPELLING",
+    "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
+    "targetId": "IDC_SPELL_MIXED",
+    "valuePath": "/strings/fbe.settings.spelling.mixed/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.spelling.ocr": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "CONTROL",
+    "resource": "IDD_SETTINGS_SPELLING",
+    "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
+    "targetId": "IDC_SPELL_OCR",
+    "valuePath": "/strings/fbe.settings.spelling.ocr/translations/{locale}",
+    "weblateComponent": "editor"
+  },
   "fbe.settings.spelling.parent_missing": {
     "catalog": "localization/app-ui/fbe-small-dialogs.json",
     "checks": {
@@ -41029,6 +41131,23 @@
     "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
     "targetId": "",
     "valuePath": "/strings/fbe.settings.spelling.path_is_directory/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.spelling.preview": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "CONTROL",
+    "resource": "IDD_SETTINGS_SPELLING",
+    "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
+    "targetId": "IDC_SPELL_PREVIEW_LABEL",
+    "valuePath": "/strings/fbe.settings.spelling.preview/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.settings.spelling.read_failed": {
@@ -41078,6 +41197,23 @@
     "resourceId": "",
     "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
     "valuePath": "/seedStrings/fbe.settings.spelling.read_only_warning/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.settings.spelling.style": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "CONTROL",
+    "resource": "IDD_SETTINGS_SPELLING",
+    "sourcePath": "src/fbe/settings/ui/SettingsSpellingPage.cpp",
+    "targetId": "IDC_SPELL_STYLE_LABEL",
+    "valuePath": "/strings/fbe.settings.spelling.style/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.settings.spelling.write_failed": {
@@ -42790,6 +42926,23 @@
     "sourcePath": "src/fbe/Speller.cpp",
     "targetId": "",
     "valuePath": "/strings/fbe.spelling.menu.more_suggestions/translations/{locale}",
+    "weblateComponent": "editor"
+  },
+  "fbe.spelling.mixed.warning": {
+    "catalog": "localization/app-ui/fbe-small-dialogs.json",
+    "checks": {
+      "format": "plain",
+      "markup": "plain-text",
+      "mnemonicsInSource": 0,
+      "shortcutSuffix": false,
+      "warnOnLength": true
+    },
+    "component": "fbe.rc_ui.dialog.small",
+    "kind": "VALUE",
+    "resource": "IDD_SPELL_CHECK",
+    "sourcePath": "src/fbe/Speller.cpp",
+    "targetId": "",
+    "valuePath": "/strings/fbe.spelling.mixed.warning/translations/{locale}",
     "weblateComponent": "editor"
   },
   "fbe.spelling.yo.warning": {

@@ -1398,6 +1398,7 @@ struct EditorConfigurationSnapshot
 	bool sourceTagHighlightAttributes;
 	bool sourceTagHighlightErrors;
 	bool checkRussianYoUsage;
+	SmartSpellcheck::Options smartSpellcheck;
 	bool sourceShowEol;
 	bool sourceShowWhitespace;
 	bool sourceShowSpecialChars;
@@ -1426,7 +1427,7 @@ struct EditorConfigurationSnapshot
 			sourceTagHighlightMode == other.sourceTagHighlightMode &&
 			sourceTagHighlightAttributes == other.sourceTagHighlightAttributes &&
 			sourceTagHighlightErrors == other.sourceTagHighlightErrors &&
-			checkRussianYoUsage == other.checkRussianYoUsage && sourceShowEol == other.sourceShowEol &&
+			checkRussianYoUsage == other.checkRussianYoUsage && smartSpellcheck == other.smartSpellcheck && sourceShowEol == other.sourceShowEol &&
 			sourceShowWhitespace == other.sourceShowWhitespace && sourceShowSpecialChars == other.sourceShowSpecialChars &&
 			sourceSpecialCharsStyle == other.sourceSpecialCharsStyle &&
 			descriptionLayout == other.descriptionLayout && treeInDescription == other.treeInDescription &&
@@ -1464,6 +1465,7 @@ static EditorConfigurationSnapshot CaptureEditorConfigurationSnapshot()
 	snapshot.sourceTagHighlightMode = _Settings.XmlSrcTagHighlightMode();
 	snapshot.sourceTagHighlightAttributes = _Settings.XmlSrcTagHighlightAttributes();
 	snapshot.sourceTagHighlightErrors = _Settings.XmlSrcTagHighlightErrors();
+	snapshot.smartSpellcheck = _Settings.GetSmartSpellcheck();
 	snapshot.checkRussianYoUsage = _Settings.GetCheckRussianYoUsage();
 	snapshot.sourceShowEol = _Settings.XmlSrcShowEOL();
 	snapshot.sourceShowWhitespace = _Settings.XmlSrcShowSpace();
@@ -1641,7 +1643,7 @@ static bool HasOnlySourceEditorConfigurationChanged(const EditorConfigurationSna
 		before.descriptionLayout == after.descriptionLayout && before.treeInDescription == after.treeInDescription &&
 		before.fastMode == after.fastMode && before.useSpellChecker == after.useSpellChecker &&
 		before.highlightMisspells == after.highlightMisspells &&
-		before.checkRussianYoUsage == after.checkRussianYoUsage &&
+		before.checkRussianYoUsage == after.checkRussianYoUsage && before.smartSpellcheck == after.smartSpellcheck &&
 		!(before == after);
 }
 static UINT GetWindowDpi(HWND window)
@@ -1830,6 +1832,7 @@ void CMainFrame::AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented)
 		m_Speller->AttachDocument(doc->m_body.Document());
 		m_Speller->SetEnabled(true);
 		m_Speller->SetCheckRussianYoUsage(_Settings.GetCheckRussianYoUsage());
+		m_Speller->SetSmartSpellcheck(_Settings.GetSmartSpellcheck());
 		m_Speller->SetHighlightMisspells(_Settings.GetHighlightMisspells());
 	} else if (m_Speller) m_Speller->SetEnabled(false);
 	StartupTrace::Event(L"document", L"SP110", L"spelling setup completed");
@@ -5015,6 +5018,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 	else
 		UIEnable(ID_TOOLS_SPELLCHECK, true, true);
 	m_Speller->SetCheckRussianYoUsage(_Settings.GetCheckRussianYoUsage());
+	m_Speller->SetSmartSpellcheck(_Settings.GetSmartSpellcheck());
 	m_Speller->SetHighlightMisspells(_Settings.GetHighlightMisspells());
   }
   else UIEnable(ID_TOOLS_SPELLCHECK, false, true);
@@ -9558,6 +9562,7 @@ void CMainFrame::ApplyConfChanges(bool applyDocumentStyles, bool saveSettings)
 
 		m_Speller->SetCustomDictionary(custDictName, _Settings.GetCustomDictCodepage());
 		m_Speller->SetCheckRussianYoUsage(_Settings.GetCheckRussianYoUsage());
+		m_Speller->SetSmartSpellcheck(_Settings.GetSmartSpellcheck());
 		m_Speller->SetHighlightMisspells(_Settings.GetHighlightMisspells());
 	}
 

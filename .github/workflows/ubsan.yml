@@ -84,6 +84,9 @@ jobs:
       - name: Verify Clang probe before product integration
         shell: pwsh
         run: ./tools/tests/test-ubsan-infrastructure.ps1 -Platform ${{ matrix.platform }}
+      - name: Run Smart Spellcheck UndefinedBehaviorSanitizer tests
+        shell: pwsh
+        run: ./tools/tests/test-smart-spellcheck-native.ps1 -Sanitizer Undefined -Platform ${{ matrix.platform }} -LlvmRoot $env:FBE_LLVM_ROOT
       - name: Build isolated Release ${{ matrix.platform }} UndefinedBehaviorSanitizer
         shell: pwsh
         run: |

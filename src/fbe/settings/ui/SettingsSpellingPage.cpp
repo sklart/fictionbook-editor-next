@@ -2,6 +2,7 @@
 #include "SettingsSpellingPage.h"
 #include "..\\..\\Settings.h"
 #include "..\\..\\RuntimeLocalization.h"
+#include "..\\..\\UiMetrics.h"
 #include "..\\..\\..\\common\\ModernFileDialog.h"
 #include "..\\..\\StartupTrace.h"
 #include "..\\..\\utils\\utils.h"
@@ -36,11 +37,108 @@ LRESULT CSettingsSpellingPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_enabled.SetCheck(_Settings.GetUseSpellChecker() ? BST_CHECKED : BST_UNCHECKED);
 	m_highlight.SetCheck(_Settings.GetHighlightMisspells() ? BST_CHECKED : BST_UNCHECKED);
 	m_checkYoUsage.SetCheck(_Settings.GetCheckRussianYoUsage() ? BST_CHECKED : BST_UNCHECKED);
+	m_style = GetDlgItem(IDC_SPELL_STYLE);
+	SetText(m_hWnd, IDC_SPELL_STYLE_LABEL, L"fbe.settings.spelling.style", L"Error highlighting");
+	SetText(m_hWnd, IDC_SPELL_OCR, L"fbe.settings.spelling.ocr", L"Consider common OCR errors");
+	SetText(m_hWnd, IDC_SPELL_MIXED, L"fbe.settings.spelling.mixed", L"Detect mixed Cyrillic and Latin");
+	SetText(m_hWnd, IDC_SPELL_PREVIEW_LABEL, L"fbe.settings.spelling.preview", L"Preview");
+	SetText(m_hWnd, IDC_SPELL_DEFAULTS, L"fbe.settings.spelling.defaults", L"Highlighting defaults");
+	m_style.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.spelling.classic", L"Classic underline"));
+	m_style.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.spelling.letters", L"Highlight suspect letters"));
+	m_style.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.spelling.combined", L"Underline and highlight"));
+	const auto options = _Settings.GetSmartSpellcheck();
+	m_style.SetCurSel(static_cast<int>(options.style));
+	CheckDlgButton(IDC_SPELL_OCR, options.ocr ? BST_CHECKED : BST_UNCHECKED);
+	CheckDlgButton(IDC_SPELL_MIXED, options.mixed ? BST_CHECKED : BST_UNCHECKED);
 	m_dictionary.SetWindowText(_Settings.GetCustomDict()); UpdateDictionaryTooltip(); UpdateDependencies();
 	m_initialDictionaryPath = m_currentDictionaryPath = U::ResolveUserDataFile(_Settings.GetCustomDict());
 	return 1;
 }
-void CSettingsSpellingPage::UpdateDependencies() { const BOOL enabled = m_enabled.GetCheck() == BST_CHECKED; m_highlight.EnableWindow(enabled); m_checkYoUsage.EnableWindow(enabled); m_dictionary.EnableWindow(enabled); GetDlgItem(IDC_DICTPATH).EnableWindow(enabled); }
+void CSettingsSpellingPage::UpdateDependencies()
+{
+	const BOOL enabled = m_enabled.GetCheck() == BST_CHECKED;
+	m_highlight.EnableWindow(enabled);
+	m_checkYoUsage.EnableWindow(enabled);
+	m_dictionary.EnableWindow(enabled);
+	GetDlgItem(IDC_DICTPATH).EnableWindow(enabled);
+	for (int control : {IDC_SPELL_STYLE, IDC_SPELL_STYLE_LABEL, IDC_SPELL_OCR, IDC_SPELL_MIXED, IDC_SPELL_DEFAULTS})
+		GetDlgItem(control).EnableWindow(enabled);
+	GetDlgItem(IDC_SPELL_PREVIEW).Invalidate();
+}
+
+LRESULT CSettingsSpellingPage::OnPreviewChanged(WORD, WORD, HWND, BOOL&)
+{
+	GetDlgItem(IDC_SPELL_PREVIEW).Invalidate();
+	return 0;
+}
+
+LRESULT CSettingsSpellingPage::OnDefaults(WORD, WORD, HWND, BOOL&)
+{
+	m_style.SetCurSel(static_cast<int>(SmartSpellcheck::Style::Classic));
+	CheckDlgButton(IDC_SPELL_OCR, BST_UNCHECKED);
+	CheckDlgButton(IDC_SPELL_MIXED, BST_UNCHECKED);
+	GetDlgItem(IDC_SPELL_PREVIEW).Invalidate();
+	return 0;
+}
+
+LRESULT CSettingsSpellingPage::OnDrawPreview(UINT, WPARAM control, LPARAM data, BOOL& handled)
+{
+	if (control != IDC_SPELL_PREVIEW) { handled = FALSE; return 0; }
+	const auto& draw = *reinterpret_cast<DRAWITEMSTRUCT*>(data);
+	const int saved = ::SaveDC(draw.hDC);
+	if (!saved) return 0;
+	const bool dark = ThemeManager::IsDark();
+	const bool highContrast = ThemeManager::IsHighContrast();
+	const auto foreground = highContrast || !dark ? ::GetSysColor(COLOR_WINDOWTEXT) : RGB(238, 238, 238);
+	const auto background = highContrast || !dark ? ::GetSysColor(COLOR_WINDOW) : RGB(32, 32, 32);
+	const bool active = m_enabled.GetCheck() == BST_CHECKED && m_highlight.GetCheck() == BST_CHECKED;
+	const bool mixed = IsDlgButtonChecked(IDC_SPELL_MIXED) == BST_CHECKED;
+	const bool ocr = IsDlgButtonChecked(IDC_SPELL_OCR) == BST_CHECKED;
+	const auto color = highContrast ? foreground :
+		(mixed ? (dark ? RGB(157, 199, 255) : RGB(23, 79, 156)) :
+			(dark ? RGB(255, 150, 150) : RGB(168, 18, 41)));
+	const auto style = SmartSpellcheck::ParseStyle(m_style.GetCurSel());
+	CBrush brush;
+	brush.CreateSolidBrush(background);
+	::FillRect(draw.hDC, &draw.rcItem, brush);
+	::SelectObject(draw.hDC, GetFont());
+	::SetBkMode(draw.hDC, TRANSPARENT);
+	const CString sample = mixed ? L"\u043a\u043d\u0438\u0433a" : (ocr ? L"b0ok" : L"bok");
+	const int suspect = mixed ? sample.GetLength() - 1 : 1;
+	SIZE whole{}, prefix{}, letter{};
+	::GetTextExtentPoint32W(draw.hDC, sample, sample.GetLength(), &whole);
+	::GetTextExtentPoint32W(draw.hDC, sample, suspect, &prefix);
+	::GetTextExtentPoint32W(draw.hDC, sample.Mid(suspect, 1), 1, &letter);
+	const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+	const int x = draw.rcItem.left + UiMetrics::ScaleForDpi(4, dpi);
+	const int y = draw.rcItem.top + (draw.rcItem.bottom - draw.rcItem.top - whole.cy) / 2;
+	::SetTextColor(draw.hDC, foreground);
+	::TextOutW(draw.hDC, x, y, sample, sample.GetLength());
+	if (active && style != SmartSpellcheck::Style::Classic)
+	{
+		::SetTextColor(draw.hDC, color);
+		::TextOutW(draw.hDC, x + prefix.cx, y, sample.Mid(suspect, 1), 1);
+	}
+	if (active && (style != SmartSpellcheck::Style::Letters || highContrast))
+	{
+		const int from = x + (style == SmartSpellcheck::Style::Letters ? prefix.cx : 0);
+		const int width = style == SmartSpellcheck::Style::Letters ? letter.cx : whole.cx;
+		const int unit = UiMetrics::ScaleForDpi(1, dpi);
+		const int baseline = y + whole.cy - unit;
+		CBrush accent;
+		accent.CreateSolidBrush(color);
+		for (int i = 0; i < width; i += unit)
+		{
+			const int step = i / unit;
+			if ((mixed || highContrast) && step % 3 != 0) continue;
+			const int wave = !mixed && !highContrast && (step % 4 == 1 || step % 4 == 2) ? unit : 0;
+			const RECT mark{from + i, baseline - wave, from + (std::min)(i + unit, width), baseline - wave + unit};
+			::FillRect(draw.hDC, &mark, accent);
+		}
+	}
+	::RestoreDC(draw.hDC, saved);
+	return TRUE;
+}
 LRESULT CSettingsSpellingPage::OnSpellcheckerChanged(WORD, WORD, HWND, BOOL&) { UpdateDependencies(); return 0; }
 LRESULT CSettingsSpellingPage::OnClickedOK(WORD, WORD, HWND, BOOL&)
 {
@@ -119,7 +217,10 @@ bool CSettingsSpellingPage::PrepareCommit(SettingsFileTransaction& files, CStrin
 	}
 	return true;
 }
-void CSettingsSpellingPage::Commit() { _Settings.SetUseSpellChecker(m_enabled.GetCheck() == BST_CHECKED); _Settings.SetHighlightMisspells(m_highlight.GetCheck() == BST_CHECKED); _Settings.SetCheckRussianYoUsage(m_checkYoUsage.GetCheck() == BST_CHECKED); CString path; m_dictionary.GetWindowText(path); path.Trim(); _Settings.SetCustomDict(path); }
+void CSettingsSpellingPage::Commit() { _Settings.SetUseSpellChecker(m_enabled.GetCheck() == BST_CHECKED); _Settings.SetHighlightMisspells(m_highlight.GetCheck() == BST_CHECKED); _Settings.SetCheckRussianYoUsage(m_checkYoUsage.GetCheck() == BST_CHECKED);
+	_Settings.SetSmartSpellcheck({SmartSpellcheck::ParseStyle(m_style.GetCurSel()),
+		IsDlgButtonChecked(IDC_SPELL_OCR) == BST_CHECKED, IsDlgButtonChecked(IDC_SPELL_MIXED) == BST_CHECKED});
+	CString path; m_dictionary.GetWindowText(path); path.Trim(); _Settings.SetCustomDict(path); }
 bool CSettingsSpellingPage::CancelChanges() { return true; }
 LRESULT CSettingsSpellingPage::OnBrowseDictionary(WORD, WORD, HWND, BOOL&)
 {
