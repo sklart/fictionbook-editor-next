@@ -8,6 +8,14 @@
         "discard:auto-safe-html"
       ]
     },
+    "genres": {
+      "baseFile": "localization/weblate/genres/en-US.json",
+      "fileMask": "localization/weblate/genres/*.json",
+      "format": "json",
+      "weblateFlags": [
+        "discard:auto-safe-html"
+      ]
+    },
     "installer": {
       "baseFile": "localization/weblate/installer/en-US.json",
       "fileMask": "localization/weblate/installer/*.json",

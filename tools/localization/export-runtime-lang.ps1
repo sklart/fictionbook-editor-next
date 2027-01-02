@@ -164,6 +164,12 @@ foreach ($language in $languages) {
     }
 }
 
+$genreReport = & (Join-Path $PSScriptRoot 'Invoke-WeblateBridge.ps1') -Arguments @(
+    '--root', $RepositoryRoot, 'genres', '--output-directory', $OutputDirectory)
+if ($LASTEXITCODE -ne 0) {
+    throw ($genreReport -join [Environment]::NewLine)
+}
+
 Write-Host "Runtime JSON-локализация экспортирована."
 Write-Host "  Каталог: $OutputDirectory"
 Write-Host "  Языков: $($languages.Count)"

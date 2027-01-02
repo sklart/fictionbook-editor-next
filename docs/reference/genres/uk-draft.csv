@@ -1,0 +1,139 @@
+key,en-US,ru-RU,uk-UA,review_state
+genre.group.detective.name,"Detectives, Thrillers",Детективы и триллеры,Детективи й трилери,draft
+genre.group.drama.name,Dramaturgy,Драматургия,Драматургія,draft
+genre.group.folklore.name,Folklore,Фольклор,Фольклор,draft
+genre.group.military.name,Military,Военное дело,Військова справа,draft
+genre.group.other.name,Other,Прочее,Інше,draft
+genre.group.poetry.name,Poetry,Поэзия,Поезія,draft
+genre.group.science-fiction.name,"SF, Fantasy","Фантастика, фэнтези",Фантастика й фентезі,draft
+genre.group.technology.name,Technology,Техника,Техніка,draft
+genre.name.aphorisms,Aphorisms,Афоризмы,Афоризми,draft
+genre.name.architecture_book,Architecture,Архитектура,Архітектура,draft
+genre.name.astrology,Astrology,Астрология,Астрологія,draft
+genre.name.auto_regulations,Auto regulations,Автомобили и ПДД,Автомобілі та правила дорожнього руху,draft
+genre.name.child_det,Detectives and Thrillers for Children,Детские детективы и триллеры,Дитячі детективи й трилери,draft
+genre.name.child_folklore,Child Folklore,Детский фольклор,Дитячий фольклор,draft
+genre.name.cine,Cine,Кино,Кіно,draft
+genre.name.comedy,Comedy,Комедия,Комедія,draft
+genre.name.comp_dsp,Digital Signal Processing,Цифровая обработка сигналов,Цифрова обробка сигналів,draft
+genre.name.design,"Art, Design",Искусство и дизайн,Мистецтво й дизайн,draft
+genre.name.det_cozy,Cozy Mysteries,Дамский детективный роман,Затишні детективи,draft
+genre.name.dissident,Anti-Soviet fiction,Антисоветская литература,Антирадянська література,draft
+genre.name.drama,Drama,Драма,Драма,draft
+genre.name.epic,Folk Epics,Былины,Билини,draft
+genre.name.epic_poetry,Epic Poetry,Эпическая поэзия,Епічна поезія,draft
+genre.name.epistolary_fiction,Epistolary,Эпистолярная проза,Епістолярна проза,draft
+genre.name.essay,Essay,"Эссе, очерк, этюд, набросок","Есеї, нариси й етюди",draft
+genre.name.experimental_poetry,Experimental Poetry,Экспериментальная поэзия,Експериментальна поезія,draft
+genre.name.extravaganza,Extravaganza,Феерия,Феєрія,draft
+genre.name.fable,Fable,Басни,Байки,draft
+genre.name.fairy_fantasy,Fairy-Tale Fantasy,Сказочная фантастика,Казкова фантастика,draft
+genre.name.fanfiction,Fan fiction,Фанфик,Фанфіки,draft
+genre.name.folk_songs,Folk Songs,Народные песни,Народні пісні,draft
+genre.name.folk_tale,Folk tales,Народные сказки,Народні казки,draft
+genre.name.folklore,Folklore,Фольклор: прочее,Фольклор — інше,draft
+genre.name.foreign_language,Foreign languages,Иностранные языки,Іноземні мови,draft
+genre.name.geo_guides,Travel Guides,Путеводители,Путівники,draft
+genre.name.gothic_novel,Gothic novel,Готический роман,Готичний роман,draft
+genre.name.great_story,Tales and Novellas,Повесть,Повість,draft
+genre.name.historical_fantasy,Historical fantasy,Историческое фэнтези,Історичне фентезі,draft
+genre.name.home_collecting,Collecting,Коллекционирование,Колекціонування,draft
+genre.name.humor_fantasy,Humorous Fantasy,Юмористическое фэнтези,Гумористичне фентезі,draft
+genre.name.humor_satire,Satire,Сатира,Сатира,draft
+genre.name.in_verse,In verse,в стихах,Твори у віршах,draft
+genre.name.limerick,Limericks and Humorous Folk Verse,"Лимерики, частушки и потешки","Лімерики, частівки й забавлянки",draft
+genre.name.love,About love,О любви,Про кохання,draft
+genre.name.love_detective,Romantic Suspense,Остросюжетные любовные романы,Гостросюжетні любовні романи,draft
+genre.name.love_hard,Porno,Порно,Порнографія,draft
+genre.name.lyrics,Lyrics,Лирика,Лірика,draft
+genre.name.military,Military,Военное дело: прочее,Військова справа — інше,draft
+genre.name.military_arts,Military Arts,Боевые искусства,Бойові мистецтва,draft
+genre.name.military_history,Military History,Военная история,Воєнна історія,draft
+genre.name.military_special,Special Services,Спецслужбы,Спецслужби,draft
+genre.name.military_weapon,Military Equipment and Weapons,Военная техника и вооружение,Військова техніка й озброєння,draft
+genre.name.music,Music,Музыка,Музика,draft
+genre.name.mystery,Mystery,Мистерия,Містерія,draft
+genre.name.nonf_military,Military docs,Военная документалистика,Воєнна документалістика,draft
+genre.name.notes,Sheet Music,Партитуры,Партитури,draft
+genre.name.nsf,Non-Scientific Speculative Fiction,Ненаучная фантастика,Ненаукова фантастика,draft
+genre.name.other,Other,Неотсортированное,Некласифіковане,draft
+genre.name.palindromes,Palindromes,Палиндромы,Паліндроми,draft
+genre.name.palmistry,Palmistry,Хиромантия,Хіромантія,draft
+genre.name.periodic,Periodic,Газеты и журналы,Газети й журнали,draft
+genre.name.popadanec,Transported-to-Another-World Fiction,Попаданцы,Потраплянці,draft
+genre.name.prose,Prose,Проза,Проза,draft
+genre.name.prose_epic,Epic Fiction,Эпопея,Епопея,draft
+genre.name.prose_game,Game book,Книга-игра,Книжки-ігри,draft
+genre.name.prose_magic,Magic realism,Магический реализм,Магічний реалізм,draft
+genre.name.prose_sentimental,Sentimental Prose,Сентиментальная проза,Сентиментальна проза,draft
+genre.name.proverbs,Proverbs,"Пословицы, поговорки",Прислів’я та приказки,draft
+genre.name.psy_childs,Child Psychology,Детская психология,Дитяча психологія,draft
+genre.name.psy_sex_and_family,Sex and family,Секс и семейная психология,Секс і сімейна психологія,draft
+genre.name.psy_theraphy,Psychotherapy and Counseling,Психотерапия и консультирование,Психотерапія й консультування,draft
+genre.name.ref_guide,Guides and Manuals,Руководства,Довідники й посібники,draft
+genre.name.religion_budda,Buddhism,Буддизм,Буддизм,draft
+genre.name.religion_catholicism,Catholicism,Католицизм,Католицизм,draft
+genre.name.religion_christianity,Christianity,Христианство,Християнство,draft
+genre.name.religion_hinduism,Hinduism,Индуизм,Індуїзм,draft
+genre.name.religion_islam,Islam,Ислам,Іслам,draft
+genre.name.religion_judaism,Judaism,Иудаизм,Юдаїзм,draft
+genre.name.religion_orthodoxy,Orthodoxy,Православие,Православ’я,draft
+genre.name.religion_paganism,Paganism,Язычество,Язичництво,draft
+genre.name.religion_protestantism,Protestantism,Протестантизм,Протестантизм,draft
+genre.name.riddles,Riddles,Загадки,Загадки,draft
+genre.name.roman,Novel,Роман,Роман,draft
+genre.name.sagas,Sagas,Семейный роман/Семейная сага,Сімейні саги,draft
+genre.name.scenarios,Scenarios,Сценарии,Сценарії,draft
+genre.name.sci_abstract,Abstract,Рефераты,Реферати,draft
+genre.name.sci_anachem,Analytical Chemistry,Аналитическая химия,Аналітична хімія,draft
+genre.name.sci_biochem,Biochemistry,Биохимия,Біохімія,draft
+genre.name.sci_biophys,Biophysics,Биофизика,Біофізика,draft
+genre.name.sci_botany,Botany,Ботаника,Ботаніка,draft
+genre.name.sci_build,Building,Строительство и сопромат,Будівництво й опір матеріалів,draft
+genre.name.sci_business,Business,Деловая литература,Ділова література,draft
+genre.name.sci_cosmos,Cosmos,Астрономия и Космос,Астрономія й космос,draft
+genre.name.sci_crib,Cribs,Шпаргалки,Шпаргалки,draft
+genre.name.sci_ecology,Ecology,Экология,Екологія,draft
+genre.name.sci_economy,Economy,Экономика,Економіка,draft
+genre.name.sci_geo,Geology,Геология и география,Геологія й географія,draft
+genre.name.sci_medicine_alternative,Alternative medicine,Альтернативная медицина,Альтернативна медицина,draft
+genre.name.sci_metal,Metallurgy,Металлургия,Металургія,draft
+genre.name.sci_orgchem,Organic Chemistry,Органическая химия,Органічна хімія,draft
+genre.name.sci_pedagogy,Pedagogy,Педагогика,Педагогіка,draft
+genre.name.sci_philology,Philology,Литературоведение,Літературознавство,draft
+genre.name.sci_physchem,Physical chemistry,Физическая химия,Фізична хімія,draft
+genre.name.sci_popular,Science popular,Научпоп,Науково-популярне,draft
+genre.name.sci_radio,Radio,Радиоэлектроника,Радіоелектроніка,draft
+genre.name.sci_religion,Religious Studies,Религиоведение,Релігієзнавство,draft
+genre.name.sci_social_studies,Social studies,Обществознание,Суспільствознавство,draft
+genre.name.sci_state,State science,Государство и право,Держава і право,draft
+genre.name.sci_textbook,Textbook,Учебники,Підручники,draft
+genre.name.sci_transport,Transport,Транспорт и авиация,Транспорт і авіація,draft
+genre.name.sci_veterinary,Veterinary,Ветеринария,Ветеринарія,draft
+genre.name.sci_zoo,Zoology,Зоология,Зоологія,draft
+genre.name.screenplays,Screenplays,Киносценарии,Кіносценарії,draft
+genre.name.sf_etc,Other SF,Фантастика: прочее,Фантастика — інше,draft
+genre.name.sf_fantasy_city,Urban Fantasy,Городское фэнтези,Міське фентезі,draft
+genre.name.sf_fantasy_irony,Ironic Fantasy,Ироническое фэнтези,Іронічне фентезі,draft
+genre.name.sf_horror,Horror,Ужасы,Жахи,draft
+genre.name.sf_irony,Ironical SF,Ироническая фантастика,Іронічна фантастика,draft
+genre.name.sf_mystic,Mysticism,Мистика,Містика,draft
+genre.name.sf_postapocalyptic,Postapocalyptic,Постапокалипсис,Постапокаліпсис,draft
+genre.name.sf_space_opera,Space Opera,Космоопера,Космічна опера,draft
+genre.name.sf_stimpank,Steampunk,Стимпанк,Стімпанк,draft
+genre.name.sf_technofantasy,Technofantasy,Технофэнтези,Технофентезі,draft
+genre.name.short_story,Short story,Рассказ,Оповідання,draft
+genre.name.song_poetry,Song Poetry,Песенная поэзия,Пісенна поезія,draft
+genre.name.story,Story,Новелла,Новела,draft
+genre.name.theatre,Theatre,Театр,Театр,draft
+genre.name.thriller_legal,Legal thriller,Юридический триллер,Юридичний трилер,draft
+genre.name.thriller_medical,Medical thriller,Медицинский триллер,Медичний трилер,draft
+genre.name.thriller_techno,Techno Thriller,Техно триллер,Технотрилер,draft
+genre.name.trade,Trade,Торговля,Торгівля,draft
+genre.name.tragedy,Tragedy,Трагедия,Трагедія,draft
+genre.name.unfinished,Unfinished,Недописанное,Недописані твори,draft
+genre.name.vaudeville,Vaudeville,Водевиль,Водевіль,draft
+genre.name.vers_libre,Vers libre,Верлибры,Верлібри,draft
+genre.name.visual_arts,Visual Arts,"Изобразительное искусство, фотография",Образотворче мистецтво й фотографія,draft
+genre.name.visual_poetry,Visual Poetry,Визуальная поэзия,Візуальна поезія,draft
+genre.name.ya,Young-adult fiction,Подростковая литература,Підліткова література,draft
