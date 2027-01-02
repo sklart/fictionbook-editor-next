@@ -163,13 +163,60 @@ inline std::vector<std::wstring> OcrCandidates(std::wstring_view word, Alphabet 
 	return candidates;
 }
 
+inline constexpr Confusion SpellingRules[] = {
+	{L"\u0430", L"\u043e", Alphabet::Cyrillic}, {L"\u0435", L"\u0438", Alphabet::Cyrillic},
+	{L"\u0441", L"\u0437", Alphabet::Cyrillic}, {L"\u0442", L"\u0434", Alphabet::Cyrillic},
+	{L"\u0431", L"\u043f", Alphabet::Cyrillic}, {L"\u0433", L"\u043a", Alphabet::Cyrillic},
+	{L"\u0432", L"\u0444", Alphabet::Cyrillic}, {L"\u0436", L"\u0448", Alphabet::Cyrillic},
+	{L"a", L"e", Alphabet::Latin}, {L"e", L"i", Alphabet::Latin},
+	{L"i", L"o", Alphabet::Latin}, {L"s", L"z", Alphabet::Latin}
+};
+
+// A bounded list for visible text. The interactive spelling commands still use
+// Hunspell_suggest for their full dictionary and morphology-based result.
+inline std::vector<std::wstring> BackgroundCandidates(std::wstring_view word, bool ocr, Alphabet alphabet)
+{
+	if (!SafeOffsets(word) || word.size() < 3) return {};
+	auto candidates = ocr ? OcrCandidates(word, alphabet) : std::vector<std::wstring>{};
+	constexpr size_t CandidateLimit = 96;
+	const auto add = [&](std::wstring candidate) {
+		if (candidates.size() < CandidateLimit &&
+			std::find(candidates.begin(), candidates.end(), candidate) == candidates.end())
+			candidates.push_back(std::move(candidate));
+	};
+	for (size_t i = 0; i < word.size(); ++i)
+	{
+		std::wstring candidate(word);
+		candidate.erase(i, 1);
+		add(std::move(candidate));
+		if (i + 1 < word.size() && word[i] != word[i + 1])
+		{
+			candidate.assign(word);
+			std::swap(candidate[i], candidate[i + 1]);
+			add(std::move(candidate));
+		}
+	}
+	for (size_t i = 0; i < word.size() && candidates.size() < CandidateLimit; ++i)
+		for (const auto& rule : SpellingRules)
+		{
+			if (rule.alphabet != alphabet) continue;
+			const wchar_t lower = Lower(word[i]);
+			if (lower != rule.first[0] && lower != rule.second[0]) continue;
+			const wchar_t substitute = lower == rule.first[0] ? rule.second[0] : rule.first[0];
+			std::wstring candidate(word);
+			candidate[i] = lower == word[i] ? substitute : substitute - 32;
+			add(std::move(candidate));
+		}
+	return candidates;
+}
+
 inline int Substitution(wchar_t from, wchar_t to)
 {
 	const wchar_t a = Lower(from), b = Lower(to);
 	if (a == b) return 1;
-	if ((a == L'\u0430' && b == L'\u043e') || (a == L'\u043e' && b == L'\u0430') ||
-		(a == L'\u0435' && b == L'\u0438') || (a == L'\u0438' && b == L'\u0435'))
-		return 8;
+	for (const auto& rule : SpellingRules)
+		if ((a == rule.first[0] && b == rule.second[0]) || (a == rule.second[0] && b == rule.first[0]))
+			return 8;
 	return 10;
 }
 

@@ -40,6 +40,7 @@ try {
             if ($exitCode -ne 0) { throw "Editor exit code $exitCode." }
             $rows = @(Import-Csv -LiteralPath $report)
             if ($rows.Count -ne 9) { throw "Expected nine samples, received $($rows.Count)." }
+            if (@($rows | Where-Object { [int]$_.hunspell_suggest -ne 0 }).Count) { throw 'Background highlighting called Hunspell_suggest.' }
             $rows | Select-Object @{n='fixture_bytes';e={(Get-Item -LiteralPath $fixture).Length}}, * |
                 Export-Csv -NoTypeInformation -LiteralPath (Join-Path $destination.FullName "$size-MiB.csv")
         }

@@ -845,19 +845,35 @@ void CSpeller::SetSmartSpellcheck(SmartSpellcheck::Options options)
 
 uint32_t CSpeller::AnalyzeMisspelling(const CString& word)
 {
-	if (!SmartSpellcheck::SafeOffsets({word.GetString(), static_cast<size_t>(word.GetLength())})) return 0;
+	const std::wstring_view text(word.GetString(), word.GetLength());
+	if (!SmartSpellcheck::SafeOffsets(text)) return 0;
 	const auto found = m_smartLetters.find(word);
 	if (found != m_smartLetters.end()) return found->second;
 	if (!m_smartBudget) return 0;
 	--m_smartBudget;
-	const CString currentWord(m_CurrentSpellWord);
-	std::unique_ptr<CStrings> suggestions(GetSuggestions(word));
-	m_CurrentSpellWord = currentWord;
-	const auto analyzed = m_smartLetters.find(word);
-	if (analyzed != m_smartLetters.end()) return analyzed->second;
+	Hunhandle* dictionary = GetDictionary(word);
+	if (!dictionary) return 0;
+
+	const auto alphabet = dictionary == m_Dictionaries[LANG_RU].handle ||
+		m_Lang == LANG_UA || m_Lang == LANG_BY || m_Lang == LANG_BG ?
+		SmartSpellcheck::Alphabet::Cyrillic : SmartSpellcheck::Alphabet::Latin;
+	const auto variants = SmartSpellcheck::BackgroundCandidates(text, m_smartOptions.ocr, alphabet);
+	std::vector<std::wstring_view> accepted;
+	for (const auto& variant : variants)
+	{
+		// Avoid proposing a number, mixed-script token, or identifier as a word.
+		if (!std::all_of(variant.begin(), variant.end(), [alphabet](wchar_t c) {
+			return SmartSpellcheck::Script(c) == alphabet;
+		})) continue;
+		if (m_testCountHunspell) ++m_testHunspellCalls.spell;
+		if (Hunspell_spell(dictionary, FbeEncodeDictionaryWord(variant.c_str(), m_codePage)) != 0)
+			accepted.emplace_back(variant);
+	}
+	const auto ranked = SmartSpellcheck::Rank(text, accepted, m_smartOptions.ocr, alphabet);
+	const uint32_t letters = SmartSpellcheck::ConfidentLetters(ranked);
 	if (m_smartLetters.size() >= 512) m_smartLetters.clear();
-	m_smartLetters.emplace(word, 0);
-	return 0;
+	m_smartLetters.emplace(word, letters);
+	return letters;
 }
 
 void CSpeller::SetCheckRussianYoUsage(bool enabled)

@@ -66,7 +66,14 @@ bool SmartSpellcheckTests()
 	const auto rankings = Rank(L"b0ok", {L"back", L"book", L"book club"}, true, English);
 	const auto tied = Rank(L"bokk", {L"book", L"bock"}, false, English);
 	const auto equalCost = Rank(L"cat", {L"bat", L"cap"}, false, English);
-	return rankings.size() == 3 && rankings.front().index == 1 && ConfidentLetters(rankings) == 2 &&
+	const auto background = BackgroundCandidates(L"\u043f\u0440\u0435\u0432\u0435\u0442", false, Russian);
+	const auto ocrOff = BackgroundCandidates(L"rnodern", false, English);
+	const auto ocrOn = BackgroundCandidates(L"rnodern", true, English);
+	const bool boundedCandidates =
+		std::find(background.begin(), background.end(), L"\u043f\u0440\u0438\u0432\u0435\u0442") != background.end() &&
+		std::find(ocrOff.begin(), ocrOff.end(), L"modern") == ocrOff.end() &&
+		std::find(ocrOn.begin(), ocrOn.end(), L"modern") != ocrOn.end();
+	return boundedCandidates && rankings.size() == 3 && rankings.front().index == 1 && ConfidentLetters(rankings) == 2 &&
 		ConfidentLetters(tied) == 4 && ConfidentLetters(equalCost) == 0 &&
 		ConfidentLetters(Rank(L"no match", {}, false, English)) == 0 &&
 		ParseStyle(-1) == Style::Classic && ParseStyle(3) == Style::Classic && Options{} == Options{};
@@ -79,7 +86,7 @@ bool SpellPerformanceRegressionTests()
 	std::wstring changed(maximum);
 	changed.back() = L'y';
 	return Align(tooLong, maximum, true, English).cost == 1000 &&
-		OcrCandidates(tooLong, English).empty() && MixedScript(tooLong, tooLong, 0) == 0 &&
+		BackgroundCandidates(tooLong, true, English).empty() && MixedScript(tooLong, tooLong, 0) == 0 &&
 		Align(maximum, changed, false, English).letters == (uint32_t{1} << (WordLimit - 1));
 }
 }
