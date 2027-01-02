@@ -7,7 +7,8 @@
 | localization/app-ui | FBE, FBV, меню и диалоги |
 | localization/plugin-ui | ExportHTML, ExportDOCX, ExportEPUB, ImportEPUB и общие строки |
 | localization/installer-ui | Продуктовые LangString и европейские переводы NSIS |
-| localization/weblate/{editor,plugins,installer} | Плоские переводы UTF-8 без BOM |
+| localization/genres | Единый словарь подписей и раскладка Standard и Librusec |
+| localization/weblate/{editor,plugins,installer,genres} | Плоские переводы UTF-8 без BOM |
 | localization/weblate/{manifest,key-map}.json | Языки, параметры компонентов, владельцы ключей, ресурсы и проверки |
 | Lang/<locale>/<module>.json | Runtime-ресурсы, формируемые штатным PowerShell-генератором |
 
@@ -100,8 +101,11 @@ Localization checks проверяет строгий JSON, список кат�
 | Editor / editor | localization/weblate/editor/*.json | localization/weblate/editor/en-US.json |
 | Plugins / plugins | localization/weblate/plugins/*.json | localization/weblate/plugins/en-US.json |
 | Installer / installer | localization/weblate/installer/*.json | localization/weblate/installer/en-US.json |
+| Genres / genres | localization/weblate/genres/*.json | localization/weblate/genres/en-US.json |
 
 Editor владеет Git-рабочей копией. Для Plugins и Installer укажите внутренний Source code repository weblate://fictionbook-editor-next/editor и собственные маски. Это позволяет объединять изменения всех трёх компонентов в одной истории. Сопровождающий публикует одну порцию переводов за раз и обрабатывает один ожидающий PR. Когда синхронные каталоги приняты в master, перенесите принятый коммит в weblate/intake, обновите Weblate и проверьте отсутствие повторной синхронизации. При конфликте приостановите публикацию всех связанных компонентов, согласуйте значения на текущей базе Git и возобновите работу после обновления.
+
+Для нового Genres используйте ту же рабочую копию Editor и формат JSON. Перед обновлением `weblate/intake` сохраните очередь VCS и сопоставьте исходящие ручные переводы с принятыми изменениями по ключу и значениям. Сверьте 272 ключа в каждой из 12 локалей, английский базовый файл и режим вычитки. Для украинского языка проверьте права stopchan переводить и одобрять строки в Genres. Унаследованные подписи и черновики импортируются с текущим текстом, одобрение фиксируется отдельно. [Ключи и контекст жанров](genres/README.ru.md).
 
 При подключении GitHub App выберите доступ только к одному репозиторию. Документация описывает Metadata read, Contents read/write и Pull requests read/write. Администрирование, изменение workflow и секреты для этого процесса не требуются. Новые права и защита веток требуют отдельного согласования. Проверьте в пилоте, что установленная версия Hosted Weblate сочетает GitHub App, связанные компоненты и нужную целевую ветку PR. Если App не предлагает нужный маршрут, сохраняйте предложения в отдельной ветке для ручного PR владельца. Проверьте маршрут и отсутствие прямого push в master до выдачи доступа переводчикам.
 
@@ -111,7 +115,7 @@ Editor владеет Git-рабочей копией. Для Plugins и Install
 
 У Editor, Plugins и Installer обычный текст, технические литералы XML и строки Win32/NSIS. Проверьте проект, компоненты и флаги отдельных исходных и целевых строк. Уберите явно настроенный `auto-safe-html` и `safe-html` из обычного текста. Для унаследованного флага используйте `discard:auto-safe-html` или `discard:safe-html`. Контроль тегов, сущностей XML, параметров и мнемоник выполняется проектными проверками `weblate_quality.py`. [Флаги и автоматические исправления](https://docs.weblate.org/en/latest/admin/checks.html).
 
-До изменений сохраните текущие переводы, состояния рецензирования и очередь записи. В авторизованном Weblate скачайте весь проект в форматах ZIP JSON и ZIP XLIFF 1.1 с расширениями gettext. Зафиксируйте состояние через «Операции → Обслуживание репозитория», включая ожидающие изменения и исходящие коммиты. JSON используется для сравнения точных строк, XLIFF — для статусов. Для API-снимка всех трёх компонентов и 12 языков используйте токен из переменной окружения `WEBLATE_API_TOKEN`:
+До изменений сохраните текущие переводы, состояния рецензирования и очередь записи. В авторизованном Weblate скачайте весь проект в форматах ZIP JSON и ZIP XLIFF 1.1 с расширениями gettext. Зафиксируйте состояние через «Операции → Обслуживание репозитория», включая ожидающие изменения и исходящие коммиты. JSON используется для сравнения точных строк, XLIFF — для статусов. Когда все четыре компонента из реестра подключены, для их API-снимка по 12 языкам используйте токен из переменной окружения `WEBLATE_API_TOKEN`:
 
 ```powershell
 python -B tools/localization/weblate_bridge.py hosted-snapshot --output out/hosted-before.json

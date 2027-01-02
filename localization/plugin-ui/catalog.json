@@ -42,7 +42,7 @@
       "translations": {
         "en-US": "Could not restore or remember the window position. The previous saved position has been preserved.",
         "ru-RU": "Не удалось восстановить или запомнить положение окна. Прежнее сохранённое положение не изменено.",
-        "uk-UA": "Не вдалося відновити або запам’ятати положення вікна. Попереднє збережене положення не змінено.",
+        "uk-UA": "Не вдалося відновити або запам’ятати розташування вікна. Попереднє збережене розташування не змінено.",
         "de-DE": "Die Fensterposition konnte nicht wiederhergestellt oder gespeichert werden. Die zuvor gespeicherte Position bleibt erhalten.",
         "fr-FR": "Impossible de restaurer ou de mémoriser la position de la fenêtre. La position précédemment enregistrée est conservée.",
         "es-ES": "No se pudo restaurar o guardar la posición de la ventana. Se conserva la posición guardada anteriormente.",
@@ -137,7 +137,7 @@
       "translations": {
         "en-US": "Could not save plug-in settings. Your changes remain in this window. Fix the problem and try again.",
         "ru-RU": "Не удалось сохранить настройки плагина. Введённые значения остаются в этом окне. Устраните причину ошибки и повторите сохранение.",
-        "uk-UA": "Не вдалося зберегти налаштування плагіна. Введені значення залишаються в цьому вікні. Усуньте причину помилки та повторіть збереження.",
+        "uk-UA": "Не вдалося зберегти налаштування модуля. Введені значення залишаються в цьому вікні. Усуньте причину помилки та повторіть збереження.",
         "de-DE": "Die Plug-in-Einstellungen konnten nicht gespeichert werden. Ihre Eingaben bleiben in diesem Fenster erhalten. Beheben Sie das Problem und versuchen Sie es erneut.",
         "fr-FR": "Impossible d’enregistrer les paramètres du module. Vos modifications restent dans cette fenêtre. Corrigez le problème et réessayez.",
         "es-ES": "No se pudieron guardar los ajustes del complemento. Los cambios permanecen en esta ventana. Solucione el problema e inténtelo de nuevo.",
@@ -156,7 +156,7 @@
       "translations": {
         "en-US": "Another instance changed these settings. The newer profile was not overwritten. Your changes remain in this window. Cancel and reopen the settings to load the latest profile.",
         "ru-RU": "Эти настройки изменены другим экземпляром программы. Более новый профиль не перезаписан. Введённые значения остаются в окне. Для загрузки актуального профиля нажмите «Отмена» и откройте настройки заново.",
-        "uk-UA": "Ці налаштування змінено іншим екземпляром програми. Новіший профіль не перезаписано. Введені значення залишаються у вікні. Щоб завантажити актуальний профіль, натисніть «Скасувати» та відкрийте налаштування знову.",
+        "uk-UA": "Ці налаштування змінено іншим примірником програми. Новіший профіль не перезаписано. Введені значення залишаються у вікні. Щоб завантажити актуальний профіль, натисніть «Скасувати» та відкрийте налаштування знову.",
         "de-DE": "Eine andere Instanz hat diese Einstellungen geändert. Das neuere Profil wurde nicht überschrieben. Ihre Eingaben bleiben im Fenster erhalten. Klicken Sie auf Abbrechen und öffnen Sie die Einstellungen erneut, um das aktuelle Profil zu laden.",
         "fr-FR": "Une autre instance a modifié ces paramètres. Le profil plus récent n’a pas été écrasé. Vos modifications restent dans la fenêtre. Annulez puis rouvrez les paramètres pour charger le profil actuel.",
         "es-ES": "Otra instancia ha cambiado estos ajustes. No se ha sobrescrito el perfil más reciente. Los cambios permanecen en la ventana. Cancele y vuelva a abrir los ajustes para cargar el perfil actual.",
@@ -289,7 +289,7 @@
       "translations": {
         "en-US": "Navigation",
         "ru-RU": "Навигация",
-        "uk-UA": "Навігація",
+        "uk-UA": "Навіґація",
         "de-DE": "Navigation",
         "fr-FR": "Navigation",
         "es-ES": "Navegación",
@@ -1103,7 +1103,7 @@
       "translations": {
         "en-US": "Navigation and structure:",
         "ru-RU": "Навигация и структура:",
-        "uk-UA": "Навігація та структура:",
+        "uk-UA": "Навіґація та структура:",
         "de-DE": "Navigation und Struktur:",
         "fr-FR": "Navigation et structure :",
         "es-ES": "Navegación y estructura:",
@@ -1358,7 +1358,7 @@
       "translations": {
         "en-US": "Defaults",
         "ru-RU": "По умолчанию",
-        "uk-UA": "За замовчуванням",
+        "uk-UA": "Типово",
         "de-DE": "Standardwerte",
         "fr-FR": "Par défaut",
         "es-ES": "Predeterminado",
@@ -1409,7 +1409,7 @@
       "translations": {
         "en-US": "DOCX export settings...",
         "ru-RU": "Настройки экспорта DOCX...",
-        "uk-UA": "Налаштування експорту DOCX...",
+        "uk-UA": "Налаштування експорту DOCX…",
         "de-DE": "DOCX-Exporteinstellungen...",
         "fr-FR": "Paramètres d’export DOCX...",
         "es-ES": "Configuración de exportación DOCX...",
@@ -1562,7 +1562,7 @@
       "translations": {
         "en-US": "Settings presets:",
         "ru-RU": "Пресеты настроек:",
-        "uk-UA": "Набори налаштувань:",
+        "uk-UA": "Шаблони налаштувань:",
         "de-DE": "Einstellungsvorlagen:",
         "fr-FR": "Préréglages :",
         "es-ES": "Preajustes:",
@@ -1664,7 +1664,7 @@
       "translations": {
         "en-US": "Start chapters on a new page",
         "ru-RU": "Начинать главы с новой страницы",
-        "uk-UA": "Починати глави з нової сторінки",
+        "uk-UA": "Починати розділи з нової сторінки",
         "de-DE": "Kapitel auf neuer Seite beginnen",
         "fr-FR": "Commencer les chapitres sur une nouvelle page",
         "es-ES": "Iniciar capítulos en página nueva",
@@ -2599,7 +2599,7 @@
       "translations": {
         "en-US": "Source <lang>: ",
         "ru-RU": "Исходный <lang>: ",
-        "uk-UA": "Вихідний <lang>: ",
+        "uk-UA": "Початковий <lang>: ",
         "de-DE": "Source <lang>: ",
         "fr-FR": "Source <lang>: ",
         "es-ES": "Source <lang>: ",
@@ -3017,7 +3017,7 @@
       "translations": {
         "en-US": "- Title page: ",
         "ru-RU": "- Титульная страница: ",
-        "uk-UA": "- Титульна сторінка: ",
+        "uk-UA": "– Титульна сторінка: ",
         "de-DE": "- Title page: ",
         "fr-FR": "- Title page: ",
         "es-ES": "- Title page: ",
@@ -3036,7 +3036,7 @@
       "translations": {
         "en-US": "- TOC: ",
         "ru-RU": "- Оглавление: ",
-        "uk-UA": "- Зміст: ",
+        "uk-UA": "– Зміст: ",
         "de-DE": "- TOC: ",
         "fr-FR": "- TOC: ",
         "es-ES": "- TOC: ",
@@ -3055,7 +3055,7 @@
       "translations": {
         "en-US": "- Images: ",
         "ru-RU": "- Изображения: ",
-        "uk-UA": "- Зображення: ",
+        "uk-UA": "– Зображення: ",
         "de-DE": "- Images: ",
         "fr-FR": "- Images: ",
         "es-ES": "- Images: ",
@@ -3074,7 +3074,7 @@
       "translations": {
         "en-US": "- Notes: ",
         "ru-RU": "- Примечания: ",
-        "uk-UA": "- Примітки: ",
+        "uk-UA": "– Примітки: ",
         "de-DE": "- Notes: ",
         "fr-FR": "- Notes: ",
         "es-ES": "- Notes: ",
@@ -3093,7 +3093,7 @@
       "translations": {
         "en-US": "- Page size: ",
         "ru-RU": "- Размер страницы: ",
-        "uk-UA": "- Розмір сторінки: ",
+        "uk-UA": "– Розмір сторінки: ",
         "de-DE": "- Page size: ",
         "fr-FR": "- Page size: ",
         "es-ES": "- Page size: ",
@@ -3112,7 +3112,7 @@
       "translations": {
         "en-US": "- TOC depth: %d\\r\\n",
         "ru-RU": "- Глубина оглавления: %d\\r\\n",
-        "uk-UA": "- Глибина змісту: %d\\r\\n",
+        "uk-UA": "– Глибина змісту: %d\\r\\n",
         "de-DE": "- TOC depth: %d\\r\\n",
         "fr-FR": "- TOC depth: %d\\r\\n",
         "es-ES": "- TOC depth: %d\\r\\n",
@@ -3131,7 +3131,7 @@
       "translations": {
         "en-US": "- empty-line handling: ",
         "ru-RU": "- Обработка empty-line: ",
-        "uk-UA": "- Обробка empty-line: ",
+        "uk-UA": "– Обробка empty-line: ",
         "de-DE": "- empty-line handling: ",
         "fr-FR": "- empty-line handling: ",
         "es-ES": "- empty-line handling: ",
@@ -3150,7 +3150,7 @@
       "translations": {
         "en-US": "- Open after export: ",
         "ru-RU": "- Открывать после экспорта: ",
-        "uk-UA": "- Відкривати після експорту: ",
+        "uk-UA": "– Відкривати після експорту: ",
         "de-DE": "- Open after export: ",
         "fr-FR": "- Open after export: ",
         "es-ES": "- Open after export: ",
@@ -3264,7 +3264,7 @@
       "translations": {
         "en-US": "To update: right-click the table of contents and choose Update Field.",
         "ru-RU": "Чтобы обновить: щёлкните правой кнопкой мыши по оглавлению и выберите «Обновить поле».",
-        "uk-UA": "Щоб оновити: клацніть правою кнопкою миші по змісту та виберіть «Оновити поле».",
+        "uk-UA": "Щоб оновити, клацніть правою кнопкою миші по змісту та виберіть «Оновити поле».",
         "de-DE": "To update: right-click the table of contents and choose Update Field.",
         "fr-FR": "To update: right-click the table of contents and choose Update Field.",
         "es-ES": "To update: right-click the table of contents and choose Update Field.",
@@ -3397,7 +3397,7 @@
       "translations": {
         "en-US": "Unknown image content-type for binary id=\"%s\": %s.",
         "ru-RU": "Неизвестный content-type изображения binary id=\"%s\": %s.",
-        "uk-UA": "Невідомий content-type зображення binary id=\"%s\": %s.",
+        "uk-UA": "Невідомий «content-type» зображення binary id=\"%s\": %s.",
         "de-DE": "Unknown image content-type for binary id=\"%s\": %s.",
         "fr-FR": "Unknown image content-type for binary id=\"%s\": %s.",
         "es-ES": "Unknown image content-type for binary id=\"%s\": %s.",
@@ -3454,7 +3454,7 @@
       "translations": {
         "en-US": "An FB2 table without tr rows was found; the table was skipped.",
         "ru-RU": "Найдена таблица FB2 без строк tr; таблица пропущена.",
-        "uk-UA": "Знайдено таблицю FB2 без рядків tr; таблицю пропущено.",
+        "uk-UA": "Знайдено таблицю FB2 без рядків «tr»; таблицю пропущено.",
         "de-DE": "An FB2 table without tr rows was found; the table was skipped.",
         "fr-FR": "An FB2 table without tr rows was found; the table was skipped.",
         "es-ES": "An FB2 table without tr rows was found; the table was skipped.",
@@ -3473,7 +3473,7 @@
       "translations": {
         "en-US": "The table contains a cell with both rowspan and colspan; vertical merge was applied only to the main column.",
         "ru-RU": "Таблица содержит ячейку с одновременными rowspan и colspan; вертикальное объединение применено только к основной колонке.",
-        "uk-UA": "Таблиця містить клітинку з одночасними rowspan і colspan; вертикальне об’єднання застосовано лише до основної колонки.",
+        "uk-UA": "Таблиця містить клітинку з одночасними «rowspan» і «colspan»; вертикальне об’єднання застосовано лише до основного стовпця.",
         "de-DE": "The table contains a cell with both rowspan and colspan; vertical merge was applied only to the main column.",
         "fr-FR": "The table contains a cell with both rowspan and colspan; vertical merge was applied only to the main column.",
         "es-ES": "The table contains a cell with both rowspan and colspan; vertical merge was applied only to the main column.",
@@ -3511,7 +3511,7 @@
       "translations": {
         "en-US": "The TOC field was not found.",
         "ru-RU": "Не найдено поле оглавления TOC.",
-        "uk-UA": "Поле змісту TOC не знайдено.",
+        "uk-UA": "Поле змісту не знайдено.",
         "de-DE": "The TOC field was not found.",
         "fr-FR": "The TOC field was not found.",
         "es-ES": "The TOC field was not found.",
@@ -3549,7 +3549,7 @@
       "translations": {
         "en-US": "An image without relationship id or file name was found.",
         "ru-RU": "Найдено изображение без relationship id или имени файла.",
-        "uk-UA": "Знайдено зображення без relationship id або імені файлу.",
+        "uk-UA": "Знайдено зображення без «relationship id» або імені файлу.",
         "de-DE": "An image without relationship id or file name was found.",
         "fr-FR": "An image without relationship id or file name was found.",
         "es-ES": "An image without relationship id or file name was found.",
@@ -3606,7 +3606,7 @@
       "translations": {
         "en-US": "A hyperlink without relationship id or target address was found.",
         "ru-RU": "Найдена гиперссылка без relationship id или адреса.",
-        "uk-UA": "Знайдено гіперпосилання без relationship id або адреси.",
+        "uk-UA": "Знайдено гіперпосилання без «relationship id» або адреси.",
         "de-DE": "A hyperlink without relationship id or target address was found.",
         "fr-FR": "A hyperlink without relationship id or target address was found.",
         "es-ES": "A hyperlink without relationship id or target address was found.",
@@ -3625,7 +3625,7 @@
       "translations": {
         "en-US": "Header is enabled, but the FB2 book title was not found.",
         "ru-RU": "Включён верхний колонтитул, но название книги в FB2 не найдено.",
-        "uk-UA": "Верхній колонтитул увімкнено, але назву книги в FB2 не знайдено.",
+        "uk-UA": "Верхній колонтитул увімкнено, але назву книги у FB2 не знайдено.",
         "de-DE": "Header is enabled, but the FB2 book title was not found.",
         "fr-FR": "Header is enabled, but the FB2 book title was not found.",
         "es-ES": "Header is enabled, but the FB2 book title was not found.",
@@ -3644,7 +3644,7 @@
       "translations": {
         "en-US": "Tables were detected, but no w:tbl block was found in document.xml.",
         "ru-RU": "Таблицы были обнаружены, но в document.xml не найден блок w:tbl.",
-        "uk-UA": "Таблиці було виявлено, але в document.xml не знайдено блок w:tbl.",
+        "uk-UA": "Таблиці було виявлено, але в document.xml не знайдено блок «w:tbl».",
         "de-DE": "Tables were detected, but no w:tbl block was found in document.xml.",
         "fr-FR": "Tables were detected, but no w:tbl block was found in document.xml.",
         "es-ES": "Tables were detected, but no w:tbl block was found in document.xml.",
@@ -4924,7 +4924,7 @@
       "translations": {
         "en-US": "Defaults",
         "ru-RU": "По умолчанию",
-        "uk-UA": "За замовчуванням",
+        "uk-UA": "Типово",
         "de-DE": "Standardwerte",
         "fr-FR": "Par défaut",
         "es-ES": "Predeterminados",
@@ -4941,7 +4941,7 @@
       "translations": {
         "en-US": "OK",
         "ru-RU": "ОК",
-        "uk-UA": "ОК",
+        "uk-UA": "Гаразд",
         "de-DE": "OK",
         "fr-FR": "OK",
         "es-ES": "Aceptar",
@@ -5015,7 +5015,7 @@
       "translations": {
         "en-US": "Failed to create folder %s: %s",
         "ru-RU": "Не удалось создать папку %s: %s",
-        "uk-UA": "Не вдалося створити папку %s: %s",
+        "uk-UA": "Не вдалося створити теку %s: %s",
         "de-DE": "Ordner %s konnte nicht erstellt werden: %s",
         "fr-FR": "Impossible de créer le dossier %s : %s",
         "es-ES": "No se pudo crear la carpeta %s: %s",
@@ -5319,7 +5319,7 @@
       "translations": {
         "en-US": "Add the annotation from description/title-info/annotation to the title page.",
         "ru-RU": "Добавляет аннотацию из description/title-info/annotation на титульную страницу.",
-        "uk-UA": "Додає анотацію з description/title-info/annotation на титульну сторінку.",
+        "uk-UA": "Додає анотацію з «description/title-info/annotation» на титульну сторінку.",
         "de-DE": "Fügt die Annotation aus description/title-info/annotation auf der Titelseite ein.",
         "fr-FR": "Ajoute l’annotation de description/title-info/annotation à la page de titre.",
         "es-ES": "Añade a la portada la anotación de description/title-info/annotation.",
@@ -5357,7 +5357,7 @@
       "translations": {
         "en-US": "Add FB2 series information from sequence elements.",
         "ru-RU": "Добавляет сведения о серии FB2 из элементов sequence.",
-        "uk-UA": "Додає відомості про серію FB2 з елементів sequence.",
+        "uk-UA": "Додає відомості про серію FB2 з елементів «sequence».",
         "de-DE": "Fügt Serieninformationen aus sequence-Elementen hinzu.",
         "fr-FR": "Ajoute les informations de série FB2 depuis les éléments sequence.",
         "es-ES": "Añade información de serie FB2 desde los elementos sequence.",
@@ -5376,7 +5376,7 @@
       "translations": {
         "en-US": "Add technical data from document-info: ID, FB2 version, and source program when present.",
         "ru-RU": "Добавляет технические сведения из document-info: ID, версию FB2 и программу, если они есть в файле.",
-        "uk-UA": "Додає технічні дані з document-info: ID, версію FB2 і програму-джерело, якщо вони є.",
+        "uk-UA": "Додає технічні дані з «document-info»: ID, версію FB2 і програму-джерело, якщо вони є.",
         "de-DE": "Fügt technische Angaben aus document-info hinzu: ID, FB2-Version und Quellprogramm, sofern vorhanden.",
         "fr-FR": "Ajoute les données techniques de document-info : ID, version FB2 et programme source, si présents.",
         "es-ES": "Añade datos técnicos de document-info: ID, versión FB2 y programa de origen cuando existen.",
@@ -5395,7 +5395,7 @@
       "translations": {
         "en-US": "Notes mode:\nWord footnotes — notes appear at the bottom of the page near the referenced word.\nWord endnotes — notes are collected in the standard Word endnotes block.\nNotes section — body name=notes is appended as a separate section at the end of the document.",
         "ru-RU": "Режим примечаний:\nСноски Word — примечания выводятся внизу страницы возле соответствующего слова.\nКонцевые примечания Word — примечания собираются в стандартный блок endnotes Word.\nРаздел «Примечания» — body name=notes добавляется отдельным разделом в конец документа.",
-        "uk-UA": "Режим приміток:\nВиноски Word — примітки з’являються внизу сторінки поруч із посиланням.\nКінцеві примітки Word — примітки збираються у стандартному блоці endnotes Word.\nРозділ приміток — body name=notes додається як окремий розділ наприкінці документа.",
+        "uk-UA": "Режим приміток:\nВиноски Word – примітки з’являються внизу сторінки поруч із посиланням.\nКінцеві примітки Word – примітки збираються у стандартному блоці «endnotes» Word.\nРозділ приміток – «body name=notes» додається як окремий розділ наприкінці документа.",
         "de-DE": "Notizenmodus:\nWord-Fußnoten — Notizen erscheinen unten auf der Seite nahe beim Verweis.\nWord-Endnoten — Notizen werden im Standard-Endnotenblock von Word gesammelt.\nNotizenabschnitt — body name=notes wird als eigener Abschnitt am Ende des Dokuments angefügt.",
         "fr-FR": "Mode des notes :\nNotes de bas de page Word — les notes apparaissent en bas de page près du renvoi.\nNotes de fin Word — les notes sont rassemblées dans le bloc standard de notes de fin Word.\nSection Notes — body name=notes est ajouté comme section distincte à la fin du document.",
         "es-ES": "Modo de notas:\nNotas al pie de Word — las notas aparecen al pie de la página cerca de la referencia.\nNotas finales de Word — las notas se reúnen en el bloque estándar de notas finales de Word.\nSección de notas — body name=notes se añade como sección independiente al final del documento.",
@@ -5414,7 +5414,7 @@
       "translations": {
         "en-US": "Add a table of contents heading, automatic TOC field, and TOC styles. Word may ask to update the field after opening the document.",
         "ru-RU": "Добавляет заголовок «Оглавление», автоматическое поле TOC и стили TOC. После открытия документа поле может потребовать обновления.",
-        "uk-UA": "Додає заголовок змісту, автоматичне поле TOC і стилі TOC. Word може попросити оновити поле після відкриття документа.",
+        "uk-UA": "Додає заголовок змісту, автоматичне поле змісту (TOC) і стилі змісту. Word може попросити оновити поле після відкриття документа.",
         "de-DE": "Fügt eine Überschrift für das Inhaltsverzeichnis, ein automatisches TOC-Feld und TOC-Formatvorlagen hinzu. Word kann beim Öffnen eine Aktualisierung des Felds verlangen.",
         "fr-FR": "Ajoute un titre de table des matières, un champ TOC automatique et les styles TOC. Word peut demander de mettre à jour le champ à l’ouverture du document.",
         "es-ES": "Añade un título de índice, un campo TOC automático y estilos TOC. Word puede pedir actualizar el campo al abrir el documento.",
@@ -5452,7 +5452,7 @@
       "translations": {
         "en-US": "Create Word bookmarks for FB2 sections with an id attribute. They are used for internal navigation and links inside the document.",
         "ru-RU": "Создаёт закладки Word для разделов FB2 с атрибутом id. Нужны для внутренних переходов и ссылок внутри документа.",
-        "uk-UA": "Створює закладки Word для FB2-розділів з атрибутом id. Вони використовуються для внутрішньої навігації та посилань у документі.",
+        "uk-UA": "Створює закладки Word для FB2-розділів з атрибутом «id». Вони використовуються для внутрішньої навіґації та посилань у документі.",
         "de-DE": "Erstellt Word-Lesezeichen für FB2-Abschnitte mit id-Attribut. Sie werden für interne Navigation und Verweise im Dokument genutzt.",
         "fr-FR": "Crée des signets Word pour les sections FB2 avec un attribut id. Ils servent à la navigation interne et aux liens dans le document.",
         "es-ES": "Crea marcadores de Word para secciones FB2 con atributo id. Se usan para navegación interna y enlaces dentro del documento.",
@@ -5490,7 +5490,7 @@
       "translations": {
         "en-US": "Write title, author, genres, language, date, and annotation from description/title-info into DOCX properties.",
         "ru-RU": "Записывает название, автора, жанры, язык, дату и аннотацию из description/title-info в свойства DOCX.",
-        "uk-UA": "Записує назву, автора, жанри, мову, дату й анотацію з description/title-info у властивості DOCX.",
+        "uk-UA": "Записує назву, автора, жанри, мову, дату й анотацію з «description/title-info» у властивості DOCX.",
         "de-DE": "Schreibt Titel, Autor, Genres, Sprache, Datum und Annotation aus description/title-info in die DOCX-Eigenschaften.",
         "fr-FR": "Écrit le titre, l’auteur, les genres, la langue, la date et l’annotation de description/title-info dans les propriétés DOCX.",
         "es-ES": "Escribe título, autor, géneros, idioma, fecha y anotación de description/title-info en las propiedades DOCX.",
@@ -5509,7 +5509,7 @@
       "translations": {
         "en-US": "After creating the DOCX, run basic and extended checks: required parts, relationships, images, footnotes/endnotes, hyperlinks, tables, and service XML parts.",
         "ru-RU": "После формирования DOCX выполняет базовую и расширенную проверку: обязательные части, связи, изображения, сноски/концевые примечания, гиперссылки, таблицы и служебные XML-части.",
-        "uk-UA": "Після створення DOCX виконує базові й розширені перевірки: обов’язкові частини, зв’язки, зображення, виноски/кінцеві примітки, гіперпосилання, таблиці та службові XML-частини.",
+        "uk-UA": "Після створення DOCX виконує базові й розширені перевірки: обов’язкові частини, зв’язки, зображення, виноски/кінцеві примітки, гіперпосилання, таблиці та службові частини XML.",
         "de-DE": "Führt nach dem Erstellen der DOCX-Datei grundlegende und erweiterte Prüfungen aus: erforderliche Teile, Beziehungen, Bilder, Fußnoten/Endnoten, Hyperlinks, Tabellen und technische XML-Teile.",
         "fr-FR": "Après la création du DOCX, effectue des vérifications de base et étendues : parties obligatoires, relations, images, notes de bas/de fin, liens, tableaux et parties XML techniques.",
         "es-ES": "Tras crear el DOCX, ejecuta comprobaciones básicas y extendidas: partes obligatorias, relaciones, imágenes, notas al pie/finales, hipervínculos, tablas y partes XML de servicio.",
@@ -5528,7 +5528,7 @@
       "translations": {
         "en-US": "Create a diagnostic TXT report next to the DOCX: chapter, paragraph, table, image, note, hyperlink counts and validation warnings.",
         "ru-RU": "Создаёт рядом с DOCX диагностический TXT-отчёт: количество глав, абзацев, таблиц, изображений, сносок, гиперссылок и предупреждения проверки.",
-        "uk-UA": "Створює поруч із DOCX діагностичний TXT-звіт: кількість глав, абзаців, таблиць, зображень, приміток, гіперпосилань і попередження перевірки.",
+        "uk-UA": "Створює поруч із DOCX діагностичний TXT-звіт: кількість розділів, абзаців, таблиць, зображень, приміток, гіперпосилань і попередження перевірки.",
         "de-DE": "Erstellt neben der DOCX-Datei einen TXT-Diagnosebericht: Anzahl von Kapiteln, Absätzen, Tabellen, Bildern, Notizen und Hyperlinks sowie Validierungswarnungen.",
         "fr-FR": "Crée à côté du DOCX un rapport TXT de diagnostic : nombres de chapitres, paragraphes, tableaux, images, notes et liens, ainsi que les avertissements de validation.",
         "es-ES": "Crea junto al DOCX un informe TXT de diagnóstico: recuentos de capítulos, párrafos, tablas, imágenes, notas e hipervínculos, y advertencias de validación.",
@@ -5642,7 +5642,7 @@
       "translations": {
         "en-US": "List of fonts installed in Windows. The plugin uses the selected font as the main DOCX font.",
         "ru-RU": "Список установленных в Windows шрифтов. Плагин использует выбранный шрифт как основной шрифт DOCX.",
-        "uk-UA": "Список шрифтів, установлених у Windows. Плагін використовує вибраний шрифт як основний шрифт DOCX.",
+        "uk-UA": "Список шрифтів, установлених у Windows. Модуль використовує вибраний шрифт як основний шрифт DOCX.",
         "de-DE": "Liste der in Windows installierten Schriftarten. Das Plugin verwendet die ausgewählte Schrift als Hauptschrift der DOCX-Datei.",
         "fr-FR": "Liste des polices installées dans Windows. Le plugin utilise la police choisie comme police principale du DOCX.",
         "es-ES": "Lista de fuentes instaladas en Windows. El plugin usa la fuente seleccionada como fuente principal del DOCX.",
@@ -5699,7 +5699,7 @@
       "translations": {
         "en-US": "How to handle the FB2 empty-line tag: ignore it, insert an empty paragraph, or add extra spacing before the next paragraph.",
         "ru-RU": "Обработка FB2-тега empty-line: игнорировать, вставлять пустой абзац или добавлять увеличенный интервал перед следующим абзацем.",
-        "uk-UA": "Як обробляти FB2-тег empty-line: ігнорувати, вставляти порожній абзац або додавати додатковий інтервал перед наступним абзацом.",
+        "uk-UA": "Як обробляти FB2-теґ «empty-line»: ігнорувати, вставляти порожній абзац або додавати додатковий інтервал перед наступним абзацом.",
         "de-DE": "Legt fest, wie das FB2-Tag empty-line behandelt wird: ignorieren, leeren Absatz einfügen oder zusätzlichen Abstand vor dem nächsten Absatz setzen.",
         "fr-FR": "Comment traiter la balise FB2 empty-line : l’ignorer, insérer un paragraphe vide ou ajouter un espacement avant le paragraphe suivant.",
         "es-ES": "Cómo tratar la etiqueta FB2 empty-line: ignorarla, insertar un párrafo vacío o añadir espacio antes del párrafo siguiente.",
@@ -5813,7 +5813,7 @@
       "translations": {
         "en-US": "After successful export, open the created DOCX in the default system application.",
         "ru-RU": "После успешного экспорта открывает созданный DOCX системным приложением по умолчанию.",
-        "uk-UA": "Після успішного експорту відкриває створений DOCX у системній програмі за замовчуванням.",
+        "uk-UA": "Після успішного експорту відкриває створений DOCX у типовій системній програмі.",
         "de-DE": "Öffnet die erzeugte DOCX-Datei nach erfolgreichem Export in der Standardanwendung des Systems.",
         "fr-FR": "Après un export réussi, ouvre le DOCX créé dans l’application système par défaut.",
         "es-ES": "Después de exportar correctamente, abre el DOCX creado en la aplicación predeterminada del sistema.",
@@ -5832,7 +5832,7 @@
       "translations": {
         "en-US": "Document language for spell checking and hyphenation. “Auto from FB2” reads description/title-info/lang and maps ru/en/de/fr/uk and other short codes to a Word language.",
         "ru-RU": "Язык документа для проверки орфографии и переносов. Режим «Авто из FB2» берёт значение из description/title-info/lang и преобразует ru/en/de/fr/uk и другие короткие коды в язык Word.",
-        "uk-UA": "Мова документа для перевірки орфографії та переносів. «Авто з FB2» читає description/title-info/lang і зіставляє ru/en/de/fr/uk та інші короткі коди з мовою Word.",
+        "uk-UA": "Мова документа для перевірки орфографії та переносів. «Авто з FB2» читає «description/title-info/lang» і зіставляє ru/en/de/fr/uk та інші короткі коди з мовою Word.",
         "de-DE": "Dokumentsprache für Rechtschreibprüfung und Silbentrennung. „Auto aus FB2“ liest description/title-info/lang und ordnet ru/en/de/fr/uk sowie andere Kurzcodes einer Word-Sprache zu.",
         "fr-FR": "Langue du document pour la correction orthographique et la césure. « Auto depuis FB2 » lit description/title-info/lang et associe ru/en/de/fr/uk et d’autres codes courts à une langue Word.",
         "es-ES": "Idioma del documento para corrección ortográfica y separación silábica. “Auto desde FB2” lee description/title-info/lang y asigna ru/en/de/fr/uk y otros códigos cortos a un idioma de Word.",
@@ -5851,7 +5851,7 @@
       "translations": {
         "en-US": "Reset options in the current window to safe defaults. The window stays open; changes are saved after clicking OK.",
         "ru-RU": "Сбрасывает параметры в текущем окне к безопасным значениям по умолчанию. Окно не закрывается, изменения сохраняются после нажатия «ОК».",
-        "uk-UA": "Скидає параметри в поточному вікні до безпечних значень за замовчуванням. Вікно залишається відкритим; зміни зберігаються після натискання OK.",
+        "uk-UA": "Скидає параметри в поточному вікні до безпечних типових значень. Вікно залишається відкритим; зміни зберігаються після натискання кнопки «Гаразд».",
         "de-DE": "Setzt die Optionen im aktuellen Fenster auf sichere Standardwerte zurück. Das Fenster bleibt geöffnet; Änderungen werden nach OK gespeichert.",
         "fr-FR": "Réinitialise les options de la fenêtre actuelle aux valeurs sûres par défaut. La fenêtre reste ouverte ; les changements sont enregistrés après OK.",
         "es-ES": "Restablece las opciones de la ventana actual a valores seguros predeterminados. La ventana permanece abierta; los cambios se guardan al pulsar OK.",
@@ -5908,7 +5908,7 @@
       "translations": {
         "en-US": "Editorial DOCX: for review and editing. Includes everything from book mode plus src-title-info, FB2 details, history, headers, bookmarks, reports, and extended DOCX validation.",
         "ru-RU": "Редакторский DOCX: вариант для проверки и доработки. Включает всё из книжного режима плюс src-title-info, сведения FB2, history, колонтитулы, закладки, отчёты и расширенную проверку DOCX.",
-        "uk-UA": "Редакторський DOCX: для перевірки й редагування. Містить усе з книжкового режиму плюс src-title-info, FB2-відомості, history, колонтитули, закладки, звіти та розширену перевірку DOCX.",
+        "uk-UA": "Редакторський DOCX: для перевірки й редагування. Містить усе з книжкового режиму плюс «src-title-info», FB2-відомості, «history», колонтитули, закладки, звіти та розширену перевірку DOCX.",
         "de-DE": "Redaktions-DOCX: für Durchsicht und Bearbeitung. Enthält alles aus dem Buchmodus plus src-title-info, FB2-Details, Verlauf, Kopfzeilen, Lesezeichen, Berichte und erweiterte DOCX-Validierung.",
         "fr-FR": "DOCX éditorial : pour relecture et modification. Inclut tout le mode livre plus src-title-info, détails FB2, historique, en-têtes, signets, rapports et validation DOCX étendue.",
         "es-ES": "DOCX editorial: para revisión y edición. Incluye todo el modo libro más src-title-info, detalles FB2, historial, encabezados, marcadores, informes y validación DOCX extendida.",
@@ -5927,7 +5927,7 @@
       "translations": {
         "en-US": "DOCX style profile:\nBook — Times New Roman 12 pt, moderate margins, justified text, and first-line indent.\nCompact — Times New Roman 10.5 pt, smaller margins, tighter line spacing, and shorter indent.\nMinimal — simple document: Calibri 11 pt, standard margins, left alignment, and no book-style indents.",
         "ru-RU": "Профиль оформления DOCX:\nКнижный — Times New Roman 12 пт, умеренные поля, выравнивание по ширине и отступ первой строки.\nКомпактный — Times New Roman 10,5 пт, уменьшенные поля, меньший межстрочный интервал и более короткий отступ.\nМинимальный — простой документ: Calibri 11 пт, стандартные поля, выравнивание слева и без книжных отступов.",
-        "uk-UA": "Профіль оформлення DOCX:\nКнижковий — Times New Roman 12 pt, помірні поля, вирівнювання по ширині та відступ першого рядка.\nКомпактний — Times New Roman 10,5 pt, менші поля, щільніший міжрядковий інтервал і коротший відступ.\nМінімальний — простий документ: Calibri 11 pt, стандартні поля, вирівнювання ліворуч і без книжкових відступів.",
+        "uk-UA": "Профіль оформлення DOCX:\nКнижковий – Times New Roman 12 pt, помірні поля, вирівнювання по ширині та відступ першого рядка.\nКомпактний – Times New Roman 10,5 pt, менші поля, щільніший міжрядковий інтервал і коротший відступ.\nМінімальний – простий документ: Calibri 11 pt, стандартні поля, вирівнювання ліворуч і без книжкових відступів.",
         "de-DE": "DOCX-Formatprofil:\nBuch — Times New Roman 12 pt, moderate Ränder, Blocksatz und Erstzeileneinzug.\nKompakt — Times New Roman 10,5 pt, kleinere Ränder, engerer Zeilenabstand und kürzerer Einzug.\nMinimal — einfaches Dokument: Calibri 11 pt, Standardränder, linksbündig und ohne buchtypische Einzüge.",
         "fr-FR": "Profil de style DOCX :\nLivre — Times New Roman 12 pt, marges modérées, texte justifié et retrait de première ligne.\nCompact — Times New Roman 10,5 pt, marges plus petites, interligne plus serré et retrait plus court.\nMinimal — document simple : Calibri 11 pt, marges standard, alignement à gauche et sans retraits de type livre.",
         "es-ES": "Perfil de estilo DOCX:\nLibro — Times New Roman 12 pt, márgenes moderados, texto justificado y sangría de primera línea.\nCompacto — Times New Roman 10,5 pt, márgenes menores, interlineado más ajustado y sangría más corta.\nMínimo — documento simple: Calibri 11 pt, márgenes estándar, alineación izquierda y sin sangrías de libro.",
@@ -8337,7 +8337,7 @@
       "translations": {
         "en-US": "Open folder after export",
         "ru-RU": "Открывать папку после экспорта",
-        "uk-UA": "Відкривати папку після експорту",
+        "uk-UA": "Відкривати теку після експорту",
         "de-DE": "Ordner nach dem Export öffnen",
         "fr-FR": "Ouvrir le dossier après export",
         "es-ES": "Abrir carpeta después de exportar",
@@ -8457,7 +8457,7 @@
       "translations": {
         "en-US": "Navigation and structure:",
         "ru-RU": "Навигация и структура:",
-        "uk-UA": "Навігація та структура:",
+        "uk-UA": "Навіґація та структура:",
         "de-DE": "Navigation und Struktur:",
         "fr-FR": "Navigation et structure :",
         "es-ES": "Navegación y estructura:",
@@ -8617,7 +8617,7 @@
       "translations": {
         "en-US": "Use the first image as cover if coverpage is missing",
         "ru-RU": "Использовать первую картинку как обложку, если coverpage отсутствует",
-        "uk-UA": "Використовувати перше зображення як обкладинку, якщо coverpage відсутній",
+        "uk-UA": "Використовувати перше зображення як обкладинку, якщо «coverpage» відсутній",
         "de-DE": "Erstes Bild als Cover verwenden, wenn coverpage fehlt",
         "fr-FR": "Utiliser la première image comme couverture si coverpage manque",
         "es-ES": "Usar la primera imagen como portada si falta coverpage",
@@ -8637,7 +8637,7 @@
       "translations": {
         "en-US": "Remove unused binary images",
         "ru-RU": "Удалять неиспользуемые binary-изображения",
-        "uk-UA": "Видаляти невикористані binary-зображення",
+        "uk-UA": "Видаляти невикористані двійкові зображення",
         "de-DE": "Ungenutzte Binary-Bilder entfernen",
         "fr-FR": "Supprimer les images binary inutilisées",
         "es-ES": "Eliminar imágenes binary no usadas",
@@ -8677,7 +8677,7 @@
       "translations": {
         "en-US": "Default",
         "ru-RU": "По умолчанию",
-        "uk-UA": "За замовчуванням",
+        "uk-UA": "Типово",
         "de-DE": "Standard",
         "fr-FR": "Par défaut",
         "es-ES": "Predeterminado",
@@ -8997,7 +8997,7 @@
       "translations": {
         "en-US": "\\nClick \"Yes\" to copy the full report to the clipboard.",
         "ru-RU": "\\nНажмите \"Да\", чтобы скопировать полный отчёт в буфер обмена.",
-        "uk-UA": "\\nНатисніть \"Так\", щоб скопіювати повний звіт до буфера обміну.",
+        "uk-UA": "\\nНатисніть «Так», щоб скопіювати повний звіт до буфера обміну.",
         "de-DE": "\\nClick \"Yes\" to copy the full report to the clipboard.",
         "fr-FR": "\\nClick \"Yes\" to copy the full report to the clipboard.",
         "es-ES": "\\nClick \"Yes\" to copy the full report to the clipboard.",
@@ -9908,7 +9908,7 @@
       "translations": {
         "en-US": "Navigation",
         "ru-RU": "Навигация",
-        "uk-UA": "Навігація",
+        "uk-UA": "Навіґація",
         "de-DE": "Navigation",
         "fr-FR": "Navigation",
         "es-ES": "Navegación",
