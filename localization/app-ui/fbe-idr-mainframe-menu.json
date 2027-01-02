@@ -84,7 +84,7 @@
       "translations": {
         "en-US": "&Open...",
         "ru-RU": "&Открыть...",
-        "uk-UA": "&Відкрити...",
+        "uk-UA": "&Відкрити…",
         "de-DE": "&Öffnen...",
         "fr-FR": "&Ouvrir...",
         "es-ES": "A&brir...",
@@ -138,7 +138,7 @@
       "translations": {
         "en-US": "Save &as...",
         "ru-RU": "Сохранить &как...",
-        "uk-UA": "Зберегти &як...",
+        "uk-UA": "Зберегти &як…",
         "de-DE": "Speichern &unter...",
         "fr-FR": "Enregistrer &sous...",
         "es-ES": "Guardar &como...",
@@ -246,7 +246,7 @@
       "translations": {
         "en-US": "No plugin installed",
         "ru-RU": "Не установлено ни одного плагина",
-        "uk-UA": "Немає жодного модуля",
+        "uk-UA": "Немає жодного встановленого модуля",
         "de-DE": "Kein Plugin installiert",
         "fr-FR": "Aucun plugin installé",
         "es-ES": "No hay ningún plugin instalado",
@@ -282,7 +282,7 @@
       "translations": {
         "en-US": "No plugin installed",
         "ru-RU": "Не установлено ни одного плагина",
-        "uk-UA": "Немає жодного модуля",
+        "uk-UA": "Немає жодного встановленого модуля",
         "de-DE": "Kein Plugin installiert",
         "fr-FR": "Aucun plugin installé",
         "es-ES": "No hay ningún plugin instalado",
@@ -481,7 +481,7 @@
       "translations": {
         "en-US": "&Find...",
         "ru-RU": "&Найти...",
-        "uk-UA": "З&найти...",
+        "uk-UA": "З&найти…",
         "de-DE": "&Suchen...",
         "fr-FR": "R&echercher...",
         "es-ES": "&Buscar...",
@@ -517,7 +517,7 @@
       "translations": {
         "en-US": "Repl&ace...",
         "ru-RU": "&Заменить...",
-        "uk-UA": "&Замінити...",
+        "uk-UA": "&Замінити…",
         "de-DE": "Erse&tzen...",
         "fr-FR": "Re&mplacer...",
         "es-ES": "R&eemplazar...",
@@ -702,7 +702,7 @@
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_SCRIPT_TOOLBARS_MANAGE",
       "translations": {
-        "en-US": "Manage script toolbars...", "ru-RU": "Настроить панели скриптов...", "uk-UA": "Налаштувати панелі скриптів...", "de-DE": "Skriptleisten verwalten...", "fr-FR": "Gérer les barres d’outils de scripts...", "es-ES": "Administrar barras de herramientas de scripts...", "it-IT": "Gestisci barre degli strumenti degli script...", "pl-PL": "Zarządzaj paskami narzędzi skryptów...", "pt-PT": "Gerir barras de ferramentas de scripts...", "nl-NL": "Scriptwerkbalken beheren...", "cs-CZ": "Spravovat panely nástrojů skriptů...", "bg-BG": "Управление на лентите с инструменти за скриптове..."
+        "en-US": "Manage script toolbars...", "ru-RU": "Настроить панели скриптов...", "uk-UA": "Налаштувати панелі скриптів…", "de-DE": "Skriptleisten verwalten...", "fr-FR": "Gérer les barres d’outils de scripts...", "es-ES": "Administrar barras de herramientas de scripts...", "it-IT": "Gestisci barre degli strumenti degli script...", "pl-PL": "Zarządzaj paskami narzędzi skryptów...", "pt-PT": "Gerir barras de ferramentas de scripts...", "nl-NL": "Scriptwerkbalken beheren...", "cs-CZ": "Spravovat panely nástrojů skriptů...", "bg-BG": "Управление на лентите с инструменти за скриптове..."
       }
     },
     "fbe.menu.idr_mainframe.view.links_bar": {"sourcePath":"src/fbe/mainfrm.cpp",
@@ -1210,7 +1210,7 @@
       "translations": {
         "en-US": "&Link...",
         "ru-RU": "&Ссылка...",
-        "uk-UA": "По&силання...",
+        "uk-UA": "По&силання…",
         "de-DE": "&Link...",
         "fr-FR": "&Lien...",
         "es-ES": "&Enlace...",
@@ -1228,7 +1228,7 @@
       "translations": {
         "en-US": "N&ote...",
         "ru-RU": "С&носка...",
-        "uk-UA": "При&мітка...",
+        "uk-UA": "При&мітка…",
         "de-DE": "&Fußnote...",
         "fr-FR": "N&ote...",
         "es-ES": "N&ota...",
@@ -1300,7 +1300,7 @@
       "translations": {
         "en-US": "&Words...",
         "ru-RU": "&Слова...",
-        "uk-UA": "&Слова...",
+        "uk-UA": "&Слова…",
         "de-DE": "&Wörter...",
         "fr-FR": "&Mots...",
         "es-ES": "&Palabras...",
@@ -1318,7 +1318,7 @@
       "translations": {
         "en-US": "&Options...",
         "ru-RU": "&Настройки...",
-        "uk-UA": "&Налаштування...",
+        "uk-UA": "&Налаштування…",
         "de-DE": "&Optionen...",
         "fr-FR": "&Options...",
         "es-ES": "&Opciones...",
@@ -1352,7 +1352,7 @@
       "kind": "MENUITEM",
       "targetId": "ID_TOOLS_SPELLCHECK",
       "translations": {
-        "en-US": "&Spelling...", "ru-RU": "Ор&фография...", "uk-UA": "Ор&фографія...", "de-DE": "&Rechtschreibung...", "fr-FR": "O&rthographe...", "es-ES": "O&rtografía...", "it-IT": "O&rtografia...", "pl-PL": "&Pisownia...", "pt-PT": "O&rtografia...", "nl-NL": "S&pelling...", "cs-CZ": "&Pravopis...", "bg-BG": "&Правопис..."
+        "en-US": "&Spelling...", "ru-RU": "Ор&фография...", "uk-UA": "Ор&фографія…", "de-DE": "&Rechtschreibung...", "fr-FR": "O&rthographe...", "es-ES": "O&rtografía...", "it-IT": "O&rtografia...", "pl-PL": "&Pisownia...", "pt-PT": "O&rtografia...", "nl-NL": "S&pelling...", "cs-CZ": "&Pravopis...", "bg-BG": "&Правопис..."
       }
     },
       "fbe.menu.idr_mainframe.tools.diagnostic_trace": {"sourcePath":"src/fbe/mainfrm.cpp",
@@ -1361,7 +1361,7 @@
         "translations": {
           "en-US": "FBE Next diagnostics...",
           "ru-RU": "Диагностика FBE Next...",
-          "uk-UA": "Діагностика FBE Next...",
+          "uk-UA": "Діагностика FBE Next…",
           "de-DE": "FBE Next Diagnose...",
           "fr-FR": "Diagnostic FBE Next...",
           "es-ES": "Diagnóstico FBE Next...",
@@ -1456,7 +1456,7 @@
       "translations": {
         "en-US": "Create a diagnostic package?\n\nIt includes selected diagnostic logs, environment and FBELib information, and a matching technical crash report when available.\n\nIt never includes books, book text, XML/HTML, settings, recovery files, user scripts, images, or Base64 data.",
         "ru-RU": "Создать диагностический пакет?\n\nВ него войдут журналы выбранного сеанса, сведения об окружении и FBELib, а также технический crash report данного сеанса, если он есть.\n\nВ пакет никогда не включаются книги, текст книги, XML/HTML, настройки, recovery-файлы, пользовательские сценарии, изображения и Base64-данные.",
-        "uk-UA": "Створити діагностичний пакет?\n\nДо нього увійдуть журнали вибраного сеансу, відомості про оточення й FBELib та технічний crash report цього сеансу, якщо він є.\n\nКниги, текст книги, XML/HTML, налаштування, recovery-файли, сценарії користувача, зображення й Base64-дані ніколи не включаються.",
+        "uk-UA": "Створити діагностичний пакет?\n\nДо нього увійдуть журнали вибраного сеансу, відомості про оточення й FBELib та технічний звіт про збій цього сеансу, якщо він є.\n\nКниги, текст книги, XML/HTML, налаштування, файли відновлення, сценарії користувача, зображення й дані Base64 ніколи не включаються.",
         "de-DE": "Diagnosepaket erstellen?\n\nEs enthält die Protokolle der ausgewählten Sitzung, Informationen zur Umgebung und zu FBELib sowie bei Verfügbarkeit einen passenden technischen Absturzbericht.\n\nBücher, Buchtext, XML/HTML, Einstellungen, Wiederherstellungsdateien, Benutzerskripte, Bilder und Base64-Daten werden nie eingeschlossen.",
         "fr-FR": "Créer un package de diagnostic ?\n\nIl contient les journaux de la session sélectionnée, des informations d’environnement et sur FBELib, ainsi qu’un rapport de crash technique correspondant s’il est disponible.\n\nLes livres, leur texte, XML/HTML, paramètres, fichiers de récupération, scripts utilisateur, images et données Base64 ne sont jamais inclus.",
         "es-ES": "¿Crear un paquete de diagnóstico?\n\nIncluye registros de la sesión seleccionada, información del entorno y de FBELib, y un informe técnico de bloqueo correspondiente si está disponible.\n\nNunca incluye libros, texto del libro, XML/HTML, configuración, recuperación, scripts de usuario, imágenes ni datos Base64.",
@@ -1477,7 +1477,7 @@
       "translations": {
         "en-US": "Diagnostic trace records technical information about startup, commands, and COM errors. Book text, XML, HTML, Base64, and user-script contents are not recorded; paths are redacted.\n\nEnable it for the next FBE Next launch? Restart the application to begin recording.",
         "ru-RU": "Диагностическая трассировка записывает технические сведения о запуске, командах и ошибках COM. Текст книги, XML, HTML, Base64 и содержимое пользовательских сценариев не записываются; пути обезличиваются.\n\nВключить её для следующего запуска FBE Next? Для начала записи потребуется перезапустить программу.",
-        "uk-UA": "Діагностичне трасування записує технічні відомості про запуск, команди та помилки COM. Текст книги, XML, HTML, Base64 і вміст користувацьких сценаріїв не записуються; шляхи знеособлюються.\n\nУвімкнути його для наступного запуску FBE Next? Для початку запису перезапустіть програму.",
+        "uk-UA": "Діагностичне трасування записує технічні відомості про запуск, команди та помилки COM. Текст книги, XML, HTML, Base64 і вміст користувацьких сценаріїв не записуються, а шляхи знеособлюються.\n\nУвімкнути його для наступного запуску FBE Next? Для початку запису перезапустіть програму.",
         "de-DE": "Die Diagnosetrace zeichnet technische Informationen zu Start, Befehlen und COM-Fehlern auf. Buchtext, XML, HTML, Base64 und Inhalte von Benutzerskripten werden nicht aufgezeichnet; Pfade werden anonymisiert.\n\nFür den nächsten FBE-Next-Start aktivieren? Starten Sie das Programm neu, um die Aufzeichnung zu beginnen.",
         "fr-FR": "La trace de diagnostic enregistre des informations techniques sur le démarrage, les commandes et les erreurs COM. Le texte du livre, XML, HTML, Base64 et le contenu des scripts utilisateur ne sont pas enregistrés ; les chemins sont anonymisés.\n\nL’activer pour le prochain démarrage de FBE Next ? Redémarrez l’application pour commencer l’enregistrement.",
         "es-ES": "La traza de diagnóstico registra información técnica sobre el inicio, los comandos y los errores COM. No se registran el texto del libro, XML, HTML, Base64 ni el contenido de scripts de usuario; las rutas se anonimizan.\n\n¿Activarla para el próximo inicio de FBE Next? Reinicie la aplicación para empezar a registrar.",
@@ -1495,7 +1495,7 @@
       "translations": {
         "en-US": "Diagnostic trace is enabled. Restart FBE Next to begin writing the log.",
         "ru-RU": "Диагностическая трассировка включена. Перезапустите FBE Next, чтобы начать запись.",
-        "uk-UA": "Діагностичне трасування ввімкнено. Перезапустіть FBE Next, щоб почати запис.",
+        "uk-UA": "Діагностичне трасування увімкнено. Перезапустіть FBE Next, щоб почати запис.",
         "de-DE": "Das Diagnoseprotokoll ist aktiviert. Starten Sie FBE Next neu, um zu schreiben.",
         "fr-FR": "La trace de diagnostic est activée. Redémarrez FBE Next pour commencer l’enregistrement.",
         "es-ES": "La traza de diagnóstico está activada. Reinicie FBE Next para empezar a registrar.",
@@ -1549,7 +1549,7 @@
       "translations": {
         "en-US": "Diagnostic trace is already enabled for future FBE Next launches. After restart, the application will warn about diagnostic mode and offer to disable it.",
         "ru-RU": "Диагностическая трассировка уже включена для следующих запусков FBE Next. После перезапуска программа предупредит о диагностическом режиме и предложит его отключить.",
-        "uk-UA": "Діагностичне трасування вже ввімкнено для наступних запусків FBE Next. Після перезапуску програма попередить про діагностичний режим і запропонує його вимкнути.",
+        "uk-UA": "Діагностичне трасування вже увімкнено для наступних запусків FBE Next. Після перезапуску програма попередить про діагностичний режим і запропонує його вимкнути.",
         "de-DE": "Das Diagnoseprotokoll ist bereits für zukünftige FBE-Next-Starts aktiviert. Nach dem Neustart warnt die Anwendung vor dem Diagnosemodus und bietet dessen Deaktivierung an.",
         "fr-FR": "La trace de diagnostic est déjà activée pour les prochains démarrages de FBE Next. Après redémarrage, l’application avertira du mode diagnostic et proposera de le désactiver.",
         "es-ES": "La traza de diagnóstico ya está activada para futuros inicios de FBE Next. Tras reiniciar, la aplicación avisará del modo de diagnóstico y ofrecerá desactivarlo.",
@@ -1618,7 +1618,7 @@
     "fbe.trace.open_folder_failed": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
-        "en-US": "Could not open the diagnostic trace folder.", "ru-RU": "Не удалось открыть папку диагностических журналов.", "uk-UA": "Не вдалося відкрити папку діагностичних журналів.", "de-DE": "Der Ordner für Diagnoseprotokolle konnte nicht geöffnet werden.", "fr-FR": "Impossible d’ouvrir le dossier des journaux de diagnostic.", "es-ES": "No se pudo abrir la carpeta de registros de diagnóstico.", "it-IT": "Impossibile aprire la cartella dei registri diagnostici.", "pl-PL": "Nie udało się otworzyć folderu dzienników diagnostycznych.", "pt-PT": "Não foi possível abrir a pasta dos registos de diagnóstico.", "nl-NL": "De map met diagnostische logboeken kon niet worden geopend.", "cs-CZ": "Složku diagnostických protokolů se nepodařilo otevřít.", "bg-BG": "Папката с диагностичните журнали не можа да бъде отворена."
+        "en-US": "Could not open the diagnostic trace folder.", "ru-RU": "Не удалось открыть папку диагностических журналов.", "uk-UA": "Не вдалося відкрити теку діагностичних журналів.", "de-DE": "Der Ordner für Diagnoseprotokolle konnte nicht geöffnet werden.", "fr-FR": "Impossible d’ouvrir le dossier des journaux de diagnostic.", "es-ES": "No se pudo abrir la carpeta de registros de diagnóstico.", "it-IT": "Impossibile aprire la cartella dei registri diagnostici.", "pl-PL": "Nie udało się otworzyć folderu dzienników diagnostycznych.", "pt-PT": "Não foi possível abrir a pasta dos registos de diagnóstico.", "nl-NL": "De map met diagnostische logboeken kon niet worden geopend.", "cs-CZ": "Složku diagnostických protokolů se nepodařilo otevřít.", "bg-BG": "Папката с диагностичните журнали не можа да бъде отворена."
       }
     },
     "fbe.trace.copy_path_failed": {"sourcePath":"src/fbe/mainfrm.cpp",
@@ -1648,7 +1648,7 @@
     "fbe.trace.clear_delete_failed": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
       "translations": {
-        "en-US": "Could not delete %u diagnostic log files; Win32 error %lu.", "ru-RU": "Не удалось удалить файлов диагностического журнала: %u; ошибка Win32: %lu.", "uk-UA": "Не вдалося видалити файлів діагностичного журналу: %u; помилка Win32: %lu.", "de-DE": "%u Diagnoseprotokolldateien konnten nicht gelöscht werden; Win32-Fehler %lu.", "fr-FR": "Impossible de supprimer %u fichiers de journal de diagnostic ; erreur Win32 %lu.", "es-ES": "No se pudieron eliminar %u archivos de registro de diagnóstico; error Win32 %lu.", "it-IT": "Impossibile eliminare %u file di registro diagnostico; errore Win32 %lu.", "pl-PL": "Nie udało się usunąć %u plików dziennika diagnostycznego; błąd Win32 %lu.", "pt-PT": "Não foi possível eliminar %u ficheiros de registo de diagnóstico; erro Win32 %lu.", "nl-NL": "%u diagnostische logbestanden konden niet worden verwijderd; Win32-fout %lu.", "cs-CZ": "Nepodařilo se odstranit %u souborů diagnostického protokolu; chyba Win32 %lu.", "bg-BG": "Неуспешно изтриване на %u файла от диагностичния журнал; грешка Win32 %lu."
+        "en-US": "Could not delete %u diagnostic log files; Win32 error %lu.", "ru-RU": "Не удалось удалить файлов диагностического журнала: %u; ошибка Win32: %lu.", "uk-UA": "Не вдалося видалити файли діагностичного журналу: %u; помилка Win32: %lu.", "de-DE": "%u Diagnoseprotokolldateien konnten nicht gelöscht werden; Win32-Fehler %lu.", "fr-FR": "Impossible de supprimer %u fichiers de journal de diagnostic ; erreur Win32 %lu.", "es-ES": "No se pudieron eliminar %u archivos de registro de diagnóstico; error Win32 %lu.", "it-IT": "Impossibile eliminare %u file di registro diagnostico; errore Win32 %lu.", "pl-PL": "Nie udało się usunąć %u plików dziennika diagnostycznego; błąd Win32 %lu.", "pt-PT": "Não foi possível eliminar %u ficheiros de registo de diagnóstico; erro Win32 %lu.", "nl-NL": "%u diagnostische logbestanden konden niet worden verwijderd; Win32-fout %lu.", "cs-CZ": "Nepodařilo se odstranit %u souborů diagnostického protokolu; chyba Win32 %lu.", "bg-BG": "Неуспешно изтриване на %u файла от диагностичния журнал; грешка Win32 %lu."
       }
     },    "fbe.trace.clear_confirmation": {"sourcePath":"src/fbe/mainfrm.cpp",
       "kind": "MESSAGE", "targetId": "",
@@ -1745,7 +1745,7 @@
       "translations": {
         "en-US": "The local user script API reference is missing or could not be opened. Open the online reference?",
         "ru-RU": "Локальный справочник API пользовательских скриптов отсутствует или не открывается. Открыть справочник в интернете?",
-        "uk-UA": "Локальний довідник API користувацьких скриптів відсутній або не відкривається. Відкрити довідник в інтернеті?",
+        "uk-UA": "Локальний довідник API користувацьких скриптів відсутній або не відкривається. Відкрити довідник в Інтернеті?",
         "de-DE": "Die lokale API-Referenz für Benutzerskripte fehlt oder lässt sich nicht öffnen. Online-Referenz öffnen?",
         "fr-FR": "La référence locale de l’API des scripts utilisateur est introuvable ou ne peut pas être ouverte. Ouvrir la référence en ligne ?",
         "es-ES": "La referencia local de la API de scripts de usuario no está disponible o no se puede abrir. ¿Abrir la referencia en línea?",
@@ -1763,7 +1763,7 @@
       "translations": {
         "en-US": "&About...",
         "ru-RU": "&О программе...",
-        "uk-UA": "&Про програму...",
+        "uk-UA": "&Про програму…",
         "de-DE": "&Info...",
         "fr-FR": "&À propos...",
         "es-ES": "&Acerca de...",
@@ -1943,7 +1943,7 @@
       "translations": {
         "en-US": "Components (bytes); double-click to exclude/include",
         "ru-RU": "Компоненты (байты); двойной щелчок — исключить/включить",
-        "uk-UA": "Компоненти (байти); подвійне клацання — виключити/включити",
+        "uk-UA": "Компоненти (байти); подвійне клацання – виключити/включити",
         "de-DE": "Komponenten (Bytes); Doppelklick zum Aus-/Einschließen",
         "fr-FR": "Composants (octets) ; double-clic pour exclure/inclure",
         "es-ES": "Componentes (bytes); doble clic para excluir/incluir",
@@ -2555,7 +2555,7 @@
       "translations": {
         "en-US": "Preparing diagnostics...",
         "ru-RU": "Подготовка диагностики...",
-        "uk-UA": "Підготовка діагностики...",
+        "uk-UA": "Підготовка діагностики…",
         "de-DE": "Diagnose wird vorbereitet...",
         "fr-FR": "Préparation du diagnostic...",
         "es-ES": "Preparando diagnóstico...",
@@ -2573,7 +2573,7 @@
       "translations": {
         "en-US": "Saving verified package...",
         "ru-RU": "Сохранение проверенного пакета...",
-        "uk-UA": "Збереження перевіреного пакета...",
+        "uk-UA": "Збереження перевіреного пакета…",
         "de-DE": "Geprüftes Paket wird gespeichert...",
         "fr-FR": "Enregistrement du paquet vérifié...",
         "es-ES": "Guardando paquete verificado...",
@@ -2627,7 +2627,7 @@
       "translations": {
         "en-US": "Cancelling diagnostic operation...",
         "ru-RU": "Отмена диагностической операции...",
-        "uk-UA": "Скасування діагностичної операції...",
+        "uk-UA": "Скасування діагностичної операції…",
         "de-DE": "Diagnosevorgang wird abgebrochen...",
         "fr-FR": "Annulation du diagnostic...",
         "es-ES": "Cancelando operación de diagnóstico...",
