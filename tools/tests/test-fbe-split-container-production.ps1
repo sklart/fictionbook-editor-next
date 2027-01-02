@@ -36,7 +36,8 @@ function Assert-Fb2Schema([string]$Path) {
         @{ id = 'split-section-middle'; body = '<section id="target-section-middle"><p>First <a l:href="#target-section-middle">Backlink</a></p><p>Middle</p><p>Last</p></section>'; position = 'middle'; containerId = 'target-section-middle'; backlink = $true },
 		@{ id = 'split-wrapper-success'; route = 'wrapper'; body = '<section id="split-wrapper-success"><p>First</p><p>Middle</p><p>Last</p></section>'; position = 'middle'; containerId = 'split-wrapper-success' },
         @{ id = 'split-section-selection'; body = '<section id="target-section-selection"><p>AAA 123 ZZZ</p></section>'; position = 'selection'; containerId = 'target-section-selection'; fragments = $true },
-		@{ id = 'split-section-inline-selection'; body = '<section id="target-section-inline-selection"><p>AAA <strong>123</strong> ZZZ</p></section>'; position = 'selection'; containerId = 'target-section-inline-selection'; fragments = $true },
+        @{ id = 'split-section-empty-lines'; body = '<section id="target-section-empty-lines"><p>First A&#160;B.</p><empty-line/><p>Heading</p><empty-line/><empty-line/><p>Last C&#160;D.</p><p>&#160;</p><empty-line/></section>'; position = 'selection-nbsp'; containerId = 'target-section-empty-lines'; selectionStart = 'Heading'; emptyLines = $true },
+		@{ id = 'split-section-inline-selection'; body = '<section id="target-section-inline-selection"><p id="split-inline-anchor">AAA <strong>123</strong> ZZZ</p></section>'; position = 'selection'; containerId = 'target-section-inline-selection'; fragments = $true; inlineAnchor = $true },
 		@{ id = 'split-section-multi-paragraph-selection'; body = '<section id="target-section-multi"><p>AAA <strong>111</strong> tail</p><p>middle <emphasis>222</emphasis></p><p>last 333 ZZZ</p></section>'; position = 'selection-multi'; containerId = 'target-section-multi'; selectionStart = '111'; selectionEnd = '333'; multi = $true },
 		@{ id = 'split-section-title-selection'; body = '<section id="target-section-title-selection"><title><p>Existing title</p></title><p>AAA 123 ZZZ</p></section>'; position = 'selection'; containerId = 'target-section-title-selection'; fragments = $true; existingTitle = $true },
 		@{ id = 'split-section-caret'; body = '<section id="target-section-caret"><p>abcdef</p></section>'; position = 'middle'; containerId = 'target-section-caret'; caret = $true },
@@ -130,6 +131,29 @@ function Assert-Fb2Schema([string]$Path) {
 				if(@($traceRows | Where-Object { $_.event -in @('exception','failure') }).Count) { throw "Split trace has a failure for $($case.id)." }
 			}
             Assert-Fb2Schema $fixture
+            if ($case.ContainsKey('inlineAnchor')) {
+                [xml]$savedBook = Get-Content -LiteralPath $fixture -Raw
+                $anchor = $savedBook.SelectSingleNode('//*[@id="split-inline-anchor"]')
+                if (!$anchor -or $anchor.InnerText.Trim() -cne 'AAA') {
+                    throw 'A split inside a paragraph must retain its anchor on the original fragment.'
+                }
+            }
+            if ($case.ContainsKey('emptyLines')) {
+                [xml]$savedBook = Get-Content -LiteralPath $fixture -Raw
+                $sections = @($savedBook.SelectNodes('//*[local-name()="body"]/*[local-name()="section"]'))
+                if ($sections.Count -ne 2) { throw 'Split must produce exactly two sections.' }
+                $beforeChildren = @($sections[0].SelectNodes('./*'))
+                $afterChildren = @($sections[1].SelectNodes('./*'))
+                $nbsp = [char]0x00A0
+                if (($beforeChildren.LocalName -join ',') -cne 'p,empty-line' -or
+                    ($afterChildren.LocalName -join ',') -cne 'title,empty-line,empty-line,p,p,empty-line' -or
+                    $beforeChildren[0].InnerText -cne "First A${nbsp}B." -or
+                    $afterChildren[0].InnerText -cne 'Heading' -or
+                    $afterChildren[3].InnerText -cne "Last C${nbsp}D." -or
+                    $afterChildren[4].InnerText -cne [string]$nbsp) {
+                    throw 'Split changed the location of empty lines, the title or explicit NBSPs.'
+                }
+            }
             if ($case.ContainsKey('untouched')) {
                 [xml]$original = Get-Content -LiteralPath $originalFixture -Raw
                 [xml]$savedBook = Get-Content -LiteralPath $fixture -Raw

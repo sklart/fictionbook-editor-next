@@ -57,6 +57,7 @@ try {
             $markup = switch ($Context) { 'plain' { 'word1word2' } 'emphasis' { '<emphasis>word1word2</emphasis>' } 'strong' { '<strong>word1word2</strong>' } 'link' { '<a l:href="#nbsp-probe">word1word2</a>' } }
             $fb2 = '<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre>prose</genre><author><first-name>Test</first-name><last-name>Author</last-name></author><book-title>NBSP test</book-title><lang>en</lang></title-info><document-info><author><first-name>Test</first-name><last-name>Author</last-name></author><date>2026</date><id>nbsp-test</id><version>1.0</version></document-info></description><body><section><p id="nbsp-prior">prior</p><p id="nbsp-probe">' + $markup + '</p></section></body></FictionBook>'
             if($CheckCrossSelection) { $fb2 = $fb2.Replace('</section></body>', '<p id="nbsp-cross"><emphasis>left</emphasis><strong>right</strong></p></section></body>') }
+            if($CheckDirectInput) { $fb2 = $fb2.Replace('</section></body>', '<p>standalone tail</p></section></body>') }
             [IO.File]::WriteAllText($fixture, $fb2, [Text.UTF8Encoding]::new($false))
             $saved = Join-Path $iso.DataPath 'saved.fb2'
             $report = Join-Path $iso.DataPath 'report.txt'
@@ -162,6 +163,7 @@ try {
             if($CheckRepeatedApply -and $text -notmatch '(?m)^repeat-applied=1\r?$') { throw "$name did not run the repeated-settings diagnostic: $text" }
             if($CheckSourceRoundTrip -and ($text -notmatch '(?m)^source-tested=1\r?$' -or $text -notmatch '(?m)^source-roundtrip=1\r?$')) { throw "$name did not preserve the document through Body/Source: $text" }
             if($CheckDirectInput -and $text -notmatch '(?m)^direct-tested=1\r?$') { throw "$name did not run the direct NBSP input diagnostic: $text" }
+            if($CheckDirectInput -and $text -notmatch '(?m)^standalone-nbsp=1\r?$') { throw "$name lost a standalone NBSP: $text" }
             if($CheckDirectSelection -and $text -notmatch '(?m)^direct-selection-tested=1\r?$') { throw "$name did not run the direct NBSP selection diagnostic: $text" }
             if($CheckCrossSelection -and ($text -notmatch '(?m)^cross-tested=1\r?$' -or -not (Test-Path -LiteralPath "$saved.cross.fb2"))) { throw "$name did not complete the cross-selection diagnostic: $text" }
             if($CheckMarkerGeometry -and ($text -notmatch '(?m)^geometry-tested=1\r?$' -or $text -notmatch '(?m)^geometry-found=1\r?$' -or $text -notmatch '(?m)^geometry-unchanged=1\r?$')) { throw "$name did not preserve the document while measuring its marker: $text" }

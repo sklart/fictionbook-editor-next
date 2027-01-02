@@ -557,9 +557,6 @@ void BuildDefaults(std::vector<CHotkeysGroup>& groups, DWORD interfaceLanguageId
 			
 			if (val==160) desc += nbspChar + CString(L")"); else desc += (wchar_t)val + CString(L")");
 
-			// special fix for nbsp
-			if (val==160) val = nbspChar[0];
-
 			CHotkey Symbol(mapSymbs.Lookup(pattern).GetBuffer(),
 				desc,
 				wchar_t(val),

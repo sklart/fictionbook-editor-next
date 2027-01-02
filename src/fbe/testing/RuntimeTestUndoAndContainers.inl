@@ -335,6 +335,13 @@
 		const bool atStart = positionLength == 5 && wcscmp(position, L"start") == 0;
 		const bool atEnd = positionLength == 3 && wcscmp(position, L"end") == 0;
 		const bool caretScenario = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_SPLIT_CARET", nullptr, 0) > 0;
+		const bool emptyLinesScenario = positionLength == 14 && wcscmp(position, L"selection-nbsp") == 0;
+		if (emptyLinesScenario) {
+			_Settings.SetNBSPChar(L"\u25AB");
+			_Settings.SetInterfaceTheme(INTERFACE_THEME_LIGHT);
+			ApplyConfChanges(true, false);
+			SendMessage(WM_ACTIVATEAPP, TRUE, 0);
+		}
 		if (caretScenario) {
 			range->moveToElementText(container);
 			if (!range->findText(L"abc", 0, 0)) { CStringA row; row.Format("%s\t%s\t0\tmissing-caret-marker\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\tmissing-caret-marker\r\n", (LPCSTR)requestedContainer, (LPCSTR)actualContainer); output.Write(row, static_cast<DWORD>(row.GetLength()), &written); output.Close(); ::PostQuitMessage(1); return 0; }
@@ -508,7 +515,31 @@
 			(countText(L"AAA") == 1 && countText(L"123") == 1 && countText(L"ZZZ") == 1 &&
 			 selectionTextBefore == L"123" && originalText.Find(L"AAA") >= 0 && originalText.Find(L"123") < 0 && originalText.Find(L"ZZZ") < 0 &&
 			 newTitleText == L"123" && newRemainingText.Find(L"ZZZ") >= 0 && splitText.Find(L"AAA") < 0);
-		const bool passed = checkAllowed && checkDomUnchanged && checkSelectionUnchanged && checkDirtyUnchanged && applied && changed && before == undone && after == redone && selectionInNew && fragmentsPreserved && caretInserted && caretUndoRedo && endTextInserted && saved;
+		bool emptyLinesPreserved = true;
+		if (emptyLinesScenario) {
+			const auto markers = [&]() {
+				m_doc->m_body.QueueNbspMarkerRefresh();
+				MSG message = {};
+				while (::PeekMessage(&message, nullptr, AU::WM_REFRESH_NBSP_MARKERS, AU::WM_REFRESH_NBSP_MARKERS, PM_REMOVE))
+					::DispatchMessage(&message);
+				return m_doc->m_body.VisibleNbspMarkerCountForTest();
+			};
+			const auto light = markers();
+			_Settings.SetInterfaceTheme(INTERFACE_THEME_DARK);
+			ApplyConfChanges(true, false);
+			const auto dark = markers();
+			const bool darkApplied = ThemeManager::IsDark();
+			ShowView(SOURCE);
+			const bool hiddenInSource = IsSourceActive() && markers() == 0;
+			ShowView(BODY);
+			const auto afterSource = markers();
+			CString details;
+			details.Format(L"light=%Iu dark=%Iu darkApplied=%d hiddenInSource=%d afterSource=%Iu",
+				light, dark, darkApplied, hiddenInSource, afterSource);
+			trace.After(L"split-nbsp-markers", details);
+			emptyLinesPreserved = light == 3 && darkApplied && dark == 3 && hiddenInSource && afterSource == 3;
+		}
+		const bool passed = checkAllowed && checkDomUnchanged && checkSelectionUnchanged && checkDirtyUnchanged && applied && changed && before == undone && after == redone && selectionInNew && fragmentsPreserved && caretInserted && caretUndoRedo && endTextInserted && saved && emptyLinesPreserved;
 		auto tsvField = FBE_COVERAGE_LAMBDA(CString value) { value.Replace(L"\r", L"\\r"); value.Replace(L"\n", L"\\n"); value.Replace(L"\t", L"\\t"); return CStringA(CW2A(value, CP_UTF8)); };
 		const CStringA selectionTextField(tsvField(selectionTextBefore)), newTitleField(tsvField(newTitleText)), newRemainingField(tsvField(newRemainingText));
 		CStringA row; row.Format("%s\t%s\t%d\t%ld\t%ld\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t0x%08lX\t%d\t%s\t%s\t0x%08lX\t%s\t%s\t%s\t%d\t%d\r\n", (LPCSTR)requestedContainer, (LPCSTR)actualContainer, selectionCollapsed, selectionStartRelative, selectionEndRelative, (LPCSTR)selectionParentSummary, checkAllowed, checkDomUnchanged, checkSelectionUnchanged, checkDirtyUnchanged, changed, before == undone, after == redone, selectionInNew, fragmentsPreserved, saved, passed ? "pass" : "fail", static_cast<unsigned long>(splitResult.error), splitResult.documentChanged ? 1 : 0, statusName(checkResult), statusName(splitResult), static_cast<unsigned long>(splitResult.error), (LPCSTR)selectionTextField, (LPCSTR)newTitleField, (LPCSTR)newRemainingField, caretInserted ? 1 : 0, caretUndoRedo ? 1 : 0);
