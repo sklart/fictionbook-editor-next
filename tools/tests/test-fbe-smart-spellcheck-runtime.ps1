@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$FbeExe, [int]$TimeoutSeconds = 90)
+param([string]$FbeExe, [int]$TimeoutSeconds = 90, [string]$ImageDirectory)
 
 $ErrorActionPreference = 'Stop'
 if (-not $FbeExe) { $FbeExe = Join-Path $PSScriptRoot '../../out/Release/FBE.exe' }
@@ -7,7 +7,7 @@ if (-not $FbeExe) { $FbeExe = Join-Path $PSScriptRoot '../../out/Release/FBE.exe
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'smart-spellcheck'
 $passed = $false
 $fixture = Join-Path $isolation.Root 'spell.fb2'
-$oldMode, $oldScenario = $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO
+$oldMode, $oldScenario, $oldImageDirectory = $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO, $env:FBE_NEXT_TEST_SPELL_PNG_DIR
 try {
     @'
 <?xml version="1.0" encoding="utf-8"?>
@@ -18,6 +18,9 @@ try {
 '@ | Set-Content -LiteralPath $fixture -Encoding utf8
     $initial = (Get-FileHash -LiteralPath $fixture).Hash
     $env:FBE_NEXT_TEST_MODE = '1'
+    if ($ImageDirectory) {
+        $env:FBE_NEXT_TEST_SPELL_PNG_DIR = (New-Item -ItemType Directory -Force $ImageDirectory).FullName
+    }
     foreach ($scenario in @('smart-spellcheck-rendering', 'smart-spellcheck-settings-read')) {
         $env:FBE_NEXT_TEST_SCENARIO = $scenario
         $report = Join-Path $isolation.Root "$scenario.txt"
@@ -34,6 +37,6 @@ try {
     $passed = $true
 }
 finally {
-    $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO = $oldMode, $oldScenario
+    $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO, $env:FBE_NEXT_TEST_SPELL_PNG_DIR = $oldMode, $oldScenario, $oldImageDirectory
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }

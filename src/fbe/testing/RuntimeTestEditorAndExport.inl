@@ -3688,9 +3688,32 @@
 		const SmartSpellcheck::Options classic{};
 		const SmartSpellcheck::Options point{SmartSpellcheck::Style::Letters, false, true};
 		const SmartSpellcheck::Options combined{SmartSpellcheck::Style::Combined, true, true};
+		wchar_t artifactDirectory[MAX_PATH]{};
+		const DWORD artifactLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SPELL_PNG_DIR",
+			artifactDirectory, _countof(artifactDirectory));
+		const bool capture = artifactLength > 0 && artifactLength < _countof(artifactDirectory);
+		int images = 0;
+		const auto saveImage = [&](int width, int height, LPCWSTR name, auto draw) {
+			CImage image;
+			if (width <= 0 || height <= 0 || !image.Create(width, height, 24)) return;
+			const HDC target = image.GetDC();
+			if (!target) return;
+			const RECT bounds{0, 0, width, height};
+			::FillRect(target, &bounds, ::GetSysColorBrush(COLOR_WINDOW));
+			const bool drawn = draw(target, bounds);
+			image.ReleaseDC();
+			if (drawn && SUCCEEDED(image.Save(CString(artifactDirectory) + L"\\" + name))) ++images;
+		};
 		const auto render = [&](SmartSpellcheck::Options options) {
 			m_Speller->SetSmartSpellcheck(options);
 			m_Speller->CheckElement(paragraph, id);
+			if (capture && images < 3)
+			{
+				const LPCWSTR names[] = {L"classic.png", L"letters.png", L"combined.png"};
+				saveImage(640, 200, names[static_cast<int>(options.style)], [&](HDC target, const RECT& rect) {
+					return SUCCEEDED(::OleDraw(document, DVASPECT_CONTENT, target, &rect));
+				});
+			}
 			return m_Speller->GetTestHighlightCount(id);
 		};
 		const bool whole = render(classic) == 1 &&
@@ -3704,13 +3727,27 @@
 			m_Speller->GetUndoState() == initialUndo;
 		const bool defaults = _Settings.GetSmartSpellcheck() == classic;
 		_Settings.SetSmartSpellcheck(combined);
+		if (capture)
+		{
+			CSettingsSpellingPage page;
+			if (page.Create(m_hWnd))
+			{
+				RECT client{};
+				page.GetClientRect(&client);
+				saveImage(client.right, client.bottom, L"settings.png", [&](HDC target, const RECT&) {
+					page.SendMessage(WM_PRINT, reinterpret_cast<WPARAM>(target), PRF_CLIENT | PRF_CHILDREN | PRF_ERASEBKGND);
+					return true;
+				});
+				page.DestroyWindow();
+			}
+		}
 		CString settingsError;
 		const bool saved = _Settings.TrySave(settingsError);
 		const bool passed = whole && letters && both && noAccumulation && cleared && preserved && defaults && saved;
 		CStringA report;
 		report.Format("SpellHighlightRenderingTests=%s\nclassic=%d\nletters=%d\ncombined=%d\n"
-			"no-accumulation=%d\ncleared=%d\npreserved=%d\ndefaults=%d\nsaved=%d\nresult=%s\n", passed ? "PASS" : "FAIL",
-			whole, letters, both, noAccumulation, cleared, preserved, defaults, saved, passed ? "pass" : "fail");
+			"no-accumulation=%d\ncleared=%d\npreserved=%d\ndefaults=%d\nsaved=%d\nimages=%d\nresult=%s\n", passed ? "PASS" : "FAIL",
+			whole, letters, both, noAccumulation, cleared, preserved, defaults, saved, images, passed ? "pass" : "fail");
 		DWORD written = 0;
 		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
 		output.Close();

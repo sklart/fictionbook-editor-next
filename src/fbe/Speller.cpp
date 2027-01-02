@@ -1013,7 +1013,7 @@ MSHTML::IHTMLRenderStylePtr CSpeller::GetSmartRenderStyle(SmartRenderStyle index
 		{
 			style->textDecoration = "underline";
 			style->textDecorationColor = color;
-			style->textUnderlineStyle = mixed || highContrast ? "dot" : "wave";
+			style->textUnderlineStyle = mixed || highContrast ? "dotted" : "wave";
 		}
 	}
 	catch (const _com_error&)
@@ -1060,7 +1060,16 @@ bool CSpeller::AddLetterMarks(long id, MSHTML::IMarkupPointer* start, MSHTML::IM
 		prior = next;
 	}
 	long equal = FALSE;
-	if (FAILED(cursor->raw_IsEqualTo(end, &equal)) || !equal) return false;
+	if (FAILED(cursor->raw_IsEqualTo(end, &equal))) return false;
+	if (!equal)
+	{
+		// MSHTML can place the same visual caret on opposite sides of an inline tag.
+		// Compare the text traversed when the raw pointers are not identical.
+		const MSHTML::IHTMLBodyElementPtr body(m_doc2->body);
+		const auto range = body->createTextRange();
+		if (FAILED(m_ims->raw_MoveRangeToPointers(start, cursor, range)) ||
+			CString(static_cast<LPCWSTR>(range->text)) != word) return false;
+	}
 	boundaries.emplace_back(end);
 	const auto colored = GetSmartRenderStyle(mixed ? (combined ? MixedBoth : MixedLetters) :
 		(combined ? SmartBoth : SmartLetters));
