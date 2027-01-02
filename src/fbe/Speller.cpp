@@ -1063,11 +1063,30 @@ bool CSpeller::AddLetterMarks(long id, MSHTML::IMarkupPointer* start, MSHTML::IM
 	std::vector<MSHTML::IMarkupPointerPtr> boundaries;
 	boundaries.emplace_back(start);
 	bool prior = (letters & 1) != 0;
-	for (int i = 1; i <= word.GetLength(); ++i)
+	int remainingContexts = 128;
+	for (int i = 0; i < word.GetLength(); ++i)
 	{
-		if (cursor->raw_MoveUnit(MSHTML::MOVEUNIT_NEXTCHAR) != S_OK) return false;
-		if (i == word.GetLength()) break;
-		const bool next = (letters & (uint32_t{1} << i)) != 0;
+		// Traverse UTF-16 text directly. Display caret movement may normalize
+		// an endpoint to the other side of a tag and force layout of the page.
+		while (true)
+		{
+			MSHTML::_MARKUP_CONTEXT_TYPE context{};
+			MSHTML::IHTMLElementPtr element;
+			long length = 1;
+			wchar_t character{};
+			if (--remainingContexts < 0 ||
+				FAILED(cursor->raw_right(TRUE, &context, &element, &length, &character)))
+				return false;
+			if (context == MSHTML::CONTEXT_TYPE_Text)
+			{
+				if (length != 1 || character != word[i]) return false;
+				break;
+			}
+			if (context != MSHTML::CONTEXT_TYPE_EnterScope && context != MSHTML::CONTEXT_TYPE_ExitScope)
+				return false;
+		}
+		if (i + 1 == word.GetLength()) break;
+		const bool next = (letters & (uint32_t{1} << (i + 1))) != 0;
 		if (next == prior) continue;
 		MSHTML::IMarkupPointerPtr boundary;
 		if (FAILED(m_ims->raw_CreateMarkupPointer(&boundary)) || FAILED(boundary->raw_MoveToPointer(cursor)))
@@ -1076,16 +1095,7 @@ bool CSpeller::AddLetterMarks(long id, MSHTML::IMarkupPointer* start, MSHTML::IM
 		prior = next;
 	}
 	long equal = FALSE;
-	if (FAILED(cursor->raw_IsEqualTo(end, &equal))) return false;
-	if (!equal)
-	{
-		// MSHTML can place the same visual caret on opposite sides of an inline tag.
-		// Compare the text traversed when the raw pointers are not identical.
-		const MSHTML::IHTMLBodyElementPtr body(m_doc2->body);
-		const auto range = body->createTextRange();
-		if (FAILED(m_ims->raw_MoveRangeToPointers(start, cursor, range)) ||
-			CString(static_cast<LPCWSTR>(range->text)) != word) return false;
-	}
+	if (FAILED(cursor->raw_IsEqualTo(end, &equal)) || !equal) return false;
 	boundaries.emplace_back(end);
 	const auto colored = GetSmartRenderStyle(mixed ? (combined ? MixedBoth : MixedLetters) :
 		(combined ? SmartBoth : SmartLetters));
