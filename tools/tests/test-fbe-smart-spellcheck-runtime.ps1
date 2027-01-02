@@ -8,6 +8,7 @@ $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'smart-spellcheck'
 $passed = $false
 $fixture = Join-Path $isolation.Root 'spell.fb2'
 $oldMode, $oldScenario, $oldImageDirectory = $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO, $env:FBE_NEXT_TEST_SPELL_PNG_DIR
+$oldNextBook = $env:FBE_NEXT_TEST_SPELL_NEXT_FILE
 try {
     @'
 <?xml version="1.0" encoding="utf-8"?>
@@ -16,15 +17,24 @@ try {
 <body><section><p>&#1082;&#1085;<strong>&#1080;&#1075;</strong><emphasis>a</emphasis></p></section></body>
 </FictionBook>
 '@ | Set-Content -LiteralPath $fixture -Encoding utf8
-    $initial = (Get-FileHash -LiteralPath $fixture).Hash
+    $switchSource = Join-Path $isolation.Root 'spell-first.fb2'
+    $switchDestination = Join-Path $isolation.Root 'spell-next.fb2'
+    $fixtureXml = Get-Content -LiteralPath $fixture -Raw
+    $firstText = '<p id="spell-first">&#1082;&#1085;&#1080;&#1075;a. &#1050;&#1085;&#1080;&#1075;&#1072;.</p>'
+    $nextText = '<p id="spell-next">&#1082;o&#1088;&#1086;&#1074;&#1072;.</p>'
+    $fixtureXml -replace '<p>.*</p>', $firstText | Set-Content -LiteralPath $switchSource -Encoding utf8
+    $fixtureXml -replace '<p>.*</p>', $nextText | Set-Content -LiteralPath $switchDestination -Encoding utf8
+    $inputHashes = Get-FileHash -LiteralPath $fixture, $switchSource, $switchDestination
+    $env:FBE_NEXT_TEST_SPELL_NEXT_FILE = $switchDestination
     $env:FBE_NEXT_TEST_MODE = '1'
     if ($ImageDirectory) {
         $env:FBE_NEXT_TEST_SPELL_PNG_DIR = (New-Item -ItemType Directory -Force $ImageDirectory).FullName
     }
-    foreach ($scenario in @('smart-spellcheck-rendering', 'smart-spellcheck-settings-read')) {
+    foreach ($scenario in @('smart-spellcheck-rendering', 'smart-spellcheck-settings-read', 'smart-spellcheck-switch-document')) {
         $env:FBE_NEXT_TEST_SCENARIO = $scenario
         $report = Join-Path $isolation.Root "$scenario.txt"
-        $arguments = @('--portable', '-b', ('"' + $report + '"'), ('"' + $fixture + '"'))
+        $book = if ($scenario -eq 'smart-spellcheck-switch-document') { $switchSource } else { $fixture }
+        $arguments = @('--portable', '-b', ('"' + $report + '"'), ('"' + $book + '"'))
         $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList $arguments -WindowStyle Hidden -PassThru
         $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $scenario -Report $report -TimeoutSeconds $TimeoutSeconds
         $result = if (Test-Path -LiteralPath $report) { Get-Content -Raw -LiteralPath $report } else { '<report missing>' }
@@ -33,10 +43,15 @@ try {
             throw "$scenario failed with exit code $exitCode"
         }
     }
-    if ((Get-FileHash -LiteralPath $fixture).Hash -ne $initial) { throw 'The FB2 changed during diagnosis.' }
+    foreach ($inputHash in $inputHashes) {
+        if ((Get-FileHash -LiteralPath $inputHash.Path).Hash -ne $inputHash.Hash) {
+            throw "An FB2 changed during diagnosis: $($inputHash.Path)"
+        }
+    }
     $passed = $true
 }
 finally {
     $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO, $env:FBE_NEXT_TEST_SPELL_PNG_DIR = $oldMode, $oldScenario, $oldImageDirectory
+    $env:FBE_NEXT_TEST_SPELL_NEXT_FILE = $oldNextBook
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }

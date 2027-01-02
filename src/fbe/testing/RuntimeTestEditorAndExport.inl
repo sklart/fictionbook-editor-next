@@ -3759,6 +3759,94 @@
 		::PostQuitMessage(passed ? 0 : 1);
 		return 0;
 	}
+	if (IsFbeTestScenario(L"smart-spellcheck-switch-document"))
+	{
+		wchar_t nextPath[MAX_PATH]{};
+		const DWORD nextLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SPELL_NEXT_FILE",
+			nextPath, _countof(nextPath));
+		const auto document = m_doc ? m_doc->m_body.Document() : MSHTML::IHTMLDocument2Ptr{};
+		if (!document || !nextLength || nextLength >= _countof(nextPath))
+		{
+			output.Close(); ::PostQuitMessage(1); return 0;
+		}
+
+		const SmartSpellcheck::Options point{SmartSpellcheck::Style::Letters, false, true};
+		_Settings.SetUseSpellChecker(true);
+		_Settings.SetSmartSpellcheck(point);
+		_Settings.SetHighlightMisspells(false);
+		if (!m_Speller || !m_Speller->Enabled())
+			AttachDocument(m_doc, true);
+		ShowView(BODY);
+		m_Speller->SetSmartSpellcheck(point);
+		m_Speller->SetHighlightMisspells(true);
+		const auto findParagraph = [](const MSHTML::IHTMLDocument2Ptr& html, LPCWSTR id) {
+			return MSHTML::IHTMLDocument3Ptr(html)->getElementById(_bstr_t(id));
+		};
+		const auto firstParagraph = findParagraph(document, L"spell-first");
+		if (!firstParagraph)
+		{
+			output.Close(); ::PostQuitMessage(1); return 0;
+		}
+		const long firstId = MSHTML::IHTMLUniqueNamePtr(firstParagraph)->uniqueNumber;
+		m_Speller->CheckElement(firstParagraph, firstId);
+		const bool markedBefore = m_Speller->GetTestHighlightCount(firstId) == 1 &&
+			m_Speller->TestHighlightedWords(firstId, L"a") == 1;
+
+		m_Speller->SetEnabled(false);
+		m_Speller->HighlightMisspells();
+		const bool disabled = m_Speller->GetTestHighlightCount() == 0;
+		m_Speller->SetEnabled(true);
+		auto caret = MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange();
+		caret->moveToElementText(firstParagraph);
+		caret->collapse(VARIANT_TRUE);
+		caret->select();
+		BOOL handled = FALSE;
+		OnSpellCheck(0, ID_TOOLS_SPELLCHECK, nullptr, handled);
+		HWND dialog = nullptr;
+		::EnumThreadWindows(::GetCurrentThreadId(), [](HWND hwnd, LPARAM context) -> BOOL {
+			if (!::GetDlgItem(hwnd, IDC_SPELL_REPLACEMENT) || !::GetDlgItem(hwnd, IDC_SPELL_SUGG_LIST))
+				return TRUE;
+			*reinterpret_cast<HWND*>(context) = hwnd;
+			return FALSE;
+		}, reinterpret_cast<LPARAM>(&dialog));
+
+		const bool opened = dialog && !DocChanged() && LoadFile(nextPath) == OK &&
+			m_doc && m_doc->m_body.Document() && m_doc->m_body.Document() != document;
+		const bool closed = opened && !::IsWindow(dialog);
+		const bool cleared = opened && m_Speller->GetTestHighlightCount() == 0;
+		bool markedNext = false;
+		bool preserved = false;
+		if (cleared)
+		{
+			const auto nextDocument = m_doc->m_body.Document();
+			const auto nextParagraph = findParagraph(nextDocument, L"spell-next");
+			if (nextParagraph)
+			{
+				const long nextId = MSHTML::IHTMLUniqueNamePtr(nextParagraph)->uniqueNumber;
+				const CString before(static_cast<LPCWSTR>(nextDocument->body->outerHTML));
+				const bool dirty = DocChanged();
+				const bool undo = m_Speller->GetUndoState();
+				m_Speller->SetHighlightMisspells(true);
+				m_Speller->CheckElement(nextParagraph, nextId);
+				markedNext = m_Speller->GetTestHighlightCount(nextId) == 1 &&
+					m_Speller->TestHighlightedWords(nextId, L"o") == 1;
+				preserved = before == static_cast<LPCWSTR>(nextDocument->body->outerHTML) &&
+					DocChanged() == dirty && m_Speller->GetUndoState() == undo;
+			}
+		}
+
+		const bool passed = markedBefore && disabled && opened && closed && cleared && markedNext && preserved;
+		CStringA report;
+		report.Format("marks-before-switch=%d\ndisabled=%d\ndialog-opened=%d\nswitched=%d\n"
+			"previous-dialog-closed=%d\nprevious-marks-cleared=%d\nnew-mark=%d\npreserved=%d\nresult=%s\n",
+			markedBefore, disabled, dialog != nullptr, opened, closed, cleared, markedNext, preserved,
+			passed ? "pass" : "fail");
+		DWORD written = 0;
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"spellcheck-russian-yo"))
 	{
 		// Exercise the production CSpeller path after the Russian document has
