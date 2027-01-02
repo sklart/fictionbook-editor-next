@@ -1671,10 +1671,29 @@ static MSXML2::IXMLDOMNodePtr SerializeBodyComment(MSHTML::IHTMLDOMNode* node,
   return document->createComment(static_cast<const wchar_t*>(text));
 }
 
+static bool IsExplicitNbspSpan(MSHTML::IHTMLDOMNodePtr node)
+{
+  return node && node->nodeType == NODE_ELEMENT && U::scmp(node->nodeName, L"SPAN") == 0 &&
+      U::scmp(AU::GetAttrB(MSHTML::IHTMLElementPtr(node), L"data-fbe-fb2-nbsp"), L"1") == 0;
+}
+
 // handle inline formatting
 static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
 						MSXML2::IXMLDOMDocument2 *doc)
 {
+  if (IsExplicitNbspSpan(inl)) {
+    // The marker follows the text inside MSHTML. Serialize its contents
+    // directly, including any inline formatting added by the user.
+    MSXML2::IXMLDOMNodePtr fragment(doc->createDocumentFragment());
+    for (MSHTML::IHTMLDOMNodePtr child(inl->firstChild); child; child = child->nextSibling) {
+      const long type = child->nodeType;
+      if (type == NODE_TEXT) fragment->appendChild(MkText(child, doc));
+      else if (const auto comment = SerializeBodyComment(child, doc, type, _bstr_t(child->nodeName)))
+        fragment->appendChild(comment);
+      else if (type == NODE_ELEMENT) fragment->appendChild(ProcessInline(child, doc));
+    }
+    return fragment;
+  }
   //      Source
   _bstr_t		      name(inl->nodeName);
   MSHTML::IHTMLElementPtr     einl(inl);
@@ -1827,12 +1846,18 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
   // target on Save/Reopen, so keep it as a paragraph when it has an id.
   if(!date && !language.length() && U::scmp(cls, L"td") && U::scmp(cls, L"th") && !id.length())
   {
-	const _variant_t plainText(first && first->nodeType == NODE_TEXT && !first->nextSibling
-		? first->nodeValue : _variant_t());
-	const bool whitespace = plainText.vt == VT_BSTR && plainText.bstrVal && U::is_whitespace(plainText.bstrVal);
-	const bool explicitNbsp = whitespace && wcschr(plainText.bstrVal, L'\u00A0') &&
-		U::scmp(AU::GetAttrB(p, L"data-fbe-fb2-nbsp"), L"1") == 0;
-	if (!first || (whitespace && !explicitNbsp))
+	bool empty = true;
+	bool foundWhitespace = false;
+	for (auto child = first; child; child = child->nextSibling) {
+		if (IsExplicitNbspSpan(child) && !child->firstChild) continue;
+		if (!foundWhitespace && child->nodeType == NODE_TEXT && U::is_whitespace(_bstr_t(child->nodeValue))) {
+			foundWhitespace = true;
+			continue;
+		}
+		empty = false;
+		break;
+	}
+	if (empty)
 	{
 		MSHTML::IHTMLElementPtr pParent = MSHTML::IHTMLElementPtr(p)->parentElement;
 		if (forceEmptyLine || MSHTML::IHTMLElement3Ptr(p)->inflateBlock == VARIANT_TRUE ||
@@ -2537,7 +2562,8 @@ static bool RecoveryNormalizationNoOp(MSHTML::IHTMLDOMNode* node, const _bstr_t&
                     const _variant_t href(inlineElement->getAttribute(L"href", 2));
                     *needsLinkFixup = FbeVisualDom::LocalLinkFragment(href) != nullptr;
                 }
-                if (U::scmp(tag, L"SPAN") == 0 && !RecoveryNameIn(cls, {L"code", L"image"})) return decline(L"T370");
+                if (U::scmp(tag, L"SPAN") == 0 && !RecoveryNameIn(cls, {L"code", L"image"}) && !IsExplicitNbspSpan(child))
+                    return decline(L"T370");
                 if (U::scmp(tag, L"A") == 0 && cls.length() && U::scmp(cls, L"note")) return decline(L"T371");
             }
         }
