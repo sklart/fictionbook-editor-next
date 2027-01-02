@@ -106,7 +106,7 @@
       "translations": {
         "en-US": "Move one node to the right with smart mode",
         "ru-RU": "Сдвинуть узел вправо в умном режиме",
-        "uk-UA": "Перемістити вузол праворуч у розумному режимі",
+        "uk-UA": "Перемістити вузол праворуч в розумному режимі",
         "de-DE": "Knoten im intelligenten Modus nach rechts verschieben",
         "fr-FR": "Déplacer le nœud vers la droite en mode intelligent",
         "es-ES": "Mover el nodo a la derecha en modo inteligente",
@@ -239,7 +239,7 @@
       "translations": {
         "en-US": "Customize toolbar...",
         "ru-RU": "Настройка панели...",
-        "uk-UA": "Налаштування панелі...",
+        "uk-UA": "Налаштування панелі…",
         "de-DE": "Symbolleiste anpassen...",
         "fr-FR": "Personnaliser la barre d’outils...",
         "es-ES": "Personalizar barra de herramientas...",

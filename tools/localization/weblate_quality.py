@@ -78,6 +78,9 @@ def plain_ampersands(value):
 
 
 def checks(spec, key, detail, source, resource_mnemonics=False):
+    if spec['component'] == 'genres':
+        return {'format': 'genre-label', 'genreId': key.removeprefix('genre.name.') if key.startswith('genre.name.') else None,
+                'markup': 'plain-text', 'mnemonicsInSource': 0, 'shortcutSuffix': False, 'warnOnLength': False}
     kind = detail.get("kind")
     mnemonic_kinds = {"POPUP", "MENUITEM", "CAPTION", "TEXT", "CONTROL"}
     if resource_mnemonics:
@@ -117,6 +120,12 @@ def nsis_safe(value):
 def validate_translation(detail, source, value, previous=None, previous_source=None):
     errors, warnings = [], []
     policy = detail["checks"]
+    if policy["format"] == "genre-label":
+        from genre_catalogs import label_error
+        error = label_error(value, policy["genreId"])
+        if not error and ENCODED_AMPERSAND.search(value):
+            error = "используйте буквальный амперсанд в подписи жанра"
+        return ([error] if error else []), warnings
     reference = source if not previous or (previous_source is not None and previous_source != source) else previous
     missing_names = protected_names(reference) - protected_names(value)
     if missing_names:

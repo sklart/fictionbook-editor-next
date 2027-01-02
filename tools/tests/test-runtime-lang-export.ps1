@@ -17,7 +17,7 @@ try {
     $modules = @{}
     foreach ($module in $contract.modules) { $modules[$module.module] = @{} }
     foreach ($spec in $registry.sources) {
-        if ($spec.component -eq 'installer') { continue }
+        if ($spec.component -notin @('editor', 'plugins')) { continue }
         $catalog = Read-Json (Join-Path $root $spec.path)
         foreach ($pair in $catalog[$spec.entries].GetEnumerator()) {
             $key = $pair.Key
@@ -36,8 +36,11 @@ try {
     $fallback = $contract.fallbackLanguage
     if ($fallback -cne $registry.sourceLanguage) { throw 'Изменился исходный язык fallback.' }
     if (@(Get-ChildItem -LiteralPath $temp -Directory).Count -ne $registry.languages.Count) { throw 'Неверное число локалей Lang.' }
+    $manifest = Read-Json (Join-Path $root 'packaging/package-manifest.json')
     foreach ($locale in $registry.languages.Keys) {
-        if (@(Get-ChildItem -LiteralPath (Join-Path $temp $locale) -File).Count -ne $contract.modules.Count) { throw "Неверное число модулей $locale." }
+        $expectedFiles = @($contract.modules.file) + @($manifest.core.genreLocaleFiles)
+        $actualFiles = @(Get-ChildItem -LiteralPath (Join-Path $temp $locale) -File | Select-Object -ExpandProperty Name)
+        if (Compare-Object $actualFiles $expectedFiles -CaseSensitive) { throw "Неверный состав Lang для $locale." }
         foreach ($module in $contract.modules) {
             $path = Join-Path $temp "$locale/$($module.file)"
             $actual = Read-Json $path

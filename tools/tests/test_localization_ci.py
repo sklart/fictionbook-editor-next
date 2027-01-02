@@ -18,6 +18,9 @@ class LocalizationCITests(unittest.TestCase):
         cls.addClassCleanup(temp.cleanup)
         cls.root = Path(temp.name).resolve()
         shutil.copytree(ROOT / "localization", cls.root / "localization")
+        taxonomy = cls.root / "runtime/FictionBookGenres.xsd"
+        taxonomy.parent.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / "runtime/FictionBookGenres.xsd", taxonomy)
         for path in ("src/demo.cpp", "runtime/demo.js", "tools/localization/demo.py",
                      ".github/workflows/build.yml", "docs/demo.md"):
             target = cls.root / path

@@ -22,6 +22,8 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python -B tools/localization/weblate_bridge.py installer --check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python -B tools/tests/test_genre_catalogs.py
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     if (-not $SkipFixtures) {
         foreach ($test in @('test_weblate_bridge.py', 'test_localization_ci.py')) {
             python -B (Join-Path 'tools/tests' $test)
