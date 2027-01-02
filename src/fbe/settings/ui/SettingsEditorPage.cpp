@@ -488,11 +488,24 @@ void CSettingsEditorPage::UpdateBackgroundPreview()
 	UpdateCachedBackgroundBitmap(path);
 	const HBITMAP bitmap = ThemeManager::IsHighContrast() ? NULL : m_cachedBackgroundBitmap;
 	const bool bitmapHasAlpha = !ThemeManager::IsHighContrast() && m_cachedBackgroundHasAlpha;
-	CString text = FbeLoadRuntimeStringByKey(L"fbe.settings.editor_background.preview_text", L"Sample editor text\r\nThe quick brown fox.");
+	CString text;
 	const bool unavailable = (m_missingSavedBackground && !m_backgroundSelectionChanged) ||
 		(index == static_cast<int>(m_builtInBackgrounds.size() + 1) && !m_cachedBackgroundBitmap);
-	if(unavailable) text = FbeLoadRuntimeStringByKey(L"fbe.settings.editor_background.unavailable_warning", L"The saved background is unavailable. Its setting will be retained.");
-	text += L"\r\n";
+	if(unavailable)
+	{
+		text = FbeLoadRuntimeStringByKey(L"fbe.settings.editor_background.unavailable_warning", L"The saved background is unavailable. Its setting will be retained.");
+		text += L"\r\n";
+	}
+	// Keep the two scripts and the exact code points of the lookalikes in every locale.
+	text += L"Съешь ещё этих мягких французских булок, да выпей чаю.\r\n"
+		L"The quick brown fox jumps over the lazy dog.\r\n"
+		L"0123456789\r\n"
+		L"O0О · AА · BВ · CС · EЕ · HН · KК · MМ · PР · TТ · XХ\r\n";
+	if(!unavailable)
+	{
+		text += FbeLoadRuntimeStringByKey(L"fbe.settings.editor_background.preview_text", L"Sample editor text\r\nThe quick brown fox.");
+		text += L"\r\n";
+	}
 	text += FbeLoadRuntimeStringByKey(L"fbe.settings.editor_background.preview_spaces", L"Space: A B    Non-breaking: A\u00a0B");
 	CString nbsp = SelectedNbspCharacter();
 	if(nbsp.IsEmpty()) nbsp = _Settings.GetNBSPChar();
@@ -545,7 +558,13 @@ void CEditorBackgroundPreview::SetPreview(HBITMAP bitmap, bool bitmapHasAlpha, c
 	m_text = text;
 	m_softHyphenLabel = softHyphenLabel;
 	m_softHyphenColor = softHyphenColor;
-	if(fontChanged) { if(m_font) ::DeleteObject(m_font); m_font = NULL; m_fontDpi = 0; }
+	if(fontChanged)
+	{
+		if(m_font) ::DeleteObject(m_font);
+		m_font = NULL;
+		m_fontDpi = 0;
+		SetScrollPos(SB_VERT, 0, TRUE);
+	}
 	Invalidate();
 }
 
@@ -559,11 +578,76 @@ void CEditorBackgroundPreview::SetShowSoftHyphens(bool show)
 LRESULT CEditorBackgroundPreview::OnPaint(UINT, WPARAM, LPARAM, BOOL&)
 {
 	CPaintDC dc(m_hWnd); RECT rc; GetClientRect(&rc);
-	PaintPreview(dc, rc);
+	const int contentHeight = PaintPreview(dc, rc, GetScrollPos(SB_VERT));
+	SCROLLINFO info = { sizeof(info), SIF_RANGE | SIF_PAGE | SIF_DISABLENOSCROLL };
+	info.nMax = (std::max)(0, contentHeight - 1);
+	info.nPage = rc.bottom;
+	SetScrollInfo(SB_VERT, &info, TRUE);
+	if(GetFocus() == m_hWnd && (::SendMessageW(m_hWnd, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS) == 0)
+	{
+		::InflateRect(&rc, -1, -1);
+		::DrawFocusRect(dc, &rc);
+	}
 	return 0;
 }
 
-void CEditorBackgroundPreview::PaintPreview(HDC dc, const RECT& rc)
+void CEditorBackgroundPreview::ScrollPreview(int command, int lines)
+{
+	SCROLLINFO info = { sizeof(info), SIF_ALL };
+	if(!GetScrollInfo(SB_VERT, &info)) return;
+	const int line = (std::max)(1, ::MulDiv(m_size, UiMetrics::DpiForWindow(m_hWnd), 72));
+	int position = info.nPos;
+	switch(command)
+	{
+	case SB_LINEUP: position -= line * lines; break;
+	case SB_LINEDOWN: position += line * lines; break;
+	case SB_PAGEUP: position -= static_cast<int>(info.nPage); break;
+	case SB_PAGEDOWN: position += static_cast<int>(info.nPage); break;
+	case SB_THUMBTRACK:
+	case SB_THUMBPOSITION: position = info.nTrackPos; break;
+	case SB_TOP: position = info.nMin; break;
+	case SB_BOTTOM: position = info.nMax; break;
+	default: return;
+	}
+	SetScrollPos(SB_VERT, position, TRUE);
+	if(GetScrollPos(SB_VERT) != info.nPos) Invalidate();
+}
+
+LRESULT CEditorBackgroundPreview::OnVScroll(UINT, WPARAM wParam, LPARAM, BOOL&)
+{
+	ScrollPreview(LOWORD(wParam));
+	return 0;
+}
+
+LRESULT CEditorBackgroundPreview::OnMouseWheel(UINT, WPARAM wParam, LPARAM, BOOL&)
+{
+	m_wheelDelta += GET_WHEEL_DELTA_WPARAM(wParam);
+	const int steps = m_wheelDelta / WHEEL_DELTA;
+	m_wheelDelta %= WHEEL_DELTA;
+	UINT lines = 3;
+	::SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
+	if(steps && lines == WHEEL_PAGESCROLL) ScrollPreview(steps > 0 ? SB_PAGEUP : SB_PAGEDOWN);
+	else if(steps && lines) ScrollPreview(steps > 0 ? SB_LINEUP : SB_LINEDOWN,
+		abs(steps) * static_cast<int>(lines));
+	return 0;
+}
+
+LRESULT CEditorBackgroundPreview::OnKeyDown(UINT, WPARAM key, LPARAM, BOOL& handled)
+{
+	switch(key)
+	{
+	case VK_UP: ScrollPreview(SB_LINEUP); break;
+	case VK_DOWN: ScrollPreview(SB_LINEDOWN); break;
+	case VK_PRIOR: ScrollPreview(SB_PAGEUP); break;
+	case VK_NEXT: ScrollPreview(SB_PAGEDOWN); break;
+	case VK_HOME: ScrollPreview(SB_TOP); break;
+	case VK_END: ScrollPreview(SB_BOTTOM); break;
+	default: handled = FALSE; break;
+	}
+	return 0;
+}
+
+int CEditorBackgroundPreview::PaintPreview(HDC dc, const RECT& rc, int scroll)
 {
 	HBRUSH brush = ::CreateSolidBrush(m_background);
 	::FillRect(dc, &rc, brush); ::DeleteObject(brush);
@@ -624,28 +708,26 @@ void CEditorBackgroundPreview::PaintPreview(HDC dc, const RECT& rc)
 	EnsureFontForDpi();
 	HFONT old = m_font ? static_cast<HFONT>(::SelectObject(dc, m_font)) : NULL;
 	RECT text = rc; ::InflateRect(&text, -6, -3);
-	RECT sample = {};
 	TEXTMETRIC metrics = {};
 	SIZE letters = {};
-	const UINT bodyFlags = DT_LEFT | DT_VCENTER | DT_WORDBREAK;
-	if(!m_text.IsEmpty() && !m_softHyphenLabel.IsEmpty() && ::GetTextMetrics(dc, &metrics) && metrics.tmHeight > 0 &&
-		metrics.tmHeight <= text.bottom - text.top && ::GetTextExtentPoint32(dc, L"AB", 2, &letters) &&
-		letters.cx > 0 && letters.cx <= text.right - text.left)
+	const UINT bodyFlags = DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL | DT_NOPREFIX;
+	RECT measured = text;
+	const int bodyHeight = ::IsRectEmpty(&text) || m_text.IsEmpty() ? 0 :
+		::DrawTextW(dc, m_text, -1, &measured, bodyFlags | DT_CALCRECT);
+	const bool showSample = bodyHeight > 0 && !m_softHyphenLabel.IsEmpty() &&
+		::GetTextMetrics(dc, &metrics) && ::GetTextExtentPoint32W(dc, L"AB", 2, &letters) &&
+		letters.cx > 0 && letters.cx <= text.right - text.left;
+	const int contentHeight = bodyHeight + (showSample ? metrics.tmHeight : 0) + 6;
+	const int viewportHeight = rc.bottom - rc.top;
+	const int offset = (std::min)(scroll, (std::max)(0, contentHeight - viewportHeight));
+	const int saved = ::SaveDC(dc);
+	::IntersectClipRect(dc, text.left, text.top, text.right, text.bottom);
+	text.top -= offset;
+	text.bottom = text.top + bodyHeight;
+	if(bodyHeight > 0) ::DrawTextW(dc, m_text, -1, &text, bodyFlags | DT_NOCLIP);
+	if(showSample)
 	{
-		RECT measured = text;
-		const int bodyHeight = ::DrawText(dc, m_text, -1, &measured, bodyFlags | DT_CALCRECT);
-		if(bodyHeight > 0)
-		{
-			// Follow the wrapped sample text. Reserve a full final line if it overflows.
-			sample = text;
-			sample.top = (std::min)(text.top + bodyHeight, text.bottom - metrics.tmHeight);
-			sample.bottom = sample.top + metrics.tmHeight;
-			text.bottom = sample.top;
-		}
-	}
-	::DrawText(dc, m_text, -1, &text, bodyFlags);
-	if(!::IsRectEmpty(&sample))
-	{
+		RECT sample = { text.left, text.bottom, text.right, text.bottom + metrics.tmHeight };
 		const UINT sampleFlags = DT_LEFT | DT_SINGLELINE | DT_NOPREFIX;
 		::DrawText(dc, L"AB", 2, &sample, sampleFlags);
 		RECT label = sample;
@@ -673,9 +755,11 @@ void CEditorBackgroundPreview::PaintPreview(HDC dc, const RECT& rc)
 			}
 		}
 	}
+	::RestoreDC(dc, saved);
 	if(old) ::SelectObject(dc, old);
 	::FrameRect(dc, &rc, ThemeManager::IsDark() && !ThemeManager::IsHighContrast() ?
 		ThemeManager::Brush(THEME_COLOR_BORDER) : static_cast<HBRUSH>(::GetStockObject(GRAY_BRUSH)));
+	return contentHeight;
 }
 
 LRESULT CEditorBackgroundPreview::OnDestroy(UINT, WPARAM, LPARAM, BOOL&)

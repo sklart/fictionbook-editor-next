@@ -28,12 +28,22 @@ class CEditorBackgroundPreview : public CWindowImpl<CEditorBackgroundPreview, CS
 	CString m_layout;
 	int m_size = 12;
 	UINT m_fontDpi = 0;
+	int m_wheelDelta = 0;
 	void EnsureFontForDpi();
-	void PaintPreview(HDC dc, const RECT& rc);
+	int PaintPreview(HDC dc, const RECT& rc, int scroll = 0);
+	void ScrollPreview(int command, int lines = 1);
 public:
 	DECLARE_WND_SUPERCLASS(NULL, WC_STATIC)
 	BEGIN_MSG_MAP(CEditorBackgroundPreview)
 		MESSAGE_HANDLER(WM_PAINT, OnPaint)
+		MESSAGE_HANDLER(WM_VSCROLL, OnVScroll)
+		MESSAGE_HANDLER(WM_MOUSEWHEEL, OnMouseWheel)
+		MESSAGE_HANDLER(WM_LBUTTONDOWN, OnClick)
+		MESSAGE_HANDLER(WM_KEYDOWN, OnKeyDown)
+		MESSAGE_HANDLER(WM_GETDLGCODE, OnGetDlgCode)
+		MESSAGE_HANDLER(WM_SETFOCUS, OnFocusChanged)
+		MESSAGE_HANDLER(WM_KILLFOCUS, OnFocusChanged)
+		MESSAGE_HANDLER(WM_SIZE, OnFocusChanged)
 		MESSAGE_HANDLER(WM_ERASEBKGND, OnEraseBackground)
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 	END_MSG_MAP()
@@ -41,6 +51,12 @@ public:
 		const CString& layout, const CString& text, const CString& softHyphenLabel, COLORREF softHyphenColor);
 	void SetShowSoftHyphens(bool show);
 	LRESULT OnPaint(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnVScroll(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnMouseWheel(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnClick(UINT, WPARAM, LPARAM, BOOL& handled) { SetFocus(); handled = FALSE; return 0; }
+	LRESULT OnKeyDown(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnGetDlgCode(UINT, WPARAM, LPARAM, BOOL&) { return DLGC_WANTARROWS; }
+	LRESULT OnFocusChanged(UINT, WPARAM, LPARAM, BOOL& handled) { Invalidate(); handled = FALSE; return 0; }
 	LRESULT OnEraseBackground(UINT, WPARAM, LPARAM, BOOL&) { return 1; }
 	LRESULT OnDestroy(UINT, WPARAM, LPARAM, BOOL&);
 };
