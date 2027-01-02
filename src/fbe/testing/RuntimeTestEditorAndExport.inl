@@ -3579,6 +3579,144 @@
 		CStringA report; report.Format("clipboard_checks\t%I64u\r\nbitmap_detected\t%d\r\n", g_idleProfile.clipboardChecks - checks, m_clipboard_has_bitmap ? 1 : 0);
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close(); ::PostQuitMessage(written == static_cast<DWORD>(report.GetLength()) ? 0 : 1); return 0;
 	}
+	if (IsFbeTestScenario(L"smart-spellcheck-performance"))
+	{
+		FILETIME now{}, created{}, exited{}, kernel{}, user{};
+		::GetSystemTimeAsFileTime(&now);
+		const HANDLE process = ::GetCurrentProcess();
+		const auto ticks = [](FILETIME t) { return (static_cast<ULONGLONG>(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
+		const auto openMs = ::GetProcessTimes(process, &created, &exited, &kernel, &user)
+			? (ticks(now) - ticks(created)) / 10000 : 0;
+		LARGE_INTEGER frequency{};
+		if (!m_doc || !m_doc->m_body.Document() || !::QueryPerformanceFrequency(&frequency))
+		{
+			output.Close(); ::PostQuitMessage(1); return 0;
+		}
+		ShowView(BODY);
+		const auto document = m_doc->m_body.Document();
+		if (!m_Speller)
+		{
+			m_Speller = new CSpeller(U::GetProgDir() + L"Dict\\");
+			m_Speller->SetFrame(m_hWnd);
+			m_Speller->AttachDocument(document);
+		}
+		m_Speller->SetEnabled(true);
+		m_Speller->SetCheckRussianYoUsage(false);
+		const auto window = document->parentWindow;
+		const MSHTML::IHTMLElement2Ptr body(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
+		const MSHTML::IHTMLElementCollectionPtr paragraphs(body->getElementsByTagName(L"P"));
+		const MSHTML::IHTMLElementPtr paragraph(paragraphs->item(_variant_t(0L), _variant_t()));
+		const _bstr_t original(paragraph->innerText);
+		const auto measure = [&](auto work) {
+			LARGE_INTEGER before{}, after{};
+			::QueryPerformanceCounter(&before);
+			work();
+			::QueryPerformanceCounter(&after);
+			return (after.QuadPart - before.QuadPart) * 1000000 / frequency.QuadPart;
+		};
+		CStringA report("mode,trial,open_ms,refresh_us,local_edit_us,scroll_us,hunspell_spell,hunspell_suggest,working_set_bytes,private_bytes,gdi,user,segments\n");
+		for (int trial = 0; trial < 3; ++trial)
+			for (int index = 0; index < 3; ++index)
+			{
+				const int mode = (trial + index) % 3;
+				m_Speller->SetHighlightMisspells(false);
+				window->scrollTo(0, 0);
+				paragraph->innerText = original;
+				m_Speller->SetSmartSpellcheck({SmartSpellcheck::ParseStyle(mode), mode != 0, mode != 0});
+				m_Speller->StartTestHunspellCount();
+				const auto refresh = measure([&] { m_Speller->SetHighlightMisspells(true); });
+				const auto edit = measure([&] {
+					paragraph->insertAdjacentText(L"beforeEnd", L" localedit");
+					m_Speller->CheckElement(paragraph, -1);
+				});
+				const auto scroll = measure([&] {
+					window->scrollTo(0, 1000);
+					m_Speller->CheckCurrentPage();
+					window->scrollTo(0, 0);
+					m_Speller->CheckCurrentPage();
+				});
+				const auto calls = m_Speller->EndTestHunspellCount();
+				PROCESS_MEMORY_COUNTERS_EX memory{};
+				memory.cb = sizeof(memory);
+				::GetProcessMemoryInfo(process, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), memory.cb);
+				report.AppendFormat("%d,%d,%llu,%lld,%lld,%lld,%d,%d,%Iu,%Iu,%lu,%lu,%Iu\n",
+					mode, trial, openMs, refresh, edit, scroll, calls.spell, calls.suggest,
+					memory.WorkingSetSize, memory.PrivateUsage,
+					::GetGuiResources(process, GR_GDIOBJECTS), ::GetGuiResources(process, GR_USEROBJECTS),
+					m_Speller->GetTestHighlightCount());
+			}
+		DWORD written = 0;
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(0);
+		return 0;
+	}
+	if (IsFbeTestScenario(L"smart-spellcheck-settings-read"))
+	{
+		const SmartSpellcheck::Options expected{SmartSpellcheck::Style::Combined, true, true};
+		const bool passed = _Settings.GetSmartSpellcheck() == expected;
+		CStringA report;
+		report.Format("SpellSettingsPersistenceTests=%s\nresult=%s\n", passed ? "PASS" : "FAIL",
+			passed ? "pass" : "fail");
+		DWORD written = 0;
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
+	if (IsFbeTestScenario(L"smart-spellcheck-rendering"))
+	{
+		if (!m_doc || !m_doc->m_body.Document()) { output.Close(); ::PostQuitMessage(1); return 0; }
+		ShowView(BODY);
+		const auto document = m_doc->m_body.Document();
+		if (!m_Speller)
+		{
+			m_Speller = new CSpeller(U::GetProgDir() + L"Dict\\");
+			m_Speller->SetFrame(m_hWnd);
+			m_Speller->AttachDocument(document);
+		}
+		m_Speller->SetEnabled(true);
+		m_Speller->SetHighlightMisspells(true);
+		const MSHTML::IHTMLElement2Ptr body(document->body);
+		const MSHTML::IHTMLElementCollectionPtr paragraphs(body->getElementsByTagName(L"P"));
+		const MSHTML::IHTMLElementPtr paragraph(paragraphs->item(_variant_t(paragraphs->length - 1), _variant_t()));
+		const long id = MSHTML::IHTMLUniqueNamePtr(paragraph)->uniqueNumber;
+		const auto html = [&]() { return CString(static_cast<LPCWSTR>(document->body->outerHTML)); };
+		const CString initialHtml = html();
+		const bool initialDirty = m_doc->DocChanged();
+		const bool initialUndo = m_Speller->GetUndoState();
+		const SmartSpellcheck::Options classic{};
+		const SmartSpellcheck::Options point{SmartSpellcheck::Style::Letters, false, true};
+		const SmartSpellcheck::Options combined{SmartSpellcheck::Style::Combined, true, true};
+		const auto render = [&](SmartSpellcheck::Options options) {
+			m_Speller->SetSmartSpellcheck(options);
+			m_Speller->CheckElement(paragraph, id);
+			return m_Speller->GetTestHighlightCount(id);
+		};
+		const bool whole = render(classic) == 1 &&
+			m_Speller->TestHighlightedWords(id, L"\u043a\u043d\u0438\u0433a") == 1;
+		const bool letters = render(point) == 1 && m_Speller->TestHighlightedWords(id, L"a") == 1;
+		const bool both = render(combined) == 2;
+		const bool noAccumulation = render(combined) == 2;
+		m_Speller->SetHighlightMisspells(false);
+		const bool cleared = m_Speller->GetTestHighlightCount() == 0;
+		const bool preserved = html() == initialHtml && m_doc->DocChanged() == initialDirty &&
+			m_Speller->GetUndoState() == initialUndo;
+		const bool defaults = _Settings.GetSmartSpellcheck() == classic;
+		_Settings.SetSmartSpellcheck(combined);
+		CString settingsError;
+		const bool saved = _Settings.TrySave(settingsError);
+		const bool passed = whole && letters && both && noAccumulation && cleared && preserved && defaults && saved;
+		CStringA report;
+		report.Format("SpellHighlightRenderingTests=%s\nclassic=%d\nletters=%d\ncombined=%d\n"
+			"no-accumulation=%d\ncleared=%d\npreserved=%d\ndefaults=%d\nsaved=%d\nresult=%s\n", passed ? "PASS" : "FAIL",
+			whole, letters, both, noAccumulation, cleared, preserved, defaults, saved, passed ? "pass" : "fail");
+		DWORD written = 0;
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"spellcheck-russian-yo"))
 	{
 		// Exercise the production CSpeller path after the Russian document has

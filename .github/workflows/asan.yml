@@ -68,6 +68,10 @@ jobs:
         if: matrix.shard <= 1
         shell: pwsh
         run: ./tools/tests/test-asan-regressions-native.ps1 -Sanitizer Address -Platform ${{ matrix.platform }}
+      - name: Run Smart Spellcheck AddressSanitizer tests
+        if: matrix.shard <= 1
+        shell: pwsh
+        run: ./tools/tests/test-smart-spellcheck-native.ps1 -Sanitizer Address -Platform ${{ matrix.platform }}
       - name: Record and reconcile verified MIDL output
         shell: pwsh
         run: |

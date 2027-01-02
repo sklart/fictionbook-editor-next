@@ -586,6 +586,13 @@
 #define IDC_EDITOR_CARET_PREVIEW         1791
 #define IDC_EDITOR_PREVIEW_GROUP         1792
 #define IDC_OPTIONS_SOURCE_PREVIEW_GROUP 1793
+#define IDC_SPELL_STYLE_LABEL           1860
+#define IDC_SPELL_STYLE                 1861
+#define IDC_SPELL_OCR                   1862
+#define IDC_SPELL_MIXED                 1863
+#define IDC_SPELL_PREVIEW               1864
+#define IDC_SPELL_DEFAULTS              1865
+#define IDC_SPELL_PREVIEW_LABEL         1866
 #define IDC_CHECK_RUSSIAN_YO_USAGE       1794
 #define IDC_IMAGETYPE                   1101
 #define IDC_EDIT3                       1102

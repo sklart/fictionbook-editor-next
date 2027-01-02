@@ -9,6 +9,7 @@
 #include "ModelessDialog.h"
 #include "Splitter.h"
 #include "SpellText.h"
+#include "SmartSpellcheck.h"
 #include "CustomDictionaryIO.h"
 
 struct SpellVersionAdjustment {
@@ -178,6 +179,7 @@ public:
 		LoadCustomDict();
 		m_checkedPageParagraphs.clear();
 		m_yoUsageCache.clear();
+		m_smartLetters.clear();
 		m_yoCustomExceptions.clear();
 		for(int index = 0; index < m_CustomDict.GetSize(); ++index)
 		{
@@ -186,7 +188,7 @@ public:
 			canonical.MakeLower();
 			if(canonical.Find(L'ё') >= 0) m_yoCustomExceptions.insert(canonical.GetString());
 		}
-		if(changed && m_checkRussianYoUsage && m_HighlightMisspells && m_ihrs)
+		if(changed && (m_checkRussianYoUsage || !(m_smartOptions == SmartSpellcheck::Options{})) && m_HighlightMisspells && m_ihrs)
 		{
 			ClearAllMarks();
 			HighlightMisspells();
@@ -227,6 +229,9 @@ public:
 	void CheckScroll();
 	void CheckElement(MSHTML::IHTMLElementPtr elem, long uniqID);
 	void ResetTestDiagnostics() { m_testCheckElementCalls = 0; m_testVisitedParagraphs = 0; m_testCheckScrollCalls = 0; m_testRecheckedParagraphs = 0; }
+	struct HunspellCalls { int spell = 0, suggest = 0; };
+	void StartTestHunspellCount() { m_testCountHunspell = true; m_testHunspellCalls = {}; }
+	HunspellCalls EndTestHunspellCount() { m_testCountHunspell = false; return m_testHunspellCalls; }
 	long GetTestCheckElementCalls() const { return m_testCheckElementCalls; }
 	long GetTestVisitedParagraphs() const { return m_testVisitedParagraphs; }
 	long GetTestCheckScrollCalls() const { return m_testCheckScrollCalls; }
@@ -240,6 +245,7 @@ public:
 	SPELL_RESULT SpellCheck(CString word);
 	SPELL_RESULT CheckWord(CString word);
 	void SetCheckRussianYoUsage(bool enabled);
+	void SetSmartSpellcheck(SmartSpellcheck::Options options);
 	bool CheckRussianYoUsage(CString word, CString* correction = nullptr);
 	CStrings* GetSuggestions(CString word);
 	void ClearMarks(int elemID);
@@ -296,6 +302,18 @@ protected:
 	MSHTML::IHTMLElement2Ptr m_scrollElement;
 	MSHTML::IHTMLRenderStylePtr m_irs;
 	MSHTML::IHTMLRenderStylePtr m_irsYo;
+	enum SmartRenderStyle { SmartLetters, SmartBoth, MixedLetters, MixedBoth, MixedWord, SmartRenderStyles };
+	MSHTML::IHTMLRenderStylePtr m_smartStyles[SmartRenderStyles];
+	SmartSpellcheck::Options m_smartOptions;
+	std::map<CString, uint32_t> m_smartLetters;
+	std::set<long> m_smartVisible;
+	int m_smartBudget = 0;
+	uint32_t AnalyzeMisspelling(const CString& word);
+	MSHTML::IHTMLRenderStylePtr GetSmartRenderStyle(SmartRenderStyle style);
+	bool AddMark(long id, MSHTML::IMarkupPointer* start, MSHTML::IMarkupPointer* end,
+		MSHTML::IHTMLRenderStyle* style);
+	bool AddLetterMarks(long id, MSHTML::IMarkupPointer* start, MSHTML::IMarkupPointer* end,
+		const CString& word, uint32_t letters, bool mixed);
 	MSHTML::IMarkupContainer2Ptr m_mkc;
 	MSHTML::IMarkupServicesPtr m_ims;
 	MSHTML::IDisplayServicesPtr m_ids;
@@ -324,6 +342,8 @@ protected:
 	long m_testVisitedParagraphs;
 	long m_testCheckScrollCalls;
 	long m_testRecheckedParagraphs = 0;
+	bool m_testCountHunspell = false;
+	HunspellCalls m_testHunspellCalls;
 	int m_prevY, m_codePage;
 	HWND m_frame;
 	SPELL_LANG m_Lang;
@@ -348,6 +368,7 @@ protected:
 	bool SaveCustomDict();
 	MSHTML::IHTMLTxtRangePtr GetSelWordRange();
 	CString GetSelWord();
+	bool IsMixedSelection(const CString& word);
 
 	CSplitter* splitter;
 	void MarkWords(MSHTML::IHTMLElementPtr elem, long uniqID, CWords& words, const CString& text);

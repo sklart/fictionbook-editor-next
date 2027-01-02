@@ -1,0 +1,39 @@
+[CmdletBinding()]
+param([string]$FbeExe, [int]$TimeoutSeconds = 90)
+
+$ErrorActionPreference = 'Stop'
+if (-not $FbeExe) { $FbeExe = Join-Path $PSScriptRoot '../../out/Release/FBE.exe' }
+. (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+$isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'smart-spellcheck'
+$passed = $false
+$fixture = Join-Path $isolation.Root 'spell.fb2'
+$oldMode, $oldScenario = $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO
+try {
+    @'
+<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+<description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>Smart Spellcheck</book-title><lang>ru</lang></title-info><document-info><id>smart-spellcheck</id><version>1.0</version></document-info></description>
+<body><section><p>&#1082;&#1085;<strong>&#1080;&#1075;</strong><emphasis>a</emphasis></p></section></body>
+</FictionBook>
+'@ | Set-Content -LiteralPath $fixture -Encoding utf8
+    $initial = (Get-FileHash -LiteralPath $fixture).Hash
+    $env:FBE_NEXT_TEST_MODE = '1'
+    foreach ($scenario in @('smart-spellcheck-rendering', 'smart-spellcheck-settings-read')) {
+        $env:FBE_NEXT_TEST_SCENARIO = $scenario
+        $report = Join-Path $isolation.Root "$scenario.txt"
+        $arguments = @('--portable', '-b', ('"' + $report + '"'), ('"' + $fixture + '"'))
+        $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList $arguments -WindowStyle Hidden -PassThru
+        $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $scenario -Report $report -TimeoutSeconds $TimeoutSeconds
+        $result = if (Test-Path -LiteralPath $report) { Get-Content -Raw -LiteralPath $report } else { '<report missing>' }
+        Write-Host $result
+        if ($exitCode -ne 0 -or $result -notmatch '(?m)^result=pass\r?$') {
+            throw "$scenario failed with exit code $exitCode"
+        }
+    }
+    if ((Get-FileHash -LiteralPath $fixture).Hash -ne $initial) { throw 'The FB2 changed during diagnosis.' }
+    $passed = $true
+}
+finally {
+    $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO = $oldMode, $oldScenario
+    Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
+}
