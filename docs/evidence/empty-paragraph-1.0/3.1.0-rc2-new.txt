@@ -1,0 +1,19 @@
+<!-- DPI 120/120 -->
+
+<DIV id=fbw_body contentEditable=true style="OVERFLOW-X: visible; DISPLAY: block" notePreviewHandlersAttached="true"><DIV class=annotation xmlns:l="http://www.w3.org/1999/xlink" xmlns:f="http://www.gribuser.ru/xml/fictionbook/2.0">
+<P>&nbsp;</P></DIV>
+<DIV class=history xmlns:l="http://www.w3.org/1999/xlink" xmlns:f="http://www.gribuser.ru/xml/fictionbook/2.0">
+<P>1.0 — создание документа</P></DIV>
+<DIV class=body xmlns:l="http://www.w3.org/1999/xlink" xmlns:f="http://www.gribuser.ru/xml/fictionbook/2.0" fbname="">
+<DIV class=section>
+<P>&nbsp;</P></DIV></DIV></DIV>
+<!-- computed styles
+DIV annotation# Times New Roman | 16pt | 400 | normal | #6633ff | transparent |
+children: 0 [] P # Times New Roman | 16pt | 400 | normal | #6633ff | transparent |
+DIV history# Times New Roman | 16pt | 400 | normal | #ff1515 | transparent | 1.0 — создание документа
+children: 1 [3:49] P # Times New Roman | 16pt | 400 | normal | #ff1515 | transparent | 1.0 — создание документа
+DIV body# Times New Roman | 16pt | 400 | normal | #000000 | transparent |
+DIV section# Times New Roman | 16pt | 400 | normal | #000000 | transparent |
+children: 0 [] P # Times New Roman | 16pt | 400 | normal | #000000 | transparent |
+history range: 1.0 —
+-->

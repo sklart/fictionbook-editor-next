@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+ <description>
+  <title-info>
+   <genre>prose</genre>
+   <author>
+    <first-name>Test</first-name>
+    <last-name>Author</last-name>
+   </author>
+   <book-title>Проверка отображения</book-title>
+   <annotation>
+    <p>1.0 — создание документа</p>
+    <p><strong>1.0</strong> — выделение в FB2</p>
+   </annotation>
+   <lang>ru</lang>
+  </title-info>
+  <document-info>
+   <author>
+    <first-name>Test</first-name>
+    <last-name>Author</last-name>
+   </author>
+   <date>2027-01-02</date>
+   <id>ep31-test</id>
+   <version>1.0</version>
+   <history>
+    <p>1.0 — создание документа</p>
+   </history>
+  </document-info>
+ </description>
+ <body>
+  <section>
+   <p>Вступление A B.</p>
+   <empty-line/>
+  </section>
+  <section>
+   <title>
+    <p id="cut">Заголовок</p>
+   </title>
+   <empty-line/>
+   <empty-line/>
+   <p>Текст C D.</p>
+   <p> </p>
+   <empty-line/>
+  </section>
+ </body>
+</FictionBook>

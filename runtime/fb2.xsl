@@ -189,10 +189,18 @@
  
   <!-- text -->
   <xsl:template match="f:p | f:v">
-    <p><xsl:call-template name="id"/><xsl:call-template name="style"/><xsl:call-template name="language"/><xsl:apply-templates/></p>
+    <p><xsl:call-template name="id"/><xsl:call-template name="style"/><xsl:call-template name="language"/>
+      <!-- Keep the mark with the text when editing splits or joins paragraphs. -->
+      <xsl:choose>
+        <xsl:when test="self::f:p and not(*) and contains(., '&#160;') and not(normalize-space(translate(., '&#160;', ' ')))">
+          <span data-fbe-fb2-nbsp="1"><xsl:value-of select="."/></span>
+        </xsl:when>
+        <xsl:otherwise><xsl:apply-templates/></xsl:otherwise>
+      </xsl:choose>
+    </p>
   </xsl:template>
   <xsl:template match="f:empty-line">
-    <p><xsl:call-template name="id"/></p>
+    <p data-fbe-fb2-empty-line="1"><xsl:call-template name="id"/></p>
   </xsl:template>
   <xsl:template match="f:text-author | f:subtitle">
     <p class="{local-name()}">

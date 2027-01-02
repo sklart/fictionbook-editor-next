@@ -600,6 +600,31 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 			const bool repeatOpened = repeatSaved && LoadFile(repeatPath) == OK; pump();
 			repeatRoundTrip = repeatOpened && xmlBeforeRepeat == CString(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));
 		}
+		bool standaloneNbsp = !directTested;
+		if (directTested && reopened) {
+			stage = "standalone-nbsp";
+			ShowView(BODY);
+			m_doc->m_body.SetFocus(); pump();
+			const auto reopenedBody = m_doc->m_body.Document();
+			const auto tail = MSHTML::IHTMLBodyElementPtr(reopenedBody->body)->createTextRange();
+			if (tail->findText(L"standalone tail", 0, 0)) {
+				tail->collapse(VARIANT_FALSE);
+				tail->select(); pump();
+				const HWND input = ::GetFocus();
+				if (input && ::IsChild(m_doc->m_body, input)) {
+					::SendMessageW(input, WM_CHAR, VK_RETURN, 1); pump();
+					const auto standaloneXml = [&]() { return CString(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml)); };
+					const auto empty = standaloneXml();
+					::SendMessageW(input, WM_CHAR, L'\u00A0', 1); pump();
+					const auto filled = standaloneXml();
+					SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump();
+					const bool undo = standaloneXml() == empty;
+					SendMessage(WM_COMMAND, ID_EDIT_REDO, 0); pump();
+					standaloneNbsp = undo && standaloneXml() == filled && filled.Find(L"<p>\u00A0</p>") >= 0 &&
+						filled.Find(L"data-fbe-fb2-nbsp") < 0;
+				}
+			}
+		}
 		report.Format("mode=%s\nfocus=%d\nundo-focus-routed=%d\nundo-count-before=%d\nundo-count-first=%d\nundo-count-second=%d\nfirst-text=%s\nsecond-text=%s\nundo-steps=%d\nrestored=%d\nreplay=%d\nvalid-text=%d\nsaved=%d\nreopened=%d\nxml-matches=%d\n",
 			static_cast<LPCSTR>(codepoints(configuredMarker)), focusInside, routedFocus, initialUndo, firstUndo, secondUndo, static_cast<LPCSTR>(codepoints(firstText)),
 			static_cast<LPCSTR>(codepoints(secondText)), steps, restored, replay, validText, saved, reopened, xmlMatches);
@@ -608,6 +633,7 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 			static_cast<LPCSTR>(codepoints(redo1Text)), static_cast<LPCSTR>(codepoints(redo2Text)), caretPosition, priorHistory, selectionInput, selectionUndo, thirdTested, thirdInput, thirdUndo, thirdRedo); report += history;
 		report += toggleReport;
 		CStringA directReport; directReport.Format("direct-tested=%d\ndirect-input=%d\ndirect-undo=%d\ndirect-redo=%d\ndirect-save-input=%d\n", directTested, directInput, directUndo, directRedo, directSaveInput); report += directReport;
+		report += standaloneNbsp ? "standalone-nbsp=1\n" : "standalone-nbsp=0\n";
 		CStringA directSelectionReport; directSelectionReport.Format("direct-selection-tested=%d\ndirect-selection-input=%d\ndirect-selection-undo=%d\ndirect-selection-redo=%d\n", directSelectionTested, directSelectionInput, directSelectionUndo, directSelectionRedo); report += directSelectionReport;
 		CStringA crossReport; crossReport.Format("cross-tested=%d\ncross-input=%d\ncross-undo=%d\ncross-redo=%d\ncross-roundtrip=%d\n", crossTested, crossInput, crossUndo, crossRedo, crossRoundTrip); report += crossReport;
 		CStringA geometryReport; geometryReport.Format("geometry-tested=%d\ngeometry-found=%d\ngeometry-unchanged=%d\ngeometry-width=%ld\ngeometry-height=%ld\n", geometryTested, geometryFound, geometryUnchanged, geometryWidth, geometryHeight); report += geometryReport;
@@ -618,7 +644,7 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 		CStringA repeatReport; repeatReport.Format("repeat-applied=%d\nrepeat-inserted=%d\nrepeat-preserved=%d\nrepeat-roundtrip=%d\n", repeatTested, repeatInserted, repeatPreserved, repeatRoundTrip); report += repeatReport;
 		CStringA counts; counts.Format("undo-count-after-undo=%d\nredo-count-after-undo=%d\n", afterUndo, afterUndoRedo); report += counts;
 		passed = focusInside && caretPosition && geometryFound && geometryUnchanged && sourceRoundTrip && sourceLinkValid && priorHistory && restored && replay && directInput && directUndo && directRedo && directSaveInput && directSelectionInput && directSelectionUndo && directSelectionRedo && crossInput && crossUndo && crossRedo && crossRoundTrip && selectionInput && selectionUndo &&
-			(!thirdTested || (thirdInput && thirdUndo && thirdRedo)) && changedDisplay && unchangedOther && toggleRestored && toggleUndoRedo && repeatInserted && repeatPreserved && repeatRoundTrip && validText && saved && reopened && xmlMatches;
+			(!thirdTested || (thirdInput && thirdUndo && thirdRedo)) && changedDisplay && unchangedOther && toggleRestored && toggleUndoRedo && repeatInserted && repeatPreserved && repeatRoundTrip && standaloneNbsp && validText && saved && reopened && xmlMatches;
 	}
 	catch (const _com_error& error) { CStringA line; line.Format("stage=%s\nerror=0x%08lX\n", stage, static_cast<unsigned long>(error.Error())); report += line; }
 	report += passed ? "result=pass\n" : "result=fail\n";

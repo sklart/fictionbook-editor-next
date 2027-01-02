@@ -1628,6 +1628,7 @@ restart:
 			U::scmp(name,L"TABLE") && U::scmp(name,L"TBODY") && U::scmp(name,L"TR") &&
 			U::scmp(name,L"TD") && U::scmp(name,L"TH") &&
 			(U::scmp(name,L"SPAN") || U::scmp(curelem->className, L"code")) &&
+			(U::scmp(name,L"SPAN") || U::scmp(AU::GetAttrB(curelem, L"data-fbe-fb2-nbsp"), L"1")) &&
 			U::scmp(name,L"#text") && U::scmp(name,L"BR") &&
 			(U::scmp(name,L"IMG") || U::scmp(curelem->parentElement->className, L"image")) &&
 			// Added by SeNS: inline images support
@@ -6751,6 +6752,69 @@ VARIANT_BOOL  CFBEView::OnKeyDown(IDispatch *evt)
 	if (oe && (oe->keyCode == VK_LEFT || oe->keyCode == VK_UP || oe->keyCode == VK_PRIOR || oe->keyCode == VK_HOME))
 		m_startMatch = m_endMatch = 0;
 	return VARIANT_TRUE;
+}
+
+VARIANT_BOOL CFBEView::OnKeyPress(IDispatch* event)
+{
+	if (!m_normalize || !m_mk_srv) return VARIANT_TRUE;
+	try {
+		const MSHTML::IHTMLEventObjPtr key(event);
+		if (!key || (key->keyCode != L'\u00A0' && key->keyCode != L' ')) return VARIANT_TRUE;
+		const auto document = Document();
+		const MSHTML::IHTMLTxtRangePtr range(document->selection->createRange());
+		const MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
+		if (!range || !root || root->contains(range->parentElement()) != VARIANT_TRUE) return VARIANT_TRUE;
+		MSHTML::IHTMLElementPtr paragraph(range->parentElement());
+		while (paragraph && paragraph != root && U::scmp(paragraph->tagName, L"P")) paragraph = paragraph->parentElement;
+		if (!paragraph || paragraph == root) return VARIANT_TRUE;
+		const MSHTML::IHTMLDOMNodePtr paragraphNode(paragraph);
+		const MSHTML::IHTMLDOMNodePtr first(paragraphNode->firstChild);
+		if (key->keyCode == L' ') {
+			// MSHTML can leave the caret inside the wrapper after deleting its
+			// last NBSP. Do not let an ordinary Space inherit that marker.
+			if (first && !first->firstChild && !U::scmp(first->nodeName, L"SPAN")) {
+				const MSHTML::IHTMLElementPtr span(first);
+				if (!U::scmp(AU::GetAttrB(span, L"data-fbe-fb2-nbsp"), L"1"))
+					CheckError(m_mk_srv->RemoveElement(span));
+			}
+			return VARIANT_TRUE;
+		}
+		const CString text(static_cast<LPCWSTR>(_bstr_t(paragraph->innerText)));
+		if (!U::is_whitespace(text.GetString())) {
+			const auto whole = MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange();
+			whole->moveToElementText(paragraph);
+			if (range->compareEndPoints(L"StartToStart", whole) != 0 ||
+				range->compareEndPoints(L"EndToEnd", whole) != 0) return VARIANT_TRUE;
+		}
+
+		const bool placeholder = first && !first->nextSibling && first->nodeType == NODE_TEXT &&
+			!U::scmp(_bstr_t(first->nodeValue), L"\u00A0");
+		const MSHTML::IHTMLElementPtr span(document->createElement(L"<SPAN data-fbe-fb2-nbsp=\"1\">"));
+		MSHTML::IMarkupPointerPtr start, end;
+		CheckError(m_mk_srv->CreateMarkupPointer(&start));
+		CheckError(m_mk_srv->CreateMarkupPointer(&end));
+		if (!first || placeholder || !U::is_whitespace(text.GetString())) {
+			CheckError(start->MoveAdjacentToElement(paragraph, MSHTML::ELEM_ADJ_AfterBegin));
+			CheckError(end->MoveAdjacentToElement(paragraph, MSHTML::ELEM_ADJ_BeforeEnd));
+		} else CheckError(m_mk_srv->MovePointersToRange(range, start, end));
+
+		// Wrap MSHTML's blank-paragraph placeholder in place. Native markup
+		// operations undo the wrapper and text together without removing the P.
+		FbeDom::MarkupUndoUnitScope undo(m_mk_srv, L"Insert non-breaking space");
+		if (!placeholder) CheckError(m_mk_srv->remove(start, end));
+		CheckError(m_mk_srv->InsertElement(span, start, end));
+		if (!placeholder) {
+			CheckError(start->MoveAdjacentToElement(span, MSHTML::ELEM_ADJ_AfterBegin));
+			wchar_t nbsp[] = L"\u00A0";
+			CheckError(m_mk_srv->InsertText(nbsp, 1, start));
+		}
+		key->returnValue = VARIANT_FALSE;
+		if (SUCCEEDED(start->raw_MoveAdjacentToElement(span, MSHTML::ELEM_ADJ_AfterEnd)) &&
+			SUCCEEDED(m_mk_srv->MoveRangeToPointers(start, start, range))) range->raw_select();
+		return VARIANT_FALSE;
+	} catch (const _com_error&) {
+		return VARIANT_TRUE;
+	}
 }
 
 VARIANT_BOOL CFBEView::OnKeyUp(IDispatch*)
