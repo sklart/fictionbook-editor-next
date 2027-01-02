@@ -4096,6 +4096,13 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			RECT rc = {}; if(window) page.m_backgroundPreview.GetClientRect(&rc);
 			const int width = rc.right - rc.left, height = rc.bottom - rc.top;
 			const bool ready = window && button && width > 0 && height > 0;
+			const CString& sampleText = page.m_backgroundPreview.m_text;
+			const int cyrillic = sampleText.Find(L"Съешь ещё этих мягких французских булок, да выпей чаю.\r\n");
+			const int latin = sampleText.Find(L"The quick brown fox jumps over the lazy dog.\r\n");
+			const int digits = sampleText.Find(L"0123456789\r\n");
+			const int lookalikes = sampleText.Find(L"O0О · AА · BВ · CС · EЕ · HН · KК · MМ · PР · TТ · XХ\r\n");
+			append(dark ? "multilingual-sample-dark" : "multilingual-sample-light",
+				ready && cyrillic >= 0 && cyrillic < latin && latin < digits && digits < lookalikes);
 			auto click = [&](bool checked) {
 				if(!ready) return false;
 				::SendMessageW(button, BM_SETCHECK, checked ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -4110,22 +4117,18 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 				if(!canvas.Create(area.right, area.bottom, 32)) return false;
 				HDC dc = canvas.GetDC();
 				if(!dc) return false;
-				page.m_backgroundPreview.PaintPreview(dc, area);
+				const int contentHeight = page.m_backgroundPreview.PaintPreview(dc, area, expectOverflow ? INT_MAX : 0);
 				HFONT previous = page.m_backgroundPreview.m_font ? static_cast<HFONT>(::SelectObject(dc, page.m_backgroundPreview.m_font)) : NULL;
 				TEXTMETRIC metrics = {}; SIZE advance = {};
-				RECT body = area; ::InflateRect(&body, -6, -3);
 				const bool measured = previous && ::GetTextMetrics(dc, &metrics) && ::GetTextExtentPoint32(dc, L"A", 1, &advance);
-				const int bodyHeight = measured ? ::DrawText(dc, page.m_backgroundPreview.m_text, -1, &body,
-					DT_LEFT | DT_VCENTER | DT_WORDBREAK | DT_CALCRECT) : 0;
 				if(previous) ::SelectObject(dc, previous);
-				const int remaining = area.bottom - 6 - metrics.tmHeight;
-				const bool overflow = bodyHeight > remaining;
-				bool valid = measured && bodyHeight > 0 && remaining >= 0 && expectOverflow == overflow;
+				const bool overflow = contentHeight > area.bottom;
+				bool valid = measured && contentHeight > 6 + metrics.tmHeight && expectOverflow == overflow;
 				if(valid) {
 					lineHeight = metrics.tmHeight;
 					const int x = 6 + advance.cx;
 					const int size = (std::max)(2L, metrics.tmHeight / 5);
-					const int top = overflow ? area.bottom - 3 - metrics.tmHeight : 3 + bodyHeight;
+					const int top = (std::min)(static_cast<int>(area.bottom), contentHeight) - 3 - metrics.tmHeight;
 					marker = { x - size / 2, top, x + size / 2 + 2, top + size };
 				}
 				for(int y = 0; y < area.bottom; ++y)
@@ -4160,10 +4163,11 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 					}
 				return changedPixels >= 3;
 			};
-			const bool ordinary = verifyPixels(rc, false);
+			// Give the whole sample room so the unscrolled marker has a fixed position.
+			const RECT expanded = { 0, 0, rc.right, rc.bottom * 2 };
+			const bool ordinary = verifyPixels(expanded, false);
 			append(dark ? "soft-hyphen-preview-dark" : "soft-hyphen-preview-light", initiallyOff && ordinary);
-			// Constrain the actual renderer to two lines and a narrower width to force
-			// wrapping/overflow, while leaving room for the independent AB sample.
+			// Force overflow and check the same marker after scrolling to the bottom.
 			const RECT constrained = { 0, 0, (std::min)(rc.right, static_cast<LONG>(lineHeight * 6)), 6 + lineHeight * 2 };
 			const bool overflow = lineHeight > 0 && verifyPixels(constrained, true);
 			append(dark ? "soft-hyphen-preview-overflow-dark" : "soft-hyphen-preview-overflow-light", overflow);

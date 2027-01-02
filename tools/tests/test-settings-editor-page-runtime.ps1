@@ -26,8 +26,8 @@ try {
         'automatic-settings-body', 'automatic-to-explicit', 'dark-white-background-auto-text',
         'dark-black-text-auto-background', 'light-black-background-auto-text', 'light-white-text-auto-background',
         'explicit-body-colors', 'builtin-background-automatic',
-        'soft-hyphen-preview-light', 'soft-hyphen-preview-overflow-light', 'soft-hyphen-staged-light', 'soft-hyphen-commit-light',
-        'soft-hyphen-preview-dark', 'soft-hyphen-preview-overflow-dark', 'soft-hyphen-staged-dark', 'soft-hyphen-commit-dark')
+        'multilingual-sample-light', 'soft-hyphen-preview-light', 'soft-hyphen-preview-overflow-light', 'soft-hyphen-staged-light', 'soft-hyphen-commit-light',
+        'multilingual-sample-dark', 'soft-hyphen-preview-dark', 'soft-hyphen-preview-overflow-dark', 'soft-hyphen-staged-dark', 'soft-hyphen-commit-dark')
     if($rows.Count -ne $expected.Count) { throw "Expected $($expected.Count) Settings cases, got $($rows.Count)." }
     foreach($name in $expected) {
         $matches = @($rows | Where-Object case -eq $name)
